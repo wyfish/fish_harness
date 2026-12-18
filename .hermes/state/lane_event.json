@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r8: per-session model/provider/reasoning_effort in Desktop Chat window (Hermes-style pickers) + reasoning_effort request payload + session settings API",
-  "task_hash": "1c5b60262b7f",
+  "task": "fish_harness r9: Chinese UI localization for the macOS Desktop app (all pages, menus, controls, messages) + localization regression test",
+  "task_hash": "95596ff21b49",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-18T12:24:49.439308+00:00",
+  "recorded_at": "2026-12-18T12:47:29.573206+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "83c7fce5c3133e6e",
-  "sig": "869ed185a19d9b1839fae5dc42e59890f3348d867a3042bf792cdf32fba38c97"
+  "router_engagement": "688d244f04e09e02",
+  "sig": "eca55d20f3f77f6d911c77500c0828b6fd263798bdfbf948338797819061559e"
 }

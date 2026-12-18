@@ -305,6 +305,20 @@ Borrowed from Codex / Claude Code / Cursor / Cline / Aider / OpenHands:
   to the global defaults.
 - Tests: `tests/test_r8_chat_model.py` (5) — total 338.
 
+### Chinese Desktop UI (r9)
+
+The native macOS desktop app is fully localized to Chinese (`zh_CN`):
+sidebar sections (`对话 / 概览 / 会话 / 智能体 / 工作区 / 定时任务 / 技能 / 插件 /
+MCP / 模型 / 配置档案 / 网关 / 配置`), command menus (`前往` / `应用`), every page
+header/subtitle, buttons, form labels/placeholders, badges, toasts, validation
+alerts (e.g. 模型与提供商、当前模型切换、从 Hermes 导入、原始配置与诊断、运行诊断),
+and the backend config schema labels/descriptions (`GET /config/schema` groups:
+模型与上下文 / 上下文压缩 / 记忆与技能 / 工具与安全 / 智能体与委派). Technical
+identifiers (`chat_completions`, `base_url`, `key_env`, model/provider ids,
+API Key, MCP, URL) stay as-is. `Info.plist` declares `CFBundleDevelopmentRegion`
+`zh_CN`. Localization is guarded by `tests/test_r9_localization.py`.
+- Tests: `tests/test_r9_localization.py` (5) — total 343.
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -367,7 +381,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (338 tests, offline)
+tests/                    unittest suite (343 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

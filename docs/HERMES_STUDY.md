@@ -81,3 +81,7 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 ## 7. Chat 窗口模型与推理强度选择（r8）
 
 - Hermes Desktop 在对话窗口提供模型选择（按 provider 分组）与推理强度（reasoning effort）选择，并随会话持久化。fish_harness 等价实现：会话日志 `session_settings` 事件 + SQLite 镜像 + `/sessions/{id}/settings` API；Chat 头部 Model/Reasoning 两个菜单（当前选中打勾、无会话时作用于下一条消息）；请求 payload 仅在用户选择后发送 `reasoning_effort`。
+
+## 8. 中文界面（r9）
+
+- 参考 Hermes Desktop 的设置页信息架构，并将 fish_harness 桌面端全部 UI 文案、配置 schema 标签/描述、提示与校验消息中文化（侧栏、菜单、Models/Providers/Config/Chat 等），保留技术标识（api_mode/base_url/key_env/模型 ID 等）；Info.plist 声明 zh_CN 开发区域。

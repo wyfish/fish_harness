@@ -190,3 +190,16 @@ r6 导入仅复制 Hermes config.yaml 中每个 provider 显式声明的 models�
 | AC-39 | 会话设置 API 与请求生效：`POST /sessions/{id}/settings`（校验 effort/provider/model，404/400）；`POST /chat`、`POST /sessions/{id}/chat` 接受并持久化覆盖；`GET /sessions/{id}` 返回 reasoning_effort；`POST /sessions/{id}/compact` 使用会话 model/provider；全局 config 不被改写；OpenAI 兼容请求在有 reasoning_effort 时 payload 携带 `reasoning_effort` 且 model 使用会话模型。 |
 | AC-40 | Desktop Chat 头部：Model 菜单（按 provider 分组列出模型+ctx，当前 ✓，Reset to global default）与 Reasoning 菜单（Default/none/minimal/low/medium/high/xhigh，当前 ✓）；选择立即更新当前会话（无会话时作用于下一条消息），openSession 加载会话设置，newChat 重置全局默认；桌面构建通过。 |
 | AC-41 | 交付：tests/test_r8_chat_model.py 全绿且既有 333 测试通过（338 总计）；文档更新；TDD/证据/提交；重建并启动桌面 app，AX 验证 Chat 头部出现 Model/Reasoning 控件。 |
+
+
+---
+
+# Spec Revision r9 — Desktop 中文界面本地化
+
+## Acceptance Criteria (r9, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-42 | Sidebar/CommandMenu/所有页面标题与控件（按钮、标签、占位符、GroupBox、Picker、Toggle、菜单、alert、help、徽标、toast、客户端错误）均为中文；技术标识（api_mode/base_url/key_env/URL/MCP/模型 ID/cron 表达式）保留。 |
+| AC-43 | Config schema（GET /config/schema）五组 28 项 title/description/label 全部中文；Info.plist 声明 CFBundleDevelopmentRegion=zh_CN 与 zh_CN 本地化。 |
+| AC-44 | 回归测试 tests/test_r9_localization.py 覆盖中文侧栏/页面/旧英文短语禁用/schema CJK/技术 token 保留；总计 343 测试全通过；文档、TDD、证据、提交；重建并启动桌面 app，AX 实测中文界面。 |

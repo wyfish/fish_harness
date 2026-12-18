@@ -26,7 +26,7 @@ final class APIClient {
 
     private func makeRequest(_ method: String, _ path: String, body: [String: Any]?) throws -> URLRequest {
         guard let base = baseURL, let url = URL(string: base.absoluteString + path) else {
-            throw APIError(message: "backend not ready")
+            throw APIError(message: "后端尚未就绪")
         }
         var request = URLRequest(url: url)
         request.httpMethod = method
@@ -40,7 +40,7 @@ final class APIClient {
     private func perform(_ request: URLRequest) async throws -> Data {
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
-            throw APIError(message: "invalid response")
+            throw APIError(message: "响应无效")
         }
         if !(200..<300).contains(http.statusCode) {
             var message = "HTTP \(http.statusCode)"
@@ -57,7 +57,7 @@ final class APIClient {
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {
-            throw APIError(message: "decode error: \(error)")
+            throw APIError(message: "解析响应失败：\(error)")
         }
     }
 

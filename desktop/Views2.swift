@@ -15,6 +15,38 @@ func choosePath(title: String, directories: Bool = true, extensions: [String] = 
     return panel.runModal() == .OK ? panel.url?.path : nil
 }
 
+private func cronStateLabel(_ value: String?) -> String {
+    switch value {
+    case nil: return "未知"
+    case "scheduled": return "已调度"
+    case "paused": return "已暂停"
+    case "running": return "运行中"
+    case "failed": return "失败"
+    case "ok", "success", "completed": return "成功"
+    default: return value ?? "未知"
+    }
+}
+
+func trustLabel(_ value: String?) -> String {
+    switch value {
+    case "full": return "完全信任"
+    case "prompt": return "每次询问"
+    case "deny": return "拒绝"
+    default: return value ?? "完全信任"
+    }
+}
+
+func authLabel(_ value: String?) -> String {
+    switch value {
+    case "oauth_device_code": return "OAuth 设备码"
+    case "oauth_external": return "OAuth 外部登录"
+    case "external_process": return "外部进程"
+    case "aws_sdk": return "AWS SDK"
+    case "vertex": return "Vertex"
+    default: return value ?? "API Key"
+    }
+}
+
 // MARK: - Workspaces
 
 final class WorkspacesViewState: ObservableObject {
@@ -45,8 +77,8 @@ struct WorkspacesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("Workspaces", subtitle: "projects, partitions and active workspace") {
-                Button("Refresh") { Task { await model.refreshAll() } }
+            PageHeader("工作区", subtitle: "项目、目录分区与当前工作区") {
+                Button("刷新") { Task { await model.refreshAll() } }
             }
             Divider()
             HSplitView {
@@ -55,7 +87,7 @@ struct WorkspacesView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack {
                                 Text(ws.name).fontWeight(.medium)
-                                if ws.slug == "default" { Badge(text: "default") }
+                                if ws.slug == "default" { Badge(text: "默认") }
                             }
                             Text(ws.primary_path).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         }
@@ -72,14 +104,14 @@ struct WorkspacesView: View {
                                 Badge(text: ws.slug)
                                 Spacer()
                             }
-                            KeyValueRow(key: "Path", value: ws.primary_path)
+                            KeyValueRow(key: "路径", value: ws.primary_path)
                             if let folders = ws.folders, !folders.isEmpty {
-                                Text("Folders").font(.caption).foregroundStyle(.secondary)
+                                Text("文件夹").font(.caption).foregroundStyle(.secondary)
                                 ForEach(folders, id: \.self) { folder in
                                     HStack {
                                         Text(folder).font(.callout).textSelection(.enabled)
                                         Spacer()
-                                        Button("Remove") {
+                                        Button("移除") {
                                             Task {
                                                 do {
                                                     try await model.client.removeFolder(ws.slug, path: folder)
@@ -91,7 +123,7 @@ struct WorkspacesView: View {
                                 }
                             }
                             HStack {
-                                Button("Add folder…") {
+                                Button("添加文件夹…") {
                                     if let path = choosePath(title: "Add folder partition") {
                                         Task {
                                             do {
@@ -101,16 +133,16 @@ struct WorkspacesView: View {
                                         }
                                     }
                                 }
-                                Button("Set active") {
+                                Button("设为当前") {
                                     Task {
                                         do {
                                             try await model.client.useWorkspace(ws.slug)
-                                            model.flash("Active workspace: \(ws.slug)")
+                                            model.flash("当前工作区：\(ws.slug)")
                                             await model.refreshAll()
                                         } catch { model.fail(error) }
                                     }
                                 }
-                                Button("Resolve path…") {
+                                Button("解析路径…") {
                                     if let path = choosePath(title: "Resolve workspace for path") {
                                         Task {
                                             do {
@@ -120,7 +152,7 @@ struct WorkspacesView: View {
                                         }
                                     }
                                 }
-                                Button("Delete", role: .destructive) {
+                                Button("删除", role: .destructive) {
                                     Task {
                                         do {
                                             try await model.client.deleteWorkspace(ws.slug)
@@ -131,17 +163,17 @@ struct WorkspacesView: View {
                                 }
                             }
                         } else {
-                            Text("Select a workspace or add a new one below.").foregroundStyle(.secondary)
+                            Text("选择一个工作区，或在下方新建。").foregroundStyle(.secondary)
                         }
                         Divider()
-                        Text("New workspace").font(.headline)
-                        TextField("Name", text: $state.newName).textFieldStyle(.roundedBorder)
-                        TextField("Description", text: $state.newDescription).textFieldStyle(.roundedBorder)
+                        Text("新建工作区").font(.headline)
+                        TextField("名称", text: $state.newName).textFieldStyle(.roundedBorder)
+                        TextField("描述", text: $state.newDescription).textFieldStyle(.roundedBorder)
                         HStack {
-                            TextField("Path", text: $state.newPath).textFieldStyle(.roundedBorder)
-                            Button("Choose…") { if let path = choosePath(title: "Workspace root") { newPath = path } }
+                            TextField("路径", text: $state.newPath).textFieldStyle(.roundedBorder)
+                            Button("Choose…") { if let path = choosePath(title: "工作区根目录") { newPath = path } }
                         }
-                        Button("Create workspace") {
+                        Button("创建工作区") {
                             Task {
                                 do {
                                     let ws = try await model.client.createWorkspace(
@@ -209,8 +241,8 @@ struct CronView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("Cron", subtitle: "scheduled agent prompts and scripts") {
-                Button("Refresh") { Task { await model.refreshAll() } }
+            PageHeader("定时任务", subtitle: "定时运行的智能体提示词与脚本") {
+                Button("刷新") { Task { await model.refreshAll() } }
             }
             Divider()
             HSplitView {
@@ -239,52 +271,52 @@ struct CronView: View {
                         if let id = selected, let job = model.cronJobs.first(where: { $0.id == id }) {
                             HStack {
                                 Text(job.name ?? id).font(.headline)
-                                Badge(text: job.state ?? "unknown", color: job.state == "scheduled" ? .green : .orange)
+                                Badge(text: cronStateLabel(job.state), color: job.state == "scheduled" ? .green : .orange)
                                 Spacer()
                             }
-                            KeyValueRow(key: "Schedule", value: job.schedule_display ?? "—")
-                            KeyValueRow(key: "Next run", value: job.next_run_at ?? "—")
-                            KeyValueRow(key: "Last run", value: job.last_run_at ?? "—")
-                            KeyValueRow(key: "Last status", value: job.last_status ?? "—")
-                            KeyValueRow(key: "Prompt", value: job.prompt ?? "—")
-                            KeyValueRow(key: "Script", value: job.script ?? "—")
-                            if let lastError = job.last_error { KeyValueRow(key: "Last error", value: lastError) }
+                            KeyValueRow(key: "调度", value: job.schedule_display ?? "—")
+                            KeyValueRow(key: "下次运行", value: job.next_run_at ?? "—")
+                            KeyValueRow(key: "上次运行", value: job.last_run_at ?? "—")
+                            KeyValueRow(key: "上次状态", value: job.last_status ?? "—")
+                            KeyValueRow(key: "提示词", value: job.prompt ?? "—")
+                            KeyValueRow(key: "脚本", value: job.script ?? "—")
+                            if let lastError = job.last_error { KeyValueRow(key: "上次错误", value: lastError) }
                             HStack {
-                                Button("Run now") {
+                                Button("立即运行") {
                                     Task {
                                         do {
                                             let result = try await model.client.cronAction(id, "run")
-                                            model.flash("Run: \(result.status ?? "?") — \(result.output ?? result.error ?? "")")
+                                            model.flash("运行结果：\(result.status ?? "?") — \(result.output ?? result.error ?? "")")
                                             await model.refreshAll()
                                             loadLogs(id)
                                         } catch { model.fail(error) }
                                     }
                                 }
-                                Button("Pause") {
+                                Button("暂停") {
                                     Task {
                                         do { _ = try await model.client.cronAction(id, "pause"); await model.refreshAll() }
                                         catch { model.fail(error) }
                                     }
                                 }
-                                Button("Resume") {
+                                Button("恢复") {
                                     Task {
                                         do { _ = try await model.client.cronAction(id, "resume"); await model.refreshAll() }
                                         catch { model.fail(error) }
                                     }
                                 }
-                                Button("Delete", role: .destructive) {
+                                Button("删除", role: .destructive) {
                                     Task {
                                         do { try await model.client.deleteCron(id); selected = nil; await model.refreshAll() }
                                         catch { model.fail(error) }
                                     }
                                 }
                             }
-                            Text("Execution log").font(.caption).foregroundStyle(.secondary)
+                            Text("执行日志").font(.caption).foregroundStyle(.secondary)
                             ForEach(logs) { entry in
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack {
                                         Text(entry.started_at?.prefix(19) ?? "").font(.caption2).foregroundStyle(.secondary)
-                                        Badge(text: entry.status ?? "?", color: entry.status == "ok" ? .green : .red)
+                                        Badge(text: entry.status == "ok" ? "成功" : (entry.status ?? "?"), color: entry.status == "ok" ? .green : .red)
                                         Spacer()
                                     }
                                     Text((entry.output ?? entry.error ?? "").prefix(300)).font(.caption)
@@ -294,34 +326,34 @@ struct CronView: View {
                                 .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
                             }
                         } else {
-                            Text("Select a job or create one below.").foregroundStyle(.secondary)
+                            Text("选择一个任务，或在下方新建。").foregroundStyle(.secondary)
                         }
                         Divider()
-                        Text("New scheduled job").font(.headline)
-                        TextField("Name", text: $state.name).textFieldStyle(.roundedBorder)
+                        Text("新建定时任务").font(.headline)
+                        TextField("名称", text: $state.name).textFieldStyle(.roundedBorder)
                         HStack {
-                            TextField("Schedule (e.g. every 30m, in 2h, */5 * * * *)", text: $state.schedule)
+                            TextField("调度表达式（如 every 30m、in 2h、*/5 * * * *）", text: $state.schedule)
                                 .textFieldStyle(.roundedBorder)
-                            Menu("Presets") {
-                                Button("every 5m") { schedule = "every 5m" }
-                                Button("every 30m") { schedule = "every 30m" }
-                                Button("every 1h") { schedule = "every 1h" }
+                            Menu("预设") {
+                                Button("每 5 分钟") { schedule = "every 5m" }
+                                Button("每 30 分钟") { schedule = "every 30m" }
+                                Button("每 1 小时") { schedule = "every 1h" }
                                 Button("*/15 * * * *") { schedule = "*/15 * * * *" }
                                 Button("0 9 * * 1") { schedule = "0 9 * * 1" }
                             }
                             .frame(width: 90)
                         }
-                        Picker("Mode", selection: $state.mode) {
-                            Text("Agent prompt").tag("prompt")
-                            Text("Shell script").tag("script")
+                        Picker("模式", selection: $state.mode) {
+                            Text("智能体提示词").tag("prompt")
+                            Text("Shell 脚本").tag("script")
                         }
                         .pickerStyle(.segmented)
                         if mode == "prompt" {
-                            TextField("Prompt", text: $state.prompt, axis: .vertical).lineLimit(2...5).textFieldStyle(.roundedBorder)
+                            TextField("提示词", text: $state.prompt, axis: .vertical).lineLimit(2...5).textFieldStyle(.roundedBorder)
                         } else {
-                            TextField("Script (sh -c)", text: $state.script, axis: .vertical).lineLimit(2...5).textFieldStyle(.roundedBorder)
+                            TextField("脚本（sh -c）", text: $state.script, axis: .vertical).lineLimit(2...5).textFieldStyle(.roundedBorder)
                         }
-                        Button("Create job") {
+                        Button("创建任务") {
                             Task {
                                 var body: [String: Any] = ["name": name, "schedule": schedule]
                                 if mode == "prompt" { body["prompt"] = prompt } else { body["script"] = script }
@@ -384,18 +416,18 @@ struct SkillsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("Skills", subtitle: "install, update, audit and external taps") {
+            PageHeader("技能", subtitle: "安装、更新、审计与外部技能源（Taps）") {
                 HStack {
-                    TextField("Search installed + taps…", text: $model.skillsQuery)
+                    TextField("搜索已安装技能与技能源…", text: $model.skillsQuery)
                         .textFieldStyle(.roundedBorder).frame(width: 220)
                         .onSubmit { Task { await model.refreshAll() } }
-                    Button("Search") { Task { await model.refreshAll() } }
+                    Button("搜索") { Task { await model.refreshAll() } }
                 }
             }
             Divider()
             Picker("", selection: $state.tab) {
-                Text("Installed").tag("installed")
-                Text("Taps").tag("taps")
+                Text("已安装").tag("installed")
+                Text("技能源").tag("taps")
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -404,25 +436,25 @@ struct SkillsView: View {
             Divider()
             if tab == "installed" {
                 HStack(spacing: 10) {
-                    Button("Install folder…") {
+                    Button("从文件夹安装…") {
                         if let path = choosePath(title: "Skill folder") { install(path) }
                     }
-                    Button("Install zip…") {
+                    Button("从 zip 安装…") {
                         if let path = choosePath(title: "Skill zip", directories: false, extensions: ["zip"]) { install(path) }
                     }
                     Spacer()
-                    Button("Update all") {
+                    Button("全部更新") {
                         Task {
-                            do { try await model.client.updateSkill(nil); await model.refreshAll(); model.flash("Updated") }
+                            do { try await model.client.updateSkill(nil); await model.refreshAll(); model.flash("已更新") }
                             catch { model.fail(error) }
                         }
                     }
-                    Button("Audit") {
+                    Button("审计") {
                         Task {
                             do {
                                 let report = try await model.client.auditSkills()
                                 audited = report
-                                model.flash(report.ok ? "Audit OK (\(report.checked ?? 0) skills)" : "Audit found problems")
+                                model.flash(report.ok ? "审计通过（共 \(report.checked ?? 0) 个技能）" : "审计发现问题")
                             } catch { model.fail(error) }
                         }
                     }
@@ -438,13 +470,13 @@ struct SkillsView: View {
                             }
                             Spacer()
                             if let version = skill.version, !version.isEmpty { Badge(text: "v\(version)") }
-                            Button("Update") {
+                            Button("更新") {
                                 Task {
                                     do { try await model.client.updateSkill(skill.name); await model.refreshAll() }
                                     catch { model.fail(error) }
                                 }
                             }
-                            Button("Uninstall", role: .destructive) {
+                            Button("卸载", role: .destructive) {
                                 Task {
                                     do { try await model.client.uninstallSkill(skill.name); await model.refreshAll() }
                                     catch { model.fail(error) }
@@ -453,7 +485,7 @@ struct SkillsView: View {
                         }
                     }
                     if model.skills.contains(where: { $0.source != nil && $0.source != "installed" }) {
-                        Section(header: Text("From taps")) {
+                        Section(header: Text("来自技能源")) {
                             ForEach(model.skills.filter { $0.source != nil && $0.source != "installed" }) { hit in
                                 HStack {
                                     VStack(alignment: .leading) {
@@ -461,8 +493,8 @@ struct SkillsView: View {
                                         Text(hit.description ?? "").font(.caption).foregroundStyle(.secondary)
                                     }
                                     Spacer()
-                                    Badge(text: hit.source ?? "tap")
-                                    Button("Install from tap") {
+                                    Badge(text: hit.source ?? "技能源")
+                                    Button("从技能源安装") {
                                         Task {
                                             do {
                                                 try await model.client.installFromTap(tap: hit.source ?? "", skill: hit.name)
@@ -478,10 +510,10 @@ struct SkillsView: View {
             } else {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        TextField("Tap name", text: $state.tapName).textFieldStyle(.roundedBorder).frame(width: 140)
-                        TextField("Tap location (folder or index URL)", text: $state.tapLocation).textFieldStyle(.roundedBorder)
-                        Button("Choose…") { if let path = choosePath(title: "Tap folder") { tapLocation = path } }
-                        Button("Add tap") {
+                        TextField("技能源名称", text: $state.tapName).textFieldStyle(.roundedBorder).frame(width: 140)
+                        TextField("技能源位置（文件夹或索引 URL）", text: $state.tapLocation).textFieldStyle(.roundedBorder)
+                        Button("Choose…") { if let path = choosePath(title: "技能源文件夹") { tapLocation = path } }
+                        Button("添加技能源") {
                             Task {
                                 do {
                                     try await model.client.addTap(name: tapName, location: tapLocation)
@@ -499,18 +531,18 @@ struct SkillsView: View {
                                     Text(model.taps[tap]?.location ?? "").font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                TextField("skill name", text: $state.tapInstallTarget).textFieldStyle(.roundedBorder).frame(width: 150)
-                                Button("Install skill") {
+                                TextField("技能名称", text: $state.tapInstallTarget).textFieldStyle(.roundedBorder).frame(width: 150)
+                                Button("安装技能") {
                                     Task {
                                         do {
                                             try await model.client.installFromTap(tap: tap, skill: tapInstallTarget)
                                             await model.refreshAll()
-                                            model.flash("Installed \(tapInstallTarget) from \(tap)")
+                                            model.flash("已从 \(tap) 安装 \(tapInstallTarget)")
                                         } catch { model.fail(error) }
                                     }
                                 }
                                 .disabled(tapInstallTarget.isEmpty)
-                                Button("Remove", role: .destructive) {
+                                Button("移除", role: .destructive) {
                                     Task {
                                         do { try await model.client.removeTap(tap); await model.refreshAll() }
                                         catch { model.fail(error) }
@@ -523,11 +555,11 @@ struct SkillsView: View {
                 .padding(16)
             }
         }
-        .alert("Skill audit", isPresented: Binding(get: { audited != nil }, set: { if !$0 { audited = nil } })) {
-            Button("OK") { audited = nil }
+        .alert("技能审计", isPresented: Binding(get: { audited != nil }, set: { if !$0 { audited = nil } })) {
+            Button("确定") { audited = nil }
         } message: {
             if let report = audited {
-                Text("ok=\(report.ok ? "true" : "false") checked=\(report.checked ?? 0) mismatched=\(report.mismatched?.joined(separator: ", ") ?? "") missing=\(report.missing_skill?.joined(separator: ", ") ?? "")")
+                Text("结果=\(report.ok ? "正常" : "异常") 已检查=\(report.checked ?? 0) 不一致=\(report.mismatched?.joined(separator: ", ") ?? "") 缺失=\(report.missing_skill?.joined(separator: ", ") ?? "")")
             }
         }
     }
@@ -537,7 +569,7 @@ struct SkillsView: View {
             do {
                 try await model.client.installSkill(source: path)
                 await model.refreshAll()
-                model.flash("Installed skill from \(path)")
+                model.flash("已从 \(path) 安装技能")
             } catch { model.fail(error) }
         }
     }
@@ -563,15 +595,15 @@ struct PluginsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("Plugins", subtitle: "install, enable/disable and inspect plugin manifests") {
+            PageHeader("插件", subtitle: "安装、启用/禁用并查看插件清单") {
                 HStack {
-                    Button("Install folder…") {
+                    Button("从文件夹安装…") {
                         if let path = choosePath(title: "Plugin folder") { install(path) }
                     }
-                    Button("Install zip…") {
+                    Button("从 zip 安装…") {
                         if let path = choosePath(title: "Plugin zip", directories: false, extensions: ["zip"]) { install(path) }
                     }
-                    Button("Refresh") { Task { await model.refreshAll() } }
+                    Button("刷新") { Task { await model.refreshAll() } }
                 }
             }
             Divider()
@@ -582,7 +614,7 @@ struct PluginsView: View {
                             Image(systemName: "puzzlepiece.extension")
                             VStack(alignment: .leading) {
                                 Text(plugin.name).fontWeight(.medium)
-                                Text(plugin.enabled == true ? "enabled" : "disabled")
+                                Text(plugin.enabled == true ? "已启用" : "已禁用")
                                     .font(.caption2).foregroundStyle(plugin.enabled == true ? .green : .secondary)
                             }
                             Spacer()
@@ -606,16 +638,16 @@ struct PluginsView: View {
                         if let value = selected {
                             Text(value).font(.headline)
                             if let detail = detail {
-                                KeyValueRow(key: "Path", value: detail.path ?? "—")
-                                KeyValueRow(key: "Enabled", value: (detail.enabled ?? false) ? "yes" : "no")
+                                KeyValueRow(key: "路径", value: detail.path ?? "—")
+                                KeyValueRow(key: "启用状态", value: (detail.enabled ?? false) ? "是" : "否")
                                 if let manifest = detail.manifest {
-                                    Text("Manifest").font(.caption).foregroundStyle(.secondary)
+                                    Text("插件清单").font(.caption).foregroundStyle(.secondary)
                                     Text(JSONValue.object(manifest).display)
                                         .font(.system(.caption, design: .monospaced))
                                         .textSelection(.enabled)
                                 }
                             }
-                            Button("Remove plugin", role: .destructive) {
+                            Button("移除插件", role: .destructive) {
                                 Task {
                                     do {
                                         try await model.client.removePlugin(value)
@@ -625,7 +657,7 @@ struct PluginsView: View {
                                 }
                             }
                         } else {
-                            Text("Select a plugin to see its manifest.").foregroundStyle(.secondary)
+                            Text("选择一个插件以查看清单。").foregroundStyle(.secondary)
                         }
                     }
                     .padding(16)
@@ -648,7 +680,7 @@ struct PluginsView: View {
             do {
                 try await model.client.installPlugin(source: path)
                 await model.refreshAll()
-                model.flash("Installed plugin from \(path)")
+                model.flash("已从 \(path) 安装插件")
             } catch { model.fail(error) }
         }
     }
@@ -699,8 +731,8 @@ struct MCPView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("MCP", subtitle: "stdio and HTTP model context protocol servers") {
-                Button("Refresh") { Task { await model.refreshAll() } }
+            PageHeader("MCP", subtitle: "stdio 与 HTTP 模型上下文协议服务器") {
+                Button("刷新") { Task { await model.refreshAll() } }
             }
             Divider()
             HSplitView {
@@ -710,7 +742,7 @@ struct MCPView: View {
                             Image(systemName: server.transport == "http" ? "globe" : "terminal")
                             VStack(alignment: .leading) {
                                 Text(server.name).fontWeight(.medium)
-                                Text("\(server.transport ?? "stdio") · trust \(server.trust ?? "full")")
+                                Text("\(server.transport ?? "stdio") · 信任级别 \(trustLabel(server.trust))")
                                     .font(.caption2).foregroundStyle(.secondary)
                             }
                             Spacer()
@@ -718,15 +750,15 @@ struct MCPView: View {
                                 get: { server.enabled ?? true },
                                 set: { on in Task { await toggle(server.name, on) } }))
                                 .labelsHidden().toggleStyle(.switch)
-                            Button("Test") {
+                            Button("测试") {
                                 Task {
                                     do {
                                         testResult = try await model.client.mcpAction(server.name, "test")
-                                        model.flash("\(server.name): \(testResult?.ok == true ? "ok" : "failed") \(testResult?.tools?.joined(separator: ", ") ?? "")")
+                                        model.flash("\(server.name)：\(testResult?.ok == true ? "成功" : "失败") \(testResult?.tools?.joined(separator: ", ") ?? "")")
                                     } catch { model.fail(error) }
                                 }
                             }
-                            Button("Remove", role: .destructive) {
+                            Button("移除", role: .destructive) {
                                 Task {
                                     do { try await model.client.removeMcp(server.name); await model.refreshAll() }
                                     catch { model.fail(error) }
@@ -739,25 +771,25 @@ struct MCPView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Add MCP server").font(.headline)
-                        TextField("Name", text: $state.name).textFieldStyle(.roundedBorder)
-                        Picker("Transport", selection: $state.transport) {
-                            Text("stdio (command)").tag("stdio")
-                            Text("HTTP (url)").tag("http")
+                        Text("添加 MCP 服务器").font(.headline)
+                        TextField("名称", text: $state.name).textFieldStyle(.roundedBorder)
+                        Picker("传输方式", selection: $state.transport) {
+                            Text("stdio（命令）").tag("stdio")
+                            Text("HTTP（URL）").tag("http")
                         }
                         .pickerStyle(.segmented)
                         if transport == "stdio" {
-                            TextField("Command", text: $state.command).textFieldStyle(.roundedBorder)
-                            TextField("Arguments (space separated)", text: $state.argsText).textFieldStyle(.roundedBorder)
+                            TextField("命令", text: $state.command).textFieldStyle(.roundedBorder)
+                            TextField("参数（空格分隔）", text: $state.argsText).textFieldStyle(.roundedBorder)
                         } else {
                             TextField("URL", text: $state.url).textFieldStyle(.roundedBorder)
                         }
-                        Picker("Trust", selection: $state.trust) {
+                        Picker("信任级别", selection: $state.trust) {
                             Text("full").tag("full")
-                            Text("prompt (approval each call)").tag("prompt")
+                            Text("prompt（每次调用需审批）").tag("prompt")
                             Text("deny").tag("deny")
                         }
-                        Button("Add server") {
+                        Button("添加服务器") {
                             Task {
                                 var body: [String: Any] = ["name": name, "trust": trust]
                                 if transport == "stdio" {
@@ -770,17 +802,17 @@ struct MCPView: View {
                                     try await model.client.addMcp(body)
                                     name = ""; command = ""; argsText = ""; url = ""
                                     await model.refreshAll()
-                                    model.flash("Added MCP server")
+                                    model.flash("已添加 MCP 服务器")
                                 } catch { model.fail(error) }
                             }
                         }
                         .buttonStyle(.borderedProminent)
                         if let result = testResult {
                             Divider()
-                            Text("Test result: \(result.name ?? "")").font(.headline)
-                            KeyValueRow(key: "ok", value: result.ok ? "true" : "false")
-                            KeyValueRow(key: "tools", value: (result.tools ?? []).joined(separator: ", "))
-                            if let error = result.error { KeyValueRow(key: "error", value: error) }
+                            Text("测试结果：\(result.name ?? "")").font(.headline)
+                            KeyValueRow(key: "结果", value: result.ok ? "成功" : "失败")
+                            KeyValueRow(key: "工具", value: (result.tools ?? []).joined(separator: ", "))
+                            if let error = result.error { KeyValueRow(key: "错误", value: error) }
                         }
                     }
                     .padding(16)
@@ -867,15 +899,15 @@ struct ModelsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("Models & Providers", subtitle: "当前模型、提供商连接、API Key 与 Hermes 目录") {
+            PageHeader("模型与提供商", subtitle: "当前模型、提供商连接、API Key 与 Hermes 目录") {
                 HStack {
                     Button {
                         Task { await importFromHermes() }
                     } label: {
-                        Label(state.importing ? "Importing…" : "Import from Hermes", systemImage: "square.and.arrow.down")
+                        Label(state.importing ? "导入中…" : "从 Hermes 导入", systemImage: "square.and.arrow.down")
                     }
                     .disabled(state.importing)
-                    Button("Refresh") { Task { await model.refreshAll(); await loadCatalog() } }
+                    Button("刷新") { Task { await model.refreshAll(); await loadCatalog() } }
                 }
             }
             Divider()
@@ -911,18 +943,18 @@ struct ModelsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                    Text("Hermes import completed").fontWeight(.medium)
+                    Text("Hermes 导入完成").fontWeight(.medium)
                     Spacer()
-                    Button("Dismiss") { state.importSummary = nil }.font(.caption)
+                    Button("关闭") { state.importSummary = nil }.font(.caption)
                 }
-                Text("Providers: \((summary.providers_imported ?? []).joined(separator: ", "))")
+                Text("提供商：\((summary.providers_imported ?? []).joined(separator: ", "))")
                     .font(.caption).textSelection(.enabled)
                 if let active = summary.active_model {
-                    Text("Active model: \(active.model ?? "—") @ \(active.provider ?? "—") · fallbacks \(summary.fallback_count ?? 0)")
+                    Text("当前模型：\(active.model ?? "—") @ \(active.provider ?? "—") · 备用回退 \(summary.fallback_count ?? 0)")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                Text("Keys imported: \((summary.keys_imported ?? []).joined(separator: ", "))" +
-                     ((summary.keys_existing ?? []).isEmpty ? "" : " · already present: \((summary.keys_existing ?? []).joined(separator: ", "))"))
+                Text("导入的密钥：\((summary.keys_imported ?? []).joined(separator: ", "))" +
+                     ((summary.keys_existing ?? []).isEmpty ? "" : " · 已存在：\((summary.keys_existing ?? []).joined(separator: ", "))"))
                     .font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
             }
             .padding(4)
@@ -930,32 +962,32 @@ struct ModelsView: View {
     }
 
     private var activeModelCard: some View {
-        GroupBox("Active model") {
+        GroupBox("当前模型") {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 24) {
-                    KeyValueRow(key: "Model", value: model.modelsInfo?.model ?? "—")
-                    KeyValueRow(key: "Provider", value: model.modelsInfo?.provider ?? "—")
+                    KeyValueRow(key: "模型", value: model.modelsInfo?.model ?? "—")
+                    KeyValueRow(key: "提供商", value: model.modelsInfo?.provider ?? "—")
                     if let window = model.modelsInfo?.active_context_window {
-                        KeyValueRow(key: "Context window", value: "\(window) tokens")
+                        KeyValueRow(key: "上下文窗口", value: "\(window) tokens")
                     }
                 }
                 HStack {
-                    Text("Provider").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
-                    Picker("Provider", selection: $state.selectedProvider) {
+                    Text("提供商").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
+                    Picker("提供商", selection: $state.selectedProvider) {
                         ForEach(providerNames, id: \.self) { item in
                             Text(item).tag(item)
                         }
                     }
                     .labelsHidden()
                     .frame(width: 220)
-                    Text("Models loaded: \(selectedOptions.count)").font(.caption).foregroundStyle(.secondary)
+                    Text("已加载模型数：\(selectedOptions.count)").font(.caption).foregroundStyle(.secondary)
                 }
                 HStack {
-                    Text("Model").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
-                    TextField("filter models…", text: $state.modelQuery).textFieldStyle(.roundedBorder).frame(width: 180)
-                    Menu("Choose model (\(filteredOptions.count))") {
+                    Text("模型").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
+                    TextField("筛选模型…", text: $state.modelQuery).textFieldStyle(.roundedBorder).frame(width: 180)
+                    Menu("选择模型（\(filteredOptions.count)）") {
                         ForEach(filteredOptions.prefix(60)) { option in
-                            Button("\(option.id) · ctx \(option.context ?? 0)") {
+                            Button("\(option.id) · 上下文 \(option.context ?? 0)") {
                                 state.selectedModel = option.id
                             }
                         }
@@ -963,15 +995,15 @@ struct ModelsView: View {
                     .frame(width: 210)
                 }
                 HStack {
-                    Text("Selected").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
-                    TextField("model id (missing model allowed — it will be added to provider)", text: $state.selectedModel)
+                    Text("已选模型").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
+                    TextField("模型 ID（可填写缺失的模型，会自动加入该提供商）", text: $state.selectedModel)
                         .textFieldStyle(.roundedBorder)
-                    Button("Set active") { Task { await applyModel() } }
+                    Button("设为当前") { Task { await applyModel() } }
                         .buttonStyle(.borderedProminent)
                         .disabled(state.selectedModel.trimmingCharacters(in: .whitespaces).isEmpty || state.selectedProvider.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 if let option = selectedOptions.first(where: { $0.id == state.selectedModel }) {
-                    Text("ctx \(option.context ?? 0) · out \(option.output ?? 0)\(option.reasoning == true ? " · reasoning" : "") · \(option.source ?? "configured")")
+                    Text("上下文 \(option.context ?? 0) · 输出 \(option.output ?? 0)\(option.reasoning == true ? " · 支持推理" : "") · \(option.source ?? "configured")")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
             }
@@ -980,10 +1012,10 @@ struct ModelsView: View {
     }
 
     private var providersCard: some View {
-        GroupBox("Configured providers (\(model.providers.count))") {
+        GroupBox("已配置的提供商（\(model.providers.count)）") {
             VStack(alignment: .leading, spacing: 10) {
                 if model.providers.isEmpty {
-                    Text("还没有自定义 provider。可以在下方表单添加，或从 Hermes 目录一键填充/导入。")
+                    Text("还没有配置提供商。可以在下方表单添加，或从 Hermes 目录填充/一键导入。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(model.providers.keys.sorted(), id: \.self) { key in
@@ -1009,7 +1041,7 @@ struct ModelsView: View {
                     }
                     Text(entry?.base_url ?? entry?.api ?? "—")
                         .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                    Text("default: \(entry?.default_model ?? "—") · \(entry?.models_count ?? (entry?.models?.count ?? 0)) models · env \(entry?.key_env ?? "—")")
+                    Text("默认模型：\(entry?.default_model ?? "—") · 共 \(entry?.models_count ?? (entry?.models?.count ?? 0)) 个模型 · 密钥变量 \(entry?.key_env ?? "—")")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -1017,17 +1049,17 @@ struct ModelsView: View {
             }
             HStack(spacing: 8) {
                 if let keyEnv = entry?.key_env, !keyEnv.isEmpty {
-                    SecureField("API key for \(keyEnv)", text: Binding(
+                    SecureField("\(keyEnv) 的 API Key", text: Binding(
                         get: { state.keyDrafts[key] ?? "" },
                         set: { state.keyDrafts[key] = $0 }))
                         .textFieldStyle(.roundedBorder).frame(width: 220)
-                    Button("Save key") { Task { await saveKey(key) } }
+                    Button("保存密钥") { Task { await saveKey(key) } }
                         .disabled((state.keyDrafts[key] ?? "").isEmpty)
                 }
-                Button("Test") { Task { await test(key) } }.disabled(state.testing == key)
+                Button("测试") { Task { await test(key) } }.disabled(state.testing == key)
                 if state.testing == key { ProgressView().controlSize(.small) }
-                Button("Edit") { loadForm(key) }
-                Button("Remove", role: .destructive) { Task { await remove(key) } }
+                Button("编辑") { loadForm(key) }
+                Button("移除", role: .destructive) { Task { await remove(key) } }
             }
             if let result = state.testResults[key] {
                 Text(resultSummary(result))
@@ -1035,7 +1067,7 @@ struct ModelsView: View {
                     .foregroundStyle(result.ok == true ? .green : .red)
                     .textSelection(.enabled)
             }
-            DisclosureGroup("Models (\((entry?.models ?? []).count))", isExpanded: Binding(
+            DisclosureGroup("模型（\((entry?.models ?? []).count)）", isExpanded: Binding(
                 get: { state.expandedProviders.contains(key) },
                 set: { expanded in
                     if expanded { state.expandedProviders.insert(key) } else { state.expandedProviders.remove(key) }
@@ -1045,13 +1077,13 @@ struct ModelsView: View {
                         modelRow(provider: key, model: mid, entry: entry)
                     }
                     HStack(spacing: 8) {
-                        TextField("add model id", text: Binding(
+                        TextField("添加模型 ID", text: Binding(
                             get: { state.newModelDrafts[key] ?? "" },
                             set: { state.newModelDrafts[key] = $0 }))
                             .textFieldStyle(.roundedBorder).frame(width: 220)
-                        Button("Add model") { Task { await addModel(key) } }
+                        Button("添加模型") { Task { await addModel(key) } }
                             .disabled((state.newModelDrafts[key] ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
-                        Button("Sync from /models") { Task { await syncModels(key) } }
+                        Button("从 /models 同步") { Task { await syncModels(key) } }
                             .disabled(state.syncing == key)
                         if state.syncing == key { ProgressView().controlSize(.small) }
                         Spacer()
@@ -1069,13 +1101,13 @@ struct ModelsView: View {
     private func modelRow(provider: String, model mid: String, entry: ProviderEntry?) -> some View {
         if state.editingModelProvider == provider && state.editingModelOld == mid {
             HStack(spacing: 6) {
-                TextField("new model id", text: $state.editingModelNew).textFieldStyle(.roundedBorder).frame(width: 200)
-                TextField("context window override (optional)", text: $state.editingModelContext)
+                TextField("新模型 ID", text: $state.editingModelNew).textFieldStyle(.roundedBorder).frame(width: 200)
+                TextField("上下文窗口覆盖值（可选）", text: $state.editingModelContext)
                     .textFieldStyle(.roundedBorder).frame(width: 200)
-                Button("Save") { Task { await saveModelEdit(provider: provider) } }
+                Button("保存") { Task { await saveModelEdit(provider: provider) } }
                     .buttonStyle(.borderedProminent)
                     .disabled(state.editingModelNew.trimmingCharacters(in: .whitespaces).isEmpty)
-                Button("Cancel") { resetModelEdit() }
+                Button("取消") { resetModelEdit() }
             }
         } else {
             HStack(spacing: 6) {
@@ -1083,22 +1115,22 @@ struct ModelsView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(mid).font(.system(.caption, design: .monospaced))
                     if let option = optionMetadata(provider: provider, model: mid) {
-                        Text("ctx \(option.context ?? 0) · out \(option.output ?? 0)\(option.reasoning == true ? " · reasoning" : "")")
+                        Text("上下文 \(option.context ?? 0) · 输出 \(option.output ?? 0)\(option.reasoning == true ? " · 支持推理" : "")")
                             .font(.caption2).foregroundStyle(.secondary)
                     }
                 }
-                if entry?.default_model == mid { Badge(text: "default", color: .blue) }
+                if entry?.default_model == mid { Badge(text: "默认", color: .blue) }
                 if model.modelsInfo?.model == mid && providerName(model.modelsInfo?.provider) == providerName(provider) {
-                    Badge(text: "active", color: .green)
+                    Badge(text: "当前", color: .green)
                 }
                 Spacer()
-                Button("Use") {
+                Button("使用") {
                     state.selectedModel = mid
                     state.selectedProvider = provider
                     Task { await applyModel() }
                 }
-                Button("Edit") { beginModelEdit(provider: provider, model: mid) }
-                Button("Delete", role: .destructive) { Task { await deleteModel(provider: provider, model: mid) } }
+                Button("编辑") { beginModelEdit(provider: provider, model: mid) }
+                Button("删除", role: .destructive) { Task { await deleteModel(provider: provider, model: mid) } }
             }
         }
     }
@@ -1114,47 +1146,47 @@ struct ModelsView: View {
     @ViewBuilder
     private func keyBadge(_ status: KeyStatus?) -> some View {
         if status?.configured == true {
-            Badge(text: "key set · \(status?.source ?? "")", color: .green)
+            Badge(text: "密钥已设置 · \(status?.source ?? "")", color: .green)
         } else if let env = status?.key_env, !env.isEmpty {
-            Badge(text: "key missing", color: .orange)
+            Badge(text: "缺少密钥", color: .orange)
         } else {
-            Badge(text: "no key env", color: .gray)
+            Badge(text: "未配置密钥变量", color: .gray)
         }
     }
 
     private var providerFormCard: some View {
-        GroupBox(state.editingName == nil ? "Add provider" : "Edit provider: \(state.editingName ?? "")") {
+        GroupBox(state.editingName == nil ? "添加提供商" : "编辑提供商：\(state.editingName ?? "")") {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    TextField("name (provider id)", text: $state.pName)
+                    TextField("名称（提供商 ID）", text: $state.pName)
                         .textFieldStyle(.roundedBorder).disabled(state.editingName != nil)
-                    TextField("base_url (e.g. https://api.deepseek.com/v1)", text: $state.pBase)
+                    TextField("base_url（如 https://api.deepseek.com/v1）", text: $state.pBase)
                         .textFieldStyle(.roundedBorder)
                 }
                 HStack {
-                    TextField("key_env (e.g. DEEPSEEK_API_KEY)", text: $state.pKeyEnv).textFieldStyle(.roundedBorder)
-                    Picker("API mode", selection: $state.pApiMode) {
+                    TextField("key_env（如 DEEPSEEK_API_KEY）", text: $state.pKeyEnv).textFieldStyle(.roundedBorder)
+                    Picker("API 模式", selection: $state.pApiMode) {
                         Text("chat_completions").tag("chat_completions")
                         Text("codex_responses").tag("codex_responses")
                         Text("anthropic_messages").tag("anthropic_messages")
                     }.frame(width: 300)
                 }
                 HStack {
-                    TextField("default_model", text: $state.pDefaultModel).textFieldStyle(.roundedBorder)
-                    TextField("models (comma separated)", text: $state.pModels).textFieldStyle(.roundedBorder)
+                    TextField("默认模型 default_model", text: $state.pDefaultModel).textFieldStyle(.roundedBorder)
+                    TextField("模型列表（逗号分隔）", text: $state.pModels).textFieldStyle(.roundedBorder)
                 }
                 if state.editingName == nil {
-                    SecureField("API key (optional; saved to home .env, never shown again)", text: $state.pApiKey)
+                    SecureField("API Key（可选，保存到数据目录 .env，保存后不再显示）", text: $state.pApiKey)
                         .textFieldStyle(.roundedBorder)
                 }
                 HStack {
-                    Button(state.editingName == nil ? "Add provider" : "Save changes") { Task { await saveProvider() } }
+                    Button(state.editingName == nil ? "添加提供商" : "保存修改") { Task { await saveProvider() } }
                         .buttonStyle(.borderedProminent)
                         .disabled(state.pName.trimmingCharacters(in: .whitespaces).isEmpty || state.pBase.trimmingCharacters(in: .whitespaces).isEmpty)
                     if state.editingName != nil {
-                        Button("Cancel") { resetForm() }
+                        Button("取消") { resetForm() }
                     }
-                    Text("fish 目前只用 OpenAI chat_completions 调用；其它 api_mode 会保存并显示，但暂不切换传输实现。")
+                    Text("fish 目前只使用 OpenAI chat_completions 调用；其它 API 模式会保存并显示，但暂未实现对应传输。")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
             }
@@ -1163,19 +1195,19 @@ struct ModelsView: View {
     }
 
     private var catalogCard: some View {
-        GroupBox("Hermes provider & model catalog") {
+        GroupBox("Hermes 提供商与模型目录") {
             VStack(alignment: .leading, spacing: 8) {
                 if let counts = state.catalog?.counts {
-                    Text("Bundled from Hermes models.dev cache + overlays: \(counts["providers"] ?? 0) providers · \(counts["models"] ?? 0) models")
+                    Text("内置自 Hermes models.dev 缓存与 overlays：\(counts["providers"] ?? 0) 个提供商 · \(counts["models"] ?? 0) 个模型")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 HStack {
-                    TextField("Search providers or models (deepseek, claude, gpt-4o…)", text: $state.catalogQuery)
+                    TextField("搜索提供商或模型（deepseek、claude、gpt-4o…）", text: $state.catalogQuery)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit { Task { await loadCatalog() } }
-                    Button("Search") { Task { await loadCatalog() } }
+                    Button("搜索") { Task { await loadCatalog() } }
                     if !state.catalogQuery.isEmpty {
-                        Button("Clear") {
+                        Button("清除") {
                             state.catalogQuery = ""
                             Task { await loadCatalog() }
                         }
@@ -1184,19 +1216,19 @@ struct ModelsView: View {
                 if state.loadingCatalog { ProgressView().controlSize(.small) }
                 if let catalog = state.catalog {
                     if !catalog.providers.isEmpty {
-                        Text("Providers (\(catalog.providers.count))").font(.caption).foregroundStyle(.secondary)
+                        Text("提供商（\(catalog.providers.count)）").font(.caption).foregroundStyle(.secondary)
                         ForEach(Array(catalog.providers.prefix(12))) { provider in
                             HStack(alignment: .top) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
                                         Text(provider.name).fontWeight(.medium)
                                         Text(provider.id).font(.caption).foregroundStyle(.secondary)
-                                        if provider.is_aggregator == true { Badge(text: "aggregator", color: .purple) }
+                                        if provider.is_aggregator == true { Badge(text: "聚合器", color: .purple) }
                                         if provider.auth_type != "api_key" {
-                                            Badge(text: provider.auth_type ?? "", color: .gray)
+                                            Badge(text: authLabel(provider.auth_type), color: .gray)
                                         }
                                     }
-                                    Text("\(provider.api ?? "—") · \(provider.models_count ?? 0) models · env \((provider.env ?? []).joined(separator: ", "))")
+                                    Text("\(provider.api ?? "—") · \(provider.models_count ?? 0) 个模型 · 环境变量 \((provider.env ?? []).joined(separator: ", "))")
                                         .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                                     if let preview = provider.models_preview, !preview.isEmpty {
                                         Text(preview.joined(separator: ", "))
@@ -1205,30 +1237,30 @@ struct ModelsView: View {
                                 }
                                 Spacer()
                                 if model.providers[provider.id] == nil {
-                                    Button("Use in form") { useCatalogProvider(provider) }
+                                    Button("填入表单") { useCatalogProvider(provider) }
                                 } else {
-                                    Button("Add all models") { Task { await addAllCatalogModels(provider) } }
+                                    Button("添加全部模型") { Task { await addAllCatalogModels(provider) } }
                                         .disabled((provider.models_count ?? 0) == 0)
-                                    Button("Edit") { useCatalogProvider(provider) }
+                                    Button("编辑") { useCatalogProvider(provider) }
                                 }
                             }
                             Divider()
                         }
                     }
                     if !catalog.models.isEmpty {
-                        Text("Models (\(catalog.models.count))").font(.caption).foregroundStyle(.secondary)
+                        Text("模型（\(catalog.models.count)）").font(.caption).foregroundStyle(.secondary)
                         ForEach(Array(catalog.models.prefix(15))) { item in
                             HStack {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(item.id).font(.system(.caption, design: .monospaced))
-                                    Text("\(item.provider ?? "") · ctx \(item.context ?? 0) · out \(item.output ?? 0)")
+                                    Text("\(item.provider ?? "") · 上下文 \(item.context ?? 0) · 输出 \(item.output ?? 0)")
                                         .font(.caption2).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 if let provider = item.provider, model.providers[provider] != nil {
-                                    Button("Add") { Task { await addCatalogModel(provider: provider, model: item.id) } }
+                                    Button("添加") { Task { await addCatalogModel(provider: provider, model: item.id) } }
                                 }
-                                Button("Use model") {
+                                Button("使用模型") {
                                     guard let provider = item.provider else { return }
                                     state.selectedModel = item.id
                                     state.selectedProvider = provider
@@ -1239,7 +1271,7 @@ struct ModelsView: View {
                         }
                     }
                     if catalog.providers.isEmpty && catalog.models.isEmpty {
-                        Text("No catalog matches.").font(.caption).foregroundStyle(.secondary)
+                        Text("目录中没有匹配项。").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -1254,7 +1286,7 @@ struct ModelsView: View {
             try await model.client.setModel(state.selectedModel.trimmingCharacters(in: .whitespaces),
                                             provider: state.selectedProvider.trimmingCharacters(in: .whitespaces))
             await model.refreshAll()
-            model.flash("Active model updated")
+            model.flash("当前模型已更新")
         } catch { model.fail(error) }
     }
 
@@ -1280,7 +1312,7 @@ struct ModelsView: View {
             try await model.client.setProviderKey(name, value: value)
             state.keyDrafts[name] = ""
             await model.refreshAll()
-            model.flash("API key saved to home .env")
+            model.flash("API Key 已保存到数据目录 .env")
         } catch { model.fail(error) }
     }
 
@@ -1288,7 +1320,7 @@ struct ModelsView: View {
         do {
             try await model.client.removeProvider(name, force: true)
             await model.refreshAll()
-            model.flash("Removed provider \(name)")
+            model.flash("已移除提供商 \(name)")
         } catch { model.fail(error) }
     }
 
@@ -1328,13 +1360,13 @@ struct ModelsView: View {
         do {
             if let editing = state.editingName {
                 try await model.client.updateProvider(editing, body: body)
-                model.flash("Provider \(editing) updated")
+                model.flash("提供商 \(editing) 已更新")
             } else {
                 if !state.pApiKey.trimmingCharacters(in: .whitespaces).isEmpty {
                     body["api_key"] = state.pApiKey.trimmingCharacters(in: .whitespaces)
                 }
                 try await model.client.addProvider(body)
-                model.flash("Provider \(body["name"] ?? "") added")
+                model.flash("提供商 \(body["name"] ?? "") 已添加")
             }
             resetForm()
             await model.refreshAll()
@@ -1355,7 +1387,7 @@ struct ModelsView: View {
         state.pModels = preview.joined(separator: ", ")
         state.pApiMode = "chat_completions"
         state.pApiKey = ""
-        model.flash("Filled provider form from catalog — review and click Add provider")
+        model.flash("已从目录填充表单，请检查后点击「添加提供商」")
     }
 
     private func importFromHermes() async {
@@ -1369,7 +1401,7 @@ struct ModelsView: View {
                 if let value = active.model, !value.isEmpty { state.selectedModel = value }
                 if let value = active.provider, !value.isEmpty { state.selectedProvider = value }
             }
-            model.flash("Imported \(summary.providers_count ?? 0) providers from Hermes")
+            model.flash("已从 Hermes 导入 \(summary.providers_count ?? 0) 个提供商")
         } catch { model.fail(error) }
     }
 
@@ -1380,7 +1412,7 @@ struct ModelsView: View {
             try await model.client.addProviderModel(provider, model: value)
             state.newModelDrafts[provider] = ""
             await model.refreshAll()
-            model.flash("Added model \(value) to \(provider)")
+            model.flash("已将模型 \(value) 添加到 \(provider)")
         } catch { model.fail(error) }
     }
 
@@ -1388,7 +1420,7 @@ struct ModelsView: View {
         do {
             try await model.client.addProviderModel(provider, model: modelId)
             await model.refreshAll()
-            model.flash("Added \(modelId) to \(provider)")
+            model.flash("已将 \(modelId) 添加到 \(provider)")
         } catch { model.fail(error) }
     }
 
@@ -1397,12 +1429,12 @@ struct ModelsView: View {
             let response = try await model.client.catalog(query: "", provider: provider.id, limit: 200)
             let ids = response.models.map { $0.id }
             guard !ids.isEmpty else {
-                model.flash("No catalog models for \(provider.id)")
+                model.flash("\(provider.id) 没有目录模型")
                 return
             }
             try await model.client.addProviderModels(provider.id, models: ids)
             await model.refreshAll()
-            model.flash("Merged \(ids.count) catalog models into \(provider.id)")
+            model.flash("已合并 \(ids.count) 个目录模型到 \(provider.id)")
         } catch { model.fail(error) }
     }
 
@@ -1425,7 +1457,7 @@ struct ModelsView: View {
         let contextText = state.editingModelContext.trimmingCharacters(in: .whitespacesAndNewlines)
         let contextWindow = contextText.isEmpty ? nil : Int(contextText)
         if !contextText.isEmpty && contextWindow == nil {
-            model.fail(APIError(message: "context window override must be an integer"))
+            model.fail(APIError(message: "上下文窗口覆盖值必须是整数"))
             return
         }
         do {
@@ -1433,7 +1465,7 @@ struct ModelsView: View {
                                                        newModel: newModel, contextWindow: contextWindow)
             resetModelEdit()
             await model.refreshAll()
-            model.flash("Updated model in \(provider)")
+            model.flash("已更新 \(provider) 中的模型")
         } catch { model.fail(error) }
     }
 
@@ -1441,7 +1473,7 @@ struct ModelsView: View {
         do {
             try await model.client.deleteProviderModel(provider, model: mid)
             await model.refreshAll()
-            model.flash("Deleted model \(mid) from \(provider)")
+            model.flash("已从 \(provider) 删除模型 \(mid)")
         } catch { model.fail(error) }
     }
 
@@ -1489,8 +1521,8 @@ struct ProfilesView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("Profiles", subtitle: "isolated fish homes (config, sessions, skills, plugins, cron)") {
-                Button("Refresh") { Task { await model.refreshAll() } }
+            PageHeader("配置档案", subtitle: "隔离的 fish 数据目录（配置、会话、技能、插件、定时任务）") {
+                Button("刷新") { Task { await model.refreshAll() } }
             }
             Divider()
             HSplitView {
@@ -1499,16 +1531,16 @@ struct ProfilesView: View {
                         HStack {
                             Image(systemName: "person.crop.circle")
                             Text(name).fontWeight(.medium)
-                            if model.profilesInfo?.current == name { Badge(text: "active", color: .green) }
+                            if model.profilesInfo?.current == name { Badge(text: "当前", color: .green) }
                             Spacer()
                             if name != "default" {
-                                Button("Use") {
+                                Button("使用") {
                                     Task {
                                         do { try await model.client.useProfile(name); await model.refreshAll() }
                                         catch { model.fail(error) }
                                     }
                                 }
-                                Button("Delete", role: .destructive) {
+                                Button("删除", role: .destructive) {
                                     Task {
                                         do { try await model.client.deleteProfile(name, force: true); await model.refreshAll() }
                                         catch { model.fail(error) }
@@ -1521,13 +1553,13 @@ struct ProfilesView: View {
                 .frame(minWidth: 260, idealWidth: 300)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Profile details").font(.headline)
+                        Text("配置档案详情").font(.headline)
                         if let details = model.profilesInfo?.details {
                             ForEach(details) { info in
                                 VStack(alignment: .leading, spacing: 4) {
-                                    HStack { Text(info.name).fontWeight(.semibold); if info.active == true { Badge(text: "active", color: .green) } }
+                                    HStack { Text(info.name).fontWeight(.semibold); if info.active == true { Badge(text: "当前", color: .green) } }
                                     Text(info.home ?? "").font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
-                                    Text("sessions \(info.sessions ?? 0) · agents \(info.agents ?? 0) · skills \(info.skills ?? 0) · plugins \(info.plugins ?? 0) · cron \(info.cron_jobs ?? 0)")
+                                    Text("会话 \(info.sessions ?? 0) · 智能体 \(info.agents ?? 0) · 技能 \(info.skills ?? 0) · 插件 \(info.plugins ?? 0) · 定时任务 \(info.cron_jobs ?? 0)")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 .padding(8)
@@ -1536,11 +1568,11 @@ struct ProfilesView: View {
                             }
                         }
                         Divider()
-                        Text("New profile").font(.headline)
-                        TextField("Profile name", text: $state.newName).textFieldStyle(.roundedBorder)
-                        Toggle("Clone current config.json", isOn: $state.cloneConfig)
+                        Text("新建配置档案").font(.headline)
+                        TextField("配置档案名称", text: $state.newName).textFieldStyle(.roundedBorder)
+                        Toggle("复制当前 config.json", isOn: $state.cloneConfig)
                         HStack {
-                            Button("Create") {
+                            Button("创建") {
                                 Task {
                                     do {
                                         try await model.client.createProfile(newName, clone: cloneConfig)
@@ -1551,7 +1583,7 @@ struct ProfilesView: View {
                             }
                             .buttonStyle(.borderedProminent)
                             .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
-                            Button("Open profiles folder") {
+                            Button("打开配置档案目录") {
                                 let base = model.overview?.home ?? NSHomeDirectory()
                                 NSWorkspace.shared.open(URL(fileURLWithPath: base + "/profiles"))
                             }
@@ -1585,36 +1617,36 @@ struct GatewayView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("Gateway", subtitle: "IM gateway status, routes and pairing") {
-                Button("Refresh") { Task { await model.refreshAll() } }
+            PageHeader("网关", subtitle: "IM 网关状态、路由与配对") {
+                Button("刷新") { Task { await model.refreshAll() } }
             }
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    GroupBox("Status") {
+                    GroupBox("状态") {
                         VStack(alignment: .leading, spacing: 6) {
-                            KeyValueRow(key: "Routes", value: "\(model.gateway?.routes ?? 0)")
-                            KeyValueRow(key: "Pending", value: "\(model.gateway?.pending ?? 0)")
-                            KeyValueRow(key: "Builtin adapters", value: (model.gateway?.builtin_adapters ?? []).joined(separator: ", "))
-                            KeyValueRow(key: "Configured adapters", value: (model.gateway?.configured_adapters ?? []).joined(separator: ", "))
-                            KeyValueRow(key: "Active adapters", value: (model.gateway?.adapters ?? [:]).map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ", "))
+                            KeyValueRow(key: "路由数", value: "\(model.gateway?.routes ?? 0)")
+                            KeyValueRow(key: "待处理配对", value: "\(model.gateway?.pending ?? 0)")
+                            KeyValueRow(key: "内置适配器", value: (model.gateway?.builtin_adapters ?? []).joined(separator: ", "))
+                            KeyValueRow(key: "已配置适配器", value: (model.gateway?.configured_adapters ?? []).joined(separator: ", "))
+                            KeyValueRow(key: "活跃适配器", value: (model.gateway?.adapters ?? [:]).map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ", "))
                         }
                         .padding(6)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    GroupBox("Pairing") {
+                    GroupBox("配对") {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Approve a pairing code so a user on an IM platform can talk to the agent.")
+                            Text("批准配对码后，IM 平台上的用户即可与智能体对话。")
                                 .font(.caption).foregroundStyle(.secondary)
                             HStack {
-                                TextField("Platform (telegram, memory, …)", text: $state.platform).textFieldStyle(.roundedBorder).frame(width: 200)
-                                TextField("6-digit code", text: $state.code).textFieldStyle(.roundedBorder).frame(width: 140)
-                                Button("Approve") {
+                                TextField("平台（telegram、memory 等）", text: $state.platform).textFieldStyle(.roundedBorder).frame(width: 200)
+                                TextField("6 位配对码", text: $state.code).textFieldStyle(.roundedBorder).frame(width: 140)
+                                Button("批准") {
                                     Task {
                                         do {
                                             try await model.client.pairApprove(platform: platform, code: code)
                                             code = ""
-                                            model.flash("Pairing approved")
+                                            model.flash("已批准配对")
                                             await model.refreshAll()
                                         } catch { model.fail(error) }
                                     }
@@ -1625,7 +1657,7 @@ struct GatewayView: View {
                         .padding(6)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    Text("Gateway adapters run inside `fish gateway run`; routing and pairing state persists in ~/.fish_harness/gateway and ~/.fish_harness/pairing.")
+                    Text("网关适配器运行于 `fish gateway run`；路由与配对状态保存在 ~/.fish_harness/gateway 与 ~/.fish_harness/pairing。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(16)
@@ -1660,7 +1692,7 @@ struct ConfigFieldRow: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Text(field.label).fontWeight(.medium)
-                if field.modified == true { Badge(text: "modified", color: .orange) }
+                if field.modified == true { Badge(text: "已修改", color: .orange) }
                 Spacer()
                 Text(field.key).font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
             }
@@ -1673,7 +1705,7 @@ struct ConfigFieldRow: View {
                     draft = newValue ? "true" : "false"
                     onSave()
                 })) {
-                    Text(draft == "true" ? "Enabled" : "Disabled").font(.caption)
+                    Text(draft == "true" ? "已启用" : "已禁用").font(.caption)
                 }
                 .toggleStyle(.switch)
             case "select":
@@ -1685,7 +1717,7 @@ struct ConfigFieldRow: View {
                     }
                     .labelsHidden()
                     .frame(maxWidth: 300)
-                    Button("Apply") { onSave() }
+                    Button("应用") { onSave() }
                         .disabled(draft == (field.value?.display ?? ""))
                 }
             case "textarea":
@@ -1694,20 +1726,20 @@ struct ConfigFieldRow: View {
                         .font(.system(.caption, design: .monospaced))
                         .frame(minHeight: 70, maxHeight: 120)
                         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.25)))
-                    Button("Save") { onSave() }
+                    Button("保存") { onSave() }
                         .disabled(draft == (field.value?.display ?? ""))
                 }
             default:
                 HStack {
-                    TextField(field.type == "number" ? "number" : "value", text: $draft)
+                    TextField(field.type == "number" ? "数字" : "值", text: $draft)
                         .textFieldStyle(.roundedBorder)
                         .frame(maxWidth: 320)
-                    Button("Save") { onSave() }
+                    Button("保存") { onSave() }
                         .disabled(draft == (field.value?.display ?? ""))
                 }
             }
             if field.modified == true {
-                Button("Reset to default") { onReset() }
+                Button("恢复默认值") { onReset() }
                     .font(.caption).foregroundStyle(.secondary).buttonStyle(.plain)
             }
         }
@@ -1755,7 +1787,7 @@ struct ConfigView: View {
             try await model.client.setModel(modelId, provider: provider)
             await model.refreshAll()
             await loadSchema()
-            model.flash("Active model set to \(modelId) @ \(provider)")
+            model.flash("当前模型已设为 \(modelId) @ \(provider)")
         } catch { model.fail(error) }
     }
 
@@ -1776,30 +1808,30 @@ struct ConfigView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("Config", subtitle: "分组配置、搜索与类型化编辑（参考 Hermes Desktop Settings）") {
+            PageHeader("配置", subtitle: "分组配置、搜索与类型化编辑（参考 Hermes Desktop 设置页）") {
                 HStack {
-                    Button("Run doctor") { Task { await runDoctor() } }
-                    Button("Refresh") {
+                    Button("运行诊断") { Task { await runDoctor() } }
+                    Button("刷新") {
                         Task { await loadSchema(); await model.refreshAll() }
                     }
                 }
             }
             Divider()
             VStack(alignment: .leading, spacing: 8) {
-                GroupBox("Active model") {
+                GroupBox("当前模型") {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 10) {
-                            Text("Provider").foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
-                            Picker("Provider", selection: $state.activeProvider) {
+                            Text("提供商").foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
+                            Picker("提供商", selection: $state.activeProvider) {
                                 ForEach(providerNames, id: \.self) { item in Text(item).tag(item) }
                             }
                             .labelsHidden().frame(width: 200)
-                            Text("Model").foregroundStyle(.secondary).frame(width: 55, alignment: .leading)
-                            TextField("filter models…", text: $state.modelFilter)
+                            Text("模型").foregroundStyle(.secondary).frame(width: 55, alignment: .leading)
+                            TextField("筛选模型…", text: $state.modelFilter)
                                 .textFieldStyle(.roundedBorder).frame(width: 150)
-                            Menu("Choose (\(filteredSwitchOptions.count))") {
+                            Menu("选择（\(filteredSwitchOptions.count)）") {
                                 ForEach(filteredSwitchOptions.prefix(60)) { option in
-                                    Button("\(option.id) · ctx \(option.context ?? 0)") {
+                                    Button("\(option.id) · 上下文 \(option.context ?? 0)") {
                                         state.activeModel = option.id
                                     }
                                 }
@@ -1807,13 +1839,13 @@ struct ConfigView: View {
                             .frame(width: 170)
                         }
                         HStack(spacing: 10) {
-                            Text("Selected").foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
-                            TextField("model id (missing model will be added to provider)", text: $state.activeModel)
+                            Text("已选模型").foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
+                            TextField("模型 ID（缺失模型会自动加入提供商）", text: $state.activeModel)
                                 .textFieldStyle(.roundedBorder).frame(maxWidth: 320)
-                            Button("Set active") { Task { await switchModel() } }
+                            Button("设为当前") { Task { await switchModel() } }
                                 .buttonStyle(.borderedProminent)
                                 .disabled(state.activeModel.trimmingCharacters(in: .whitespaces).isEmpty || state.activeProvider.trimmingCharacters(in: .whitespaces).isEmpty)
-                            Text("current: \(model.modelsInfo?.model ?? "—") @ \(model.modelsInfo?.provider ?? "—") · ctx \(model.modelsInfo?.active_context_window ?? 0)")
+                            Text("当前：\(model.modelsInfo?.model ?? "—") @ \(model.modelsInfo?.provider ?? "—") · 上下文 \(model.modelsInfo?.active_context_window ?? 0)")
                                 .font(.caption2).foregroundStyle(.secondary)
                         }
                     }
@@ -1822,19 +1854,19 @@ struct ConfigView: View {
                 .padding(.horizontal, 16)
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("Search settings (context, compact, memory, permission…)", text: $state.search)
+                    TextField("搜索配置项（上下文、压缩、记忆、权限…）", text: $state.search)
                         .textFieldStyle(.roundedBorder)
                     if !state.search.isEmpty {
-                        Button("Clear") { state.search = "" }
+                        Button("清除") { state.search = "" }
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        if state.loading { ProgressView("Loading config schema…").padding(.vertical, 6) }
+                        if state.loading { ProgressView("正在加载配置结构…").padding(.vertical, 6) }
                         if filteredGroups.isEmpty && !state.loading {
-                            Text("No matching settings.").font(.caption).foregroundStyle(.secondary)
+                            Text("没有匹配的配置项。").font(.caption).foregroundStyle(.secondary)
                         }
                         ForEach(filteredGroups) { group in
                             GroupBox {
@@ -1858,14 +1890,14 @@ struct ConfigView: View {
                                 }
                             }
                         }
-                        GroupBox("Advanced: raw config & diagnostics") {
+                        GroupBox("高级：原始配置与诊断") {
                             VStack(alignment: .leading, spacing: 8) {
-                                Toggle("Show raw config editor", isOn: $state.showRaw)
+                                Toggle("显示原始配置编辑器", isOn: $state.showRaw)
                                 if state.showRaw {
                                     HStack {
-                                        TextField("key (dotted)", text: $state.key).textFieldStyle(.roundedBorder)
-                                        TextField("value (JSON or text)", text: $state.value).textFieldStyle(.roundedBorder)
-                                        Button("Set") { Task { await setRaw() } }.disabled(state.key.isEmpty)
+                                        TextField("键（点分路径）", text: $state.key).textFieldStyle(.roundedBorder)
+                                        TextField("值（JSON 或文本）", text: $state.value).textFieldStyle(.roundedBorder)
+                                        Button("设置") { Task { await setRaw() } }.disabled(state.key.isEmpty)
                                     }
                                     ForEach(Array(model.configValues.keys.sorted()), id: \.self) { item in
                                         HStack(alignment: .top) {
@@ -1877,7 +1909,7 @@ struct ConfigView: View {
                                                 .font(.system(.caption, design: .monospaced))
                                                 .textSelection(.enabled)
                                             Spacer()
-                                            Button("Delete", role: .destructive) {
+                                            Button("删除", role: .destructive) {
                                                 Task {
                                                     do {
                                                         try await model.client.unsetConfig(key: item)
@@ -1893,7 +1925,7 @@ struct ConfigView: View {
                                 }
                                 Divider()
                                 if state.doctorOutput.isEmpty {
-                                    Text("Click “Run doctor” to refresh diagnostics.").font(.caption).foregroundStyle(.secondary)
+                                    Text("点击「运行诊断」刷新诊断信息。").font(.caption).foregroundStyle(.secondary)
                                 } else {
                                     Text(state.doctorOutput)
                                         .font(.system(.caption, design: .monospaced))
@@ -1948,7 +1980,7 @@ struct ConfigView: View {
             } else if let doubleValue = Double(draft) {
                 value = doubleValue
             } else {
-                model.fail(APIError(message: "Invalid number for \(field.label)"))
+                model.fail(APIError(message: "\(field.label) 需要填写数字"))
                 return
             }
         } else {
@@ -1958,7 +1990,7 @@ struct ConfigView: View {
             try await model.client.setConfig(key: field.key, value: value)
             await loadSchema()
             await model.refreshAll()
-            model.flash("Saved \(field.label)")
+            model.flash("已保存：\(field.label)")
         } catch { model.fail(error) }
     }
 
@@ -1967,7 +1999,7 @@ struct ConfigView: View {
             try await model.client.unsetConfig(key: field.key)
             await loadSchema()
             await model.refreshAll()
-            model.flash("Reset \(field.label) to default")
+            model.flash("已将 \(field.label) 恢复默认值")
         } catch { model.fail(error) }
     }
 

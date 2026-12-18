@@ -7,19 +7,19 @@ enum AppSection: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .chat: return "Chat"
-        case .overview: return "Overview"
-        case .sessions: return "Sessions"
-        case .agents: return "Agents"
-        case .workspaces: return "Workspaces"
-        case .cron: return "Cron"
-        case .skills: return "Skills"
-        case .plugins: return "Plugins"
+        case .chat: return "对话"
+        case .overview: return "概览"
+        case .sessions: return "会话"
+        case .agents: return "智能体"
+        case .workspaces: return "工作区"
+        case .cron: return "定时任务"
+        case .skills: return "技能"
+        case .plugins: return "插件"
         case .mcp: return "MCP"
-        case .models: return "Models"
-        case .profiles: return "Profiles"
-        case .gateway: return "Gateway"
-        case .config: return "Config"
+        case .models: return "模型"
+        case .profiles: return "配置档案"
+        case .gateway: return "网关"
+        case .config: return "配置"
         }
     }
 
@@ -175,7 +175,7 @@ final class AppModel: ObservableObject {
                 }
             }
         }
-        throw APIError(message: "desktop backend did not report a port")
+        throw APIError(message: "桌面后端未报告端口")
     }
 
     func stopBackend() {
@@ -256,6 +256,19 @@ final class AppModel: ObservableObject {
         chatReasoningEffort = ""
     }
 
+    func reasoningDisplayLabel(_ effort: String) -> String {
+        switch effort {
+        case "": return "默认"
+        case "none": return "关闭"
+        case "minimal": return "最低"
+        case "low": return "低"
+        case "medium": return "中"
+        case "high": return "高"
+        case "xhigh": return "最高"
+        default: return effort
+        }
+    }
+
     func normalizeProvider(_ value: String?) -> String {
         let raw = value ?? ""
         if raw.hasPrefix("custom:") { return String(raw.dropFirst("custom:".count)) }
@@ -300,7 +313,7 @@ final class AppModel: ObservableObject {
             _ = try await client.updateSessionSettings(sid, model: modelName, provider: chatProvider,
                                                        reasoningEffort: nil)
             await refreshAll()
-            flash("Chat model: \(modelName) @ \(chatProvider)")
+            flash("对话模型：\(modelName) @ \(chatProvider)")
         } catch { fail(error) }
     }
 
@@ -311,7 +324,7 @@ final class AppModel: ObservableObject {
             _ = try await client.updateSessionSettings(sid, model: nil, provider: nil,
                                                        reasoningEffort: effort)
             await refreshAll()
-            flash("Reasoning effort: \(effort.isEmpty ? "default" : effort)")
+            flash("推理强度：\(reasoningDisplayLabel(effort))")
         } catch { fail(error) }
     }
 
@@ -355,8 +368,8 @@ final class AppModel: ObservableObject {
             let before = result.tokens_before ?? 0
             let after = result.tokens_after ?? 0
             messages.append(ChatMessage(role: "system",
-                                        text: "Context compacted: \(before) -> \(after) tokens"))
-            flash("Compacted session context")
+                                        text: "上下文已压缩：\(before) → \(after) tokens"))
+            flash("已压缩当前会话上下文")
             await refreshAll()
         } catch { fail(error) }
         chatBusy = false
@@ -460,30 +473,30 @@ struct FishHarnessApp: App {
         }
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("New Chat") { model.newChat() }
+                Button("新建对话") { model.newChat() }
                     .keyboardShortcut("n", modifiers: .command)
             }
-            CommandMenu("Go") {
-                Button("Chat") { model.select(.chat) }.keyboardShortcut("1", modifiers: .command)
-                Button("Overview") { model.select(.overview) }.keyboardShortcut("2", modifiers: .command)
-                Button("Sessions") { model.select(.sessions) }.keyboardShortcut("3", modifiers: .command)
-                Button("Agents") { model.select(.agents) }.keyboardShortcut("4", modifiers: .command)
-                Button("Workspaces") { model.select(.workspaces) }.keyboardShortcut("5", modifiers: .command)
-                Button("Cron") { model.select(.cron) }.keyboardShortcut("6", modifiers: .command)
-                Button("Skills") { model.select(.skills) }.keyboardShortcut("7", modifiers: .command)
-                Button("Plugins") { model.select(.plugins) }.keyboardShortcut("8", modifiers: .command)
+            CommandMenu("前往") {
+                Button("对话") { model.select(.chat) }.keyboardShortcut("1", modifiers: .command)
+                Button("概览") { model.select(.overview) }.keyboardShortcut("2", modifiers: .command)
+                Button("会话") { model.select(.sessions) }.keyboardShortcut("3", modifiers: .command)
+                Button("智能体") { model.select(.agents) }.keyboardShortcut("4", modifiers: .command)
+                Button("工作区") { model.select(.workspaces) }.keyboardShortcut("5", modifiers: .command)
+                Button("定时任务") { model.select(.cron) }.keyboardShortcut("6", modifiers: .command)
+                Button("技能") { model.select(.skills) }.keyboardShortcut("7", modifiers: .command)
+                Button("插件") { model.select(.plugins) }.keyboardShortcut("8", modifiers: .command)
                 Button("MCP") { model.select(.mcp) }.keyboardShortcut("9", modifiers: .command)
             }
-            CommandMenu("Fish") {
-                Button("Refresh") { Task { await model.refreshAll() } }
+            CommandMenu("应用") {
+                Button("刷新") { Task { await model.refreshAll() } }
                     .keyboardShortcut("r", modifiers: .command)
-                Button("New Session") { Task { await model.createNewSession() } }
+                Button("新建会话") { Task { await model.createNewSession() } }
                     .keyboardShortcut("t", modifiers: .command)
                 Divider()
-                Button("Open Data Folder") {
+                Button("打开数据目录") {
                     NSWorkspace.shared.open(URL(fileURLWithPath: model.overview?.home ?? NSHomeDirectory()))
                 }
-                Button("Open Documentation") {
+                Button("打开文档") {
                     let docs = NSHomeDirectory() + "/fish_harness/docs/HERMES_STUDY.md"
                     if FileManager.default.fileExists(atPath: docs) {
                         NSWorkspace.shared.open(URL(fileURLWithPath: docs))

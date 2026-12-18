@@ -12,7 +12,7 @@ struct ErrorBanner: View {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
             Text(message).font(.callout).lineLimit(3)
             Spacer()
-            Button("Dismiss", action: dismiss).buttonStyle(.borderless)
+            Button("关闭", action: dismiss).buttonStyle(.borderless)
         }
         .padding(10)
         .background(.red.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
@@ -102,7 +102,7 @@ struct ContentView: View {
             ZStack(alignment: .top) {
                 detailView
                 if model.booting {
-                    ProgressView("Starting fish_harness backend…")
+                    ProgressView("正在启动 fish_harness 后端…")
                         .padding(18)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
                         .padding(.top, 40)
@@ -115,7 +115,7 @@ struct ContentView: View {
             }
         }
         .alert("fish_harness", isPresented: Binding(get: { model.toast != nil }, set: { if !$0 { model.toast = nil } })) {
-            Button("OK") { model.toast = nil }
+            Button("确定") { model.toast = nil }
         } message: {
             Text(model.toast ?? "")
         }
@@ -200,18 +200,18 @@ struct SidebarView: View {
                     .fill(model.backendPort != nil ? Color.green : (model.backendError != nil ? Color.red : Color.orange))
                     .frame(width: 8, height: 8)
                 if let port = model.backendPort {
-                    Text(verbatim: "Backend :\(port)").font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: "后端 :\(port)").font(.caption).foregroundStyle(.secondary)
                 } else if model.backendError != nil {
-                    Text("Backend failed").font(.caption).foregroundStyle(.red)
+                    Text("后端启动失败").font(.caption).foregroundStyle(.red)
                 } else {
-                    Text("Starting…").font(.caption).foregroundStyle(.secondary)
+                    Text("启动中…").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button {
                     Task { await model.refreshAll() }
                 } label: { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless)
-                    .help("Refresh")
+                    .help("刷新")
             }
             .padding(10)
         }
@@ -228,50 +228,50 @@ struct OverviewView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageHeader("Overview", subtitle: "fish_harness desktop · native macOS client") {
-                Button("Refresh") { Task { await model.refreshAll() } }
+            PageHeader("概览", subtitle: "fish_harness 桌面端 · 原生 macOS 客户端") {
+                Button("刷新") { Task { await model.refreshAll() } }
             }
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     LazyVGrid(columns: columns, spacing: 12) {
-                        StatCard(title: "Sessions", value: "\(model.overview?.sessions ?? 0)", icon: "clock.arrow.circlepath")
-                        StatCard(title: "Agents", value: "\(model.overview?.agents ?? 0)", icon: "person.2")
-                        StatCard(title: "Workspaces", value: "\(model.overview?.workspaces ?? 0)", icon: "folder")
-                        StatCard(title: "Cron jobs", value: "\(model.overview?.cron_jobs ?? 0)", icon: "calendar.badge.clock")
-                        StatCard(title: "Skills", value: "\(model.overview?.skills ?? 0)", icon: "book")
-                        StatCard(title: "Plugins", value: "\(model.overview?.plugins ?? 0)", icon: "puzzlepiece")
-                        StatCard(title: "MCP servers", value: "\(model.overview?.mcp_servers ?? 0)", icon: "cable.connector")
-                        StatCard(title: "Gateway routes", value: "\(model.overview?.gateway_routes ?? 0)", icon: "antenna.radiowaves.left.and.right")
+                        StatCard(title: "会话", value: "\(model.overview?.sessions ?? 0)", icon: "clock.arrow.circlepath")
+                        StatCard(title: "智能体", value: "\(model.overview?.agents ?? 0)", icon: "person.2")
+                        StatCard(title: "工作区", value: "\(model.overview?.workspaces ?? 0)", icon: "folder")
+                        StatCard(title: "定时任务", value: "\(model.overview?.cron_jobs ?? 0)", icon: "calendar.badge.clock")
+                        StatCard(title: "技能", value: "\(model.overview?.skills ?? 0)", icon: "book")
+                        StatCard(title: "插件", value: "\(model.overview?.plugins ?? 0)", icon: "puzzlepiece")
+                        StatCard(title: "MCP 服务", value: "\(model.overview?.mcp_servers ?? 0)", icon: "cable.connector")
+                        StatCard(title: "网关路由", value: "\(model.overview?.gateway_routes ?? 0)", icon: "antenna.radiowaves.left.and.right")
                     }
-                    GroupBox("Runtime") {
+                    GroupBox("运行信息") {
                         VStack(alignment: .leading, spacing: 8) {
-                            KeyValueRow(key: "Version", value: model.overview?.version ?? "—")
-                            KeyValueRow(key: "Model", value: model.overview?.model ?? "—")
-                            KeyValueRow(key: "Provider", value: model.overview?.provider ?? "—")
-                            KeyValueRow(key: "Profile", value: model.overview?.profile ?? "—")
-                            KeyValueRow(key: "Home", value: model.overview?.home ?? "—")
-                            KeyValueRow(key: "Workspace cwd", value: model.overview?.cwd ?? "—")
+                            KeyValueRow(key: "版本", value: model.overview?.version ?? "—")
+                            KeyValueRow(key: "模型", value: model.overview?.model ?? "—")
+                            KeyValueRow(key: "提供商", value: model.overview?.provider ?? "—")
+                            KeyValueRow(key: "配置档案", value: model.overview?.profile ?? "—")
+                            KeyValueRow(key: "数据目录", value: model.overview?.home ?? "—")
+                            KeyValueRow(key: "工作目录", value: model.overview?.cwd ?? "—")
                         }
                         .padding(6)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    GroupBox("Environment") {
+                    GroupBox("运行环境") {
                         VStack(alignment: .leading, spacing: 8) {
-                            KeyValueRow(key: "Python", value: model.doctor?.python ?? "—")
-                            KeyValueRow(key: "Platform", value: model.doctor?.platform ?? "—")
-                            KeyValueRow(key: "OS sandbox", value: (model.doctor?.sandbox ?? false) ? "Seatbelt available" : "unavailable")
-                            KeyValueRow(key: "Permission mode", value: model.doctor?.permission_mode ?? "—")
-                            KeyValueRow(key: "Approval policy", value: model.doctor?.approval_policy ?? "—")
+                            KeyValueRow(key: "Python 版本", value: model.doctor?.python ?? "—")
+                            KeyValueRow(key: "平台", value: model.doctor?.platform ?? "—")
+                            KeyValueRow(key: "系统沙箱", value: (model.doctor?.sandbox ?? false) ? "Seatbelt 可用" : "不可用")
+                            KeyValueRow(key: "权限模式", value: model.doctor?.permission_mode ?? "—")
+                            KeyValueRow(key: "审批策略", value: model.doctor?.approval_policy ?? "—")
                         }
                         .padding(6)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     HStack {
-                        Button("Open Data Folder") {
+                        Button("打开数据目录") {
                             NSWorkspace.shared.open(URL(fileURLWithPath: model.overview?.home ?? NSHomeDirectory()))
                         }
-                        Button("New Chat") {
+                        Button("新建对话") {
                             model.newChat()
                             model.selected = .chat
                         }
@@ -326,23 +326,23 @@ struct ChatView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("Chat",
-                       subtitle: model.currentSessionId.map { "session \($0)" } ?? "new conversation") {
+            PageHeader("对话",
+                       subtitle: model.currentSessionId.map { "会话 \($0)" } ?? "新对话") {
                 HStack(spacing: 10) {
                     Menu {
-                        Button("New chat") { model.newChat() }
+                        Button("新建对话") { model.newChat() }
                         Divider()
                         ForEach(model.sessions) { session in
                             Button(session.title ?? session.id) { Task { await model.openSession(session.id) } }
                         }
                     } label: {
-                        Label("Sessions", systemImage: "list.bullet")
+                        Label("会话", systemImage: "list.bullet")
                     }
                     Menu {
                         ForEach(model.chatProviderNames, id: \.self) { provider in
                             Menu(provider) {
                                 if model.chatModelOptions(for: provider).isEmpty {
-                                    Button("No models configured") {}.disabled(true)
+                                    Button("暂无已配置模型") {}.disabled(true)
                                 } else {
                                     ForEach(model.chatModelOptions(for: provider)) { option in
                                         Button((model.normalizeProvider(model.chatProvider) == provider && model.chatModel == option.id ? "✓ " : "") + option.id + " · ctx \(option.context ?? 0)") {
@@ -353,51 +353,51 @@ struct ChatView: View {
                             }
                         }
                         Divider()
-                        Button("Reset to global default") {
+                        Button("重置为全局默认") {
                             Task {
                                 await model.setChatModel(model.modelsInfo?.model ?? "",
                                                          provider: model.normalizeProvider(model.modelsInfo?.provider))
                             }
                         }
                     } label: {
-                        Label("Model: \(model.chatModel.isEmpty ? "default" : model.chatModel)", systemImage: "cpu")
+                        Label("模型：\(model.chatModel.isEmpty ? "默认" : model.chatModel)", systemImage: "cpu")
                     }
                     Menu {
-                        Button((model.chatReasoningEffort.isEmpty ? "✓ " : "") + "Default (provider)") {
+                        Button((model.chatReasoningEffort.isEmpty ? "✓ " : "") + "默认（跟随提供商）") {
                             Task { await model.setChatReasoningEffort("") }
                         }
                         Divider()
-                        ForEach(["none", "minimal", "low", "medium", "high", "xhigh"], id: \.self) { effort in
-                            Button((model.chatReasoningEffort == effort ? "✓ " : "") + effort.capitalized) {
-                                Task { await model.setChatReasoningEffort(effort) }
+                        ForEach([("none", "关闭"), ("minimal", "最低"), ("low", "低"), ("medium", "中"), ("high", "高"), ("xhigh", "最高")], id: \.0) { item in
+                            Button((model.chatReasoningEffort == item.0 ? "✓ " : "") + item.1) {
+                                Task { await model.setChatReasoningEffort(item.0) }
                             }
                         }
                     } label: {
-                        Label("Reasoning: \(model.chatReasoningEffort.isEmpty ? "default" : model.chatReasoningEffort)", systemImage: "brain")
+                        Label("推理强度：\(model.reasoningDisplayLabel(model.chatReasoningEffort))", systemImage: "brain")
                     }
                     Menu {
-                        Button("Default (no override)") { model.chatAgent = "" }
+                        Button("默认（不覆盖）") { model.chatAgent = "" }
                         ForEach(model.agents) { agent in
                             Button(agent.name) { model.chatAgent = agent.name }
                         }
                     } label: {
-                        Label(model.chatAgent.isEmpty ? "Agent: default" : "Agent: \(model.chatAgent)", systemImage: "person")
+                        Label(model.chatAgent.isEmpty ? "智能体：默认" : "智能体：\(model.chatAgent)", systemImage: "person")
                     }
                     Menu {
-                        Button("Current directory") { model.chatWorkspace = "" }
+                        Button("当前目录") { model.chatWorkspace = "" }
                         ForEach(model.workspaces) { ws in
                             Button(ws.slug) { model.chatWorkspace = ws.slug }
                         }
                     } label: {
-                        Label(model.chatWorkspace.isEmpty ? "Workspace: cwd" : "Workspace: \(model.chatWorkspace)", systemImage: "folder")
+                        Label(model.chatWorkspace.isEmpty ? "工作区：当前目录" : "工作区：\(model.chatWorkspace)", systemImage: "folder")
                     }
                     if model.currentSessionId != nil {
                         Button {
                             Task { await model.compactCurrentSession() }
                         } label: {
-                            Label("Compact", systemImage: "arrow.down.to.line")
+                            Label("压缩", systemImage: "arrow.down.to.line")
                         }
-                        .help("Compact this session context with the staged engine")
+                        .help("使用分阶段引擎压缩当前会话上下文")
                     }
                 }
             }
@@ -408,9 +408,9 @@ struct ChatView: View {
                         if model.messages.isEmpty {
                             VStack(spacing: 8) {
                                 Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 34)).foregroundStyle(.secondary)
-                                Text("Start a conversation with your fish_harness agent.").foregroundStyle(.secondary)
+                                Text("开始与你的 fish_harness 智能体对话。").foregroundStyle(.secondary)
                                 if model.overview?.provider == "echo" {
-                                    Text("Current provider is echo — configure a model in Models for real replies.")
+                                    Text("当前提供商为 echo —— 请在「模型与提供商」中配置模型以获得真实回复。")
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                             }
@@ -421,7 +421,7 @@ struct ChatView: View {
                             MessageBubble(message: message).id(message.id)
                         }
                         if model.chatBusy {
-                            HStack { ProgressView().controlSize(.small); Text("Thinking…").foregroundStyle(.secondary) }
+                            HStack { ProgressView().controlSize(.small); Text("思考中…").foregroundStyle(.secondary) }
                         }
                     }
                     .padding(18)
@@ -434,7 +434,7 @@ struct ChatView: View {
             }
             Divider()
             HStack(alignment: .bottom, spacing: 10) {
-                TextField("Message the agent…", text: $model.chatInput, axis: .vertical)
+                TextField("输入消息…", text: $model.chatInput, axis: .vertical)
                     .lineLimit(1...6)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { Task { await model.sendChat() } }
@@ -444,7 +444,7 @@ struct ChatView: View {
                     if model.chatBusy {
                         ProgressView().controlSize(.small)
                     } else {
-                        Label("Send", systemImage: "paperplane.fill")
+                        Label("发送", systemImage: "paperplane.fill")
                     }
                 }
                 .keyboardShortcut(.return, modifiers: .command)
@@ -485,14 +485,14 @@ struct SessionsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("Sessions", subtitle: "\(model.sessions.count) active conversations") {
+            PageHeader("会话", subtitle: "共 \(model.sessions.count) 个活跃会话") {
                 HStack {
-                    TextField("Search messages…", text: $model.sessionQuery)
+                    TextField("搜索消息…", text: $model.sessionQuery)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 220)
                         .onSubmit { Task { await model.runSearch() } }
-                    Button("Search") { Task { await model.runSearch() } }
-                    Button("New") { Task { await model.createNewSession() } }
+                    Button("搜索") { Task { await model.runSearch() } }
+                    Button("新建") { Task { await model.createNewSession() } }
                 }
             }
             Divider()
@@ -500,7 +500,7 @@ struct SessionsView: View {
                 VStack(spacing: 0) {
                     if !model.searchHits.isEmpty {
                         List(selection: $state.selectedId) {
-                            Section(header: Text("Search hits")) {
+                            Section(header: Text("搜索结果")) {
                                 ForEach(model.searchHits) { hit in
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(hit.snippet).lineLimit(2)
@@ -519,7 +519,7 @@ struct SessionsView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack {
                                     if session.pinned == true { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.orange) }
-                                    Text(session.title ?? "Untitled").lineLimit(1)
+                                    Text(session.title ?? "未命名").lineLimit(1)
                                     Spacer()
                                     if let count = session.message_count { Text("\(count)").font(.caption2).foregroundStyle(.secondary) }
                                 }
@@ -538,20 +538,20 @@ struct SessionsView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     if let sid = selectedId {
                         HStack {
-                            Button("Open in Chat") { Task { await model.openSession(sid) } }
-                            Button("Rename") {
+                            Button("在对话中打开") { Task { await model.openSession(sid) } }
+                            Button("重命名") {
                                 renameText = model.sessions.first(where: { $0.id == sid })?.title ?? ""
                                 showRename = true
                             }
-                            Button("Pin") { Task { await model.pinSession(sid, pinned: true) } }
-                            Button("Unpin") { Task { await model.pinSession(sid, pinned: false) } }
-                            Button("Archive") { Task { await model.archiveSession(sid, archived: true) } }
-                            Button("Fork") { Task { await model.forkCurrentSession(sid) } }
-                            Button("Delete", role: .destructive) { Task { await model.deleteSession(sid) } }
+                            Button("置顶") { Task { await model.pinSession(sid, pinned: true) } }
+                            Button("取消置顶") { Task { await model.pinSession(sid, pinned: false) } }
+                            Button("归档") { Task { await model.archiveSession(sid, archived: true) } }
+                            Button("创建分支副本") { Task { await model.forkCurrentSession(sid) } }
+                            Button("删除", role: .destructive) { Task { await model.deleteSession(sid) } }
                         }
                         if let detail = detail {
-                            Text("Session \(detail.session.id)").font(.headline)
-                            Text("\(detail.events.count) events · source \(detail.session.source ?? "—") · cwd \(detail.session.cwd ?? "—")")
+                            Text("会话 \(detail.session.id)").font(.headline)
+                            Text("\(detail.events.count) 个事件 · 来源 \(detail.session.source ?? "—") · 工作目录 \(detail.session.cwd ?? "—")")
                                 .font(.caption).foregroundStyle(.secondary)
                             ScrollView {
                                 LazyVStack(alignment: .leading, spacing: 6) {
@@ -566,10 +566,10 @@ struct SessionsView: View {
                                 }
                             }
                         } else {
-                            Text("Select a session to inspect its event log.").foregroundStyle(.secondary)
+                            Text("选择一个会话以查看事件日志。").foregroundStyle(.secondary)
                         }
                     } else {
-                        Text("Select a session on the left.").foregroundStyle(.secondary)
+                        Text("请在左侧选择一个会话。").foregroundStyle(.secondary)
                     }
                     Spacer()
                 }
@@ -589,12 +589,12 @@ struct SessionsView: View {
                 detail = nil
             }
         }
-        .alert("Rename session", isPresented: $state.showRename) {
-            TextField("Title", text: $state.renameText)
-            Button("Save") {
+        .alert("重命名会话", isPresented: $state.showRename) {
+            TextField("标题", text: $state.renameText)
+            Button("保存") {
                 if let sid = selectedId { Task { await model.renameSession(sid, title: renameText) } }
             }
-            Button("Cancel", role: .cancel) {}
+            Button("取消", role: .cancel) {}
         }
     }
 
@@ -676,8 +676,8 @@ struct AgentsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("Agents", subtitle: "personas, models, toolsets, skills and workspaces") {
-                Button("New") { startNew() }
+            PageHeader("智能体", subtitle: "人设、模型、工具集、技能与工作区") {
+                Button("新建") { startNew() }
             }
             Divider()
             HSplitView {
@@ -696,30 +696,30 @@ struct AgentsView: View {
                 }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(isNew ? "New agent" : "Edit agent").font(.headline)
-                        TextField("Name (lowercase, digits, - _)", text: $state.name)
+                        Text(isNew ? "新建智能体" : "编辑智能体").font(.headline)
+                        TextField("名称（小写字母、数字、- _）", text: $state.name)
                             .textFieldStyle(.roundedBorder)
                             .disabled(!isNew)
-                        TextField("Description", text: $state.description).textFieldStyle(.roundedBorder)
-                        Text("Persona (SOUL.md)").font(.caption).foregroundStyle(.secondary)
+                        TextField("描述", text: $state.description).textFieldStyle(.roundedBorder)
+                        Text("人设（SOUL.md）").font(.caption).foregroundStyle(.secondary)
                         TextEditor(text: $state.persona)
                             .font(.body)
                             .frame(minHeight: 110)
                             .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
                         HStack {
-                            TextField("Model", text: $state.modelName).textFieldStyle(.roundedBorder)
-                            TextField("Provider (echo / custom:name)", text: $state.provider).textFieldStyle(.roundedBorder)
+                            TextField("模型", text: $state.modelName).textFieldStyle(.roundedBorder)
+                            TextField("提供商（echo / custom:名称）", text: $state.provider).textFieldStyle(.roundedBorder)
                         }
                         HStack {
-                            Picker("Permission mode", selection: $state.permission) {
+                            Picker("权限模式", selection: $state.permission) {
                                 ForEach(ToolsetCatalog.permissions, id: \.self) { Text($0) }
                             }
-                            Picker("Workspace", selection: $state.workspace) {
-                                Text("None").tag("")
+                            Picker("工作区", selection: $state.workspace) {
+                                Text("无").tag("")
                                 ForEach(model.workspaces) { ws in Text(ws.slug).tag(ws.slug) }
                             }
                         }
-                        GroupBox("Toolsets") {
+                        GroupBox("工具集") {
                             VStack(alignment: .leading, spacing: 4) {
                                 ForEach(ToolsetCatalog.toolsets, id: \.id) { item in
                                     Toggle(item.title, isOn: Binding(
@@ -730,10 +730,10 @@ struct AgentsView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(4)
                         }
-                        TextField("Disabled tools (comma separated)", text: $state.disabledTools).textFieldStyle(.roundedBorder)
-                        GroupBox("Skills (none checked = all)") {
+                        TextField("禁用的工具（逗号分隔）", text: $state.disabledTools).textFieldStyle(.roundedBorder)
+                        GroupBox("技能（不勾选表示全部）") {
                             if model.skills.isEmpty {
-                                Text("No skills installed").foregroundStyle(.secondary)
+                                Text("尚未安装技能").foregroundStyle(.secondary)
                             } else {
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 6)], alignment: .leading, spacing: 4) {
                                     ForEach(model.skills.filter { $0.source == nil || $0.source == "installed" }) { skill in
@@ -745,11 +745,11 @@ struct AgentsView: View {
                             }
                         }
                         HStack {
-                            Button(isNew ? "Create" : "Save") { Task { await save() } }
+                            Button(isNew ? "创建" : "保存") { Task { await save() } }
                                 .buttonStyle(.borderedProminent)
                             if !isNew && !name.isEmpty {
-                                Button("Set active") { Task { await setActive() } }
-                                Button("Delete", role: .destructive) { Task { await remove() } }
+                                Button("设为当前") { Task { await setActive() } }
+                                Button("删除", role: .destructive) { Task { await remove() } }
                             }
                             Spacer()
                             if let active = model.overview?.agents, active > 0 { Text("") }
@@ -800,7 +800,7 @@ struct AgentsView: View {
 
     private func save() async {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { model.flash("Agent name is required"); return }
+        guard !trimmed.isEmpty else { model.flash("智能体名称不能为空"); return }
         var body: [String: Any] = [
             "description": description,
             "persona": persona,
@@ -823,12 +823,12 @@ struct AgentsView: View {
             await model.refreshAll()
             isNew = false
             selectedName = trimmed
-            model.flash("Saved agent \(trimmed)")
+            model.flash("已保存智能体 \(trimmed)")
         } catch { model.fail(error) }
     }
 
     private func setActive() async {
-        do { try await model.client.useAgent(name); model.flash("Active agent: \(name)") } catch { model.fail(error) }
+        do { try await model.client.useAgent(name); model.flash("当前智能体：\(name)") } catch { model.fail(error) }
     }
 
     private func remove() async {
@@ -836,7 +836,7 @@ struct AgentsView: View {
             try await model.client.deleteAgent(name)
             selectedName = nil
             await model.refreshAll()
-            model.flash("Deleted agent \(name)")
+            model.flash("已删除智能体 \(name)")
         } catch { model.fail(error) }
     }
 }

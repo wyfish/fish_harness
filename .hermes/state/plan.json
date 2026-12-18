@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r8",
+  "plan_revision": "r9",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r8",
+  "spec_revision": "r9",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -151,6 +151,21 @@
       "id": "AC-41",
       "text": "测试 338 通过、文档、TDD/证据/提交、桌面重建与 AX 验证。",
       "source_ref": "用户请求:实现;.hermes/state/spec.md#r8"
+    },
+    {
+      "id": "AC-42",
+      "text": "SwiftUI 全量中文界面（页面/菜单/控件/提示/错误），技术标识保留。",
+      "source_ref": "用户请求:使用环境中文,Desktop应是中文界面;.hermes/state/spec.md#r9"
+    },
+    {
+      "id": "AC-43",
+      "text": "Config schema 中文 + Info.plist zh_CN 声明。",
+      "source_ref": "用户请求:Desktop中文界面;.hermes/state/spec.md#r9"
+    },
+    {
+      "id": "AC-44",
+      "text": "本地化回归测试+全量343通过+文档/TDD/证据/提交+桌面重建与AX中文验证。",
+      "source_ref": "用户请求:中文界面;.hermes/state/spec.md#r9"
     }
   ],
   "tasks": [
@@ -951,6 +966,60 @@
       "reviewer": "reviewer-1",
       "plan_revision": "r8",
       "status": "pending"
+    },
+    {
+      "id": "T31",
+      "type": "code",
+      "objective": "实现 r9：SwiftUI 全量中文化、configschema 中文、Info.plist zh_CN、tests/test_r9_localization.py。",
+      "scope": "desktop/*.swift, desktop/Info.plist, src/fish_harness/configschema.py, tests/test_r9_localization.py",
+      "files": [
+        "desktop/FishHarnessApp.swift",
+        "desktop/Views.swift",
+        "desktop/Views2.swift",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/Info.plist",
+        "src/fish_harness/configschema.py",
+        "tests/test_r9_localization.py"
+      ],
+      "checks": [
+        "tests/test_r9_localization.py"
+      ],
+      "tdd": "required",
+      "done": "r9 中文界面完成并通过测试/构建",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T30"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r9",
+      "status": "pending"
+    },
+    {
+      "id": "T32",
+      "type": "code",
+      "objective": "更新 r9 文档、桌面重建启动与 AX 中文验证、TDD/证据/提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r9_localization.py"
+      ],
+      "tdd": "required",
+      "done": "r9 文档/验证/证据/提交完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T31"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r9",
+      "status": "pending"
     }
   ],
   "verification_scope": {
@@ -986,5 +1055,5 @@
     },
     "cross_package_checks": []
   },
-  "next": "r8: T29/T30 complete -> TDD packets -> evidence -> commit"
+  "next": "r9: T31/T32 complete -> TDD packets -> evidence -> commit"
 }

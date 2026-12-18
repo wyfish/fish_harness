@@ -481,12 +481,12 @@ struct ChatMessage: Identifiable, Equatable {
 
 enum ToolsetCatalog {
     static let toolsets: [(id: String, title: String)] = [
-        ("file", "File (read/write/edit/patch/glob/grep)"),
-        ("shell", "Shell"),
-        ("skills", "Skills (list/view/manage)"),
-        ("memory", "Memory"),
-        ("agent", "Agent (delegate)"),
-        ("mcp", "MCP tools"),
+        ("file", "文件（读/写/编辑/补丁/glob/grep）"),
+        ("shell", "终端"),
+        ("skills", "技能（列出/查看/管理）"),
+        ("memory", "记忆"),
+        ("agent", "智能体（委派）"),
+        ("mcp", "MCP 工具"),
     ]
     static let permissions = ["read-only", "workspace-write", "danger-full-access"]
 }

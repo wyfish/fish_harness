@@ -328,3 +328,11 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - Provider：`OpenAICompatProvider(reasoning_effort=)` 仅在非空时向 chat/completions payload 加 `reasoning_effort`；`build_single_provider` 从 config 取 `reasoning_effort`；loop 的 `model=self.config["model"]` 使会话模型覆盖生效。
 - API（desktop_api）：`REASONING_EFFORTS=("",none,minimal,low,medium,high,xhigh)`；`_validate_provider_choice`（builtin 或已配置 provider，支持 custom: 前缀）；`_overrides_from_body` / `_apply_session_overrides`；`POST /sessions/{id}/settings`（400 校验/404 未知会话）；`POST /chat`、`POST /sessions/{id}/chat` 接受并持久化覆盖；`POST /sessions` 支持 model/provider/reasoning_effort；compact 使用会话覆盖；全局 config 不被会话切换修改。
 - Desktop SwiftUI：AppModel 新增 chatModel/chatProvider/chatReasoningEffort、chatProviderNames、chatModelOptions(for:)、setChatModel/setChatReasoningEffort（有会话即 POST settings，无会话作为下一条 /chat 参数）；openSession 读取会话设置；newChat 重置默认；Chat 头部新增 Model 分组菜单（provider › model · ctx，当前✓，Reset to global default）与 Reasoning 菜单（Default/none/minimal/low/medium/high/xhigh）。
+
+## v0.8 中文界面本地化（r9）
+
+- SwiftUI 全部用户可见文本中文化：AppSection 侧栏标题、CommandMenu（前往/应用）、PageHeader/Button/Label/TextField/SecureField/Picker/Toggle/GroupBox/DisclosureGroup/Menu/alert/.help、StatCard/KeyValueRow 键、状态徽标（默认/当前/密钥已设置/缺少密钥/已修改等）、空状态、提示 toast、客户端错误消息（后端尚未就绪/响应无效/解析响应失败）与 APIError 校验提示。
+- 技术标识保留：api_mode（chat_completions/codex_responses/anthropic_messages）、base_url/key_env/default_model/模型与提供商 ID、MCP、URL、cron 表达式。
+- 推理强度显示中文标签（默认/关闭/最低/低/中/高/最高），发送 API 仍使用原始 effort token；provider auth_type/trust 等徽标映射中文（OAuth 设备码/聚合器/完全信任等）；cron 状态映射中文。
+- 后端 `configschema.py` 五组 28 项 schema 的 title/description/field label/description 全部中文；`Info.plist` 增加 `CFBundleDevelopmentRegion=zh_CN` 与 `CFBundleLocalizations=[zh_CN]`，版权字符串中文化。
+- 回归测试 `tests/test_r9_localization.py`：侧栏与关键页面中文、禁用旧英文 UI 短语清单、Config schema 全部 label/description 含 CJK、技术 token 保留。
