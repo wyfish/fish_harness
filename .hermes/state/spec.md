@@ -275,3 +275,18 @@ Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal
 | AC-56 | 安装区支持安装类型（技能/插件）+ Git 仓库地址输入 + 从 Git 安装技能 / 从 Git 安装插件按钮，并提供从文件夹/zip 安装技能与插件；技能卡显示版本/来源/路径 + 更新/卸载；插件卡显示启用开关/路径 + 移除。 |
 | AC-57 | 后端 git 源支持：新增 git_source.py（is_git_source 与 clone_git_source 浅克隆 --depth 1、#ref、移除 .git、超时错误摘要）；SkillHub._fetch 与 PluginManager.install 使用 git 克隆；技能 update 可从原 Git 源重新克隆；桌面 API /skills/install、/plugins/install 接受 git 地址。 |
 | AC-58 | 新增 tests/test_r13_skills_plugins.py；更新 r12 测试；全量 372 测试通过；文档、TDD、证据、提交；重建并启动桌面 app，AX 实测“技能与插件”页面与安装控件。 |
+
+---
+
+# Spec Revision r14 — 会话上下文管理与会话恢复验证/测试
+
+## Background
+用户要求验证和测试会话上下文管理能力（自动/手动压缩、摘要+尾部投影、上下文报告、溢出恢复/抖动保护、持久化）与会话恢复能力（进程重启后恢复会话历史/设置、AppServer thread/resume、压缩后 resume、fork、崩溃/截断 JSONL 恢复）。验证中发现 `SessionStore.open` 遇到截断或损坏的 JSONL 行会抛 JSONDecodeError，导致会话永久不可读、ConversationIndex 跳过该会话；已修复为保留 `.jsonl.corrupt` 备份并原子重写有效前缀。
+
+## Acceptance Criteria (r14, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-59 | 崩溃恢复：SessionStore.open 容忍截断尾部与损坏行，保留 `.jsonl.corrupt` 备份并原子重写有效事件；全损坏文件不重写；恢复后可继续 append（seq 单调）且 ConversationIndex 能索引恢复后的会话。 |
+| AC-60 | 上下文管理端到端：自动压缩触发一次并持久化 compaction 事件（summary+tail+forgotten_seqs，tokens_after < tokens_before）；进程重启后新线程从磁盘恢复 summary 与 tail，模型输入含 summary、当前任务与后续请求；手动 `/sessions/{id}/compact` 后 `/context` 报告含 policy/last_compaction/tokens/ratio；重启后会话设置（model/provider/reasoning_effort）保留且可继续 chat；fork 复制 compaction 历史与设置。 |
+| AC-61 | 会话恢复端到端：截断 JSONL 恢复后在新线程继续执行并持久化回复；未完成 turn（仅 user_message）重启后可继续；AppServer thread/resume 在新 runtime 恢复会话并完成第二轮；新增 tests/test_r14_context_recovery.py（6）并通过；全量 378 测试通过；文档/TDD/证据/提交。 |

@@ -163,3 +163,9 @@
 - MarketView 重构：更名“技能与插件”，取消 tab/市场语言，双分区列出已安装技能与插件；安装类型（技能/插件）+ Git 地址 + 从 Git 安装技能/插件 + 本地文件夹/zip 安装按钮；更新/卸载/移除/启用开关。
 - git_source.py 新增并接入 SkillHub._fetch 与 PluginManager.install；技能更新可从 Git 源重新克隆；错误摘要与 URL 校验、超时、移除 .git。
 - 测试：test_r13_skills_plugins.py 8 项；更新 r12 期望；RED（r12 源）10 失败 → GREEN 372/372；TDD valid；桌面重建 + AX 实测“技能与插件”页。
+
+## r14 — 会话上下文管理与恢复验证（T42–T43）
+
+- 独立黑盒实测：自动压缩 1056→69 tokens（-93.5%），summary+tail 持久化，重启后 provider 请求含 summary/当前任务/后续请求；桌面 API 手动压缩 + /context 报告 + 重启后续聊 + fork 设置/历史恢复；AppServer thread/resume 跨 runtime。
+- 修复：SessionStore.open 容错截断/损坏 JSONL（备份 .jsonl.corrupt、原子重写有效事件、全损坏不重写）。
+- 测试：test_r14_context_recovery.py 6 项；RED（r13 源）2 失败 0 错误 → GREEN 378/378；TDD valid。

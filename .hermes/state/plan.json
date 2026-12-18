@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r13",
+  "plan_revision": "r14",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r13",
+  "spec_revision": "r14",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -192,7 +192,10 @@
     "AC-55",
     "AC-56",
     "AC-57",
-    "AC-58"
+    "AC-58",
+    "AC-59",
+    "AC-60",
+    "AC-61"
   ],
   "tasks": [
     {
@@ -1275,6 +1278,49 @@
       ],
       "reviewer": "reviewer-1",
       "status": "complete"
+    },
+    {
+      "id": "T42",
+      "type": "code",
+      "objective": "新增会话上下文/恢复验证测试与 JSONL 崩溃恢复修复（保留 .corrupt 备份、原子重写有效前缀、全损坏不重写）。",
+      "scope": "src/fish_harness/session.py, tests/test_r14_context_recovery.py",
+      "files": [
+        "src/fish_harness/session.py",
+        "tests/test_r14_context_recovery.py"
+      ],
+      "checks": [
+        "tests/test_r14_context_recovery.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T40"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T43",
+      "type": "code",
+      "objective": "r14 验证报告文档、TDD/证据/提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r14_context_recovery.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T42"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -1310,7 +1356,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r13 complete; candidate frozen after evidence",
+  "next": "r14 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

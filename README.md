@@ -400,6 +400,28 @@ the fish Desktop shell was restructured to follow the same information architect
 - `SkillHub._fetch` 与 `PluginManager.install` 走 git 克隆；技能 `update` 从原 Git 源重新克隆；`POST /api/v1/skills/install` 与 `/plugins/install` 接受 git 地址。
 - 测试：新增 `tests/test_r13_skills_plugins.py`（8），更新 r12 UI 断言；总测试数 372。
 
+### 会话上下文管理与恢复验证（r14）
+
+对会话上下文管理与恢复能力做了独立黑盒验证并补齐崩溃恢复：
+
+- **上下文管理实测**（临时 home + 脚本化 MockProvider，自动压缩触发）：
+  - `tokens_before=1056 → tokens_after=69`（reduction 93.47%），摘要 1 条 summary + 2 条 tail，
+    15 条 older messages 记为 `forgotten_seqs`，`pruned_tool_results`/`summarized_messages` 记录完整；
+  - compaction 事件持久化到 JSONL；模拟进程重启后新线程重建：provider 收到的请求为
+    `system + summary + tail + follow_up`（6 条消息），包含摘要标记、当前任务与后续请求；
+  - 桌面 API 手动压缩 `/sessions/{id}/compact` 返回 engine=staged、tokens 下降；`/context`
+    返回 policy（context_window）、history_tokens、last_compaction、ratio；重启后 session
+    settings（model/provider/reasoning_effort）保持，可继续 chat；fork 复制 compaction 历史与设置；
+  - 自动压缩只触发一次（`max_compactions_per_turn`），thrash guard、溢出恢复 compaction、
+    上下文阈值 warning 由既有测试覆盖。
+- **会话恢复实测与修复**：
+  - 修复 `SessionStore.open`：遇到崩溃留下的截断 JSONL 尾行或损坏行时不再抛 JSONDecodeError；
+    保留 `<session>.jsonl.corrupt` 原文件备份，原子重写有效事件前缀；全损坏文件不重写；
+    恢复后可继续 append（seq 单调），ConversationIndex 可重新索引该会话；
+  - 独立测试验证：截断尾部恢复（有效事件保留、备份存在）、中间损坏行恢复、恢复后新线程继续执行并持久化回复、
+    未完成 turn（仅 user_message）重启后继续、AppServer `thread/resume` 跨 runtime 恢复会话并完成第二轮。
+- 新增 `tests/test_r14_context_recovery.py`（6），全量 378 测试通过。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -462,7 +484,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (372 tests, offline)
+tests/                    unittest suite (378 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

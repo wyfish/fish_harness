@@ -8,6 +8,7 @@ the file (DeepSeek Harness event sourcing + Codex rollout persistence).
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
 import uuid
@@ -115,21 +116,58 @@ class SessionStore:
         return log
 
     def open(self, session_id: str) -> SessionLog:
+        """Replay a session log, recovering safely from a torn/corrupt tail.
+
+        A crash can leave a partially written JSONL line. The valid prefix is
+        restored atomically (the damaged file is preserved as `.jsonl.corrupt`)
+        so the session remains resumable instead of becoming unreadable.
+        """
         path = self._path(session_id)
         if not path.is_file():
             raise KeyError(session_id)
+        raw = path.read_text(encoding="utf-8", errors="replace")
         events = []
-        for line in path.read_text(encoding="utf-8").splitlines():
+        damaged = False
+        for line in raw.splitlines():
             line = line.strip()
             if not line:
                 continue
-            data = json.loads(line)
-            events.append(Event(seq=data["seq"], ts=data["ts"], type=data["type"],
-                                data=data.get("data") or {}))
+            try:
+                data = json.loads(line)
+                if not isinstance(data, dict):
+                    raise ValueError("event must be an object")
+                seq = data["seq"]
+                ts = data["ts"]
+                etype = data["type"]
+                if not isinstance(seq, int) or not isinstance(ts, str) or not isinstance(etype, str):
+                    raise ValueError("malformed event envelope")
+                payload = data.get("data") or {}
+                if not isinstance(payload, dict):
+                    raise ValueError("malformed event data")
+            except (ValueError, KeyError, TypeError):
+                damaged = True
+                continue
+            events.append(Event(seq=seq, ts=ts, type=etype, data=payload))
+        if damaged and events:
+            self._repair_log(path, raw, events)
         parent_id = None
         if events and events[0].type == "session_created":
             parent_id = events[0].data.get("parent_id")
         return SessionLog(path, session_id, parent_id, events)
+
+    @staticmethod
+    def _repair_log(path: pathlib.Path, raw: str, events: list[Event]) -> None:
+        """Preserve the damaged original and atomically rewrite valid events."""
+        backup = path.with_name(path.name + ".corrupt")
+        try:
+            backup.write_text(raw, encoding="utf-8")
+        except OSError:
+            pass
+        tmp = path.with_name(path.name + ".tmp")
+        lines = [json.dumps(event.to_dict(), ensure_ascii=False) for event in events]
+        body = ("\n".join(lines) + "\n") if lines else ""
+        tmp.write_text(body, encoding="utf-8")
+        os.replace(tmp, path)
 
     def fork(self, session_id: str) -> SessionLog:
         parent = self.open(session_id)

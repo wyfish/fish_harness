@@ -368,3 +368,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - git_source.py：is_git_source（git+/git@/file:///.git/GitHub 等/`#ref`）、clone_git_source（--depth 1、ref fetch+checkout、校验 URL 不以 - 开头、超时、错误摘要、移除 .git）。
 - SkillHub._fetch / PluginManager.install 接入 git 克隆；技能 update 可从原 Git 源重克隆。
 - 测试：test_r13_skills_plugins.py 8 项（git 源识别、技能/插件 git 安装与更新、API git 安装、UI 更名/已安装列表/安装控件/无市场语言）；全量 372。
+
+## v0.13 会话上下文管理与恢复验证（r14）
+
+- 验证：自动压缩、手动 compact、context_report、重启后 summary+tail 重建、会话设置保留、fork 历史复制、AppServer thread/resume 跨 runtime。
+- 修复：SessionStore.open 容错截断/损坏 JSONL（保留 .jsonl.corrupt、原子重写有效事件、全损坏不重写），恢复后 seq 继续单调，ConversationIndex 可重新索引。
+- 测试：tests/test_r14_context_recovery.py 6 项；全量 378。

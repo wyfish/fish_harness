@@ -1,0 +1,24 @@
+{
+  "id": "T43",
+  "type": "code",
+  "objective": "r14 验证报告文档、TDD/证据/提交。",
+  "scope": "README.md, docs/DESIGN.md, docs/REVIEW.md",
+  "files": [
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r14_context_recovery.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T42"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r14",
+  "status": "complete"
+}
