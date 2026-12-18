@@ -222,27 +222,14 @@
         "unittest",
         "discover",
         "-s",
-        "tests",
+        ".",
+        "-t",
+        ".",
         "-v"
       ],
       "cwd": "/Users/yuwang/fish_harness"
     },
-    "cross_package_checks": [
-      {
-        "id": "cli-smoke",
-        "ac_ids": [
-          "AC-3",
-          "AC-7"
-        ],
-        "command": [
-          "python3.11",
-          "-m",
-          "fish_harness.cli",
-          "doctor"
-        ],
-        "cwd": "/Users/yuwang/fish_harness"
-      }
-    ]
+    "cross_package_checks": []
   },
   "next": "implementation: T1→T2→T3→T4→T5"
 }

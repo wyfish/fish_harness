@@ -1,0 +1,54 @@
+{
+  "review_id": "reviewer-1",
+  "reviewer_id": "reviewer-1",
+  "review_type": "independent",
+  "verdict": "PASS",
+  "status": "active",
+  "plan_revision": "r1",
+  "candidate_fingerprint": "91194c2157b2eb333ef16500e2ec66f94b04e25182988e57e2466a0ef7beccdd",
+  "blocking_findings": 0,
+  "nonblocking_findings": 2,
+  "acceptance_criteria_count": 6,
+  "primary_scope": "core+extensions derivation (kernel/session/thread/loop/tools/patch/permissions/sandbox/hooks/skills/memory/compaction/subagents/mcp/app_server/cli + tests + docs)",
+  "per_ac_verdict": {
+    "AC-1": {
+      "status": "met",
+      "evidence": "tests/test_kernel.py 12 项与 tests/test_config.py 7 项在 155 全绿中通过；kernel.py Context.provide/waterfall/dispose 可逆注册与子作用域释放，config.py 分层合并。"
+    },
+    "AC-2": {
+      "status": "met",
+      "evidence": "tests/test_session.py 7、test_thread.py 6、test_app_server.py 3、test_cli.py 5 通过；实测 ./fish exec hi 输出 5 条同一事件流 JSONL（turn_started→turn_completed）。"
+    },
+    "AC-3": {
+      "status": "met",
+      "evidence": "tests/test_loop.py 8、test_tools.py 20、test_patch.py 8 全通过；apply_patch 锚点缺失/歧义 PatchError、模糊匹配成功、Add File 拒覆盖；跨截断边界密钥实测先脱敏后截断。"
+    },
+    "AC-4": {
+      "status": "met",
+      "evidence": "workspace-write 下 decide 与 ToolPipeline 对 glob、变量赋值、$(echo)、brace 四类 shell 绕过均 deny；混淆 python 读 ~/.ssh/id_rsa 经 Seatbelt 得 PermissionError Operation not permitted 且无泄露；seatbelt_profile 含 4 条 deny file-read*；硬守卫先于规则。"
+    },
+    "AC-5": {
+      "status": "met",
+      "evidence": "tests/test_hooks.py 6、test_skills.py 9、test_memory.py 6、test_compaction.py 10、test_subagents.py 6、test_mcp.py 2 通过；test_fixes 覆盖后台 delegate 回注发起线程、MCP 自动接线、subagent hooks。"
+    },
+    "AC-6": {
+      "status": "met",
+      "evidence": "155/155 unittest 通过（1.780s），src+tests 42 个 .py 编译零语法错误；RESEARCH/DESIGN/REVIEW/README 存在；README Layout 仍写 150 tests 为非阻塞陈旧计数。"
+    }
+  },
+  "evidence": {
+    "grep": "检索到 kernel.py provide/waterfall/dispose、session.py fork、thread.py submit/next_event、tools.py run_round、patch.py apply_patch、permissions.py PermissionEngine/shell_touches_sensitive、sandbox.py seatbelt_profile 与 deny file-read、compaction.py compact、mcp.py McpManager、app_server.py AppServer、subagents.py SubagentManager、memory.py MemoryStore、skills.py SkillLibrary、hooks.py HookRunner。",
+    "compile": "对 src 与 tests 共 42 个 .py 执行 compile(source, path, 'exec') 全量语法检查，SyntaxError 0；pyproject.toml dependencies=[]、requires-python>=3.10；运行前后仓库内无 __pycache__。",
+    "logic": "permissions.decide 先 _hard_guards 再 _match_rules 再 _soft_baseline；_normalize_shell 处理 $(echo)/反引号/变量赋值/~/$HOME，_expand_braces 与 glob 基于 cwd 校验并 fail-closed；sandbox 在 allow file-read* 后追加 deny file-read*；tools 先 redact 后 truncate；agent.create_thread 每线程独立 ToolContext/Pipeline 并绑定 thread；patch 多重匹配抛 ambiguous、Add File 存在即 PatchError。",
+    "runtime": "python3.11 -B -m unittest discover -s tests -v => Ran 155 tests in 1.780s OK；./fish run hello --provider echo => echo: hello；./fish exec hi => 5 条 JSONL(seq2..6)；fake HOME 下四类 shell 绕过 decide/tool 全 deny；混淆 python 读私钥经 Seatbelt => Operation not permitted 且 leak=False；t1/t2 tool_ctx.thread 分别绑定 t1/t2；候选指纹首尾均为 91194c21…。"
+  },
+  "execution_refs": {
+    "compile": "evidence/compile.json",
+    "runtime": "evidence/runtime.json"
+  },
+  "residual_risks": [
+    "shell 敏感路径检查是静态归一化而非 shell 解释器，任意代码执行或非常规展开只能依赖 macOS Seatbelt；非 macOS 仅策略门（已文档化）。",
+    "脱敏基于模式匹配：不完整 PEM、非常见编码或变换后的密钥片段可能漏检。",
+    "MCP 子进程继承完整环境且无 OS 沙箱；README Layout 计数陈旧等文档小项为非阻塞后续项。"
+  ]
+}
