@@ -167,6 +167,6 @@ test_secret_redaction (test_tools.ToolTests.test_secret_redaction) ... ok
 test_unknown_tool_is_error (test_tools.ToolTests.test_unknown_tool_is_error) ... ok
 
 ----------------------------------------------------------------------
-Ran 155 tests in 0.802s
+Ran 155 tests in 0.774s
 
 OK
