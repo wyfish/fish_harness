@@ -163,6 +163,7 @@ struct SearchHit: Codable, Identifiable {
 
 struct AgentSpec: Codable, Identifiable, Hashable {
     var name: String
+    var display_name: String?
     var description: String?
     var model: String?
     var provider: String?
@@ -171,9 +172,32 @@ struct AgentSpec: Codable, Identifiable, Hashable {
     var disabled_tools: [String]?
     var permission_mode: String?
     var workspace: String?
+    var section_id: String?
+    var avatar_color: String?
+    var mcp_servers: [String]?
+    var plugins: [String]?
     var persona: String?
+    var created_at: String?
     var updated_at: String?
     var id: String { name }
+    var label: String {
+        let title = display_name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return title.isEmpty ? name : title
+    }
+}
+
+struct AgentSection: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String
+}
+
+struct AgentSectionsResponse: Codable {
+    var sections: [AgentSection]
+}
+
+struct AgentSectionDeleteResponse: Codable {
+    var deleted: String
+    var moved: Int
 }
 
 struct WorkspaceRow: Codable, Identifiable, Hashable {

@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r15: test Cursor-like long-context mechanisms",
-  "task_hash": "5d5dbf514057",
+  "task": "fish_harness r16: submit agent sections and Hermes create flow",
+  "task_hash": "877370251aad",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-18T22:52:06.336586+00:00",
+  "recorded_at": "2026-12-18T23:18:26.042653+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "43649d8e9d1bb9b3",
-  "sig": "4111d4cf30a1a62731a5ce59f616c65e904b7847cfc1df53c709e647e8c330c8"
+  "router_engagement": "19269403e3c777d3",
+  "sig": "993916ccdcd032ee74f0fb994a586c854e9805ee20f6303c964dc473e023b388"
 }

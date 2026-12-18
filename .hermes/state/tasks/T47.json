@@ -1,0 +1,25 @@
+{
+  "id": "T47",
+  "type": "code",
+  "objective": "r16 文档、TDD/证据/提交与桌面 AX 验证。",
+  "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+  "files": [
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/HERMES_STUDY.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r16_agent_sections_create.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T46"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r16",
+  "status": "complete"
+}

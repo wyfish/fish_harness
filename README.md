@@ -433,6 +433,17 @@ the fish Desktop shell was restructured to follow the same information architect
 - 说明：Fish 的 Cursor 类实现是“大输出落盘+指针+路径感知摘要裁剪+符号地图”，并非 Cursor 全量上下文引擎；`session_search` 仍是显式工具调用而非自动触发；没有单独的按文件签名压缩开关。
 - 新增 `tests/test_r15_cursor_long_context.py`（3），全量 381 测试通过。
 
+### 智能体分区与 Hermes 风格创建流程（r16）
+
+对照 Hermes 桌面端 `app/agent-settings/directory.tsx`、`plugins/hermes-bots/create-dialog.tsx`、`user-sections.ts`、`user-sections-ui.tsx` 与 zh 文案实现：
+
+- **智能体目录与分区**：`添加分区`、`从文件导入智能体…`、`创建智能体` 页头操作；`你的智能体` 计数（≥9 显示搜索）；分区按存储顺序渲染（空分区保留，搜索时隐藏空分区），每区可折叠；分区头菜单 `重命名… / 上移 / 下移 / 删除`，双击重命名；智能体卡片显示头像/显示名称/`默认 · 此设备` 或 `此设备`，菜单 `编辑… / 设为当前 / 移动到分区（分区列表、新建分区…、移出分区）/ 删除`；`未分类` 永远最后；`所有智能体` + `AI 账户与密钥` 卡片 + `在设置中打开`。
+- **分区后端**：`home/agents/sections.json` 有序原子持久化；创建/重命名/上移下移/删除；成员关系存于 `agent.section_id`；删除分区成员回未分类并返回 `moved`；分区名非空且 ≤40；保留名称 `hermes/test/tmp/root/sudo` 创建被拒；AgentSpec 新增 `display_name/section_id/avatar_color/mcp_servers/plugins`。
+- **创建/编辑智能体弹层（Hermes 流程）**：标题/描述、头像预览 + 自动/色板、`名称`（inbox-triage 占位、`@标识由此生成，例如 inbox-triage。`、非 ASCII→`u<hex>` slugify、48 字符上限、保留/重名提示）、`显示名称`、`描述`（这个机器人应该帮你做什么？）、`高级` 折叠；常规页含从配置档案克隆、模型/提供商（继承启动时的配置档案）、权限/工作区、SOUL.md、共享密钥说明、创建空配置（跳过内置技能）、禁用工具；能力页含 技能/工具/MCP/插件 子标签 + 筛选 + 复选清单与 Hermes 对齐提示；底部取消/`创建智能体`/保存、`正在创建…`、错误框；取消不写入，成功后刷新。
+- **能力过滤落地**：`mcp_servers` 过滤 `mcp__<server>__*` 工具；`plugins` 过滤未选插件的工具（None=全部，[]=禁用全部）。
+- **API**：`/agents/sections` GET/POST、`/agents/sections/{id}` PUT/DELETE、`/agents/sections/{id}/move` POST、`/agents/{name}/section` POST；PUT 允许 null 清空可选字段。
+- **测试与实测**：`tests/test_r16_agent_sections_create.py`（7），全量 388 通过；桌面重建后 AX 实测分区渲染 `客户/爱丽丝`、`开发/鲍勃`、`未分类/卡罗尔`，创建弹层（新建智能体、自动、名称/显示名称/描述、高级 → 能力 → 尚未安装技能）与添加分区弹层（添加分区/分区名称/创建分区）正常。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -495,7 +506,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (381 tests, offline)
+tests/                    unittest suite (388 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

@@ -380,3 +380,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 实测大输出落盘+指针+read_file 回查；长上下文自动 staged compaction 触发旧输出裁剪（716→364 tokens，pruned=1）；摘要 prompt/fallback 摘要保留 artifact 绝对路径；压缩后模型请求与投影携带路径；repo map 在压缩边界重建。
 - 修复：`prune_tool_outputs` 裁剪桩保留 `saved:` artifact 路径；`collect_paths` 识别绝对路径/`~/` 路径。
 - 测试：tests/test_r15_cursor_long_context.py 3 项；全量 381。
+
+## v0.15 智能体分区与 Hermes 风格创建（r16）
+
+- AgentStore 分区模型：sections.json 有序持久化、CRUD/排序/删除回未分类、保留名校验；AgentSpec 新字段 display_name/section_id/avatar_color/mcp_servers/plugins；API 端点与能力过滤。
+- 桌面 AgentsView 重构为 Hermes Agents 目录（分区折叠/菜单/移动、未分类、卡片菜单、所有智能体与 AI 账户卡片）。
+- AgentsEditor.swift：Hermes 风格创建/编辑弹层（头像预览/色板、slugify、高级折叠、常规/能力 tabs、技能/工具/MCP/插件清单、创建空配置、错误与 busy 状态）。
+- 测试：tests/test_r16_agent_sections_create.py 7 项；全量 388；AX 实测分区分组与弹层。

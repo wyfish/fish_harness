@@ -145,6 +145,26 @@ final class APIClient {
     }
 
     func agents() async throws -> [AgentSpec] { try await get("/agents") }
+    func currentAgent() async throws -> AgentSpec { try await get("/agents/current") }
+    func agentSections() async throws -> AgentSectionsResponse { try await get("/agents/sections") }
+    func createAgentSection(_ name: String) async throws -> AgentSection {
+        try await send("POST", "/agents/sections", body: ["name": name], as: AgentSection.self)
+    }
+    func renameAgentSection(_ id: String, _ name: String) async throws -> AgentSection {
+        try await send("PUT", "/agents/sections/\(APIClient.enc(id))", body: ["name": name], as: AgentSection.self)
+    }
+    func moveAgentSection(_ id: String, delta: Int) async throws -> AgentSectionsResponse {
+        try await send("POST", "/agents/sections/\(APIClient.enc(id))/move", body: ["delta": delta],
+                       as: AgentSectionsResponse.self)
+    }
+    func deleteAgentSection(_ id: String) async throws -> AgentSectionDeleteResponse {
+        try await send("DELETE", "/agents/sections/\(APIClient.enc(id))", as: AgentSectionDeleteResponse.self)
+    }
+    func moveAgentToSection(_ name: String, sectionId: String?) async throws -> AgentSpec {
+        var body: [String: Any] = [:]
+        body["section_id"] = sectionId ?? NSNull()
+        return try await send("POST", "/agents/\(APIClient.enc(name))/section", body: body, as: AgentSpec.self)
+    }
     func agent(_ name: String) async throws -> AgentSpec {
         try await get("/agents/\(APIClient.enc(name))")
     }

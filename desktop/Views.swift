@@ -345,199 +345,379 @@ struct SessionsView: View {
 
 // MARK: - Agents
 
+private let agentsSearchFrom = 9
+
 final class AgentsViewState: ObservableObject {
-    @Published var selectedName: String?
-    @Published var isNew: Bool = false
-    @Published var name: String = ""
-    @Published var description: String = ""
-    @Published var persona: String = ""
-    @Published var modelName: String = ""
-    @Published var provider: String = ""
-    @Published var permission: String = "workspace-write"
-    @Published var workspace: String = ""
-    @Published var toolsets: Set<String> = ["file", "shell", "skills", "memory", "agent"]
-    @Published var disabledTools: String = ""
-    @Published var selectedSkills: Set<String> = []
     @Published var search: String = ""
+    @Published var collapsedSections: Set<String> = []
+    @Published var showCreateSheet = false
+    @Published var editAgent: AgentSpec?
+    @Published var showSectionDialog = false
+    @Published var sectionDialogMode = "create"
+    @Published var sectionDialogName = ""
+    @Published var editingSectionId: String?
+    @Published var sectionAttachAgent: String?
 }
+
+private struct AgentBlock: Identifiable {
+    let id: String?
+    let name: String
+    let rows: [AgentSpec]
+    var key: String { id ?? "unassigned" }
+}
+
 struct AgentsView: View {
-@StateObject private var state = AgentsViewState()
-    private var selectedName: String? {
-        get { state.selectedName }
-        nonmutating set { state.selectedName = newValue }
-    }
-    private var isNew: Bool {
-        get { state.isNew }
-        nonmutating set { state.isNew = newValue }
-    }
-    private var name: String {
-        get { state.name }
-        nonmutating set { state.name = newValue }
-    }
-    private var description: String {
-        get { state.description }
-        nonmutating set { state.description = newValue }
-    }
-    private var persona: String {
-        get { state.persona }
-        nonmutating set { state.persona = newValue }
-    }
-    private var modelName: String {
-        get { state.modelName }
-        nonmutating set { state.modelName = newValue }
-    }
-    private var provider: String {
-        get { state.provider }
-        nonmutating set { state.provider = newValue }
-    }
-    private var permission: String {
-        get { state.permission }
-        nonmutating set { state.permission = newValue }
-    }
-    private var workspace: String {
-        get { state.workspace }
-        nonmutating set { state.workspace = newValue }
-    }
-    private var toolsets: Set<String> {
-        get { state.toolsets }
-        nonmutating set { state.toolsets = newValue }
-    }
-    private var disabledTools: String {
-        get { state.disabledTools }
-        nonmutating set { state.disabledTools = newValue }
-    }
-    private var selectedSkills: Set<String> {
-        get { state.selectedSkills }
-        nonmutating set { state.selectedSkills = newValue }
-    }
     @EnvironmentObject var model: AppModel
+    @StateObject private var state = AgentsViewState()
+
+    private var needle: String {
+        state.search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    private var visibleAgents: [AgentSpec] {
+        let value = needle
+        if value.isEmpty { return model.agents }
+        return model.agents.filter { agent in
+            agent.label.lowercased().contains(value)
+                || agent.name.lowercased().contains(value)
+                || (agent.description ?? "").lowercased().contains(value)
+        }
+    }
+
+    private var searching: Bool { !needle.isEmpty }
+
+    private var blocks: [AgentBlock] {
+        let known = Set(model.agentSections.map { $0.id })
+        var out: [AgentBlock] = []
+        for section in model.agentSections {
+            let rows = visibleAgents.filter { $0.section_id == section.id }
+            if !rows.isEmpty || !searching {
+                out.append(AgentBlock(id: section.id, name: section.name, rows: rows))
+            }
+        }
+        let unassigned = visibleAgents.filter { agent in
+            guard let sid = agent.section_id, !sid.isEmpty else { return true }
+            return !known.contains(sid)
+        }
+        if !unassigned.isEmpty {
+            out.append(AgentBlock(id: nil, name: "未分类", rows: unassigned))
+        }
+        return out
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             PageHeader("智能体", subtitle: "此设备和已连接机器上的所有智能体。打开一个即可查看和修改其设置。") {
                 HStack(spacing: 8) {
+                    Button("添加分区") { openCreateSection() }
+                        .accessibilityLabel("添加分区")
+                        .help("添加分区")
                     Button("从文件导入智能体…") { Task { await importAgent() } }
-                    Button("创建智能体") { startNew() }
+                        .accessibilityLabel("从文件导入智能体…")
+                        .help("从文件导入智能体…")
+                    Button("创建智能体") { state.showCreateSheet = true }
                         .buttonStyle(.borderedProminent)
+                        .accessibilityLabel("创建智能体")
+                        .help("创建智能体")
                 }
             }
             Divider()
-            HStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                    TextField("搜索智能体", text: $state.search)
-                        .textFieldStyle(.plain).font(FishFont.ui)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if model.agents.count >= agentsSearchFrom {
+                        searchField
+                    }
+                    if model.agents.isEmpty {
+                        emptyState
+                    } else {
+                        yourAgentsSection
+                        allAgentsSection
+                    }
                 }
-                .padding(7)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))
-                .frame(width: 280)
-                Text("共 \(model.agents.count) 个智能体").font(FishFont.meta).foregroundStyle(.secondary)
+                .padding(22)
+                .frame(maxWidth: 1180, alignment: .leading)
+            }
+        }
+        .sheet(isPresented: $state.showCreateSheet) {
+            AgentEditorSheet(mode: .create, initial: nil, onClose: { state.showCreateSheet = false })
+                .environmentObject(model)
+        }
+        .sheet(item: $state.editAgent) { agent in
+            AgentEditorSheet(mode: .edit(agent.name), initial: agent, onClose: { state.editAgent = nil })
+                .environmentObject(model)
+        }
+        .sheet(isPresented: $state.showSectionDialog) {
+            SectionEditorSheet(mode: state.sectionDialogMode,
+                               sectionId: state.editingSectionId,
+                               initialName: state.sectionDialogName,
+                               attachAgent: state.sectionAttachAgent,
+                               onClose: { state.showSectionDialog = false })
+                .environmentObject(model)
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("搜索智能体", text: $state.search)
+                .textFieldStyle(.plain).font(FishFont.ui)
+            if !state.search.isEmpty {
+                Button {
+                    state.search = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("清除搜索")
+            }
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.10)))
+        .frame(maxWidth: 420)
+    }
+
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("你的智能体").font(FishFont.section)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("还没有智能体").font(FishFont.ui).fontWeight(.medium)
+                Text("创建你的第一个智能体。").font(FishFont.ui).foregroundStyle(.secondary)
+                Button("创建智能体") { state.showCreateSheet = true }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityLabel("创建智能体")
+                    .help("创建智能体")
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
+        }
+    }
+
+    private var yourAgentsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text("你的智能体").font(FishFont.section)
+                Badge(text: "\(visibleAgents.count)")
                 Spacer()
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            Divider()
-            HSplitView {
-                List(selection: $state.selectedName) {
-                    ForEach(model.agents.filter { agent in
-                        let needle = state.search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                        return needle.isEmpty || agent.name.lowercased().contains(needle)
-                            || (agent.description ?? "").lowercased().contains(needle)
-                    }) { agent in
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Text(agent.name).fontWeight(.medium)
-                                if model.overview?.agents != nil { Text("").font(FishFont.meta) }
-                            }
-                            Text(agent.description ?? "").font(FishFont.ui).foregroundStyle(.secondary).lineLimit(1)
-                            Text("此设备").font(FishFont.meta).foregroundStyle(.tertiary)
-                        }
-                        .tag(agent.name)
-                    }
+            if visibleAgents.isEmpty {
+                Text("没有找到匹配的智能体")
+                    .font(FishFont.ui).foregroundStyle(.secondary)
+            } else if model.agentSections.isEmpty {
+                grid(visibleAgents)
+            } else {
+                ForEach(blocks) { block in
+                    blockView(block)
                 }
-                .frame(minWidth: 200, idealWidth: 230)
-                .onChange(of: selectedName) { value in
-                    if let value = value { load(value) }
-                }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(isNew ? "新建智能体" : "编辑智能体").font(FishFont.section)
-                        TextField("名称（小写字母、数字、- _）", text: $state.name)
-                            .textFieldStyle(.roundedBorder)
-                            .disabled(!isNew)
-                        TextField("描述", text: $state.description).textFieldStyle(.roundedBorder)
-                        Text("人设（SOUL.md）").font(FishFont.ui).foregroundStyle(.secondary)
-                        TextEditor(text: $state.persona)
-                            .font(FishFont.body)
-                            .frame(minHeight: 110)
-                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
-                        HStack {
-                            TextField("模型", text: $state.modelName).textFieldStyle(.roundedBorder)
-                            TextField("提供商（echo / custom:名称）", text: $state.provider).textFieldStyle(.roundedBorder)
-                        }
-                        HStack {
-                            Picker("权限模式", selection: $state.permission) {
-                                ForEach(ToolsetCatalog.permissions, id: \.self) { Text($0) }
-                            }
-                            Picker("工作区", selection: $state.workspace) {
-                                Text("无").tag("")
-                                ForEach(model.workspaces) { ws in Text(ws.slug).tag(ws.slug) }
-                            }
-                        }
-                        GroupBox("工具集") {
-                            VStack(alignment: .leading, spacing: 4) {
-                                ForEach(ToolsetCatalog.toolsets, id: \.id) { item in
-                                    Toggle(item.title, isOn: Binding(
-                                        get: { toolsets.contains(item.id) },
-                                        set: { on in if on { toolsets.insert(item.id) } else { toolsets.remove(item.id) } }))
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(4)
-                        }
-                        TextField("禁用的工具（逗号分隔）", text: $state.disabledTools).textFieldStyle(.roundedBorder)
-                        GroupBox("技能（不勾选表示全部）") {
-                            if model.skills.isEmpty {
-                                Text("尚未安装技能").foregroundStyle(.secondary)
-                            } else {
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 6)], alignment: .leading, spacing: 4) {
-                                    ForEach(model.skills.filter { $0.source == nil || $0.source == "installed" }) { skill in
-                                        Toggle(skill.name, isOn: Binding(
-                                            get: { selectedSkills.contains(skill.name) },
-                                            set: { on in if on { selectedSkills.insert(skill.name) } else { selectedSkills.remove(skill.name) } }))
-                                    }
-                                }
-                            }
-                        }
-                        HStack {
-                            Button(isNew ? "创建" : "保存") { Task { await save() } }
-                                .buttonStyle(.borderedProminent)
-                            if !isNew && !name.isEmpty {
-                                Button("设为当前") { Task { await setActive() } }
-                                Button("删除", role: .destructive) { Task { await remove() } }
-                            }
-                            Spacer()
-                            if let active = model.overview?.agents, active > 0 { Text("") }
-                        }
-                    }
-                    .padding(16)
-                }
-                .frame(minWidth: 420, maxWidth: .infinity, alignment: .leading)
             }
-            Divider()
+        }
+    }
+
+    private func blockView(_ block: AgentBlock) -> some View {
+        let folded = state.collapsedSections.contains(block.key) && !searching
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Button {
+                    guard !searching else { return }
+                    if state.collapsedSections.contains(block.key) {
+                        state.collapsedSections.remove(block.key)
+                    } else {
+                        state.collapsedSections.insert(block.key)
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: folded ? "chevron.right" : "chevron.down")
+                            .font(FishFont.meta).foregroundStyle(.secondary)
+                        Text(block.name).font(FishFont.section)
+                        Badge(text: "\(block.rows.count)")
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(searching)
+                .accessibilityLabel("\(folded ? "展开" : "折叠"): \(block.name)")
+                if let sid = block.id {
+                    Menu {
+                        Button("重命名…") { openRenameSection(sid, name: block.name) }
+                        Button("上移") { Task { await moveSection(sid, delta: -1) } }
+                            .disabled(model.agentSections.first?.id == sid)
+                        Button("下移") { Task { await moveSection(sid, delta: 1) } }
+                            .disabled(model.agentSections.last?.id == sid)
+                        Divider()
+                        Button("删除", role: .destructive) { Task { await deleteSection(sid, name: block.name) } }
+                    } label: {
+                        Image(systemName: "ellipsis").font(FishFont.meta).foregroundStyle(.secondary)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("\(block.name) 分区选项")
+                    .accessibilityLabel("\(block.name) 分区选项")
+                }
+                Spacer()
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) {
+                if let sid = block.id { openRenameSection(sid, name: block.name) }
+            }
+            .help("\(block.name) · 将机器人拖放到此处 · 双击重命名")
+            if !folded && !block.rows.isEmpty {
+                grid(block.rows)
+            }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(block.name)
+    }
+
+    private func grid(_ agents: [AgentSpec]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 12)], spacing: 12) {
+            ForEach(agents) { agent in
+                agentCard(agent)
+            }
+        }
+    }
+
+    private func agentCard(_ agent: AgentSpec) -> some View {
+        let isActive = model.activeAgentName == agent.name
+        let subtitle = isActive ? "默认 · 此设备" : "此设备"
+        return HStack(spacing: 8) {
+            Button {
+                state.editAgent = agent
+            } label: {
+                HStack(spacing: 10) {
+                    AgentAvatarOrb(label: agent.label, colorToken: agent.avatar_color ?? AgentPalette.autoToken(for: agent.name), size: 50)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(agent.label).font(FishFont.ui).fontWeight(.medium).lineLimit(1)
+                        Text(subtitle).font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.right").font(FishFont.meta).foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(agent.label) · 此设备")
+            .help("\(agent.label) · 此设备")
+            Menu {
+                agentMenuItems(agent)
+            } label: {
+                Image(systemName: "ellipsis").font(FishFont.meta).foregroundStyle(.secondary)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("\(agent.label) 智能体菜单")
+            .accessibilityLabel("智能体菜单")
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
+    }
+
+    @ViewBuilder private func agentMenuItems(_ agent: AgentSpec) -> some View {
+        Button("编辑…") { state.editAgent = agent }
+        Button("设为当前") { Task { await setActive(agent.name) } }
+        Divider()
+        Menu("移动到分区") {
+            ForEach(model.agentSections) { section in
+                Button(section.name) { Task { await moveAgent(agent, sectionId: section.id) } }
+            }
+            if !model.agentSections.isEmpty { Divider() }
+            Button("新建分区…") { openCreateSection(attach: agent.name) }
+            if agent.section_id != nil {
+                Divider()
+                Button("移出分区") { Task { await moveAgent(agent, sectionId: nil) } }
+            }
+        }
+        Divider()
+        Button("删除", role: .destructive) { Task { await removeAgent(agent.name) } }
+    }
+
+    private var allAgentsSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("所有智能体").font(FishFont.section)
             HStack(spacing: 10) {
                 Image(systemName: "cpu").foregroundStyle(Color.accentColor)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text("AI 账户与密钥").font(FishFont.ui).fontWeight(.medium)
                     Text("由所有智能体共享，在设置中统一管理。").font(FishFont.meta).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("打开模型与提供商设置") { model.select(.models) }
-                    .font(FishFont.meta)
+                Button("在设置中打开") { model.select(.models) }.font(FishFont.meta)
+                    .accessibilityLabel("在设置中打开")
+                    .help("在设置中打开")
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
         }
+    }
+
+    // MARK: agent actions
+
+    private func openCreateSection(attach: String? = nil) {
+        state.sectionDialogMode = "create"
+        state.sectionDialogName = ""
+        state.editingSectionId = nil
+        state.sectionAttachAgent = attach
+        state.showSectionDialog = true
+    }
+
+    private func openRenameSection(_ id: String, name: String) {
+        state.sectionDialogMode = "rename"
+        state.sectionDialogName = name
+        state.editingSectionId = id
+        state.sectionAttachAgent = nil
+        state.showSectionDialog = true
+    }
+
+    private func moveSection(_ id: String, delta: Int) async {
+        do {
+            _ = try await model.client.moveAgentSection(id, delta: delta)
+            await model.refreshAll()
+        } catch { model.fail(error) }
+    }
+
+    private func deleteSection(_ id: String, name: String) async {
+        do {
+            let result = try await model.client.deleteAgentSection(id)
+            state.collapsedSections.remove(id)
+            await model.refreshAll()
+            if result.moved > 0 {
+                model.flash("已删除“\(name)” — \(result.moved) 个智能体已移至未分类")
+            } else {
+                model.flash("已删除“\(name)”")
+            }
+        } catch { model.fail(error) }
+    }
+
+    private func moveAgent(_ agent: AgentSpec, sectionId: String?) async {
+        do {
+            _ = try await model.client.moveAgentToSection(agent.name, sectionId: sectionId)
+            await model.refreshAll()
+            if let sectionId = sectionId,
+               let section = model.agentSections.first(where: { $0.id == sectionId }) {
+                model.flash("已将 \(agent.label) 移动到“\(section.name)”")
+            } else {
+                model.flash("已将 \(agent.label) 移出分区")
+            }
+        } catch { model.fail(error) }
+    }
+
+    private func setActive(_ name: String) async {
+        do {
+            try await model.client.useAgent(name)
+            await model.refreshAll()
+            model.flash("当前智能体：\(name)")
+        } catch { model.fail(error) }
+    }
+
+    private func removeAgent(_ name: String) async {
+        do {
+            try await model.client.deleteAgent(name)
+            if state.editAgent?.name == name { state.editAgent = nil }
+            await model.refreshAll()
+            model.flash("已删除智能体 \(name)")
+        } catch { model.fail(error) }
     }
 
     private func importAgent() async {
@@ -558,90 +738,7 @@ struct AgentsView: View {
             ]
             let created = try await model.client.createAgent(body)
             await model.refreshAll()
-            state.isNew = false
-            state.name = created.name
-            state.description = created.description ?? ""
-            state.persona = content
-            state.selectedName = created.name
             model.flash("已导入智能体 \(created.name)")
-        } catch { model.fail(error) }
-    }
-
-    private func startNew() {
-        selectedName = nil
-        isNew = true
-        name = ""
-        description = ""
-        persona = ""
-        modelName = model.overview?.model ?? "echo"
-        provider = model.overview?.provider ?? "echo"
-        permission = "workspace-write"
-        workspace = ""
-        toolsets = ["file", "shell", "skills", "memory", "agent"]
-        disabledTools = ""
-        selectedSkills = []
-    }
-
-    private func load(_ target: String) {
-        guard let agent = model.agents.first(where: { $0.name == target }) else { return }
-        isNew = false
-        name = agent.name
-        description = agent.description ?? ""
-        persona = agent.persona ?? ""
-        modelName = agent.model ?? ""
-        provider = agent.provider ?? ""
-        permission = agent.permission_mode ?? "workspace-write"
-        workspace = agent.workspace ?? ""
-        toolsets = Set(agent.toolsets ?? ["file", "shell", "skills", "memory", "agent"])
-        disabledTools = (agent.disabled_tools ?? []).joined(separator: ", ")
-        selectedSkills = Set(agent.skills ?? [])
-        Task {
-            do {
-                let detail = try await model.client.agent(target)
-                if let loadedPersona = detail.persona { persona = loadedPersona }
-            } catch { model.fail(error) }
-        }
-    }
-
-    private func save() async {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { model.flash("智能体名称不能为空"); return }
-        var body: [String: Any] = [
-            "description": description,
-            "persona": persona,
-            "model": modelName.isEmpty ? NSNull() : modelName,
-            "provider": provider.isEmpty ? NSNull() : provider,
-            "toolsets": Array(toolsets).sorted(),
-            "disabled_tools": disabledTools.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty },
-            "permission_mode": permission,
-            "skills": selectedSkills.isEmpty ? NSNull() : Array(selectedSkills).sorted(),
-            "workspace": workspace.isEmpty ? NSNull() : workspace,
-        ]
-        body = body.filter { !($0.value is NSNull) }
-        do {
-            if isNew {
-                body["name"] = trimmed
-                _ = try await model.client.createAgent(body)
-            } else {
-                _ = try await model.client.updateAgent(trimmed, body)
-            }
-            await model.refreshAll()
-            isNew = false
-            selectedName = trimmed
-            model.flash("已保存智能体 \(trimmed)")
-        } catch { model.fail(error) }
-    }
-
-    private func setActive() async {
-        do { try await model.client.useAgent(name); model.flash("当前智能体：\(name)") } catch { model.fail(error) }
-    }
-
-    private func remove() async {
-        do {
-            try await model.client.deleteAgent(name)
-            selectedName = nil
-            await model.refreshAll()
-            model.flash("已删除智能体 \(name)")
         } catch { model.fail(error) }
     }
 }

@@ -87,6 +87,8 @@ final class AppModel: ObservableObject {
     @Published var chatAttachments: [ComposerAttachment] = []
 
     @Published var agents: [AgentSpec] = []
+    @Published var agentSections: [AgentSection] = []
+    @Published var activeAgentName: String?
     @Published var workspaces: [WorkspaceRow] = []
     @Published var cronJobs: [CronJob] = []
     @Published var cronLogs: [CronLog] = []
@@ -235,6 +237,8 @@ final class AppModel: ObservableObject {
             doctor = try await client.doctor()
             sessions = try await client.sessions(all: false)
             agents = try await client.agents()
+            agentSections = (try? await client.agentSections())?.sections ?? []
+            activeAgentName = (try? await client.currentAgent())?.name
             workspaces = try await client.workspaces()
             cronJobs = try await client.cronJobs()
             skills = try await client.skills(query: skillsQuery.isEmpty ? nil : skillsQuery)

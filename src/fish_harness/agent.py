@@ -178,7 +178,8 @@ class FishRuntime:
                                      skill_library=self.skills)
         self.plugins.load_all()
         if self.agent_spec is not None:
-            from .agents import filter_registry
+            from .agents import filter_plugin_tools, filter_registry
+            filter_plugin_tools(self.registry, self.agent_spec, self.plugins.loaded)
             filter_registry(self.registry, self.agent_spec)
 
     def _observe_event(self, event=None) -> None:

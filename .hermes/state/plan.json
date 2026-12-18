@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r15",
+  "plan_revision": "r16",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r15",
+  "spec_revision": "r16",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -198,7 +198,10 @@
     "AC-61",
     "AC-62",
     "AC-63",
-    "AC-64"
+    "AC-64",
+    "AC-65",
+    "AC-66",
+    "AC-67"
   ],
   "tasks": [
     {
@@ -1368,6 +1371,58 @@
         "T44"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T46",
+      "type": "code",
+      "objective": "Hermes 智能体分区（后端+API+桌面目录 UI）与 Hermes 风格创建/编辑弹层、能力过滤。",
+      "scope": "src/fish_harness/agents.py, src/fish_harness/desktop_api.py, src/fish_harness/agent.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/Views.swift, desktop/AgentsEditor.swift, scripts/build_desktop_app.sh, tests/test_r16_agent_sections_create.py",
+      "files": [
+        "src/fish_harness/agents.py",
+        "src/fish_harness/desktop_api.py",
+        "src/fish_harness/agent.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/Views.swift",
+        "desktop/AgentsEditor.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r16_agent_sections_create.py"
+      ],
+      "checks": [
+        "tests/test_r16_agent_sections_create.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T44"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T47",
+      "type": "code",
+      "objective": "r16 文档、TDD/证据/提交与桌面 AX 验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r16_agent_sections_create.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T46"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -1403,7 +1458,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r15 complete; candidate frozen after evidence",
+  "next": "r16 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

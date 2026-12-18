@@ -175,3 +175,9 @@
 - 实测：artifact spill（6261B，head+pointer）、长上下文 staged compaction（716→364 tokens，-49.2%，pruned=1，forgotten=12，tail=3）、摘要 prompt 与 fallback 摘要包含 artifact 绝对路径、模型请求/投影携带路径、repo map 压缩边界重建新增 gamma。
 - 修复：裁剪桩保留 artifact 路径；collect_paths 识别绝对路径。
 - 测试：test_r15_cursor_long_context.py 3 项；RED（r14 源）1 失败 0 错误 → GREEN 381/381；TDD valid。
+
+## r16 — 智能体分区 + Hermes 风格创建智能体（T46–T47）
+
+- 后端：AgentStore sections CRUD/排序/删除回未分类、sections.json 原子持久化、保留名校验、display_name/avatar_color/mcp_servers/plugins 字段、API 端点、MCP/插件工具过滤。
+- 桌面：Agents 目录分区 UI（添加/新建分区、重命名/上移/下移/删除、未分类、移动到分区、卡片菜单、默认徽标）、Hermes 风格创建/编辑弹层（头像/色板、slugify、校验、高级、常规/能力、技能/工具/MCP/插件清单）。
+- 测试：test_r16_agent_sections_create.py 7 项；RED（r15 源）7 失败 0 错误 → GREEN 388/388；TDD valid；AX 实测 3 分组卡片与创建/添加分区弹层；演示数据已清理。

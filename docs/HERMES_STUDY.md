@@ -131,3 +131,10 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 - 已安装技能与已安装插件同页双分区展示（搜索、计数、空状态）。
 - 安装来源：Git 仓库（git+/git@/file:///.git/GitHub/GitLab/Gitee，支持 #ref 浅克隆）、本地文件夹、zip。
 - 后端：git_source.py 共用克隆逻辑；SkillHub/PluginManager 接入；API 无需新路径。
+
+## 13. r16 智能体分区与创建智能体对齐
+
+- 参考 Hermes `app/agent-settings/directory.tsx`、`directory-copy.ts`、`plugins/hermes-bots/create-dialog.tsx`、`user-sections.ts`、`user-sections-ui.tsx`、i18n zh。
+- 分区：`添加分区`、`分区名称`、`创建分区`、`重命名分区`、`未分类`、`移动到分区`、`新建分区…`、`移出分区`、重命名/上移/下移/删除；成员在 agent.section_id，删除回未分类。
+- 创建：`新建智能体`、拥有独立记忆/技能/聊天的具名队友描述、头像预览/自动/色板、名称与 @标识、显示名称、描述（这个机器人应该帮你做什么？）、高级折叠、常规（从配置档案克隆、模型/提供商继承、SOUL.md、共享密钥、创建空配置）/能力（技能、工具、MCP、插件 + 筛选），底部取消/创建智能体。
+- Fish 本机无远端连接/多机器概念：创建位置选择器省略（单机）；密钥共享固定为全局共享；插件清单过滤其工具而非创建后安装；其余字段、校验、文案与流程对齐。

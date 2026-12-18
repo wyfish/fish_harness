@@ -305,3 +305,18 @@ Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal
 | AC-62 | 大工具输出（> artifact_threshold_chars=1000）落盘到 artifacts/<call>.txt，模型可见内容为 head + `[output saved to …; use read_file to inspect]` 指针；小输出保持 inline；通过 `read_file` 读取 artifact 路径可恢复完整内容（含 line 0/line 119）。 |
 | AC-63 | 长上下文触发 staged 自动压缩：compaction 事件 engine=staged、tokens_after < tokens_before、pruned_tool_results > 0、forgotten_seqs 非空、tail 保留当前请求；摘要 prompt 中旧工具输出变为 `[pruned read_file output …; saved: <artifact path>; head: …]`，包含 artifact 绝对路径与 big.log；summary provider 失败时确定性 fallback 摘要也包含 artifact 绝对路径；压缩后模型请求与恢复会话投影（[compaction summary] + tail）包含该路径；原 JSONL 仍保留 pointer 事件。 |
 | AC-64 | repo_map（# Repository map，mod.py/alpha）出现在系统 prompt；压缩边界重建后包含磁盘新增的 gamma 符号；新增 tests/test_r15_cursor_long_context.py（3）全过；全量 381 测试通过；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r16 — 智能体分区（Hermes Agents 目录）与 Hermes 风格创建智能体
+
+## Background
+用户指出桌面端智能体菜单缺少 Hermes 桌面端的“分区”概念，并要求完全参考 Hermes 桌面端创建智能体的实现方式。已参考 Hermes `app/agent-settings/directory.tsx`、`plugins/hermes-bots/create-dialog.tsx`、`user-sections.ts`、`user-sections-ui.tsx`、zh i18n 文案。
+
+## Acceptance Criteria (r16, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-65 | 后端 AgentStore 支持用户分区：`sections.json`（id/name 有序、原子写）、创建/重命名/上移下移/删除；成员关系存于 agent.spec.section_id；删除分区成员回未分类（moved 计数）；分区名非空且 ≤40；保留名称 hermes/test/tmp/root/sudo 创建被拒；AgentSpec 新增 display_name/section_id/avatar_color/mcp_servers/plugins；PUT null 可清空可选字段；桌面 API `/agents/sections` GET/POST、`/agents/sections/{id}` PUT/DELETE、`/agents/sections/{id}/move` POST、`/agents/{name}/section` POST；Capability 过滤：mcp_servers 过滤 mcp__<server>__ 工具、plugins 过滤未选插件工具。 |
+| AC-66 | 桌面端智能体页面重构为 Hermes Agents 目录：标题/操作 `添加分区`、`从文件导入智能体…`、`创建智能体`；`你的智能体` 计数 + 搜索（≥9 显示）；分区按存储顺序渲染且最后为 `未分类`，空分区保留（搜索时隐藏空分区），可折叠，分区头部菜单 重命名…/上移/下移/删除（双击重命名），卡片显示头像/显示名称/`默认 · 此设备` 或 `此设备`，卡片菜单 编辑…/设为当前/移动到分区（分区列表/新建分区…/移出分区）/删除；`所有智能体` + `AI 账户与密钥` 卡片 + `在设置中打开`；分区对话框 添加分区/新建分区/重命名分区 文案与校验；AppModel 加载 agentSections/activeAgentName；APIClient 新增对应端点。 |
+| AC-67 | 创建/编辑智能体弹层完全对齐 Hermes 流程：标题/描述、头像预览 + 自动/色板、`名称`（placeholder inbox-triage + `@标识由此生成，例如 inbox-triage。`、slugify 支持非 ASCII→u<hex>、48 字符上限、保留/重名校验提示）、`显示名称`（可选，聊天中代替名称）、`描述`（placeholder 这个机器人应该帮你做什么？）、`高级` 折叠；常规页：从配置档案克隆/新配置档案（内置技能）、模型/提供商（继承启动时的配置档案）、权限/工作区、SOUL.md、共享密钥说明、创建空配置（跳过内置技能）、禁用的工具；能力页：技能/工具/MCP/插件子标签 + 筛选 + 复选清单（已安装技能/工具集/MCP 服务器/插件），提示文案对齐；底部 取消 + 创建智能体/保存（busy 文案 正在创建…）；错误框；创建/编辑调用对应 API 并刷新；新增 tests/test_r16_agent_sections_create.py（7）全过；全量 388 测试通过；桌面重建 + AX 实测分区渲染（客户/爱丽丝、开发/鲍勃、未分类/卡罗尔）与创建/分区弹层；文档/TDD/证据/提交。 |

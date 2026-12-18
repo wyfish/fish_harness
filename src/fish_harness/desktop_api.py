@@ -26,8 +26,9 @@ from .scheduler import CronStore, Scheduler, parse_schedule
 from .skillhub import SkillHub
 from .workspaces import WorkspaceStore
 
-_PUT_AGENT_FIELDS = ("description", "model", "provider", "skills", "toolsets",
-                     "disabled_tools", "permission_mode", "workspace")
+_PUT_AGENT_FIELDS = ("display_name", "description", "model", "provider", "skills", "toolsets",
+                     "disabled_tools", "permission_mode", "workspace", "avatar_color",
+                     "mcp_servers", "plugins")
 
 
 def effective_home(console) -> tuple[pathlib.Path, str]:
@@ -265,6 +266,20 @@ def _context(console, home, query, method, segs, body):
 
 def _agents(console, home, query, method, segs, body):
     store = AgentStore(home)
+    if len(segs) >= 2 and segs[1] == "sections":
+        if len(segs) == 2:
+            if method == "GET":
+                return 200, {"sections": store.list_sections()}
+            if method == "POST":
+                return 201, store.create_section(str(body.get("name") or ""))
+        section_id = segs[2] if len(segs) > 2 else ""
+        if len(segs) == 3 and method == "PUT":
+            return 200, store.rename_section(section_id, str(body.get("name") or ""))
+        if len(segs) == 3 and method == "DELETE":
+            return 200, store.delete_section(section_id)
+        if len(segs) == 4 and segs[3] == "move" and method == "POST":
+            return 200, {"sections": store.move_section(section_id, int(body.get("delta") or 0))}
+        return None
     if method == "GET" and len(segs) == 1:
         return 200, store.list()
     if method == "POST" and len(segs) == 1:
@@ -276,7 +291,10 @@ def _agents(console, home, query, method, segs, body):
             persona=str(body.get("persona", "") or ""), model=body.get("model"),
             provider=body.get("provider"), skills=body.get("skills"),
             toolsets=body.get("toolsets"), disabled_tools=body.get("disabled_tools"),
-            permission_mode=body.get("permission_mode"), workspace=body.get("workspace"))
+            permission_mode=body.get("permission_mode"), workspace=body.get("workspace"),
+            display_name=body.get("display_name"), section_id=body.get("section_id"),
+            avatar_color=body.get("avatar_color"), mcp_servers=body.get("mcp_servers"),
+            plugins=body.get("plugins"))
         return 201, spec
     if len(segs) == 2 and segs[1] == "current":
         current = store.current()
@@ -298,7 +316,7 @@ def _agents(console, home, query, method, segs, body):
             store.require(name)
             updates = {}
             for field in _PUT_AGENT_FIELDS:
-                if field in body and body[field] is not None:
+                if field in body:
                     updates[field] = body[field]
             if "persona" in body and body["persona"] is not None:
                 store.set_persona(name, str(body["persona"]))
@@ -316,6 +334,8 @@ def _agents(console, home, query, method, segs, body):
     if method == "POST" and action == "use":
         store.use(name)
         return 200, {"ok": True, "current": name}
+    if method == "POST" and action == "section":
+        return 200, store.move_agent_to_section(name, body.get("section_id"))
     return None
 
 
