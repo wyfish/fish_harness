@@ -12,6 +12,7 @@ import tempfile
 from datetime import datetime, timezone
 
 from . import settings
+from .git_source import clone_git_source, is_git_source
 from .hooks import HookResult, HookRunner
 from .skillhub import copy_local_safe, safe_zip_extract
 from .skills import Skill, SkillLibrary
@@ -327,17 +328,20 @@ class PluginManager:
     def install(self, source: str, name: str | None = None, force: bool = False) -> dict:
         staging = pathlib.Path(tempfile.mkdtemp(prefix="plugin-", dir=str(self._cache_dir())))
         try:
-            path = pathlib.Path(source).expanduser()
-            if not path.is_absolute():
-                path = pathlib.Path.cwd() / path
-            if path.is_dir():
-                root = staging / "root"
-                copy_local_safe(path, root)
-            elif path.is_file() and path.suffix.lower() == ".zip":
-                root = staging / "root"
-                safe_zip_extract(path, root)
+            if is_git_source(source):
+                root = clone_git_source(source, staging / "git")
             else:
-                raise ValueError(f"unsupported plugin source: {source}")
+                path = pathlib.Path(source).expanduser()
+                if not path.is_absolute():
+                    path = pathlib.Path.cwd() / path
+                if path.is_dir():
+                    root = staging / "root"
+                    copy_local_safe(path, root)
+                elif path.is_file() and path.suffix.lower() == ".zip":
+                    root = staging / "root"
+                    safe_zip_extract(path, root)
+                else:
+                    raise ValueError(f"unsupported plugin source: {source}")
             candidates = [root] + [d for d in sorted(root.iterdir()) if d.is_dir()] if root.is_dir() else []
             plugin_root = next((c for c in candidates
                                 if (c / "plugin.json").is_file() or (c / "plugin.yaml").is_file()), None)

@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r12",
+  "plan_revision": "r13",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r12",
+  "spec_revision": "r13",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -188,7 +188,11 @@
     "AC-51",
     "AC-52",
     "AC-53",
-    "AC-54"
+    "AC-54",
+    "AC-55",
+    "AC-56",
+    "AC-57",
+    "AC-58"
   ],
   "tasks": [
     {
@@ -1219,6 +1223,58 @@
       ],
       "reviewer": "reviewer-1",
       "status": "complete"
+    },
+    {
+      "id": "T40",
+      "type": "code",
+      "objective": "技能与插件页面更名、同时列出已安装技能与插件、Git/文件夹/zip 安装；新增 git_source 模块与后端安装支持。",
+      "scope": "src/fish_harness/git_source.py, src/fish_harness/skillhub.py, src/fish_harness/pluginsys.py, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/HermesPages.swift, tests/test_r13_skills_plugins.py, tests/test_r12_hermes_parity.py",
+      "files": [
+        "src/fish_harness/git_source.py",
+        "src/fish_harness/skillhub.py",
+        "src/fish_harness/pluginsys.py",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ShellViews.swift",
+        "desktop/HermesPages.swift",
+        "tests/test_r13_skills_plugins.py",
+        "tests/test_r12_hermes_parity.py"
+      ],
+      "checks": [
+        "tests/test_r13_skills_plugins.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T37"
+      ],
+      "reviewer": "reviewer-1",
+      "status": "complete"
+    },
+    {
+      "id": "T41",
+      "type": "code",
+      "objective": "r13 文档、TDD/证据/提交、桌面重建启动与 AX 验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r13_skills_plugins.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T40"
+      ],
+      "reviewer": "reviewer-1",
+      "status": "complete"
     }
   ],
   "verification_scope": {
@@ -1254,7 +1310,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r12 complete; candidate frozen after evidence",
+  "next": "r13 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

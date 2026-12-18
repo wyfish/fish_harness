@@ -23,7 +23,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .gateway: return "网关"
         case .config: return "配置"
         case .connections: return "连接"
-        case .market: return "Hermes 市场"
+        case .market: return "技能与插件"
         case .library: return "资源库"
         case .inbox: return "收件箱"
         case .settings: return "设置"

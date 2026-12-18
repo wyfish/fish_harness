@@ -118,110 +118,123 @@ struct ConnectionsView: View {
     }
 }
 
-// MARK: - Hermes 市场（插件 / 技能）
+// MARK: - 技能与插件
 
 final class MarketState: ObservableObject {
-    @Published var tab = "plugins"
-    @Published var query = ""
+    @Published var installKind = "skill"
     @Published var installSource = ""
+    @Published var query = ""
 }
 
 struct MarketView: View {
     @EnvironmentObject var model: AppModel
     @StateObject private var state = MarketState()
 
-    private var filteredPlugins: [PluginRow] {
-        let needle = state.query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if needle.isEmpty { return model.plugins }
-        return model.plugins.filter { $0.name.lowercased().contains(needle) }
+    private var installedSkills: [SkillEntry] {
+        model.skills.filter { $0.source == nil || $0.source == "installed" }
     }
 
     private var filteredSkills: [SkillEntry] {
         let needle = state.query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if needle.isEmpty { return model.skills }
-        return model.skills.filter {
+        if needle.isEmpty { return installedSkills }
+        return installedSkills.filter {
             $0.name.lowercased().contains(needle) || ($0.description ?? "").lowercased().contains(needle)
         }
     }
 
+    private var filteredPlugins: [PluginRow] {
+        let needle = state.query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if needle.isEmpty { return model.plugins }
+        return model.plugins.filter { $0.name.lowercased().contains(needle) || ($0.path ?? "").lowercased().contains(needle) }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("Hermes 市场", subtitle: "Fish 能使用的一切：现有的、已允许的和已安装的。") {
+            PageHeader("技能与插件", subtitle: "管理已安装的技能与插件：支持从 Git、文件夹或 zip 安装，启用、更新与卸载。") {
                 Button("刷新") { Task { await model.refreshAll() } }
             }
             Divider()
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
-                    tabButton("插件", count: model.plugins.count, id: "plugins")
-                    tabButton("技能", count: model.skills.count, id: "skills")
-                    Spacer()
-                }
+            VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
                     HStack(spacing: 6) {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                        TextField("搜索插件与技能", text: $state.query)
+                        TextField("搜索技能与插件", text: $state.query)
                             .textFieldStyle(.plain)
                             .font(FishFont.ui)
                     }
                     .padding(8)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))
-                    TextField("Git 仓库地址（插件或技能）", text: $state.installSource)
-                        .textFieldStyle(.roundedBorder)
-                        .font(FishFont.ui)
-                        .frame(width: 260)
-                    Button("从 Git 安装") { installFromGit() }
-                        .disabled(state.installSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-                HStack(spacing: 8) {
-                    Button(state.tab == "plugins" ? "打开完整插件管理" : "打开完整技能管理") {
-                        model.select(state.tab == "plugins" ? .plugins : .skills)
-                    }
-                    .font(FishFont.meta)
+                    Text("共 \(filteredSkills.count) 个技能 · \(filteredPlugins.count) 个插件")
+                        .font(FishFont.meta).foregroundStyle(.secondary)
                     Spacer()
-                    Text(state.tab == "plugins" ? "共 \(filteredPlugins.count) 个插件" : "共 \(filteredSkills.count) 个技能")
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Picker("安装类型", selection: $state.installKind) {
+                            Text("技能").tag("skill")
+                            Text("插件").tag("plugin")
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(width: 140)
+                        TextField("Git 仓库地址（https://… .git 或 git+…，可加 #分支）或本地路径", text: $state.installSource)
+                            .textFieldStyle(.roundedBorder)
+                            .font(FishFont.ui)
+                        Button(state.installKind == "skill" ? "从 Git 安装技能" : "从 Git 安装插件") {
+                            installFromSource()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(state.installSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    HStack(spacing: 8) {
+                        Button("从文件夹安装技能…") { chooseAndInstall(kind: "skill", directories: true) }
+                        Button("从 zip 安装技能…") { chooseAndInstall(kind: "skill", directories: false) }
+                        Button("从文件夹安装插件…") { chooseAndInstall(kind: "plugin", directories: true) }
+                        Button("从 zip 安装插件…") { chooseAndInstall(kind: "plugin", directories: false) }
+                        Spacer()
+                        Button("打开完整技能管理") { model.select(.skills) }.font(FishFont.meta)
+                        Button("打开完整插件管理") { model.select(.plugins) }.font(FishFont.meta)
+                    }
+                    Text("从 Git 安装会浅克隆仓库（git clone --depth 1），技能需包含 SKILL.md，插件需包含 plugin.json 或 plugin.yaml。")
                         .font(FishFont.meta).foregroundStyle(.secondary)
                 }
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
             Divider()
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 10) {
-                    if state.tab == "plugins" {
-                        ForEach(filteredPlugins) { plugin in pluginCard(plugin) }
-                        if filteredPlugins.isEmpty {
-                            Text("尚无匹配的插件，可从 Git 仓库安装插件。")
-                                .font(FishFont.ui).foregroundStyle(.secondary).padding(.top, 12)
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            Text("已安装技能").font(FishFont.section)
+                            Badge(text: "\(filteredSkills.count)")
+                            Spacer()
                         }
-                    } else {
-                        ForEach(filteredSkills) { skill in skillCard(skill) }
                         if filteredSkills.isEmpty {
-                            Text("尚无匹配的技能，可从 Git 仓库安装技能。")
-                                .font(FishFont.ui).foregroundStyle(.secondary).padding(.top, 12)
+                            Text("尚未安装技能，可从 Git、本地文件夹或 zip 安装。")
+                                .font(FishFont.ui).foregroundStyle(.secondary)
                         }
+                        ForEach(filteredSkills) { skill in skillCard(skill) }
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            Text("已安装插件").font(FishFont.section)
+                            Badge(text: "\(filteredPlugins.count)")
+                            Spacer()
+                        }
+                        if filteredPlugins.isEmpty {
+                            Text("尚未安装插件，可从 Git、本地文件夹或 zip 安装。")
+                                .font(FishFont.ui).foregroundStyle(.secondary)
+                        }
+                        ForEach(filteredPlugins) { plugin in pluginCard(plugin) }
                     }
                 }
                 .padding(24)
-                .frame(maxWidth: 980, alignment: .leading)
+                .frame(maxWidth: 1000, alignment: .leading)
             }
         }
-    }
-
-    private func tabButton(_ title: String, count: Int, id: String) -> some View {
-        Button {
-            state.tab = id
-        } label: {
-            Text("\(title) \(count)")
-                .font(FishFont.ui)
-                .fontWeight(state.tab == id ? .semibold : .regular)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(
-                    RoundedRectangle(cornerRadius: 7)
-                        .fill(state.tab == id ? Color.accentColor.opacity(0.16) : Color.clear)
-                )
-        }
-        .buttonStyle(.plain)
     }
 
     private func pluginCard(_ plugin: PluginRow) -> some View {
@@ -237,6 +250,7 @@ struct MarketView: View {
                 Text(plugin.path ?? "—").font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
+            Button("移除", role: .destructive) { removePlugin(plugin.name) }.font(FishFont.meta)
             Toggle("", isOn: Binding(
                 get: { plugin.enabled ?? false },
                 set: { on in Task { await togglePlugin(plugin.name, on) } }))
@@ -256,6 +270,9 @@ struct MarketView: View {
                     if let source = skill.source, source != "installed" { Badge(text: source, color: .purple) }
                 }
                 Text(skill.description ?? "—").font(FishFont.ui).foregroundStyle(.secondary).lineLimit(2)
+                if let path = skill.path {
+                    Text(path).font(FishFont.meta).foregroundStyle(.tertiary).lineLimit(1)
+                }
             }
             Spacer()
             Button("更新") { updateSkill(skill.name) }.font(FishFont.meta)
@@ -265,21 +282,50 @@ struct MarketView: View {
         .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
     }
 
-    private func installFromGit() {
+    private func installFromSource() {
         let source = state.installSource.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !source.isEmpty else { return }
+        if state.installKind == "skill" {
+            installSkillSource(source)
+        } else {
+            installPluginSource(source)
+        }
+    }
+
+    private func installSkillSource(_ source: String) {
         Task {
             do {
-                if state.tab == "plugins" {
-                    try await model.client.installPlugin(source: source)
-                    model.flash("已安装插件：\(source)")
-                } else {
-                    try await model.client.installSkill(source: source)
-                    model.flash("已安装技能：\(source)")
-                }
+                try await model.client.installSkill(source: source)
                 state.installSource = ""
                 await model.refreshAll()
+                model.flash("已安装技能：\(source)")
             } catch { model.fail(error) }
+        }
+    }
+
+    private func installPluginSource(_ source: String) {
+        Task {
+            do {
+                try await model.client.installPlugin(source: source)
+                state.installSource = ""
+                await model.refreshAll()
+                model.flash("已安装插件：\(source)")
+            } catch { model.fail(error) }
+        }
+    }
+
+    private func chooseAndInstall(kind: String, directories: Bool) {
+        let panel = NSOpenPanel()
+        panel.title = kind == "skill" ? (directories ? "选择技能文件夹" : "选择技能 zip") : (directories ? "选择插件文件夹" : "选择插件 zip")
+        panel.canChooseFiles = !directories
+        panel.canChooseDirectories = directories
+        panel.allowsMultipleSelection = false
+        if !directories { panel.allowedFileTypes = ["zip"] }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        if kind == "skill" {
+            installSkillSource(url.path)
+        } else {
+            installPluginSource(url.path)
         }
     }
 
@@ -288,6 +334,13 @@ struct MarketView: View {
             try await model.client.pluginAction(name, on ? "enable" : "disable")
             await model.refreshAll()
         } catch { model.fail(error) }
+    }
+
+    private func removePlugin(_ name: String) {
+        Task {
+            do { try await model.client.removePlugin(name); await model.refreshAll() }
+            catch { model.fail(error) }
+        }
     }
 
     private func updateSkill(_ name: String) {

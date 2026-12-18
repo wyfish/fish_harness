@@ -12,14 +12,14 @@ model set to echo-model
 provider added: local
 provider removed: local
 hello
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmptq951el8/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmp01_2g000/profiles/work
 active profile: work
 paused
 scheduled
 my-skill
 tap-skill
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpenk7dxa8/profiles/work
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmp3ym8iq4o/profiles/q
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpiuvi4rwq/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpi66olf9q/profiles/q
 active profile: q
 cli-ws
 test_cli_agent_commands (test_agents.AgentStoreTests.test_cli_agent_commands) ... cannot delete the active agent; switch or clear first
@@ -254,6 +254,14 @@ test_detail_switch_routes_new_sections (test_r12_hermes_parity.NavigationAndPage
 test_hermes_pages_exist_and_build_includes_file (test_r12_hermes_parity.NavigationAndPagesTests.test_hermes_pages_exist_and_build_includes_file) ... ok
 test_library_and_inbox_client_endpoints (test_r12_hermes_parity.NavigationAndPagesTests.test_library_and_inbox_client_endpoints) ... ok
 test_primary_navigation_matches_hermes_order (test_r12_hermes_parity.NavigationAndPagesTests.test_primary_navigation_matches_hermes_order) ... ok
+test_desktop_api_git_install_skill_and_plugin (test_r13_skills_plugins.GitInstallTests.test_desktop_api_git_install_skill_and_plugin) ... ok
+test_git_source_detection (test_r13_skills_plugins.GitInstallTests.test_git_source_detection) ... ok
+test_install_plugin_from_git_repo (test_r13_skills_plugins.GitInstallTests.test_install_plugin_from_git_repo) ... ok
+test_install_skill_from_git_repo_and_update (test_r13_skills_plugins.GitInstallTests.test_install_skill_from_git_repo_and_update) ... ok
+test_git_install_skill_plugin_and_local_install_controls (test_r13_skills_plugins.SkillsPluginsPageTests.test_git_install_skill_plugin_and_local_install_controls) ... ok
+test_lists_installed_skills_and_plugins_together (test_r13_skills_plugins.SkillsPluginsPageTests.test_lists_installed_skills_and_plugins_together) ... ok
+test_no_market_tabs_language_remains (test_r13_skills_plugins.SkillsPluginsPageTests.test_no_market_tabs_language_remains) ... ok
+test_renamed_to_skills_and_plugins_everywhere (test_r13_skills_plugins.SkillsPluginsPageTests.test_renamed_to_skills_and_plugins_everywhere) ... ok
 test_large_tool_output_spills_to_artifact_with_pointer (test_r5_context.ArtifactSpillTests.test_large_tool_output_spills_to_artifact_with_pointer) ... ok
 test_post_session_compact_and_get_context (test_r5_context.DesktopCompactApiTests.test_post_session_compact_and_get_context) ... ok
 test_git_status_snapshot_repo_and_non_repo (test_r5_context.GitStatusTests.test_git_status_snapshot_repo_and_non_repo) ... ok
@@ -282,7 +290,7 @@ test_bundled_catalog_providers_and_models (test_r6_desktop_config.HermesCatalogT
 test_import_hermes_cli_json (test_r6_desktop_config.HermesImportTests.test_import_hermes_cli_json) ... ok
 test_import_hermes_config_providers_model_and_keys (test_r6_desktop_config.HermesImportTests.test_import_hermes_config_providers_model_and_keys) ... ok
 test_dotenv_keys_resolve_and_set (test_r6_desktop_config.ProviderKeyAndResolverTests.test_dotenv_keys_resolve_and_set) ... ok
-test_test_provider_offline_and_local_http (test_r6_desktop_config.ProviderKeyAndResolverTests.test_test_provider_offline_and_local_http) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 52318)>
+test_test_provider_offline_and_local_http (test_r6_desktop_config.ProviderKeyAndResolverTests.test_test_provider_offline_and_local_http) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 55568)>
   function, args, kwargs = self._cleanups.pop()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -292,21 +300,21 @@ test_bulk_add_models_skips_duplicates (test_r7_models.ModelCrudApiTests.test_bul
 test_missing_provider_or_model_errors (test_r7_models.ModelCrudApiTests.test_missing_provider_or_model_errors) ... ok
 test_models_endpoint_metadata (test_r7_models.ModelCrudApiTests.test_models_endpoint_metadata) ... ok
 test_set_model_adds_missing_model_to_provider (test_r7_models.ModelCrudApiTests.test_set_model_adds_missing_model_to_provider) ... ok
-test_fetch_provider_models_and_sync_endpoint (test_r7_models.ModelImportMergeTests.test_fetch_provider_models_and_sync_endpoint) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 52337)>
+test_fetch_provider_models_and_sync_endpoint (test_r7_models.ModelImportMergeTests.test_fetch_provider_models_and_sync_endpoint) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 55586)>
   function, args, kwargs = self._cleanups.pop()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
 test_import_merges_catalog_models_for_known_provider (test_r7_models.ModelImportMergeTests.test_import_merges_catalog_models_for_known_provider) ... ok
 test_reasoning_effort_and_model_in_payload (test_r8_chat_model.ProviderReasoningPayloadTests.test_reasoning_effort_and_model_in_payload) ... ok
-/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 52342)>
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 55592)>
   return self.run(*args, **kwds)
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 test_chat_uses_session_model_and_reasoning (test_r8_chat_model.SessionModelApiTests.test_chat_uses_session_model_and_reasoning) ... ok
-/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:107: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 52345)>
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:107: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 55595)>
   for index, test in enumerate(self):
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 test_session_settings_endpoint_validation_and_roundtrip (test_r8_chat_model.SessionModelApiTests.test_session_settings_endpoint_validation_and_roundtrip) ... ok
-/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 52355)>
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 55604)>
   return self.run(*args, **kwds)
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 test_create_accepts_reasoning_effort (test_r8_chat_model.SessionSettingsStorageTests.test_create_accepts_reasoning_effort) ... ok
@@ -435,6 +443,6 @@ test_create_list_get_and_resolve_longest_prefix (test_workspaces.WorkspaceTests.
 test_partitions_active_archive_delete (test_workspaces.WorkspaceTests.test_partitions_active_archive_delete) ... ok
 
 ----------------------------------------------------------------------
-Ran 364 tests in 43.260s
+Ran 372 tests in 43.848s
 
 OK

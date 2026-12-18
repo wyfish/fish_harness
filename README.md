@@ -378,8 +378,10 @@ the fish Desktop shell was restructured to follow the same information architect
 - **侧栏主导航对齐 Hermes**：`对话 / 智能体 / 连接 / Hermes 市场 / 资源库 / 例行任务 / 收件箱` + 底部设置。
 - **连接**（ConnectionsView）：已连接的 MCP 服务与模型提供商卡片（状态/密钥/模型数/管理入口）、
   推荐连接（MCP、模型提供商、网关、工作区）与 AI 账户与密钥说明。
-- **Hermes 市场**（MarketView）：`插件 / 技能` 两个 tab（计数）、`搜索插件与技能`、`从 Git 安装`、
-  插件卡（启用开关/路径）、技能卡（更新/卸载/来源徽标）、打开完整管理页。
+- **技能与插件**（MarketView）：同时列出**已安装技能**与**已安装插件**（计数 + 搜索过滤 + 空状态提示），
+  无市场/tab 概念；安装区支持 技能/插件 类型切换、Git 仓库地址输入 + `从 Git 安装技能` / `从 Git 安装插件`
+  （支持 `git+…`、`.git`、GitHub/GitLab/Gitee 仓库地址、`#分支`）、`从文件夹安装技能…`、`从 zip 安装技能…`、
+  `从文件夹安装插件…`、`从 zip 安装插件…`；技能卡更新/卸载，插件卡启用开关/移除。
 - **资源库**（LibraryView）：`全部 / 图片 / 文件 / 链接` tab + 搜索；图片网格、文件表（名称/路径/大小/操作）、
   链接列表（来源对话/复制/打开）；`在访达中显示`。后端新增 `GET /api/v1/library`：扫描工作区图片/文件
   （深度≤4，跳过 .git/node_modules 等）并从最近会话日志提取 http(s) 链接。
@@ -389,6 +391,14 @@ the fish Desktop shell was restructured to follow the same information architect
   条目显示 `此设备`、底部 `AI 账户与密钥` 卡片。
 - **例行任务**：页头改为 `例行任务` 与 Hermes 说明；按 `已计划 / 已暂停 / 已结束` 分组展示。
 - 测试：新增 `tests/test_r12_hermes_parity.py`（11），总测试数 364。
+
+### 技能与插件页面与 Git 安装（r13）
+
+- “Hermes 市场”更名并重构为“技能与插件”：移除市场/tab 语言，页面同时展示已安装技能分区与已安装插件分区（计数、搜索、空状态）。
+- 安装区：安装类型（技能/插件）、Git 地址输入、`从 Git 安装技能` / `从 Git 安装插件`、文件夹/zip 本地安装按钮；安装后自动刷新列表。
+- 后端 `git_source.py`：`is_git_source` 识别 `git+`、`git@`、`file://`、`.git` 与 GitHub/GitLab/Gitee 等仓库地址；`clone_git_source` 浅克隆 `--depth 1`、支持 `#分支`、校验 URL、超时 180s、错误摘要、移除 `.git` 元数据。
+- `SkillHub._fetch` 与 `PluginManager.install` 走 git 克隆；技能 `update` 从原 Git 源重新克隆；`POST /api/v1/skills/install` 与 `/plugins/install` 接受 git 地址。
+- 测试：新增 `tests/test_r13_skills_plugins.py`（8），更新 r12 UI 断言；总测试数 372。
 
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
@@ -452,7 +462,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (364 tests, offline)
+tests/                    unittest suite (372 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

@@ -32,7 +32,7 @@ let primarySidebarSections: [AppSection] = [.chat, .agents, .connections, .marke
 func sidebarTitle(_ section: AppSection) -> String {
     switch section {
     case .connections: return "连接"
-    case .market: return "Hermes 市场"
+    case .market: return "技能与插件"
     case .library: return "资源库"
     case .cron: return "例行任务"
     case .inbox: return "收件箱"
@@ -398,8 +398,8 @@ let settingsHomeGroups: [SettingsNavGroupModel] = [
         rows: [
             SettingsNavRowModel(section: .connections, title: "连接",
                                 desc: "已连接的 MCP 服务、模型提供商与可用应用工具。"),
-            SettingsNavRowModel(section: .market, title: "Hermes 市场",
-                                desc: "插件与技能的发现、安装、启用与更新。"),
+            SettingsNavRowModel(section: .market, title: "技能与插件",
+                                desc: "已安装的技能与插件：从 Git 安装、启用、更新与卸载。"),
             SettingsNavRowModel(section: .agents, title: "智能体",
                                 desc: "人设、模型、工具集、技能与工作区。"),
             SettingsNavRowModel(section: .skills, title: "技能",

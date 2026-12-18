@@ -259,3 +259,19 @@ Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal
 | AC-52 | 侧栏主导航对齐 Hermes：对话/智能体/连接/Hermes 市场/资源库/例行任务/收件箱；新增 ConnectionsView（已连接 MCP/模型提供商 + 推荐连接 + 管理的入口）、MarketView（插件/技能 tab + 搜索 + 从 Git 安装 + 启用开关 + 技能安装/更新/卸载）、LibraryView（全部/图片/文件/链接 tab + 搜索 + 图片卡/文件表 + 在访达中显示）、InboxView（例行任务结果收件 + 刷新 + 未读错误徽标 + 打开例行任务）。新增后端 `/api/v1/library`（工作区图片/文件扫描 + 会话日志链接提取）与 `/api/v1/inbox`（Cron 运行结果）。 |
 | AC-53 | AgentsView 对齐 Hermes 智能体页：页头说明“此设备和已连接机器上的所有智能体。打开一个即可查看和修改其设置。”、搜索智能体、创建智能体、从文件导入智能体…（读取 .md/.json 人设并创建）、条目显示 “此设备”、AI 账户与密钥卡（打开模型与提供商设置）；CronView 页头改为 例行任务 + Hermes 说明并按 已计划/已暂停/已结束 分组展示。 |
 | AC-54 | 新增 tests/test_r12_hermes_parity.py 覆盖 composer 附件/链接/文件夹、导航与新页面、library/inbox API、智能体/例行任务页对齐、构建脚本含 HermesPages.swift；全量测试通过；文档、TDD、证据、提交；重建并启动桌面 app，AX 实测新导航、资源库/收件箱/连接/Hermes 市场页面、+ 菜单及附件 chip。 |
+
+---
+
+# Spec Revision r13 — “技能与插件”页面与 Git 安装技能/插件
+
+## Background
+用户要求把桌面端“Hermes 市场”更名为“技能与插件”（当前 Harness 没有市场概念）；页面应列出当前已安装的插件和技能，并支持从 Git 安装技能等。
+
+## Acceptance Criteria (r13, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-55 | 所有桌面 Swift 源码不再出现“Hermes 市场”：AppSection.market 标题、侧栏、设置首页行与页面标题统一为“技能与插件”；页面无插件/技能 tab 切换，改为同时展示“已安装技能”与“已安装插件”两个分区（计数、搜索过滤、空状态提示）。 |
+| AC-56 | 安装区支持安装类型（技能/插件）+ Git 仓库地址输入 + 从 Git 安装技能 / 从 Git 安装插件按钮，并提供从文件夹/zip 安装技能与插件；技能卡显示版本/来源/路径 + 更新/卸载；插件卡显示启用开关/路径 + 移除。 |
+| AC-57 | 后端 git 源支持：新增 git_source.py（is_git_source 与 clone_git_source 浅克隆 --depth 1、#ref、移除 .git、超时错误摘要）；SkillHub._fetch 与 PluginManager.install 使用 git 克隆；技能 update 可从原 Git 源重新克隆；桌面 API /skills/install、/plugins/install 接受 git 地址。 |
+| AC-58 | 新增 tests/test_r13_skills_plugins.py；更新 r12 测试；全量 372 测试通过；文档、TDD、证据、提交；重建并启动桌面 app，AX 实测“技能与插件”页面与安装控件。 |

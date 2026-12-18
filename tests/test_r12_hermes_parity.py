@@ -130,14 +130,14 @@ class NavigationAndPagesTests(unittest.TestCase):
             "let primarySidebarSections: [AppSection] = [.chat, .agents, .connections, .market, .library, .cron, .inbox]",
             self.shell,
         )
-        for title in ["连接", "Hermes 市场", "资源库", "例行任务", "收件箱"]:
+        for title in ["连接", "技能与插件", "资源库", "例行任务", "收件箱"]:
             self.assertIn(f'return "{title}"', self.shell)
 
     def test_hermes_pages_exist_and_build_includes_file(self):
         self.assertIn('"$ROOT/desktop/HermesPages.swift"', self.build)
         for view in ["struct ConnectionsView", "struct MarketView", "struct LibraryView", "struct InboxView"]:
             self.assertIn(view, self.pages, f"missing {view}")
-        for needle in ["搜索插件与技能", "从 Git 安装", "图片", "文件", "链接", "在访达中显示",
+        for needle in ["搜索技能与插件", "从 Git 安装", "图片", "文件", "链接", "在访达中显示",
                        "暂无收件", "打开例行任务", "已连接", "推荐连接"]:
             self.assertIn(needle, self.pages, f"HermesPages missing {needle}")
 

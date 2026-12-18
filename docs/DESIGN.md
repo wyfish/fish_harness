@@ -360,3 +360,11 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 智能体页：Hermes 页头说明、搜索、创建智能体、从文件导入智能体（md/json 人设）、此设备标签、AI 账户与密钥卡。
 - 例行任务页：Hermes 标题/说明、已计划/已暂停/已结束分组、新建例行任务。
 - 测试：test_r12_hermes_parity.py 11 项 + 全量 364。
+
+## v0.12 “技能与插件”页面与 Git 安装（r13）
+
+- 更名：AppSection.market、侧栏、设置行、PageHeader 统一为“技能与插件”；MarketView 去掉 tab 切换与市场语言，改为“已安装技能”+“已安装插件”双分区（搜索/计数/空状态）。
+- 安装：类型分段（技能/插件）+ Git 地址输入 + 从 Git 安装技能/插件 + 从文件夹/zip 安装技能/插件；技能卡更新/卸载；插件卡启用开关/移除。
+- git_source.py：is_git_source（git+/git@/file:///.git/GitHub 等/`#ref`）、clone_git_source（--depth 1、ref fetch+checkout、校验 URL 不以 - 开头、超时、错误摘要、移除 .git）。
+- SkillHub._fetch / PluginManager.install 接入 git 克隆；技能 update 可从原 Git 源重克隆。
+- 测试：test_r13_skills_plugins.py 8 项（git 源识别、技能/插件 git 安装与更新、API git 安装、UI 更名/已安装列表/安装控件/无市场语言）；全量 372。

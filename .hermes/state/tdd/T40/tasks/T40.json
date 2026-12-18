@@ -1,0 +1,29 @@
+{
+  "id": "T40",
+  "type": "code",
+  "objective": "技能与插件页面更名、同时列出已安装技能与插件、Git/文件夹/zip 安装；新增 git_source 模块与后端安装支持。",
+  "scope": "src/fish_harness/git_source.py, src/fish_harness/skillhub.py, src/fish_harness/pluginsys.py, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/HermesPages.swift, tests/test_r13_skills_plugins.py, tests/test_r12_hermes_parity.py",
+  "files": [
+    "src/fish_harness/git_source.py",
+    "src/fish_harness/skillhub.py",
+    "src/fish_harness/pluginsys.py",
+    "desktop/FishHarnessApp.swift",
+    "desktop/ShellViews.swift",
+    "desktop/HermesPages.swift",
+    "tests/test_r13_skills_plugins.py",
+    "tests/test_r12_hermes_parity.py"
+  ],
+  "checks": [
+    "tests/test_r13_skills_plugins.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T37"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r13",
+  "status": "complete"
+}

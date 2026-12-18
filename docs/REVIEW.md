@@ -157,3 +157,9 @@
 - Composer + 菜单三选项、附件 chips、链接 sheet、引用发送；导航新增连接/Hermes 市场/资源库/收件箱；新增 ConnectionsView/MarketView/LibraryView/InboxView；后端 library/inbox 端点；AgentsView/CronView 对齐 Hermes 文案与分组。
 - 测试 test_r12_hermes_parity.py 11 项；RED（r11 源）11 失败 → GREEN 364/364；TDD valid；桌面重建 + AX 验证新导航/页面/+ 菜单。
 - 说明：Hermes 云账户/账单/云机器/Market 远端目录等依赖 Hermes 云端的页面未伪造；Fish 用本地等价能力（MCP/提供商/插件/技能/本地工作区文件/本地 Cron 结果）映射，并在连接与市场页提供进入完整设置页的入口。
+
+## r13 — “技能与插件”更名 + 已安装列表 + Git 安装（T40–T41）
+
+- MarketView 重构：更名“技能与插件”，取消 tab/市场语言，双分区列出已安装技能与插件；安装类型（技能/插件）+ Git 地址 + 从 Git 安装技能/插件 + 本地文件夹/zip 安装按钮；更新/卸载/移除/启用开关。
+- git_source.py 新增并接入 SkillHub._fetch 与 PluginManager.install；技能更新可从 Git 源重新克隆；错误摘要与 URL 校验、超时、移除 .git。
+- 测试：test_r13_skills_plugins.py 8 项；更新 r12 期望；RED（r12 源）10 失败 → GREEN 372/372；TDD valid；桌面重建 + AX 实测“技能与插件”页。

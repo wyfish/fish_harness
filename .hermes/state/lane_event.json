@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r12: Hermes page parity",
-  "task_hash": "181378d70115",
+  "task": "fish_harness r13: skills and plugins page + git install",
+  "task_hash": "8ccf9d508cf2",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-18T13:40:19.436489+00:00",
+  "recorded_at": "2026-12-18T13:48:55.418709+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "677bb92f10d196ca",
-  "sig": "ff60a4a516874585c8cc5bd9ca928fa1192709a26494ed6420d8125e0c5d6a08"
+  "router_engagement": "e0ed32d204b1c527",
+  "sig": "85a02cab39fb931ae6bf27a420ced25610e1383c8f3e303d4ac63ea2d26e6f1f"
 }

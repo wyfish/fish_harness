@@ -14,6 +14,7 @@ import urllib.request
 import zipfile
 from datetime import datetime, timezone
 
+from .git_source import clone_git_source, is_git_source
 from .skills import SkillLibrary, parse_frontmatter
 
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -196,6 +197,8 @@ class SkillHub:
         source = str(source)
         if source.startswith("tap:"):
             raise ValueError("tap sources must be installed with install_from_tap()")
+        if is_git_source(source):
+            return self._find_skill_root(clone_git_source(source, staging / "git"))
         if source.startswith("http://") or source.startswith("https://"):
             data = _http_get(source)
             leaf = pathlib.PurePosixPath(urllib.parse.urlparse(source).path).name or "skill"
