@@ -103,11 +103,10 @@ class FixTests(unittest.TestCase):
         manager.use("q")
         self.assertTrue(manager.delete("q", force=True))
         self.assertEqual(manager.current(), "default")
-        with self.assertRaises(FileExistsError):
-            manager.create("q")
-        manager.create("q")  # recreating works after pointer reset
-        self.assertFalse((manager.active_file).read_text().strip() == "q"
-                         if manager.active_file.exists() else False)
+        self.assertFalse(manager.active_file.exists())
+        recreated = manager.create("q")  # recreating works after pointer reset
+        self.assertTrue(recreated.is_dir())
+        self.assertEqual(manager.current(), "default")
 
     def test_profile_delete_cli_recovers(self):
         self.assertEqual(_cli(["profile", "create", "q", "--home", str(self.base)]), 0)
@@ -131,6 +130,7 @@ class FixTests(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertNotIn("innerHTML", html)
             self.assertIn("textContent", html)
+            self.assertIn("X-Fish-Token", html)
         finally:
             console.stop()
 
@@ -214,7 +214,9 @@ class FixTests(unittest.TestCase):
             denied_tc = SimpleNamespace(approve=None)
             with self.assertRaises(ToolDenied):
                 ask_tool.handler(denied_tc, {"text": "hi"})
-            self.assertTrue(SimpleNamespace(approve=lambda request: False) and True)
+            deny_tc = ToolContext(cwd=self.project, approve=lambda request: False)
+            with self.assertRaises(ToolDenied):
+                ask_tool.handler(deny_tc, {"text": "hi"})
             allowed_tc = ToolContext(cwd=self.project, approve=lambda request: True)
             self.assertEqual(ask_tool.handler(allowed_tc, {"text": "ok"}), "mcp-echo:ok")
         finally:

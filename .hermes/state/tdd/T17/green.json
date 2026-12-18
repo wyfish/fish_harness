@@ -14,9 +14,9 @@
   "candidate_root": "/Users/yuwang/fish_harness",
   "exit_code": 0,
   "output_ref": "green.raw",
-  "output_sha256": "c0ce4c5c97bcb4acb37228a108e2a6f1def6ff654bfdfb3a0588cdaf30dabf3a",
-  "started_at": "2026-12-18T10:46:47.756641+00:00",
-  "completed_at": "2026-12-18T10:46:52.873038+00:00",
+  "output_sha256": "8e9aad37814bfdad471da62c2ac55d09f332aa0848c0da0ff636934901b49d20",
+  "started_at": "2026-12-18T10:52:51.945363+00:00",
+  "completed_at": "2026-12-18T10:52:57.166046+00:00",
   "source_before": {
     "tests/test_agents.py": "b1e0f8ffd8c1b04cb10e20acdfd74d9496ecedb39b86cf59f14e2a7bdbc0fafc",
     "tests/test_app_server.py": "881ddcb5af6053b24348440047315f4ba35774698c2e2ad94970263719e0b385",
@@ -47,7 +47,7 @@
     "tests/test_subagents.py": "1126c052ed8673bb91cc4c846089ff609e7b71b82d25d7225941c49bc17ec9d0",
     "tests/test_thread.py": "ba76d13030e8706cf330d6ae6eeef0baec8565fe7520d6add43bd82938cf3a77",
     "tests/test_tools.py": "3432201105dc276ab01c251386538192ed6d7b240036539bdb8075a3abacf465",
-    "tests/test_v02_fixes.py": "4ad468816c74877ec4d9bbaf4bf45a2a3f9f3982ff03d8338799180a18c7dd57",
+    "tests/test_v02_fixes.py": "7322d8f435f9460d9a7b09f617923ef6a66d2295462f3bf6357cb3bbc8a2df4a",
     "tests/test_webui.py": "95c3cf4aaeb9643961df40ba57defee1e9547c11d941293caa954ef67ad9b150",
     "tests/test_workspaces.py": "d23f9d1ec59eec64e6a5f529fca3575893c85977169c8e359d5c7b5e30bcd23f"
   },
@@ -81,7 +81,7 @@
     "tests/test_subagents.py": "1126c052ed8673bb91cc4c846089ff609e7b71b82d25d7225941c49bc17ec9d0",
     "tests/test_thread.py": "ba76d13030e8706cf330d6ae6eeef0baec8565fe7520d6add43bd82938cf3a77",
     "tests/test_tools.py": "3432201105dc276ab01c251386538192ed6d7b240036539bdb8075a3abacf465",
-    "tests/test_v02_fixes.py": "4ad468816c74877ec4d9bbaf4bf45a2a3f9f3982ff03d8338799180a18c7dd57",
+    "tests/test_v02_fixes.py": "7322d8f435f9460d9a7b09f617923ef6a66d2295462f3bf6357cb3bbc8a2df4a",
     "tests/test_webui.py": "95c3cf4aaeb9643961df40ba57defee1e9547c11d941293caa954ef67ad9b150",
     "tests/test_workspaces.py": "d23f9d1ec59eec64e6a5f529fca3575893c85977169c8e359d5c7b5e30bcd23f"
   },
@@ -641,11 +641,11 @@
   },
   "task_ref": "tasks/T17.json",
   "task_id": "T17",
-  "task_sha256": "68f270ef46634fb2cdb3261c47ee4f2e9f24349d40d96c98726fc5c0c81c5d01",
-  "task_after_sha256": "68f270ef46634fb2cdb3261c47ee4f2e9f24349d40d96c98726fc5c0c81c5d01",
+  "task_sha256": "08626a238c198c1ae4b514866051f9f348d31a5416e14cf487537cf655c6c7fc",
+  "task_after_sha256": "08626a238c198c1ae4b514866051f9f348d31a5416e14cf487537cf655c6c7fc",
   "plan_ref": "plan.json",
-  "plan_sha256": "b02a9c8d8b86036c6328514cc84a3cddbd5abd73d0cb10d49182ec7b438cb228",
-  "plan_after_sha256": "b02a9c8d8b86036c6328514cc84a3cddbd5abd73d0cb10d49182ec7b438cb228",
+  "plan_sha256": "c042f66568ab82cf9dbc32bbb84ad3b743cf5fe2667dee639cb365bf5aa51c67",
+  "plan_after_sha256": "c042f66568ab82cf9dbc32bbb84ad3b743cf5fe2667dee639cb365bf5aa51c67",
   "red_ref": "red.json",
-  "red_sha256": "ee64e8425b77a3a6d1c88773e4381ce375648f961cb515bb729fd5bf2c0085fa"
+  "red_sha256": "2c95c87bf1f3e6336cc7dff65fc940feb88cfafdc8e04a94eb3f909dcff30abd"
 }

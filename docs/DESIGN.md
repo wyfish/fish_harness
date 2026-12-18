@@ -162,7 +162,7 @@
 
 ## 14. 测试策略
 
-- `python3.11 -m unittest discover -s tests -v`：155 个用例，离线、零网络，覆盖内核、配置、会话/线程、补丁、权限/沙箱、工具管线、提示、压缩、循环、hooks、skills、memory、subagents、MCP（真实子进程）、app-server（JSON-RPC）、CLI（子进程）以及安全回归（test_fixes.py）。
+- `python3.11 -m unittest discover -s tests -v`：241 个用例，离线、零网络，覆盖内核、配置、会话/线程、补丁、权限/沙箱、工具管线、提示、压缩、循环、hooks、skills、memory、subagents、MCP（真实子进程）、app-server（JSON-RPC）、CLI（子进程）以及安全回归（test_fixes.py）。
 - 每个任务包在 `.hermes/state/tdd/T1..T5/` 保留 RED（断言失败）与 GREEN（全部通过）的执行记录与源码快照，经 `green_contract_validator` schema v3 校验。
 - 独立评审：两名评审者（派生 + 证据审计）与验收/质量判定见 `.hermes/state/reviews/`。
 

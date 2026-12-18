@@ -546,7 +546,8 @@ def cmd_cron(args) -> int:
             print(json.dumps(rows, ensure_ascii=False))
         else:
             for job in rows:
-                print(f"{job['id']} {job['state']} {job['name']} {job.get('next_run_at')}")
+                print(f"{job['id']} {job['state']} {job['name']} "
+                      f"{job.get('schedule_display', '')} {job.get('next_run_at')}")
         return 0
     if action == "show":
         job = store.get(getattr(args, "job_id", None))

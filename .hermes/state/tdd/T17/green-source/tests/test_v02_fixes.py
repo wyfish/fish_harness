@@ -130,6 +130,7 @@ class FixTests(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertNotIn("innerHTML", html)
             self.assertIn("textContent", html)
+            self.assertIn("X-Fish-Token", html)
         finally:
             console.stop()
 
@@ -213,7 +214,9 @@ class FixTests(unittest.TestCase):
             denied_tc = SimpleNamespace(approve=None)
             with self.assertRaises(ToolDenied):
                 ask_tool.handler(denied_tc, {"text": "hi"})
-            self.assertTrue(SimpleNamespace(approve=lambda request: False) and True)
+            deny_tc = ToolContext(cwd=self.project, approve=lambda request: False)
+            with self.assertRaises(ToolDenied):
+                ask_tool.handler(deny_tc, {"text": "hi"})
             allowed_tc = ToolContext(cwd=self.project, approve=lambda request: True)
             self.assertEqual(ask_tool.handler(allowed_tc, {"text": "ok"}), "mcp-echo:ok")
         finally:

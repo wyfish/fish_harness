@@ -1,36 +1,15 @@
-coder
-coder
 
 [approval required] shell {'command': 'rm -rf x'}
   reason: ask
 
 [approval required] shell {'command': 'rm -rf x'}
   reason: ask
-approved
-fake
 model set to echo-model
 provider added: local
 provider removed: local
-hello
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpbuqh_nyj/profiles/work
-active profile: work
-paused
-scheduled
-my-skill
-tap-skill
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpmjxre5e4/profiles/work
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpl514ba7a/profiles/q
-active profile: q
-cli-ws
-test_cli_agent_commands (test_agents.AgentStoreTests.test_cli_agent_commands) ... cannot delete the active agent; switch or clear first
-ok
-test_runtime_applies_agent_spec (test_agents.AgentStoreTests.test_runtime_applies_agent_spec) ... ok
-test_store_crud_and_active (test_agents.AgentStoreTests.test_store_crud_and_active) ... ok
 test_initialize_thread_submit_wait_flow (test_app_server.AppServerTests.test_initialize_thread_submit_wait_flow) ... ok
 test_threads_list_and_resume (test_app_server.AppServerTests.test_threads_list_and_resume) ... ok
 test_unknown_method_returns_error (test_app_server.AppServerTests.test_unknown_method_returns_error) ... ok
-test_cli_desktop_overview (test_app_server_ext.AppServerExtensionTests.test_cli_desktop_overview) ... ok
-test_resource_listing_methods (test_app_server_ext.AppServerExtensionTests.test_resource_listing_methods) ... ok
 test_doctor_reports_environment (test_cli.CliTests.test_doctor_reports_environment) ... ok
 test_exec_jsonl_events (test_cli.CliTests.test_exec_jsonl_events) ... ok
 test_run_with_echo_provider (test_cli.CliTests.test_run_with_echo_provider) ... ok
@@ -53,13 +32,8 @@ test_fish_home_env_override (test_config.ConfigTests.test_fish_home_env_override
 test_home_and_project_merge_order (test_config.ConfigTests.test_home_and_project_merge_order) ... ok
 test_invalid_json_is_ignored_with_warning (test_config.ConfigTests.test_invalid_json_is_ignored_with_warning) ... ok
 test_profile_overrides_home_but_not_project (test_config.ConfigTests.test_profile_overrides_home_but_not_project) ... ok
-test_cli_sessions_commands (test_conversations.ConversationTests.test_cli_sessions_commands) ... ok
-test_create_list_get_metadata (test_conversations.ConversationTests.test_create_list_get_metadata) ... ok
-test_rename_pin_archive_delete (test_conversations.ConversationTests.test_rename_pin_archive_delete) ... ok
-test_search_fork_and_resume (test_conversations.ConversationTests.test_search_fork_and_resume) ... ok
-test_sync_picks_up_sessions_created_directly (test_conversations.ConversationTests.test_sync_picks_up_sessions_created_directly) ... ok
 test_background_delegate_injects_result_into_parent (test_fixes.RuntimeFixTests.test_background_delegate_injects_result_into_parent) ... ok
-test_mcp_servers_are_wired_into_runtime (test_fixes.RuntimeFixTests.test_mcp_servers_are_wired_into_runtime) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='utf-8'>
+test_mcp_servers_are_wired_into_runtime (test_fixes.RuntimeFixTests.test_mcp_servers_are_wired_into_runtime) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:147: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='utf-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -84,14 +58,6 @@ test_seatbelt_profile_denies_sensitive_reads (test_fixes.ShellGlobFixTests.test_
 test_shell_benign_glob_still_allowed (test_fixes.ShellGlobFixTests.test_shell_benign_glob_still_allowed) ... ok
 test_shell_glob_cannot_read_ssh_keys (test_fixes.ShellGlobFixTests.test_shell_glob_cannot_read_ssh_keys) ... ok
 test_shell_variable_and_substitution_cannot_bypass_sensitive_guard (test_fixes.ShellGlobFixTests.test_shell_variable_and_substitution_cannot_bypass_sensitive_guard) ... ok
-test_allowlist_blocks_strangers_and_keeps_session (test_gateway.GatewayTests.test_allowlist_blocks_strangers_and_keeps_session) ... ok
-test_build_session_key (test_gateway.GatewayTests.test_build_session_key) ... ok
-test_busy_queue_serializes_same_session (test_gateway.GatewayTests.test_busy_queue_serializes_same_session) ... ok
-test_cli_gateway_commands (test_gateway.GatewayTests.test_cli_gateway_commands) ... ok
-test_filequeue_adapter_run_once (test_gateway.GatewayTests.test_filequeue_adapter_run_once) ... ok
-test_http_webhook_end_to_end (test_gateway.GatewayTests.test_http_webhook_end_to_end) ... ok
-test_pairing_flow_without_allowlist (test_gateway.GatewayTests.test_pairing_flow_without_allowlist) ... ok
-test_pairing_store_codes_hashed_and_rate_limited (test_gateway.GatewayTests.test_pairing_store_codes_hashed_and_rate_limited) ... ok
 test_command_hook_blocks_with_decision_json (test_hooks.HookTests.test_command_hook_blocks_with_decision_json) ... ok
 test_exit_code_two_blocks (test_hooks.HookTests.test_exit_code_two_blocks) ... ok
 test_hook_context_is_collected (test_hooks.HookTests.test_hook_context_is_collected) ... ok
@@ -118,26 +84,11 @@ test_provider_error_produces_error_event (test_loop.LoopTests.test_provider_erro
 test_provider_sees_system_prompt_and_tools (test_loop.LoopTests.test_provider_sees_system_prompt_and_tools) ... ok
 test_steering_is_injected_before_next_step (test_loop.LoopTests.test_steering_is_injected_before_next_step) ... ok
 test_stop_hook_blocks_completion (test_loop.LoopTests.test_stop_hook_blocks_completion) ... ok
-test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='utf-8'>
+test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='utf-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='utf-8'>
-  client.close()
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-ok
-test_cli_mcp_commands (test_mcp_manager.McpManagerTests.test_cli_mcp_commands) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='utf-8'>
-  client.close()
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-ok
-test_config_driven_enabled_and_filters (test_mcp_manager.McpManagerTests.test_config_driven_enabled_and_filters) ... ok
-test_failure_isolation_and_test_server (test_mcp_manager.McpManagerTests.test_failure_isolation_and_test_server) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='utf-8'>
-  client.close()
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-ok
-test_http_mcp_client_and_registration (test_mcp_manager.McpManagerTests.test_http_mcp_client_and_registration) ... ok
-test_runtime_agent_mcp_toolset_keeps_only_mcp (test_mcp_manager.McpManagerTests.test_runtime_agent_mcp_toolset_keeps_only_mcp) ... ok
-test_sanitize_tool_name (test_mcp_manager.McpManagerTests.test_sanitize_tool_name) ... ok
+test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... ok
 test_add_and_snapshot_frozen_view (test_memory.MemoryTests.test_add_and_snapshot_frozen_view) ... ok
 test_batch_can_remove_and_add_within_budget (test_memory.MemoryTests.test_batch_can_remove_and_add_within_budget) ... ok
 test_budget_overflow_is_atomic (test_memory.MemoryTests.test_budget_overflow_is_atomic) ... ok
@@ -172,29 +123,11 @@ test_workspace_write_allows_inside_and_blocks_escape (test_permissions.Permissio
 test_build_sandbox_command_reports_enforcement (test_permissions.SandboxTests.test_build_sandbox_command_reports_enforcement) ... ok
 test_network_only_when_allowed (test_permissions.SandboxTests.test_network_only_when_allowed) ... ok
 test_seatbelt_profile_contains_deny_default_and_workspace_write (test_permissions.SandboxTests.test_seatbelt_profile_contains_deny_default_and_workspace_write) ... ok
-test_cli_plugins_commands (test_pluginsys.PluginTests.test_cli_plugins_commands) ... ok
-test_discover_enable_disable_and_bad_plugins (test_pluginsys.PluginTests.test_discover_enable_disable_and_bad_plugins) ... ok
-test_install_dir_zip_and_remove (test_pluginsys.PluginTests.test_install_dir_zip_and_remove) ... ok
-test_runtime_loads_plugin_tool_hook_skill_command_and_unloads (test_pluginsys.PluginTests.test_runtime_loads_plugin_tool_hook_skill_command_and_unloads) ... ok
-test_simple_yaml_parser (test_pluginsys.PluginTests.test_simple_yaml_parser) ... ok
-test_cli_profile_commands_and_isolation (test_profiles.ProfileTests.test_cli_profile_commands_and_isolation) ... ok
-test_create_list_use_isolated_home (test_profiles.ProfileTests.test_create_list_use_isolated_home) ... ok
-test_create_validation_and_clone (test_profiles.ProfileTests.test_create_validation_and_clone) ... ok
-test_delete_rules (test_profiles.ProfileTests.test_delete_rules) ... ok
-test_resolve_precedence (test_profiles.ProfileTests.test_resolve_precedence) ... ok
 test_default_sections_include_environment_memory_and_skills (test_prompt.PromptTests.test_default_sections_include_environment_memory_and_skills) ... ok
 test_project_instructions_layered (test_prompt.PromptTests.test_project_instructions_layered) ... ok
 test_section_variables_resolved_at_render (test_prompt.PromptTests.test_section_variables_resolved_at_render) ... ok
 test_sections_render_in_priority_order (test_prompt.PromptTests.test_sections_render_in_priority_order) ... ok
 test_variable_substitution_and_unknown_failure (test_prompt.PromptTests.test_variable_substitution_and_unknown_failure) ... ok
-test_compute_next_run (test_scheduler.ScheduleTests.test_compute_next_run) ... ok
-test_parse_schedule_kinds (test_scheduler.ScheduleTests.test_parse_schedule_kinds) ... ok
-test_cli_cron_commands (test_scheduler.SchedulerTests.test_cli_cron_commands) ... ok
-test_repeat_completion_and_failure_streak (test_scheduler.SchedulerTests.test_repeat_completion_and_failure_streak) ... ok
-test_run_now_pause_resume_remove (test_scheduler.SchedulerTests.test_run_now_pause_resume_remove) ... ok
-test_store_create_list_update_delete (test_scheduler.SchedulerTests.test_store_create_list_update_delete) ... ok
-test_tick_agent_prompt_mode_and_output_file (test_scheduler.SchedulerTests.test_tick_agent_prompt_mode_and_output_file) ... ok
-test_tick_runs_due_script_once (test_scheduler.SchedulerTests.test_tick_runs_due_script_once) ... ok
 test_append_sequence_is_monotonic_and_persisted (test_session.SessionLogTests.test_append_sequence_is_monotonic_and_persisted) ... ok
 test_compaction_replaces_prior_messages_with_summary (test_session.SessionLogTests.test_compaction_replaces_prior_messages_with_summary) ... ok
 test_create_writes_session_created_and_metadata (test_session.SessionLogTests.test_create_writes_session_created_and_metadata) ... ok
@@ -206,13 +139,6 @@ test_cli_config_get_set_unset_show (test_settings.SettingsTests.test_cli_config_
 test_dotted_get_set_unset (test_settings.SettingsTests.test_dotted_get_set_unset) ... ok
 test_expand_env_in_loaded_config (test_settings.SettingsTests.test_expand_env_in_loaded_config) ... ok
 test_parse_value_types (test_settings.SettingsTests.test_parse_value_types) ... ok
-test_cli_skills_commands (test_skillhub.SkillHubTests.test_cli_skills_commands) ... ok
-test_guard_rejects_private_key_and_invalid_names (test_skillhub.SkillHubTests.test_guard_rejects_private_key_and_invalid_names) ... ok
-test_install_from_url (test_skillhub.SkillHubTests.test_install_from_url) ... ok
-test_install_local_dir_lock_and_library (test_skillhub.SkillHubTests.test_install_local_dir_lock_and_library) ... ok
-test_install_zip_and_reject_traversal_or_symlink (test_skillhub.SkillHubTests.test_install_zip_and_reject_traversal_or_symlink) ... ok
-test_taps_search_and_install (test_skillhub.SkillHubTests.test_taps_search_and_install) ... ok
-test_update_uninstall_and_audit_tamper (test_skillhub.SkillHubTests.test_update_uninstall_and_audit_tamper) ... ok
 test_get_returns_full_body_and_read_file_reads_references (test_skills.SkillTests.test_get_returns_full_body_and_read_file_reads_references) ... ok
 test_index_text_bounded (test_skills.SkillTests.test_index_text_bounded) ... ok
 test_list_is_progressive_name_and_description_only (test_skills.SkillTests.test_list_is_progressive_name_and_description_only) ... ok
@@ -254,43 +180,8 @@ test_pre_execute_waterfall_can_rewrite_args (test_tools.ToolTests.test_pre_execu
 test_registry_schemas_and_get (test_tools.ToolTests.test_registry_schemas_and_get) ... ok
 test_secret_redaction (test_tools.ToolTests.test_secret_redaction) ... ok
 test_unknown_tool_is_error (test_tools.ToolTests.test_unknown_tool_is_error) ... ok
-test_agent_store_rejects_unknown_toolset (test_v02_fixes.FixTests.test_agent_store_rejects_unknown_toolset) ... ok
-test_cli_global_profile_flag_before_subcommand (test_v02_fixes.FixTests.test_cli_global_profile_flag_before_subcommand) ... ok
-test_console_all_query_flag_and_bad_session (test_v02_fixes.FixTests.test_console_all_query_flag_and_bad_session) ... ok
-test_console_html_renders_titles_via_textcontent (test_v02_fixes.FixTests.test_console_html_renders_titles_via_textcontent) ... ok
-test_console_non_loopback_requires_token (test_v02_fixes.FixTests.test_console_non_loopback_requires_token) ... ok
-test_console_token_required_when_configured (test_v02_fixes.FixTests.test_console_token_required_when_configured) ... ok
-test_conversation_stats_by_agent (test_v02_fixes.FixTests.test_conversation_stats_by_agent) ... ok
-test_custom_provider_requires_base_url_and_all_fallbacks_fail (test_v02_fixes.FixTests.test_custom_provider_requires_base_url_and_all_fallbacks_fail) ... ok
-test_delete_traversal_blocked_in_cli (test_v02_fixes.FixTests.test_delete_traversal_blocked_in_cli) ... unknown session: ../../cli-outside
-skill not installed: ../../cli-outside
-plugin not found: ../../cli-outside
-ok
-test_delete_traversal_blocked_in_stores (test_v02_fixes.FixTests.test_delete_traversal_blocked_in_stores) ... ok
-test_gateway_help_and_unscoped_group_key (test_v02_fixes.FixTests.test_gateway_help_and_unscoped_group_key) ... ok
-test_mcp_trust_deny_and_prompt (test_v02_fixes.FixTests.test_mcp_trust_deny_and_prompt) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='utf-8'>
-  client.close()
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=10 encoding='utf-8'>
-  client.close()
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-ok
-test_mcp_unknown_trust_fails_closed_to_prompt (test_v02_fixes.FixTests.test_mcp_unknown_trust_fails_closed_to_prompt) ... ok
-test_pairing_prunes_expired_codes (test_v02_fixes.FixTests.test_pairing_prunes_expired_codes) ... ok
-test_plugin_unload_idempotent_and_invalid_name_safe (test_v02_fixes.FixTests.test_plugin_unload_idempotent_and_invalid_name_safe) ... ok
-test_profile_delete_cli_recovers (test_v02_fixes.FixTests.test_profile_delete_cli_recovers) ... ok
-test_profile_delete_force_clears_active_pointer (test_v02_fixes.FixTests.test_profile_delete_force_clears_active_pointer) ... ok
-test_profiles_show_counts_after_writes (test_v02_fixes.FixTests.test_profiles_show_counts_after_writes) ... ok
-test_schedule_display_and_leap_day (test_v02_fixes.FixTests.test_schedule_display_and_leap_day) ... ok
-test_scheduler_units_and_leap_job_stays_scheduled (test_v02_fixes.FixTests.test_scheduler_units_and_leap_job_stays_scheduled) ... ok
-test_skill_library_scans_category_subdirectories (test_v02_fixes.FixTests.test_skill_library_scans_category_subdirectories) ... ok
-test_workspace_folder_remove_and_archive (test_v02_fixes.FixTests.test_workspace_folder_remove_and_archive) ... ok
-test_overview_html_chat_and_resources (test_webui.ConsoleTests.test_overview_html_chat_and_resources) ... ok
-test_cli_workspace_commands (test_workspaces.WorkspaceTests.test_cli_workspace_commands) ... ok
-test_create_list_get_and_resolve_longest_prefix (test_workspaces.WorkspaceTests.test_create_list_get_and_resolve_longest_prefix) ... ok
-test_partitions_active_archive_delete (test_workspaces.WorkspaceTests.test_partitions_active_archive_delete) ... ok
 
 ----------------------------------------------------------------------
-Ran 241 tests in 5.048s
+Ran 166 tests in 0.877s
 
 OK

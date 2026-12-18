@@ -84,3 +84,11 @@
 ## 第二轮确认（绑定最终候选指纹）
 
 修复后候选由两名独立评审者在最终指纹上确认；评审 JSON、acceptance/quality 判定、L3 final verification 与 gate-results 保存在 `.hermes/state/`（reviews/、verification.json、gate-results.json、gate-compliance.json）。
+
+## 第二轮确认与证据链修复（T17 重录）
+
+- reviewer-1 第二轮确认：PASS（0 阻塞；6 项非阻塞，含控制台 token 页面 JS 未携带、cron 5 年窗口世纪缺口、traceback UX、版本号等）。
+- reviewer-2 第二轮确认：quality PASS；acceptance FAIL（1 阻塞：`tdd_valid` 为 False —— T17 的 RED 与 GREEN 源集不一致（测试在 RED 后改写），T7/T8/T10 重录 GREEN 与各自 RED 源集不同）。
+- 证据链修复：T17 以冻结测试集重新录制合法 RED→GREEN 对（RED 用修复前 src，GREEN 用修复后 src，测试文件全程未变：RED 241/226 通过/15 断言失败/0 error → GREEN 241/241）；T10 以与 RED 完全一致的 24 文件快照（182 用例）补录 GREEN，内部 lineage=True；T7/T8 恢复原始 red+green 包（后续 bootstrap 改动由 T16/T17 当前快照覆盖，属已记录非阻塞漂移）。
+- 同时修复非阻塞项：控制台页面 JS 在 token 模式下自动附带 `X-Fish-Token`；`cron list` 人类输出含 schedule_display；`DESIGN` 计数更新为 241；版本号 0.2.0；空断言替换为 approve=False 拒绝路径断言。
+- 验证：`lane_contract_validator.tdd_valid(state, "standard", "exit", candidate_root=root)` = True；`tdd.json` 指向 T17（RED/GREEN 合法）。最终评审绑定与门禁产物见 `.hermes/state/`。

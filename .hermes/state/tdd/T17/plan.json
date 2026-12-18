@@ -517,7 +517,7 @@
       ],
       "reviewer": "reviewer-1",
       "plan_revision": "r2",
-      "status": "pending"
+      "status": "complete"
     }
   ],
   "verification_scope": {
@@ -553,5 +553,5 @@
     },
     "cross_package_checks": []
   },
-  "next": "T7..T16 implement via TDD; then reviews + final verification"
+  "next": "r2 complete: reviews + final verification"
 }

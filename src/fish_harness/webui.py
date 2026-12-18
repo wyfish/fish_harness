@@ -45,7 +45,8 @@ _HTML = """<!doctype html>
 </main>
 <script>
 let sessionId = null;
-async function api(path, options){ const r = await fetch(path, options); return await r.json(); }
+const TOKEN = new URLSearchParams(location.search).get('token') || '';
+async function api(path, options){ options = options || {}; if (TOKEN) { options.headers = Object.assign({}, options.headers || {}, {'X-Fish-Token': TOKEN}); } const r = await fetch(path, options); return await r.json(); }
 async function refresh(){
   const ov = await api('/api/overview');
   document.getElementById('summary').textContent =

@@ -12,14 +12,14 @@ model set to echo-model
 provider added: local
 provider removed: local
 hello
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmp0y7n2t77/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpgy3a964t/profiles/work
 active profile: work
 paused
 scheduled
 my-skill
 tap-skill
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmppy97rw0q/profiles/work
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpxm17xuw4/profiles/q
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpmxwwx8a7/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpawxcdcz5/profiles/q
 active profile: q
 cli-ws
 test_cli_agent_commands (test_agents.AgentStoreTests.test_cli_agent_commands) ... cannot delete the active agent; switch or clear first
@@ -118,11 +118,11 @@ test_provider_error_produces_error_event (test_loop.LoopTests.test_provider_erro
 test_provider_sees_system_prompt_and_tools (test_loop.LoopTests.test_provider_sees_system_prompt_and_tools) ... ok
 test_steering_is_injected_before_next_step (test_loop.LoopTests.test_steering_is_injected_before_next_step) ... ok
 test_stop_hook_blocks_completion (test_loop.LoopTests.test_stop_hook_blocks_completion) ... ok
-test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='utf-8'>
+test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=10 encoding='utf-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:305: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='utf-8'>
+test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:305: ResourceWarning: unclosed file <_io.TextIOWrapper name=10 encoding='utf-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -131,7 +131,7 @@ test_cli_mcp_commands (test_mcp_manager.McpManagerTests.test_cli_mcp_commands) .
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
 test_config_driven_enabled_and_filters (test_mcp_manager.McpManagerTests.test_config_driven_enabled_and_filters) ... ok
-test_failure_isolation_and_test_server (test_mcp_manager.McpManagerTests.test_failure_isolation_and_test_server) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='utf-8'>
+test_failure_isolation_and_test_server (test_mcp_manager.McpManagerTests.test_failure_isolation_and_test_server) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='utf-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -299,7 +299,7 @@ test_partitions_active_archive_delete (test_workspaces.WorkspaceTests.test_parti
 FAIL: test_agent_store_rejects_unknown_toolset (test_v02_fixes.FixTests.test_agent_store_rejects_unknown_toolset)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 237, in test_agent_store_rejects_unknown_toolset
+  File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 239, in test_agent_store_rejects_unknown_toolset
     with self.assertRaises(ValueError):
 AssertionError: ValueError not raised
 
@@ -307,7 +307,7 @@ AssertionError: ValueError not raised
 FAIL: test_cli_global_profile_flag_before_subcommand (test_v02_fixes.FixTests.test_cli_global_profile_flag_before_subcommand)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 252, in test_cli_global_profile_flag_before_subcommand
+  File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 254, in test_cli_global_profile_flag_before_subcommand
     self.assertEqual(code, 0)
 AssertionError: 2 != 0
 
@@ -317,18 +317,18 @@ FAIL: test_console_all_query_flag_and_bad_session (test_v02_fixes.FixTests.test_
 Traceback (most recent call last):
   File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 175, in test_console_all_query_flag_and_bad_session
     self.assertEqual(json.loads(raw), [])
-AssertionError: Lists differ: [{'id': '20261218T104615-65e67d3a', 'title[295 chars]rue}] != []
+AssertionError: Lists differ: [{'id': '20261218T105241-8d5117d3', 'title[295 chars]rue}] != []
 
 First list contains 1 additional elements.
 First extra element 0:
-{'id': '20261218T104615-65e67d3a', 'title': 'archived-one', 'source': 'cli', 'agent': None, 'workspace_id': None, 'model': 'mock-model', 'provider': None, 'cwd': '.', 'parent_id': None, 'created_at': '2026-12-18T10:46:15.819925+00:00', 'updated_at': '2026-12-18T10:46:15.819925+00:00', 'message_count': 0, 'pinned': False, 'archived': True}
+{'id': '20261218T105241-8d5117d3', 'title': 'archived-one', 'source': 'cli', 'agent': None, 'workspace_id': None, 'model': 'mock-model', 'provider': None, 'cwd': '.', 'parent_id': None, 'created_at': '2026-12-18T10:52:41.629412+00:00', 'updated_at': '2026-12-18T10:52:41.629412+00:00', 'message_count': 0, 'pinned': False, 'archived': True}
 
 + []
 - [{'agent': None,
 -   'archived': True,
--   'created_at': '2026-12-18T10:46:15.819925+00:00',
+-   'created_at': '2026-12-18T10:52:41.629412+00:00',
 -   'cwd': '.',
--   'id': '20261218T104615-65e67d3a',
+-   'id': '20261218T105241-8d5117d3',
 -   'message_count': 0,
 -   'model': 'mock-model',
 -   'parent_id': None,
@@ -336,14 +336,14 @@ First extra element 0:
 -   'provider': None,
 -   'source': 'cli',
 -   'title': 'archived-one',
--   'updated_at': '2026-12-18T10:46:15.819925+00:00',
+-   'updated_at': '2026-12-18T10:52:41.629412+00:00',
 -   'workspace_id': None}]
 
 ======================================================================
 FAIL: test_console_html_renders_titles_via_textcontent (test_v02_fixes.FixTests.test_console_html_renders_titles_via_textcontent)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 132, in test_console_html_renders_titles_via_textcontent
+  File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 131, in test_console_html_renders_titles_via_textcontent
     self.assertNotIn("innerHTML", html)
 AssertionError: 'innerHTML' unexpectedly found in '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<title>fish_harness console</title>\n<style>\n body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}\n header{padding:14px 20px;background:#1e293b;font-weight:600;display:flex;gap:14px;align-items:center}\n main{display:grid;grid-template-columns:260px 1fr;height:calc(100vh - 52px)}\n aside{padding:14px;border-right:1px solid #334155;overflow:auto}\n section{padding:14px;display:flex;flex-direction:column;overflow:auto}\n #log{flex:1;overflow:auto;white-space:pre-wrap;background:#111827;border-radius:8px;padding:12px;margin-bottom:10px}\n form{display:flex;gap:8px} input{flex:1;padding:10px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0}\n button{padding:10px 16px;border-radius:6px;border:0;background:#38bdf8;color:#0f172a;font-weight:600}\n .item{padding:6px;border-bottom:1px solid #1e293b;font-size:13px;cursor:pointer}\n</style>\n</head>\n<body>\n<header><span>fish_harness console</span><span id="summary" style="font-weight:400;font-size:13px;color:#94a3b8"></span></header>\n<main>\n <aside><div id="sessions"></div></aside>\n <section><div id="log"></div>\n  <form id="chat"><input id="text" placeholder="Message the agent..."><button>Send</button></form>\n </section>\n</main>\n<script>\nlet sessionId = null;\nasync function api(path, options){ const r = await fetch(path, options); return await r.json(); }\nasync function refresh(){\n  const ov = await api(\'/api/overview\');\n  document.getElementById(\'summary\').textContent =\n    `${ov.model} @ ${ov.provider} · ${ov.sessions} sessions · ${ov.agents} agents · ${ov.workspaces} workspaces · ${ov.cron_jobs} cron · ${ov.skills} skills · ${ov.plugins} plugins · ${ov.mcp_servers} mcp`;\n  const sessions = await api(\'/api/sessions\');\n  document.getElementById(\'sessions\').innerHTML = sessions.map(s =>\n    `<div class="item" data-id="${s.id}">${(s.title||\'Untitled\').slice(0,28)}</div>`).join(\'\');\n  document.querySelectorAll(\'.item\').forEach(el => el.onclick = () => { sessionId = el.dataset.id; });\n}\ndocument.getElementById(\'chat\').onsubmit = async (e) => {\n  e.preventDefault();\n  const input = document.getElementById(\'text\'); const text = input.value; if(!text) return;\n  input.value = \'\';\n  const log = document.getElementById(\'log\');\n  log.textContent += `\\n> ${text}\\n`;\n  const res = await api(\'/api/chat\', {method:\'POST\', headers:{\'Content-Type\':\'application/json\'},\n    body: JSON.stringify({text, session_id: sessionId})});\n  if(res.session_id) sessionId = res.session_id;\n  log.textContent += `${res.reply || res.error || \'\'}\\n`.replace(/\\n\\n$/,\'\\n\');\n  log.scrollTop = log.scrollHeight; refresh();\n};\nrefresh();\n</script>\n</body>\n</html>\n'
 
@@ -391,7 +391,7 @@ AssertionError: 'mcp__denied__echo' unexpectedly found in ['mcp__ask__echo', 'mc
 FAIL: test_mcp_unknown_trust_fails_closed_to_prompt (test_v02_fixes.FixTests.test_mcp_unknown_trust_fails_closed_to_prompt)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 368, in test_mcp_unknown_trust_fails_closed_to_prompt
+  File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 370, in test_mcp_unknown_trust_fails_closed_to_prompt
     with self.assertRaises(ToolDenied):
 AssertionError: ToolDenied not raised
 
@@ -399,7 +399,7 @@ AssertionError: ToolDenied not raised
 FAIL: test_pairing_prunes_expired_codes (test_v02_fixes.FixTests.test_pairing_prunes_expired_codes)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 231, in test_pairing_prunes_expired_codes
+  File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 233, in test_pairing_prunes_expired_codes
     self.assertEqual(len(json.loads(pending_path.read_text())), 1)
 AssertionError: 2 != 1
 
@@ -407,7 +407,7 @@ AssertionError: 2 != 1
 FAIL: test_profile_delete_cli_recovers (test_v02_fixes.FixTests.test_profile_delete_cli_recovers)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 122, in test_profile_delete_cli_recovers
+  File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 121, in test_profile_delete_cli_recovers
     self.assertEqual(_cli(["config", "path", "--home", str(self.base)]), 0)
 AssertionError: "KeyError: 'unknown profile: q'" != 0
 
@@ -416,8 +416,8 @@ FAIL: test_profile_delete_force_clears_active_pointer (test_v02_fixes.FixTests.t
 ----------------------------------------------------------------------
 Traceback (most recent call last):
   File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 106, in test_profile_delete_force_clears_active_pointer
-    with self.assertRaises(FileExistsError):
-AssertionError: FileExistsError not raised
+    self.assertFalse(manager.active_file.exists())
+AssertionError: True is not false
 
 ======================================================================
 FAIL: test_schedule_display_and_leap_day (test_v02_fixes.FixTests.test_schedule_display_and_leap_day)
@@ -435,11 +435,11 @@ AssertionError: 'every every 15m' != 'every 15m'
 FAIL: test_scheduler_units_and_leap_job_stays_scheduled (test_v02_fixes.FixTests.test_scheduler_units_and_leap_job_stays_scheduled)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 284, in test_scheduler_units_and_leap_job_stays_scheduled
+  File "/Users/yuwang/fish_harness/tests/test_v02_fixes.py", line 286, in test_scheduler_units_and_leap_job_stays_scheduled
     self.assertIsNotNone(job["next_run_at"])
 AssertionError: unexpectedly None
 
 ----------------------------------------------------------------------
-Ran 241 tests in 5.754s
+Ran 241 tests in 5.565s
 
 FAILED (failures=15)
