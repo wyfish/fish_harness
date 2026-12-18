@@ -5,7 +5,7 @@
   "verdict": "PASS",
   "status": "active",
   "plan_revision": "r1",
-  "candidate_fingerprint": "91194c2157b2eb333ef16500e2ec66f94b04e25182988e57e2466a0ef7beccdd",
+  "candidate_fingerprint": "dbce7d5ccdabc464413437ead661b44dd13a1dcf48c3800e284f436bb95ca668",
   "blocking_findings": 0,
   "nonblocking_findings": 4,
   "acceptance_criteria_count": 6,
@@ -37,10 +37,10 @@
     }
   },
   "evidence": {
-    "grep": "permissions.py:271-283 decide 顺序 _hard_guards->_match_rules->_soft_baseline；sandbox.py allow file-read* 后 (deny file-read* (subpath ...))；builtin_tools denied_reads 由 SENSITIVE_WRITE_DIRS 生成；tools.py 先 redact 后 truncate；agent.py create_thread 新建 ToolContext/ToolPipeline。",
+    "grep": "permissions.py shell_touches_sensitive 走 SENSITIVE_WRITE_DIRS/READ_NAMES 探针+brace+glob+变量归一化，decide 顺序 _hard_guards->_match_rules->_soft_baseline；sandbox.py allow file-read* 后追加 deny file-read*；tests/__init__.py 0 字节。",
     "compile": "compile.json exit_code=0、output_sha256 独立复算一致（compile.raw 为真实 compileall 输出）；src+tests 42 个文件零语法错误。",
-    "logic": "独立重实现 candidate-fingerprint-v2（51 文件）得 91194c21… 与候选一致；三份 evidence json fingerprint 一致；硬守卫优先；apply_patch 歧义/缺锚点/Add File/越界均 PatchError；app-server 事件归属独立线程。",
-    "runtime": "unittest exit 0 'Ran 155 tests in 1.709s' OK；fish run hello => echo: hello；fish exec 输出 JSONL；B-2-1 decide 7 条混淆命令全 deny、ls *.py/echo hi allow；Seatbelt 对混淆 python 读返回 Operation not permitted 且无 SECRET-LEAK-MARKER 泄露；多线程 tool_ctx 独立；脱敏孤立 PEM 行与长 base64 行生效。"
+    "logic": "独立重实现 candidate-fingerprint-v2(52 文件) 得 dbce7d5c…；三份 evidence json 指纹与 raw sha256 复算一致；非 state 变更仅空 tests/__init__.py；B-2-1 复测 10/10 deny。",
+    "runtime": "discover -s tests -v Ran 155 OK(1.818s)；discover -s . -t . -v Ran 155 OK(1.840s)；fish run hello --provider echo => echo: hello；fish exec hi(--provider echo) 5 条 JSONL；B-2-1 decide 10/10 混淆命令 deny、对照 3/3 allow；Seatbelt 三种混淆读均 Operation not permitted。"
   },
   "execution_refs": {
     "compile": "evidence/compile.json",

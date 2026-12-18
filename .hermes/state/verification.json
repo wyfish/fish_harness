@@ -1,0 +1,41 @@
+{
+  "route": "full",
+  "candidate_root": "/Users/yuwang/fish_harness",
+  "state_dir": "/Users/yuwang/fish_harness/.hermes/state",
+  "lane_id": "fish-full-r1",
+  "candidate_fingerprint": "dbce7d5ccdabc464413437ead661b44dd13a1dcf48c3800e284f436bb95ca668",
+  "dependency_context": {
+    "schema_version": 1,
+    "fingerprint_version": 2,
+    "dependencies": {
+      "final-verification/scripts/green_contract_validator.py": "4845f463bd652bff1cb6212dba4a1dc6315aa93417f33ac0b4e0f38e16189c68",
+      "workflow-shared-references/references/route-contracts.json": "aff718c48bd0ae46cd64c122cb9652fbe282f1d59c4f9234bb524a0d5a7543e6",
+      "workflow-shared-references/scripts/gate_enforcer.py": "8d3b6ea1373f258cee95ec53ffbeefe4d2b0fac3f018f369e337746a043f310f",
+      "workflow-shared-references/scripts/lane_contract_validator.py": "37bb562084fb458465231b83eb15e86cb8b30be8e2c29c9ffd2647879f3884bb",
+      "workflow-shared-references/scripts/route_contracts.py": "24edd2b9e4ce5114a0df27a20dd37d8d5eb80318b727cbb37a7d650877e97282"
+    },
+    "digest": "e95e0c8089eac6237f0e21e72052ccf5941089ecc9f0673456932dfb1551c201"
+  },
+  "verifier_id": "final-verifier-subagent",
+  "verification_mode": "independent-subagent",
+  "status": "COMPLETE",
+  "verdict": "SATISFIED",
+  "observed_level": "L3",
+  "required_level": "L3",
+  "green_contract_inputs": {
+    "test_output_path": "final-primary.json",
+    "workspace_evidence": [
+      "final-workspace.json"
+    ],
+    "regression_baseline": "final-baseline.json",
+    "base_branch": "main",
+    "regression_check": true,
+    "required": "L3",
+    "fast_lane": false,
+    "candidate_root": "/Users/yuwang/fish_harness",
+    "state_dir": "/Users/yuwang/fish_harness/.hermes/state",
+    "lane_id": "fish-full-r1"
+  },
+  "review_boundary_ids": [],
+  "notes": "Final verification executed via gate_enforcer --outputs against candidate fingerprint bound evidence (L3: package + workspace + regression)."
+}

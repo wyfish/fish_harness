@@ -5,7 +5,7 @@
   "verdict": "PASS",
   "status": "active",
   "plan_revision": "r1",
-  "candidate_fingerprint": "91194c2157b2eb333ef16500e2ec66f94b04e25182988e57e2466a0ef7beccdd",
+  "candidate_fingerprint": "dbce7d5ccdabc464413437ead661b44dd13a1dcf48c3800e284f436bb95ca668",
   "blocking_findings": 0,
   "nonblocking_findings": 2,
   "acceptance_criteria_count": 6,
@@ -25,7 +25,7 @@
     },
     "AC-4": {
       "status": "met",
-      "evidence": "workspace-write 下 decide 与 ToolPipeline 对 glob、变量赋值、$(echo)、brace 四类 shell 绕过均 deny；混淆 python 读 ~/.ssh/id_rsa 经 Seatbelt 得 PermissionError Operation not permitted 且无泄露；seatbelt_profile 含 4 条 deny file-read*；硬守卫先于规则。"
+      "evidence": "本轮实测 fake HOME 下 PermissionEngine('workspace-write').decide('shell',...) 对 'cat ~/.ss?/i*' 与 'h=.ss?; cat ~/$h/i*' 均 deny；Seatbelt denied_reads 生成 (deny file-read* (subpath ...))，混淆 python 读 id_rsa 实测 PermissionError Operation not permitted 且无密钥输出，允许路径读取正常；硬守卫先于规则。"
     },
     "AC-5": {
       "status": "met",
@@ -38,9 +38,9 @@
   },
   "evidence": {
     "grep": "检索到 kernel.py provide/waterfall/dispose、session.py fork、thread.py submit/next_event、tools.py run_round、patch.py apply_patch、permissions.py PermissionEngine/shell_touches_sensitive、sandbox.py seatbelt_profile 与 deny file-read、compaction.py compact、mcp.py McpManager、app_server.py AppServer、subagents.py SubagentManager、memory.py MemoryStore、skills.py SkillLibrary、hooks.py HookRunner。",
-    "compile": "对 src 与 tests 共 42 个 .py 执行 compile(source, path, 'exec') 全量语法检查，SyntaxError 0；pyproject.toml dependencies=[]、requires-python>=3.10；运行前后仓库内无 __pycache__。",
+    "compile": "独立复算 compute_candidate_fingerprint 首尾均为 dbce7d5c…；python3.11 -m compileall -q src tests rc=0；模拟剔除 tests/__init__.py 后指纹精确回到 91194c21…，证明候选差异仅该空文件。",
     "logic": "permissions.decide 先 _hard_guards 再 _match_rules 再 _soft_baseline；_normalize_shell 处理 $(echo)/反引号/变量赋值/~/$HOME，_expand_braces 与 glob 基于 cwd 校验并 fail-closed；sandbox 在 allow file-read* 后追加 deny file-read*；tools 先 redact 后 truncate；agent.create_thread 每线程独立 ToolContext/Pipeline 并绑定 thread；patch 多重匹配抛 ambiguous、Add File 存在即 PatchError。",
-    "runtime": "python3.11 -B -m unittest discover -s tests -v => Ran 155 tests in 1.780s OK；./fish run hello --provider echo => echo: hello；./fish exec hi => 5 条 JSONL(seq2..6)；fake HOME 下四类 shell 绕过 decide/tool 全 deny；混淆 python 读私钥经 Seatbelt => Operation not permitted 且 leak=False；t1/t2 tool_ctx.thread 分别绑定 t1/t2；候选指纹首尾均为 91194c21…。"
+    "runtime": "discover -s tests -v => Ran 155 tests OK；discover -s . -t . -v => Ran 155 OK；./fish run hello --provider echo => echo: hello；fake HOME 下 shell 敏感路径命令 deny；Seatbelt 混淆 python 读 => Operation not permitted。"
   },
   "execution_refs": {
     "compile": "evidence/compile.json",
