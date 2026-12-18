@@ -4,51 +4,52 @@
   "review_type": "independent",
   "verdict": "PASS",
   "status": "active",
-  "plan_revision": "r1",
-  "candidate_fingerprint": "dbce7d5ccdabc464413437ead661b44dd13a1dcf48c3800e284f436bb95ca668",
+  "plan_revision": "r2",
+  "candidate_fingerprint": "5ecf479b70d414bf6caf80fb810c20056575840fddb09ef7b60726ad45414669",
   "blocking_findings": 0,
-  "nonblocking_findings": 2,
+  "nonblocking_findings": 4,
   "acceptance_criteria_count": 6,
-  "primary_scope": "core+extensions derivation (kernel/session/thread/loop/tools/patch/permissions/sandbox/hooks/skills/memory/compaction/subagents/mcp/app_server/cli + tests + docs)",
+  "spec_revision": "r2",
+  "primary_scope": "v0.2 platform layer final confirmation (config/models/profiles/workspaces/agents/conversations/gateway/cron/skillhub/plugins/mcp/webui + cli + docs)",
   "per_ac_verdict": {
-    "AC-1": {
+    "AC-7": {
       "status": "met",
-      "evidence": "tests/test_kernel.py 12 项与 tests/test_config.py 7 项在 155 全绿中通过；kernel.py Context.provide/waterfall/dispose 可逆注册与子作用域释放，config.py 分层合并。"
+      "evidence": "test_settings 4 + test_models 7 + test_profiles 5 + profile 回归用例全绿；实测 config set/get --profile 前置生效、profile delete --force 回 default 并清理 active 指针、隔离 home。"
     },
-    "AC-2": {
+    "AC-8": {
       "status": "met",
-      "evidence": "tests/test_session.py 7、test_thread.py 6、test_app_server.py 3、test_cli.py 5 通过；实测 ./fish exec hi 输出 5 条同一事件流 JSONL（turn_started→turn_completed）。"
+      "evidence": "test_workspaces 3 + test_agents 3 全绿；WorkspaceStore sqlite 最长前缀 resolve/partitions；AgentStore 拒绝未知 toolset；运行时 AgentSpec 生效（persona/skills/toolsets/disabled/cwd/mode）。"
     },
-    "AC-3": {
+    "AC-9": {
       "status": "met",
-      "evidence": "tests/test_loop.py 8、test_tools.py 20、test_patch.py 8 全通过；apply_patch 锚点缺失/歧义 PatchError、模糊匹配成功、Add File 拒覆盖；跨截断边界密钥实测先脱敏后截断。"
+      "evidence": "test_conversations 5 全绿；T10 RED 5 断言失败→GREEN 182/182（24 文件冻结快照）；实测 search 命中 user/assistant 消息、fork parent_id、archive 排除、resume 重放。"
     },
-    "AC-4": {
+    "AC-10": {
       "status": "met",
-      "evidence": "本轮实测 fake HOME 下 PermissionEngine('workspace-write').decide('shell',...) 对 'cat ~/.ss?/i*' 与 'h=.ss?; cat ~/$h/i*' 均 deny；Seatbelt denied_reads 生成 (deny file-read* (subpath ...))，混淆 python 读 id_rsa 实测 PermissionError Operation not permitted 且无密钥输出，允许路径读取正常；硬守卫先于规则。"
+      "evidence": "test_gateway 8 全绿；PairingStore 加盐哈希/TTL/5 次限速/过期清理、白名单陌生人静默、build_session_key、忙时排队、HTTP webhook 端到端、delivery ledger 均实测通过。"
     },
-    "AC-5": {
+    "AC-11": {
       "status": "met",
-      "evidence": "tests/test_hooks.py 6、test_skills.py 9、test_memory.py 6、test_compaction.py 10、test_subagents.py 6、test_mcp.py 2 通过；test_fixes 覆盖后台 delegate 回注发起线程、MCP 自动接线、subagent hooks。"
+      "evidence": "test_scheduler 8 全绿；实测 cron add --every 15m display 归一、'0 0 29 2 *' → next_run 2028-02-29、tick 并发仅 1 次执行、先推进 next_run 再执行、repeat 完成、pause/resume/logs。"
     },
-    "AC-6": {
+    "AC-12": {
       "status": "met",
-      "evidence": "155/155 unittest 通过（1.780s），src+tests 42 个 .py 编译零语法错误；RESEARCH/DESIGN/REVIEW/README 存在；README Layout 仍写 150 tests 为非阻塞陈旧计数。"
+      "evidence": "test_skillhub 7/test_pluginsys 5/test_mcp_manager 6/test_webui 1/test_app_server_ext 2/test_v02_fixes 22 全绿；zip 穿越/符号链接/私钥拒绝、插件回滚/逆序卸载、MCP trust deny/prompt/full、控制台 token/无 innerHTML/非回环拒启、241 测试双发现全绿、tdd_valid=True、证据/评审/L3 绑定 5ecf479b。"
     }
   },
   "evidence": {
-    "grep": "检索到 kernel.py provide/waterfall/dispose、session.py fork、thread.py submit/next_event、tools.py run_round、patch.py apply_patch、permissions.py PermissionEngine/shell_touches_sensitive、sandbox.py seatbelt_profile 与 deny file-read、compaction.py compact、mcp.py McpManager、app_server.py AppServer、subagents.py SubagentManager、memory.py MemoryStore、skills.py SkillLibrary、hooks.py HookRunner。",
-    "compile": "独立复算 compute_candidate_fingerprint 首尾均为 dbce7d5c…；python3.11 -m compileall -q src tests rc=0；模拟剔除 tests/__init__.py 后指纹精确回到 91194c21…，证明候选差异仅该空文件。",
-    "logic": "permissions.decide 先 _hard_guards 再 _match_rules 再 _soft_baseline；_normalize_shell 处理 $(echo)/反引号/变量赋值/~/$HOME，_expand_braces 与 glob 基于 cwd 校验并 fail-closed；sandbox 在 allow file-read* 后追加 deny file-read*；tools 先 redact 后 truncate；agent.create_thread 每线程独立 ToolContext/Pipeline 并绑定 thread；patch 多重匹配抛 ambiguous、Add File 存在即 PatchError。",
-    "runtime": "discover -s tests -v => Ran 155 tests OK；discover -s . -t . -v => Ran 155 OK；./fish run hello --provider echo => echo: hello；fake HOME 下 shell 敏感路径命令 deny；Seatbelt 混淆 python 读 => Operation not permitted。"
+    "grep": "src/fish_harness 27 模块符号齐备；webui.py 仅 textContent 且 api() 自动附 X-Fish-Token，无 innerHTML；cli.py cron list 输出 schedule_display，--profile 全局参数存在。",
+    "compile": "compileall -q src tests 在仓库同构副本 rc=0；evidence/compile.json exit_code=0、指纹 5ecf479b、raw sha256 复算一致；仓库无 __pycache__。",
+    "logic": "gate_enforcer 指纹首尾均 5ecf479b；tdd_valid(state,'standard','exit',candidate_root=root)=True；tdd.json→T17；T17 red/green 32 文件源集恒等且 green==live 32/32，RED 15 断言失败/0 error；T10 green 与 red 同 24 文件（182）；tasks T1..T17 全 complete。",
+    "runtime": "三种 discovery 均 Ran 241 OK；./fish run hello --provider echo => echo: hello；test_v02_fixes 22/22；删除穿越三路拒绝、profile --force 回 default、--profile 前置生效、cron 闰年 next_run=2028-02-29、控制台 token 401/200、doctor 输出 0.2.0。"
   },
   "execution_refs": {
     "compile": "evidence/compile.json",
     "runtime": "evidence/runtime.json"
   },
   "residual_risks": [
-    "shell 敏感路径检查是静态归一化而非 shell 解释器，任意代码执行或非常规展开只能依赖 macOS Seatbelt；非 macOS 仅策略门（已文档化）。",
-    "脱敏基于模式匹配：不完整 PEM、非常见编码或变换后的密钥片段可能漏检。",
-    "MCP 子进程继承完整环境且无 OS 沙箱；README Layout 计数陈旧等文档小项为非阻塞后续项。"
+    "非 macOS 无 OS 沙箱，shell 敏感路径仅策略层静态归一化，任意代码执行依赖 Seatbelt；MCP 子进程继承完整环境且无沙箱。",
+    "脱敏为模式匹配，截断或非常规编码的密钥片段可能漏检；cron 5 年窗口对世纪级间隔规则可能找不到下一次触发。",
+    "pyproject.toml 与 DESIGN 抬头仍标 0.1.0；T7/T8 历史测试漂移为已记录非阻塞后续项。"
   ]
 }

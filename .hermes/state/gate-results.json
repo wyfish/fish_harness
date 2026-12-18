@@ -7,7 +7,7 @@
     "lane_event": "PASS",
     "artifact:spec.md": "PASS",
     "artifact:plan.json": "PASS",
-    "tasks_complete": "PASS (6/6)",
+    "tasks_complete": "PASS (11/11)",
     "tdd": "PASS",
     "independent_reviews": "PASS (2/2)",
     "review:acceptance": "PASS",
@@ -59,13 +59,13 @@
     "route": "full",
     "candidate_root": "/Users/yuwang/fish_harness",
     "state_dir": "/Users/yuwang/fish_harness/.hermes/state",
-    "candidate_fingerprint": "dbce7d5ccdabc464413437ead661b44dd13a1dcf48c3800e284f436bb95ca668",
+    "candidate_fingerprint": "5ecf479b70d414bf6caf80fb810c20056575840fddb09ef7b60726ad45414669",
     "verification": {
       "route": "full",
       "candidate_root": "/Users/yuwang/fish_harness",
       "state_dir": "/Users/yuwang/fish_harness/.hermes/state",
       "lane_id": "fish-full-r1",
-      "candidate_fingerprint": "dbce7d5ccdabc464413437ead661b44dd13a1dcf48c3800e284f436bb95ca668",
+      "candidate_fingerprint": "5ecf479b70d414bf6caf80fb810c20056575840fddb09ef7b60726ad45414669",
       "dependency_context": {
         "schema_version": 1,
         "fingerprint_version": 2,
@@ -99,7 +99,7 @@
         "lane_id": "fish-full-r1"
       },
       "review_boundary_ids": [],
-      "notes": "Final verification executed via gate_enforcer --outputs against candidate fingerprint bound evidence (L3: package + workspace + regression)."
+      "notes": "r2 (v0.2) final verification: L3 package + workspace + regression replay bound to fingerprint."
     }
   },
   "final_green_result": {
@@ -118,7 +118,7 @@
       "tool_guard": "N/A"
     },
     "requirement_details": {
-      "test_provenance": "Supported unittest adapter replayed 155 passing tests with retained candidate-bound identities",
+      "test_provenance": "Supported unittest adapter replayed 241 passing tests with retained candidate-bound identities",
       "package_scope": "Accepted plan full collection and passing identities covered",
       "cross_package_checks": "Accepted plan full collection and passing identities covered",
       "workspace_evidence": "Accepted plan full collection and passing identities covered",
@@ -129,9 +129,9 @@
       "tool_guard": "No tool-guard path provided"
     },
     "missing": [],
-    "evaluated_at": "2026-12-18T10:16:55.032338+00:00",
-    "verification_scope_plan_sha256": "519556ca93e1e36ffdd1c5c9cb4978fac8cea159958ddde9c06b2ad6b73dd1d8",
-    "candidate_fingerprint": "dbce7d5ccdabc464413437ead661b44dd13a1dcf48c3800e284f436bb95ca668",
+    "evaluated_at": "2026-12-18T11:01:11.916997+00:00",
+    "verification_scope_plan_sha256": "0b44c148d3ec109340cfe608fee1f12b3083565176d349b0d96c9fc5c993b2f0",
+    "candidate_fingerprint": "5ecf479b70d414bf6caf80fb810c20056575840fddb09ef7b60726ad45414669",
     "fingerprint_version": 2,
     "dependency_context": {
       "schema_version": 1,
@@ -154,7 +154,7 @@
     "candidate_root": "/Users/yuwang/fish_harness",
     "state_dir": "/Users/yuwang/fish_harness/.hermes/state",
     "lane_id": "fish-full-r1",
-    "candidate_fingerprint": "dbce7d5ccdabc464413437ead661b44dd13a1dcf48c3800e284f436bb95ca668",
+    "candidate_fingerprint": "5ecf479b70d414bf6caf80fb810c20056575840fddb09ef7b60726ad45414669",
     "dependency_context": {
       "schema_version": 1,
       "fingerprint_version": 2,
@@ -188,10 +188,10 @@
       "lane_id": "fish-full-r1"
     },
     "review_boundary_ids": [],
-    "notes": "Final verification executed via gate_enforcer --outputs against candidate fingerprint bound evidence (L3: package + workspace + regression)."
+    "notes": "r2 (v0.2) final verification: L3 package + workspace + regression replay bound to fingerprint."
   },
   "candidate_root": "/Users/yuwang/fish_harness",
   "state_dir": "/Users/yuwang/fish_harness/.hermes/state",
   "lane_id": "fish-full-r1",
-  "candidate_fingerprint": "dbce7d5ccdabc464413437ead661b44dd13a1dcf48c3800e284f436bb95ca668"
+  "candidate_fingerprint": "5ecf479b70d414bf6caf80fb810c20056575840fddb09ef7b60726ad45414669"
 }

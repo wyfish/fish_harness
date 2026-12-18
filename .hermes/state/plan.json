@@ -8,84 +8,34 @@
   "implementer_id": "fish-agent",
   "acceptance_criteria": [
     {
-      "id": "AC-1",
-      "text": "插件内核：服务/事件监听/可逆 effect 注册；waterfall 可改写或短路；dispose 回滚全部注册；profile/bundle 配置分层合并生效。",
-      "source_ref": "用户请求:完整借鉴优点;docs/RESEARCH.md#4"
-    },
-    {
-      "id": "AC-2",
-      "text": "会话与协议：仅追加 JSONL 日志为唯一真相；resume 重建；fork 带 parent 独立会话；Thread submit/next_event 解耦；CLI/exec JSONL/app-server 共用同一事件流。",
-      "source_ref": "用户请求:完整借鉴优点;docs/RESEARCH.md#2,#4"
-    },
-    {
-      "id": "AC-3",
-      "text": "循环与工具：条件驱动 turn/step；mock provider 驱动多步 tool call；工具管线 pre→execute→post；apply_patch 锚点+模糊；输出截断与脱敏。",
-      "source_ref": "用户请求:完整借鉴优点;docs/RESEARCH.md#2,#4"
-    },
-    {
-      "id": "AC-4",
-      "text": "安全：三档权限模式+规则 DSL(deny>ask>allow)+路径越界/敏感路径阻断+审批回调+Seatbelt profile 生成+Guardian fail-closed。",
-      "source_ref": "用户请求:完整借鉴优点;docs/RESEARCH.md#2,#3"
-    },
-    {
-      "id": "AC-5",
-      "text": "扩展能力：hooks 可 block；skills 渐进披露+skill_manage；memory 硬预算+冻结快照；compaction 边界事件；subagents 隔离/过滤/深度/后台回注；MCP stdio 客户端可发现并调用假服务器工具。",
-      "source_ref": "用户请求:完整借鉴优点;docs/RESEARCH.md#1,#3,#4"
-    },
-    {
-      "id": "AC-6",
-      "text": "交付验证：unittest 全绿；四份文档与实现一致；两名独立评审者+验收/质量判定+final verification。",
-      "source_ref": "用户请求:完整详细设计方案并独立评审"
-    },
-    {
       "id": "AC-7",
-      "text": "配置与模型：点路径 config get/set/unset；${VAR} 展开；providers(custom:<name>/key_env/default_model/models/api_mode)；fallback_providers 链；model/provider CLI。",
-      "source_ref": "用户请求:配置模型;.hermes/state/spec.md#r2;docs/HERMES_STUDY.md"
+      "text": "配置、模型与 Profile：点路径 config get/set/unset + ${VAR} 展开；providers(custom:<name>/key_env/default_model/models/api_mode) 与 fallback_providers 链；profile 即独立 home（create/use/list/show/delete/current，flag>FISH_PROFILE>active_profile>default）且数据隔离。",
+      "source_ref": "用户请求:配置模型/各种配置/分区;.hermes/state/spec.md#r2(AC-7,AC-8)"
     },
     {
       "id": "AC-8",
-      "text": "Profile：独立 home 目录；create/use/list/show/delete/current；解析优先级 flag>FISH_PROFILE>active_profile>default；数据隔离。",
-      "source_ref": "用户请求:各种配置/分区;.hermes/state/spec.md#r2"
+      "text": "工作区/分区与 Agent：sqlite 工作区库（folders/最长前缀 resolve/partitions/active/archive）；AgentStore（SOUL 人格、model/provider/skills/toolsets/disabled_tools/permission_mode/workspace）且运行时 AgentSpec 生效。",
+      "source_ref": "用户请求:工作区/分区管理;智能体管理;创建Agent;.hermes/state/spec.md#r2(AC-9)"
     },
     {
       "id": "AC-9",
-      "text": "工作区与 Agent：sqlite 工作区库+folders+resolve+partitions；AgentStore+SOUL 人格+运行时 AgentSpec 生效。",
-      "source_ref": "用户请求:工作区/分区管理;智能体管理;创建Agent"
+      "text": "对话管理：sqlite 会话索引（title/source/agent/workspace/parent/pinned/archived/message_count）+ 增量 sync；new/list/show/fork/rename/pin/archive/delete/search/stats 与 resume 恢复；搜索命中消息正文。",
+      "source_ref": "用户请求:新增对话;.hermes/state/spec.md#r2(AC-10)"
     },
     {
       "id": "AC-10",
-      "text": "对话管理：sqlite 会话索引；new/list/show/fork/rename/pin/archive/delete/search/stats；resume 恢复；消息搜索。",
-      "source_ref": "用户请求:新增对话"
+      "text": "IM 网关：Message/SessionSource/build_session_key；memory/filequeue/http-webhook 适配器；加盐哈希配对码（TTL/限速/清理）；白名单/allow_all/pairing 授权（白名单存在时陌生人静默）；同会话串行排队；delivery ledger；gateway CLI。",
+      "source_ref": "用户请求:接入IM;.hermes/state/spec.md#r2(AC-11)"
     },
     {
       "id": "AC-11",
-      "text": "IM 网关：SessionSource/build_session_key；memory/filequeue/http-webhook 适配器；PairingStore；授权；SessionRouter 排队；delivery ledger；gateway CLI。",
-      "source_ref": "用户请求:接入IM"
+      "text": "定时任务：cron 5 段（含闰年 5 年按天窗口）/interval/once 解析与 compute_next_run；jobs.json+executions 存储；tick 抢锁且先推进 next_run 再执行（至多一次）；script 与 agent prompt 模式；pause/resume/run_now/logs；cron CLI。",
+      "source_ref": "用户请求:定时任务;.hermes/state/spec.md#r2(AC-12)"
     },
     {
       "id": "AC-12",
-      "text": "定时任务：cron/interval/once 解析+next_run；jobs.json+executions 存储；tick 至多一次；pause/resume/run/rm/logs；CLI。",
-      "source_ref": "用户请求:定时任务"
-    },
-    {
-      "id": "AC-13",
-      "text": "技能库：category 扫描；install(local/zip/url/tap)+安全校验；lock.json；update/uninstall/audit；taps；CLI。",
-      "source_ref": "用户请求:技能库(安装/连接/下载外部技能库)"
-    },
-    {
-      "id": "AC-14",
-      "text": "插件系统：manifest；发现；enabled/disabled；register(ctx) 工具/hook/命令/技能；卸载回收；install/remove CLI；运行时生效。",
-      "source_ref": "用户请求:插件管理"
-    },
-    {
-      "id": "AC-15",
-      "text": "MCP 管理：config 驱动 stdio+HTTP；include/exclude/trust/enabled；命名清洗；失败隔离；add/list/test/rm CLI。",
-      "source_ref": "用户请求:连接MCP"
-    },
-    {
-      "id": "AC-16",
-      "text": "控制台与交付：fish desktop 控制台+JSON API；app-server 扩展；CLI 接线；测试全绿(≥240)；文档一致；独立评审+验收/质量+final verification L3。",
-      "source_ref": "用户请求:完整了解Hermes并实现核心功能;桌面端功能"
+      "text": "扩展与交付：技能库安装(local/zip/url/tap)+安全校验+lock/audit+update/uninstall；插件 manifest/register(ctx)/卸载回收/install CLI；MCP config 驱动 stdio+HTTP、include/exclude、trust 强制；desktop 控制台（textContent/token/非回环拒启）+ app-server 扩展；全部 CLI 接线；241 测试双发现全绿、TDD lineage 合法、文档一致、双评审+验收/质量+L3 验证。",
+      "source_ref": "用户请求:技能库/插件/MCP/桌面端/完整了解Hermes;.hermes/state/spec.md#r2(AC-13..AC-16)"
     }
   ],
   "tasks": [

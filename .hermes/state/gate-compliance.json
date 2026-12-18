@@ -1,6 +1,6 @@
 {
   "route": "full",
-  "timestamp": "2026-12-18T10:16:55.072992+00:00",
+  "timestamp": "2026-12-18T11:01:12.001822+00:00",
   "total_gates": 5,
   "passed": 5,
   "skipped": 0,
@@ -52,7 +52,7 @@
     "lane_event": "PASS",
     "artifact:spec.md": "PASS",
     "artifact:plan.json": "PASS",
-    "tasks_complete": "PASS (6/6)",
+    "tasks_complete": "PASS (11/11)",
     "tdd": "PASS",
     "independent_reviews": "PASS (2/2)",
     "review:acceptance": "PASS",
@@ -66,5 +66,5 @@
   "candidate_root": "/Users/yuwang/fish_harness",
   "state_dir": "/Users/yuwang/fish_harness/.hermes/state",
   "lane_id": "fish-full-r1",
-  "candidate_fingerprint": "dbce7d5ccdabc464413437ead661b44dd13a1dcf48c3800e284f436bb95ca668"
+  "candidate_fingerprint": "5ecf479b70d414bf6caf80fb810c20056575840fddb09ef7b60726ad45414669"
 }

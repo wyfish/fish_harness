@@ -3,7 +3,7 @@
   "candidate_root": "/Users/yuwang/fish_harness",
   "state_dir": "/Users/yuwang/fish_harness/.hermes/state",
   "lane_id": "fish-full-r1",
-  "candidate_fingerprint": "dbce7d5ccdabc464413437ead661b44dd13a1dcf48c3800e284f436bb95ca668",
+  "candidate_fingerprint": "5ecf479b70d414bf6caf80fb810c20056575840fddb09ef7b60726ad45414669",
   "dependency_context": {
     "schema_version": 1,
     "fingerprint_version": 2,
@@ -37,5 +37,5 @@
     "lane_id": "fish-full-r1"
   },
   "review_boundary_ids": [],
-  "notes": "Final verification executed via gate_enforcer --outputs against candidate fingerprint bound evidence (L3: package + workspace + regression)."
+  "notes": "r2 (v0.2) final verification: L3 package + workspace + regression replay bound to fingerprint."
 }

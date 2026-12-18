@@ -4,16 +4,16 @@
   "review_type": "acceptance",
   "verdict": "PASS",
   "status": "active",
-  "plan_revision": "r1",
-  "candidate_fingerprint": "dbce7d5ccdabc464413437ead661b44dd13a1dcf48c3800e284f436bb95ca668",
+  "plan_revision": "r2",
+  "candidate_fingerprint": "5ecf479b70d414bf6caf80fb810c20056575840fddb09ef7b60726ad45414669",
   "blocking_findings": 0,
   "nonblocking_findings": 4,
   "evidence": {
-    "acceptance_matrix": "AC-1 met(内核可逆 effect/waterfall/分层配置测试)；AC-2 met(JSONL+vresume/fork+Thread+exec/app-server 共流)；AC-3 met(循环/管线/apply_patch/先脱敏后截断)；AC-4 met(三模式+规则 DSL+硬守卫+审批+Guardian+Seatbelt deny reads，B-2-1 复测全 deny 且 OS 阻止读)；AC-5 met(hooks/skills/memory/compaction/subagents/MCP 测试与探针)；AC-6 met(155 测试双发现路径全绿（discover -s tests 与 discover -s . -t .）、文档一致，评审产物落盘于 .hermes/state/reviews)。",
+    "acceptance_matrix": "AC-1..AC-16 全 met：AC-1..6 核心/安全/扩展由 241 全绿+直测；AC-7..15 v0.2 平台层各模块测试+实测 CLI；AC-16 241≥240、tdd_valid=True、L3 可达、docs 计数 241/版本 0.2.0。",
     "independent_evidence_refs": [
       "reviewer-1",
       "reviewer-2"
     ],
-    "gap_checks": "已独立核查：指纹重算(52 文件)、evidence json+raw sha256、两种 discovery 重放 155/155、fish run/exec JSONL、B-2-1 decide 与 Seatbelt 实物读取、四份 reviews 落盘；无阻塞缺口。"
+    "gap_checks": "独立核查：指纹重算、三份 evidence json/raw sha256、双 discovery 241/241、T17 RED 复现（同 15 失败 id）、T17/T10/T7/T8 源集与快照哈希、tasks/plan 状态、cron/profile/console/permission 实测、独立 L3 评估。无阻塞缺口；非阻塞 4 项（pyproject 版本元数据、少量文档陈旧句、T7/T8 历史漂移、历史包非严格 lineage）。"
   }
 }

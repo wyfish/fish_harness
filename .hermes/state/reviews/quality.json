@@ -4,13 +4,13 @@
   "review_type": "quality",
   "verdict": "PASS",
   "status": "active",
-  "plan_revision": "r1",
-  "candidate_fingerprint": "dbce7d5ccdabc464413437ead661b44dd13a1dcf48c3800e284f436bb95ca668",
+  "plan_revision": "r2",
+  "candidate_fingerprint": "5ecf479b70d414bf6caf80fb810c20056575840fddb09ef7b60726ad45414669",
   "blocking_findings": 0,
-  "nonblocking_findings": 2,
+  "nonblocking_findings": 4,
   "evidence": {
     "automated_checks_ref": "evidence/automated-checks.json",
-    "manual_findings": "分层清晰（23 个模块），安全三层（硬守卫→规则→软基线）+ Seatbelt 后端一致；155 项测试零失败、无 __pycache__；候选变更仅空 tests/__init__.py；非阻塞为 README Layout 旧计数、REVIEW.md 提前引用 gate-results 等文档小项。",
-    "risk_findings": "OS deny 限于 ~/.ssh/.aws/.gnupg/.config；任意代码执行可读 ~/.kube/config、~/.netrc（非本机验收阻断项，已列为残余风险）；脱敏为模式匹配；MCP 子进程无沙箱；compaction keep_recent=0。"
+    "manual_findings": "27 模块分层清晰、纯标准库；241/241 三种发现方式全绿无 flake；T17 修复（路径安全删除、profile 清理、控制台 token/textContent/非回环、cron display+5 年按天窗口、mcp trust 强制、配对码清理、toolset 校验、全局 --profile）经独立探针实测通过；文档计数 241 与实现一致。",
+    "risk_findings": "残余风险：非 macOS 无 OS 沙箱；脱敏模式化；MCP 子进程无沙箱；cron 5 年窗口世纪缺口；compaction 粗粒度；pyproject 版本元数据陈旧。"
   }
 }

@@ -68,3 +68,10 @@
 | AC-14 | 插件系统：plugin.yaml/json manifest；用户与项目插件发现；enabled/disabled 配置；register(ctx) 上下文（register_tool/hook/command/skill/on_unload）；逆序卸载回收工具/hook/命令；plugin-data 目录；install/remove/enable/disable CLI；插件工具与 hook 在运行时生效。 | 用户请求:插件管理;Hermes study plugins |
 | AC-15 | MCP 管理：config mcp_servers 驱动（stdio command/args/env 与 HTTP url/headers，enabled、tools.include/exclude、trust、timeout）；mcp__server__tool 命名（清洗+64 截断）；失败隔离记录；test/list/add/rm/enable/disable CLI；HTTP 与 stdio 均经假服务器端到端验证。 | 用户请求:连接MCP;Hermes study MCP |
 | AC-16 | 控制台与交付：fish desktop 本地 HTTP 控制台（单页 HTML + overview/sessions/agents/workspaces/cron/skills/plugins/mcp JSON API + chat POST）；app-server 扩展只读方法；全部 CLI 组接线；unittest 全绿（≥240）；docs/HERMES_STUDY.md、DESIGN/README/REVIEW 同步；两名独立评审 + 验收/质量 + final verification L3。 | 用户请求:完整了解Hermes并实现核心功能;桌面端功能 |
+
+
+## Material packet mapping (r2)
+
+评审包上限为 6 条 material criteria；r2 的详细 AC-7..AC-16 在 plan.json 聚合为 6 条 material AC：
+AC-7=原 AC-7+AC-8（配置/模型/Profile）；AC-8=原 AC-9（工作区+Agent）；AC-9=原 AC-10（对话管理）；
+AC-10=原 AC-11（IM 网关）；AC-11=原 AC-12（定时任务）；AC-12=原 AC-13..AC-16（技能库/插件/MCP/控制台/交付验证）。

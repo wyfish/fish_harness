@@ -4,51 +4,52 @@
   "review_type": "independent",
   "verdict": "PASS",
   "status": "active",
-  "plan_revision": "r1",
-  "candidate_fingerprint": "dbce7d5ccdabc464413437ead661b44dd13a1dcf48c3800e284f436bb95ca668",
+  "plan_revision": "r2",
+  "candidate_fingerprint": "5ecf479b70d414bf6caf80fb810c20056575840fddb09ef7b60726ad45414669",
   "blocking_findings": 0,
   "nonblocking_findings": 4,
   "acceptance_criteria_count": 6,
-  "primary_scope": "evidence audit + safety/extensions recheck",
+  "spec_revision": "r2",
+  "primary_scope": "v0.2 evidence audit + acceptance/quality final (TDD lineage, evidence binding, AC-1..16)",
   "per_ac_verdict": {
-    "AC-1": {
+    "AC-7": {
       "status": "met",
-      "evidence": "kernel/config 用例全过，155 全绿；指纹独立重实现 51 文件一致。"
+      "evidence": "test_settings 4 + test_models 7 + test_profiles 5 + profile 回归用例全绿；实测 config set/get --profile 前置生效、profile delete --force 回 default 并清理 active 指针、隔离 home。"
     },
-    "AC-2": {
+    "AC-8": {
       "status": "met",
-      "evidence": "session/app-server 用例 + exec JSONL 实测 5 事件；resume/fork 覆盖。"
+      "evidence": "test_workspaces 3 + test_agents 3 全绿；WorkspaceStore sqlite 最长前缀 resolve/partitions；AgentStore 拒绝未知 toolset；运行时 AgentSpec 生效（persona/skills/toolsets/disabled/cwd/mode）。"
     },
-    "AC-3": {
+    "AC-9": {
       "status": "met",
-      "evidence": "loop/tools/patch 用例通过；apply_patch 歧义/缺锚点/Add File 覆盖/越界 PatchError；先 redact 后 truncate 一致。"
+      "evidence": "test_conversations 5 全绿；T10 RED 5 断言失败→GREEN 182/182（24 文件冻结快照）；实测 search 命中 user/assistant 消息、fork parent_id、archive 排除、resume 重放。"
     },
-    "AC-4": {
+    "AC-10": {
       "status": "met",
-      "evidence": "B-2-1 复测：decide 7 条混淆命令（变量、命令替换、brace、相对 glob）全 deny；Seatbelt 对 os.environ['HOME'] 拼接与 chr() 拼路径返回 Operation not permitted，无泄露；硬守卫先于规则。"
+      "evidence": "test_gateway 8 全绿；PairingStore 加盐哈希/TTL/5 次限速/过期清理、白名单陌生人静默、build_session_key、忙时排队、HTTP webhook 端到端、delivery ledger 均实测通过。"
     },
-    "AC-5": {
+    "AC-11": {
       "status": "met",
-      "evidence": "hooks/skills/memory/compaction/subagents/MCP 用例通过；MCP 真实子进程往返；后台回注到发起线程；compaction 投影存在。"
+      "evidence": "test_scheduler 8 全绿；实测 cron add --every 15m display 归一、'0 0 29 2 *' → next_run 2028-02-29、tick 并发仅 1 次执行、先推进 next_run 再执行、repeat 完成、pause/resume/logs。"
     },
-    "AC-6": {
+    "AC-12": {
       "status": "met",
-      "evidence": "155 tests 全绿；evidence json 指纹与 raw sha256 一致；DESIGN/REVIEW/README 基本一致（README Layout 150 tests 为非阻塞）。"
+      "evidence": "test_skillhub 7/test_pluginsys 5/test_mcp_manager 6/test_webui 1/test_app_server_ext 2/test_v02_fixes 22 全绿；zip 穿越/符号链接/私钥拒绝、插件回滚/逆序卸载、MCP trust deny/prompt/full、控制台 token/无 innerHTML/非回环拒启、241 测试双发现全绿、tdd_valid=True、证据/评审/L3 绑定 5ecf479b。"
     }
   },
   "evidence": {
-    "grep": "permissions.py shell_touches_sensitive 走 SENSITIVE_WRITE_DIRS/READ_NAMES 探针+brace+glob+变量归一化，decide 顺序 _hard_guards->_match_rules->_soft_baseline；sandbox.py allow file-read* 后追加 deny file-read*；tests/__init__.py 0 字节。",
-    "compile": "compile.json exit_code=0、output_sha256 独立复算一致（compile.raw 为真实 compileall 输出）；src+tests 42 个文件零语法错误。",
-    "logic": "独立重实现 candidate-fingerprint-v2(52 文件) 得 dbce7d5c…；三份 evidence json 指纹与 raw sha256 复算一致；非 state 变更仅空 tests/__init__.py；B-2-1 复测 10/10 deny。",
-    "runtime": "discover -s tests -v Ran 155 OK(1.818s)；discover -s . -t . -v Ran 155 OK(1.840s)；fish run hello --provider echo => echo: hello；fish exec hi(--provider echo) 5 条 JSONL；B-2-1 decide 10/10 混淆命令 deny、对照 3/3 allow；Seatbelt 三种混淆读均 Operation not permitted。"
+    "grep": "webui.py JS TOKEN(?token=) 且 api() 自动带 X-Fish-Token、校验 X-Fish-Token；cli.py cron list 输出 schedule_display；__version__=0.2.0；test_v02_fixes 22 用例（含 X-Fish-Token 断言、approve=False 断言）。",
+    "compile": "evidence/compile.json exit_code=0、raw sha256 独立复算一致；68 个 src/tests .py 内存 compile 无 SyntaxError；重放 rc=0；无 __pycache__。",
+    "logic": "指纹=5ecf479b（二次）；三份 evidence 指纹/sha256/exit_code=0；tdd_valid=True；T17 red/green 32 文件源集与逐文件哈希全等且 green==live；独立复现 T17 RED（3cd8e43 源码 + red-source）得同 15 失败 id；T10 24 文件对一致（182/182）；tasks T1..T17 全 complete。",
+    "runtime": "双次 discover 241 OK；discover -s . -t . 241 OK；./fish run runtime-probe --provider echo => echo: runtime-probe；cron every 15m→display every 15m、leap→2028-02-29 scheduled；profile delete --force→default；PermissionEngine 混淆 shell 全 deny；独立 L3 评估 SATISFIED。"
   },
   "execution_refs": {
     "compile": "evidence/compile.json",
     "runtime": "evidence/runtime.json"
   },
   "residual_risks": [
-    "非 macOS 无 OS 沙箱，仅策略层门并在工具输出提示（已文档化）。",
-    "任意代码执行仅靠 Seatbelt 兜底；deny 仅覆盖 ~/.ssh/.aws/.gnupg/.config 与特定名/后缀，实测混淆代码仍可读 ~/.kube/config、~/.netrc。",
-    "脱敏模式化（全大写/无数字长 base64 不脱敏）、截断片段可能残留；MCP 子进程无沙箱；compaction keep_recent=0 与粗粒度 token 估算。"
+    "非 macOS 无 OS 沙箱，shell 敏感路径仅策略层静态归一化，任意代码执行依赖 Seatbelt；MCP 子进程继承完整环境且无沙箱。",
+    "脱敏为模式匹配，截断或非常规编码的密钥片段可能漏检；cron 5 年窗口对世纪级间隔规则可能找不到下一次触发。",
+    "pyproject.toml 与 DESIGN 抬头仍标 0.1.0；T7/T8 历史测试漂移为已记录非阻塞后续项。"
   ]
 }
