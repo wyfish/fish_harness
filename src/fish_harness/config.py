@@ -41,6 +41,19 @@ DEFAULTS: dict[str, Any] = {
     "max_input_chars": 24000,
     "max_compactions_per_turn": 1,
     "curator": {"stale_after_days": 14, "archive_after_days": 30, "interval_hours": 168},
+    "compaction_min_reduction": 0.10,
+    "compact_instructions": "",
+    "compact_force_tail_ratio": 0.3,
+    "overflow_recovery_retries": 1,
+    "include_git_status": True,
+    "memory_refresh_on_compact": True,
+    "model_context_windows": {},
+    "effective_context_window": 0,
+    "context_warning_thresholds": [0.7, 0.9],
+    "repo_map_tokens": 400,
+    "spill_tool_outputs": True,
+    "artifact_threshold_chars": 8000,
+    "artifact_head_chars": 1500,
 }
 
 ENV_MAP = {

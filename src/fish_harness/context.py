@@ -27,6 +27,59 @@ _PATH_SLASH_RE = re.compile(r"(?<![\w/.:-])(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+(
 _FILE_EXT_RE = re.compile(r"(?<![\w/.-])[A-Za-z0-9_-]+\.(?:py|md|json|toml|ya?ml|swift|sh|txt|ts|tsx|js|sql|cfg|ini)")
 
 
+DEFAULT_MODEL_WINDOWS = {
+    "gpt-4o": 128000,
+    "gpt-4.1": 1047576,
+    "o3": 200000,
+    "o4-mini": 200000,
+    "claude-sonnet": 200000,
+    "claude-opus": 200000,
+    "claude-haiku": 200000,
+    "gemini-2.5-pro": 1048576,
+    "gemini-2.5-flash": 1048576,
+    "deepseek-chat": 128000,
+    "deepseek-reasoner": 128000,
+}
+
+
+def resolve_context_window(config: dict | None = None, model: str | None = None) -> int:
+    """Resolve the effective context window: catalog -> config -> cap.
+
+    Priority: known model catalog entry (exact, else longest substring key),
+    overridden by ``model_context_windows``; falls back to ``context_window``.
+    ``effective_context_window`` (> 0) caps the result so 1M-window models can
+    still compact early.
+    """
+    cfg = config or {}
+    model_name = str(model or cfg.get("model") or cfg.get("default_model") or "")
+    table = dict(DEFAULT_MODEL_WINDOWS)
+    for key, value in (cfg.get("model_context_windows") or {}).items():
+        try:
+            table[str(key)] = int(value)
+        except (TypeError, ValueError):
+            continue
+    chosen = 0
+    if model_name:
+        if model_name in table:
+            chosen = int(table[model_name])
+        else:
+            matches = [key for key in table if key and key in model_name]
+            if matches:
+                chosen = int(table[max(matches, key=len)])
+    if not chosen:
+        try:
+            chosen = int(cfg.get("context_window") or 0)
+        except (TypeError, ValueError):
+            chosen = 0
+    try:
+        cap = int(cfg.get("effective_context_window") or 0)
+    except (TypeError, ValueError):
+        cap = 0
+    if cap > 0:
+        chosen = min(chosen, cap) if chosen > 0 else cap
+    return chosen or 128000
+
+
 @dataclass
 class ContextPolicy:
     context_window: int = 128000
@@ -38,16 +91,19 @@ class ContextPolicy:
     max_summary_chars: int = 6000
     max_input_chars: int = 24000
     max_compactions_per_turn: int = 1
+    min_reduction: float = 0.10
 
     @classmethod
     def from_config(cls, config: dict | None) -> "ContextPolicy":
         config = config or {}
         policy = cls()
-        if config.get("context_window") is not None:
-            try:
-                policy.context_window = int(config["context_window"])
-            except (TypeError, ValueError):
-                pass
+        policy.context_window = resolve_context_window(config)
+        for key, attr in (("compaction_min_reduction", "min_reduction"),):
+            if config.get(key) is not None:
+                try:
+                    setattr(policy, attr, float(config[key]))
+                except (TypeError, ValueError):
+                    pass
         if config.get("auto_compact_threshold") is not None:
             try:
                 policy.threshold = float(config["auto_compact_threshold"])
@@ -87,6 +143,7 @@ class ContextPolicy:
             "max_summary_chars": self.max_summary_chars,
             "max_input_chars": self.max_input_chars,
             "max_compactions_per_turn": self.max_compactions_per_turn,
+            "min_reduction": self.min_reduction,
         }
 
 
@@ -111,10 +168,13 @@ class CompactionOutcome:
     tokens_after: int = 0
     boundary: bool = False
     merged_previous: bool = False
+    forgotten_seqs: list = None
 
     def __post_init__(self):
         if self.tail is None:
             self.tail = []
+        if self.forgotten_seqs is None:
+            self.forgotten_seqs = []
 
 
 def _cost(message: Message) -> int:
@@ -362,14 +422,25 @@ def summarize_older(older, provider=None, instructions: str = "", max_summary_ch
                     max_input_chars: int = 24000, current_request: str = "") -> str:
     summary = ""
     if provider is not None:
+        prompt = build_summary_messages(older, instructions=instructions,
+                                        max_input_chars=max_input_chars,
+                                        current_request=current_request)
         try:
-            prompt = build_summary_messages(older, instructions=instructions,
-                                            max_input_chars=max_input_chars,
-                                            current_request=current_request)
             response = provider.complete(prompt, [])
             summary = (getattr(response, "text", "") or "").strip()
         except Exception:
-            summary = ""
+            retry_chars = max(1000, max_input_chars // 2)
+            if retry_chars < max_input_chars:
+                try:
+                    retry_prompt = build_summary_messages(
+                        older, instructions=instructions, max_input_chars=retry_chars,
+                        current_request=current_request)
+                    response = provider.complete(retry_prompt, [])
+                    summary = (getattr(response, "text", "") or "").strip()
+                except Exception:
+                    summary = ""
+            else:
+                summary = ""
     if not summary:
         summary = _deterministic_digest(older, instructions=instructions,
                                         current_request=current_request)
@@ -379,11 +450,14 @@ def summarize_older(older, provider=None, instructions: str = "", max_summary_ch
 
 
 def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
-                   instructions: str = "") -> CompactionOutcome:
+                   instructions: str = "", tail_override_tokens: int | None = None) -> CompactionOutcome:
     policy = policy or ContextPolicy()
     messages = list(messages)
     tokens_before = estimate_tokens(messages)
-    older, tail = split_tail(messages, policy.tail_budget_tokens(), policy.min_tail_messages)
+    budget = policy.tail_budget_tokens()
+    if tail_override_tokens is not None:
+        budget = max(32, int(tail_override_tokens))
+    older, tail = split_tail(messages, budget, policy.min_tail_messages)
     if not older or (len(older) == 1 and is_summary_message(older[0]) and not tail):
         return CompactionOutcome(summary="", tail=tail or messages, summarized_messages=0,
                                  pruned_tool_results=0, tokens_before=tokens_before,
@@ -408,10 +482,11 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
     summary_message = Message(role="user", content=SUMMARY_PREFIX + "\n" + summary)
     tokens_after = estimate_tokens([summary_message]) + estimate_tokens(tail)
     summarized = sum(1 for m in older if not is_summary_message(m))
+    forgotten_seqs = [m.seq for m in older if not is_summary_message(m) and getattr(m, "seq", None) is not None]
     return CompactionOutcome(summary=summary, tail=tail, summarized_messages=summarized,
                              pruned_tool_results=pruned, tokens_before=tokens_before,
                              tokens_after=tokens_after, boundary=True,
-                             merged_previous=merged_previous)
+                             merged_previous=merged_previous, forgotten_seqs=forgotten_seqs)
 
 
 def context_report(history, sections=None, prompt_text: str = "", skills_index: str = "",

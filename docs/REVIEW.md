@@ -108,3 +108,9 @@
 - 技能学习：`learning.py`（作者规范校验、SkillLedger、SkillCurator 生命周期/建议/合并/归档可恢复、LearningJournal 候选/accept/graph、learn_with_agent）；`skill_manage`/`skill_view` 接线；`fish learn`、`fish learning`、`fish skills curator|merge|pin|unpin|state`。
 - 测试：新增 `tests/test_context_engine.py`（17）与 `tests/test_skill_learning.py`（15），总计 296；RED 阶段（旧实现）仅断言失败、GREEN 296/296。
 - 说明：保持既有 264 测试全部通过（legacy compaction 仅在显式未启用 staged 的 AgentLoop 直接调用中保留）；TDD 记录与证据见 `.hermes/state`。
+
+## r5 — 上下文边界重建与运行时韧性（T23–T24，P0/P1）
+
+- 新增/更新：`context.py`（resolve_context_window、min_reduction、forgotten_seqs、半量重试）、`repomap.py`、`goals.py`、`prompt.py`（git_status_snapshot）、`types.py`（Message.seq、Compact.force）、`session.py`（seq 投影）、`tools.py`（artifact spill）、`loop.py`（warnings、compact_instructions、thrash guard、溢出恢复、prompt rebuild）、`agent.py`（RuntimePromptBuilder、goal 工具、artifact 目录、context_report 扩展）、`config.py` DEFAULTS、`cli.py`（compact/map/REPL focus）、`desktop_api.py`（compact/context）、Swift（Compact 按钮 + API + OkResponse 字段）。
+- 测试：新增 `tests/test_r5_context.py`（19），总计 315；RED（r4 实现）仅断言失败，GREEN 315/315；桌面 app 由 test_desktop_app 重新编译通过。
+- 说明：`max_input_chars` 等既有上限保持可配；artifact spill 仅在 FishRuntime 或显式 config 开启时生效，直接 ToolPipeline 行为不变。

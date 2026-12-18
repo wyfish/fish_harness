@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .builtin_tools import register_builtin_tools
 from .config import fish_home, load_config
+from .goals import GoalStore
 from .hooks import HookRunner
 from .kernel import Context
 from .learning import (LearningJournal, SkillCurator, SkillLedger, validate_skill)
@@ -21,8 +22,10 @@ from .loop import AgentLoop
 from .mcp import McpManager
 from .memory import MemoryStore
 from .permissions import PermissionEngine
-from .prompt import PromptBuilder, default_sections, project_instructions
+from .prompt import (PromptBuilder, default_sections, git_status_snapshot,
+                     project_instructions)
 from .providers import make_provider
+from .repomap import build_repo_map
 from .session import SessionStore
 from .skills import SkillLibrary
 from .subagents import SubagentManager
@@ -39,6 +42,65 @@ def defaults_context_engine() -> str:
         return "staged"
 
 
+class RuntimePromptBuilder:
+    """Prompt builder that can be rebuilt from disk at compaction boundaries.
+
+    Sections (project instructions, skills index, memory snapshot, git status,
+    repo map) are cached between rebuilds for prompt-cache stability; ``render``
+    reads the persistent goal ledger fresh so goal updates show up immediately.
+    ``rebuild`` refreshes every section and (by default) reloads memory from disk.
+    """
+
+    def __init__(self, runtime, session_id: str | None = None):
+        self.runtime = runtime
+        self.session_id = session_id
+        self._builder = PromptBuilder()
+        self._memory_snapshot = ""
+        self.rebuild(refresh_memory=False)
+
+    def rebuild(self, refresh_memory: bool = True) -> None:
+        rt = self.runtime
+        if refresh_memory and rt.config.get("memory_refresh_on_compact", True):
+            try:
+                rt.memory.refresh()
+            except Exception:
+                pass
+        self._memory_snapshot = rt.memory.snapshot()
+        builder = PromptBuilder()
+        if rt.persona:
+            builder.add("persona", rt.persona, 5)
+        git_status = ""
+        if rt.config.get("include_git_status", True):
+            git_status = git_status_snapshot(rt.cwd)
+        repo_map = ""
+        try:
+            map_tokens = int(rt.config.get("repo_map_tokens", 0) or 0)
+        except (TypeError, ValueError):
+            map_tokens = 0
+        if map_tokens > 0:
+            repo_map = build_repo_map(rt.cwd, budget_tokens=map_tokens)
+        sections = default_sections(
+            cwd=str(rt.cwd), model=str(rt.config.get("model", "")),
+            memory_snapshot=self._memory_snapshot,
+            skills_index=rt.skills.index_text(),
+            project_instructions=project_instructions(rt.cwd),
+            git_status=git_status, repo_map=repo_map)
+        for section in sections:
+            builder.add(section.name, section.content, section.priority)
+        self._builder = builder
+
+    def render(self, variables: dict) -> str:
+        text = self._builder.render(variables or {})
+        try:
+            goal_text = self.runtime.goal_store.read(self.session_id or "default")
+        except Exception:
+            goal_text = ""
+        if goal_text:
+            text = (text + "\n\n## Persistent goal and tasks (kept across compaction)\n"
+                    + goal_text)
+        return text
+
+
 class FishRuntime:
     def __init__(self, cwd=".", config=None, home=None, provider=None, approval_handler=None,
                  agent=None):
@@ -46,6 +108,10 @@ class FishRuntime:
         self.config = config if config is not None else load_config(self.cwd, home=home, env=os.environ)
         self.home = Path(home) if home is not None else Path(self.config.get("home") or fish_home())
         self.home.mkdir(parents=True, exist_ok=True)
+        self.config.setdefault("spill_tool_outputs", True)
+        self.config.setdefault("artifact_threshold_chars", 8000)
+        self.config.setdefault("artifact_head_chars", 1500)
+        self.config.setdefault("artifact_dir", str(self.home / "artifacts" / "adhoc"))
         self.agent_name = agent or None
         self.agent_spec = None
         self.persona = ""
@@ -75,6 +141,7 @@ class FishRuntime:
         self.pipeline = ToolPipeline(self.kernel, self.registry, self.tool_ctx)
         self.hooks = HookRunner(self.config, cwd=self.cwd, project_root=self.cwd)
         self.memory = MemoryStore(self.home, self.config.get("memory_budgets"))
+        self.goal_store = GoalStore(self.home)
         allowed_skills = None
         if self.agent_spec is not None and self.agent_spec.get("skills") is not None:
             allowed_skills = set(self.agent_spec["skills"] or [])
@@ -174,10 +241,21 @@ class FishRuntime:
                         break
             except (KeyError, ValueError, OSError):
                 history = []
+        git_status = (git_status_snapshot(self.cwd)
+                      if self.config.get("include_git_status", True) else "")
+        repo_map = ""
+        try:
+            map_tokens = int(self.config.get("repo_map_tokens", 0) or 0)
+        except (TypeError, ValueError):
+            map_tokens = 0
+        if map_tokens > 0:
+            repo_map = build_repo_map(self.cwd, budget_tokens=map_tokens)
+        goal_text = self.goal_store.read(session_id or "default") if session_id else ""
         sections = default_sections(
             cwd=str(self.cwd), model=str(self.config.get("model", "")),
             memory_snapshot=self.memory.snapshot(), skills_index=self.skills.index_text(),
-            project_instructions=project_instructions(self.cwd))
+            project_instructions=project_instructions(self.cwd),
+            git_status=git_status, repo_map=repo_map, goal=goal_text)
         pairs = []
         if self.persona:
             pairs.append(("persona", self.persona))
@@ -367,6 +445,37 @@ class FishRuntime:
                     "limit": {"type": "integer"}}},
                 "handler": session_search})
 
+        if want("goal"):
+            store = self.goal_store
+            runtime = self
+
+            def goal_handler(tc, args):
+                action = str(args.get("action") or "show")
+                text = str(args.get("text") or "")
+                sid = runtime.session_id or "default"
+                if action == "set":
+                    state = store.set_goal(sid, text)
+                elif action == "add":
+                    state = store.add_task(sid, text)
+                elif action == "done":
+                    if not store.complete_task(sid, text):
+                        raise ValueError(f"task not found: {text}")
+                    state = store.state(sid)
+                elif action == "show":
+                    state = store.state(sid)
+                else:
+                    raise ValueError(f"unknown goal action: {action}")
+                return json.dumps(state, ensure_ascii=False)
+
+            self.registry.register({
+                "name": "goal", "toolset": "agent",
+                "description": ("Persistent per-session goal and task checklist (actions: set / add / "
+                                "done / show). Survives context compaction; keep long tasks on it."),
+                "parameters": {"type": "object", "properties": {
+                    "action": {"type": "string", "enum": ["set", "add", "done", "show"]},
+                    "text": {"type": "string"}}},
+                "handler": goal_handler})
+
         max_depth = int(self.config.get("max_spawn_depth", 3))
         if want("delegate_task") and self.depth < max_depth:
             runtime = self
@@ -424,17 +533,8 @@ class FishRuntime:
         if session is None:
             session = self.sessions.create(cwd=str(self.cwd), model=model)
         self.session_id = session.session_id
-        builder = PromptBuilder()
-        if self.persona:
-            builder.add("persona", self.persona, 5)
-        sections = default_sections(
-            cwd=str(self.cwd), model=model,
-            memory_snapshot=self.memory.snapshot(),
-            skills_index=self.skills.index_text(),
-            project_instructions=project_instructions(self.cwd),
-        )
-        for section in sections:
-            builder.add(section.name, section.content, section.priority)
+        self.config["artifact_dir"] = str(self.home / "artifacts" / session.session_id)
+        builder = RuntimePromptBuilder(self, session_id=session.session_id)
         thread_ctx = ToolContext(cwd=self.cwd, kernel=self.kernel, permissions=self.permissions,
                                  config=self.config, approve=self.tool_ctx.approve, thread=None)
         thread_pipeline = ToolPipeline(self.kernel, self.registry, thread_ctx)

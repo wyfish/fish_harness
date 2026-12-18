@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r4",
+  "plan_revision": "r5",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r4",
+  "spec_revision": "r5",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -51,6 +51,31 @@
       "id": "AC-21",
       "text": "文档与交付：DESIGN/README/HERMES_STUDY/REVIEW 更新，新测试 + 全量测试通过，TDD 记录与证据刷新并提交。",
       "source_ref": "用户请求:技能自动学习与积累;.hermes/state/spec.md#r4"
+    },
+    {
+      "id": "AC-22",
+      "text": "resolve_context_window 模型目录+覆盖+effective 上限；policy min_reduction；context_warning 事件。",
+      "source_ref": "用户请求:实现P0/P1;.hermes/state/spec.md#r5"
+    },
+    {
+      "id": "AC-23",
+      "text": "RuntimePromptBuilder 压缩边界重建（项目指令/技能/记忆/git/repo map）；GoalStore+goal 工具；fish map。",
+      "source_ref": "用户请求:实现P0/P1;.hermes/state/spec.md#r5"
+    },
+    {
+      "id": "AC-24",
+      "text": "/compact focus（CLI/REPL/desktop API+按钮）、compact_instructions、thrash guard、摘要半量重试、溢出强制压缩重试、forgotten_seqs 元数据。",
+      "source_ref": "用户请求:实现P0/P1;.hermes/state/spec.md#r5"
+    },
+    {
+      "id": "AC-25",
+      "text": "大工具输出落盘 artifact + 指针，兼容既有截断与直接 pipeline 调用。",
+      "source_ref": "用户请求:实现P0/P1;.hermes/state/spec.md#r5"
+    },
+    {
+      "id": "AC-26",
+      "text": "新测试全绿且既有测试通过；文档/证据/TDD/桌面重建与提交完成。",
+      "source_ref": "用户请求:实现P0/P1;.hermes/state/spec.md#r5"
     }
   ],
   "tasks": [
@@ -620,6 +645,67 @@
       "reviewer": "reviewer-1",
       "plan_revision": "r4",
       "status": "pending"
+    },
+    {
+      "id": "T23",
+      "type": "code",
+      "objective": "实现 r5 P0/P1（窗口解析/边界重建/compact focus/thrash/溢出恢复/forgotten seqs/artifact spill/goal ledger/repo map/桌面 compact API+按钮）并编写 tests/test_r5_context.py。",
+      "scope": "src/fish_harness/{context.py,repomap.py,goals.py,prompt.py,session.py,types.py,loop.py,agent.py,tools.py,cli.py,desktop_api.py,config.py}, desktop/APIClient.swift, desktop/Views.swift, tests/test_r5_context.py",
+      "files": [
+        "src/fish_harness/context.py",
+        "src/fish_harness/repomap.py",
+        "src/fish_harness/goals.py",
+        "src/fish_harness/prompt.py",
+        "src/fish_harness/session.py",
+        "src/fish_harness/types.py",
+        "src/fish_harness/loop.py",
+        "src/fish_harness/agent.py",
+        "src/fish_harness/tools.py",
+        "src/fish_harness/cli.py",
+        "src/fish_harness/desktop_api.py",
+        "src/fish_harness/config.py",
+        "desktop/APIClient.swift",
+        "desktop/Views.swift",
+        "tests/test_r5_context.py"
+      ],
+      "checks": [
+        "tests/test_r5_context.py"
+      ],
+      "tdd": "required",
+      "done": "P0/P1 全部实现并通过测试",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T22"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r5",
+      "status": "pending"
+    },
+    {
+      "id": "T24",
+      "type": "code",
+      "objective": "更新 r5 文档、构建桌面 app、刷新证据并提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r5_context.py"
+      ],
+      "tdd": "required",
+      "done": "r5 文档/桌面/证据/提交完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T23"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r5",
+      "status": "pending"
     }
   ],
   "verification_scope": {
@@ -655,5 +741,5 @@
     },
     "cross_package_checks": []
   },
-  "next": "r4: T21/T22 complete -> TDD packets -> evidence -> commit/review"
+  "next": "r5: T23/T24 complete -> TDD packets -> evidence -> commit/desktop smoke"
 }

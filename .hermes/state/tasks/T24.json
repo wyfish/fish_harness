@@ -1,0 +1,25 @@
+{
+  "id": "T24",
+  "type": "code",
+  "objective": "更新 r5 文档、构建桌面 app、刷新证据并提交。",
+  "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+  "files": [
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/HERMES_STUDY.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r5_context.py"
+  ],
+  "tdd": "required",
+  "done": "r5 文档/桌面/证据/提交完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T23"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r5",
+  "status": "complete"
+}

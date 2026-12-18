@@ -12,14 +12,14 @@ model set to echo-model
 provider added: local
 provider removed: local
 hello
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpbi6lfy7j/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpr29ym0_d/profiles/work
 active profile: work
 paused
 scheduled
 my-skill
 tap-skill
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpvm7s0mu1/profiles/work
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmps7hg3bn4/profiles/q
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpr9z8wvtj/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpjgvzkgen/profiles/q
 active profile: q
 cli-ws
 test_cli_agent_commands (test_agents.AgentStoreTests.test_cli_agent_commands) ... cannot delete the active agent; switch or clear first
@@ -161,11 +161,11 @@ test_provider_error_produces_error_event (test_loop.LoopTests.test_provider_erro
 test_provider_sees_system_prompt_and_tools (test_loop.LoopTests.test_provider_sees_system_prompt_and_tools) ... ok
 test_steering_is_injected_before_next_step (test_loop.LoopTests.test_steering_is_injected_before_next_step) ... ok
 test_stop_hook_blocks_completion (test_loop.LoopTests.test_stop_hook_blocks_completion) ... ok
-test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='UTF-8'>
+test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='UTF-8'>
+test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -173,8 +173,11 @@ test_cli_mcp_commands (test_mcp_manager.McpManagerTests.test_cli_mcp_commands) .
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_config_driven_enabled_and_filters (test_mcp_manager.McpManagerTests.test_config_driven_enabled_and_filters) ... ok
-test_failure_isolation_and_test_server (test_mcp_manager.McpManagerTests.test_failure_isolation_and_test_server) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='UTF-8'>
+test_config_driven_enabled_and_filters (test_mcp_manager.McpManagerTests.test_config_driven_enabled_and_filters) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='UTF-8'>
+  client.close()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_failure_isolation_and_test_server (test_mcp_manager.McpManagerTests.test_failure_isolation_and_test_server) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -230,6 +233,25 @@ test_project_instructions_layered (test_prompt.PromptTests.test_project_instruct
 test_section_variables_resolved_at_render (test_prompt.PromptTests.test_section_variables_resolved_at_render) ... ok
 test_sections_render_in_priority_order (test_prompt.PromptTests.test_sections_render_in_priority_order) ... ok
 test_variable_substitution_and_unknown_failure (test_prompt.PromptTests.test_variable_substitution_and_unknown_failure) ... ok
+test_large_tool_output_spills_to_artifact_with_pointer (test_r5_context.ArtifactSpillTests.test_large_tool_output_spills_to_artifact_with_pointer) ... ok
+test_post_session_compact_and_get_context (test_r5_context.DesktopCompactApiTests.test_post_session_compact_and_get_context) ... ok
+test_git_status_snapshot_repo_and_non_repo (test_r5_context.GitStatusTests.test_git_status_snapshot_repo_and_non_repo) ... ok
+test_goal_tool_manages_persistent_tasks_and_prompt_section (test_r5_context.GoalRuntimeTests.test_goal_tool_manages_persistent_tasks_and_prompt_section) ... ok
+test_goal_store_roundtrip (test_r5_context.GoalStoreTests.test_goal_store_roundtrip) ... ok
+test_cli_compact_session_with_focus (test_r5_context.RepoMapCliAndCompactTests.test_cli_compact_session_with_focus) ... ok
+test_cli_context_resolves_model_window_and_effective_cap (test_r5_context.RepoMapCliAndCompactTests.test_cli_context_resolves_model_window_and_effective_cap) ... ok
+test_cli_map_outputs_bounded_symbols (test_r5_context.RepoMapCliAndCompactTests.test_cli_map_outputs_bounded_symbols) ... ok
+test_build_repo_map_bounded_and_symbols (test_r5_context.RepoMapTests.test_build_repo_map_bounded_and_symbols) ... ok
+test_auto_loop_stops_after_thrash_even_with_budget (test_r5_context.ResilienceTests.test_auto_loop_stops_after_thrash_even_with_budget) ... ok
+test_compaction_forgotten_seqs_and_thrash_guard (test_r5_context.ResilienceTests.test_compaction_forgotten_seqs_and_thrash_guard) ... ok
+test_context_warning_event_emitted_once_per_threshold (test_r5_context.ResilienceTests.test_context_warning_event_emitted_once_per_threshold) ... ok
+test_provider_overflow_triggers_compaction_and_retry (test_r5_context.ResilienceTests.test_provider_overflow_triggers_compaction_and_retry) ... ok
+test_summary_provider_error_retries_with_smaller_input (test_r5_context.ResilienceTests.test_summary_provider_error_retries_with_smaller_input) ... ok
+test_builder_rebuild_refreshes_instructions_skills_memory_git_repo_map_goal (test_r5_context.RuntimePromptBuilderTests.test_builder_rebuild_refreshes_instructions_skills_memory_git_repo_map_goal) ... ok
+test_compaction_boundary_rebuilds_prompt_from_disk (test_r5_context.RuntimePromptBuilderTests.test_compaction_boundary_rebuilds_prompt_from_disk) ... ok
+test_message_seq_roundtrip_and_forgotten_seqs (test_r5_context.SeqAuditTests.test_message_seq_roundtrip_and_forgotten_seqs) ... ok
+test_policy_from_config_uses_resolver_and_min_reduction (test_r5_context.WindowResolutionTests.test_policy_from_config_uses_resolver_and_min_reduction) ... ok
+test_resolve_context_window_catalog_override_cap_and_unknown (test_r5_context.WindowResolutionTests.test_resolve_context_window_catalog_override_cap_and_unknown) ... ok
 test_compute_next_run (test_scheduler.ScheduleTests.test_compute_next_run) ... ok
 test_parse_schedule_kinds (test_scheduler.ScheduleTests.test_parse_schedule_kinds) ... ok
 test_cli_cron_commands (test_scheduler.SchedulerTests.test_cli_cron_commands) ... ok
@@ -326,7 +348,10 @@ plugin not found: ../../cli-outside
 ok
 test_delete_traversal_blocked_in_stores (test_v02_fixes.FixTests.test_delete_traversal_blocked_in_stores) ... ok
 test_gateway_help_and_unscoped_group_key (test_v02_fixes.FixTests.test_gateway_help_and_unscoped_group_key) ... ok
-test_mcp_trust_deny_and_prompt (test_v02_fixes.FixTests.test_mcp_trust_deny_and_prompt) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='UTF-8'>
+test_mcp_trust_deny_and_prompt (test_v02_fixes.FixTests.test_mcp_trust_deny_and_prompt) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
+  client.close()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=10 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -346,6 +371,6 @@ test_create_list_get_and_resolve_longest_prefix (test_workspaces.WorkspaceTests.
 test_partitions_active_archive_delete (test_workspaces.WorkspaceTests.test_partitions_active_archive_delete) ... ok
 
 ----------------------------------------------------------------------
-Ran 296 tests in 26.025s
+Ran 315 tests in 27.022s
 
 OK

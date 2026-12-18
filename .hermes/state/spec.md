@@ -121,3 +121,21 @@ AC-10=原 AC-11（IM 网关）；AC-11=原 AC-12（定时任务）；AC-12=原 A
 | AC-19 | 会话检索与记忆：agent 工具 `session_search`（跨会话 LIKE 搜索命中片段 / 指定 session_id 时读取或过滤该会话事件与消息 / 无参数列出最近会话），返回 JSON；记忆快照仍在会话开始冻结（不被中途写入改变），compaction 提示不丢失既有 memory snapshot。 |
 | AC-20 | 技能学习闭环（`learning.py` + runtime + CLI）：使用账本 `.usage.json`（views/created/last_used/created_by/session/version/related_skills/pinned/state）；`skill_view` 记录使用；`skill_manage` 按作者规范校验（名称、描述 ≤60 字符单行句号结尾、无营销词、正文非空）并写 provenance/version；`fish learn <topic> [--from src]` 运行标准 /learn 提示并保存技能；`SkillCurator` 按闲置天数 active→stale→archived（pinned 豁免，移动至 `.archive/` 可恢复，永不删除），生成相似技能合并建议并支持 `fish skills curator`/`merge`/`pin`；`LearningJournal` 记录每轮 turn（工具序列/文件/结果），重复模式生成候选，`fish learning list/show/accept/dismiss/graph` 可接受候选生成草稿技能并输出技能+记忆+关联的学习图谱。 |
 | AC-21 | 文档与交付：DESIGN/README/HERMES_STUDY/REVIEW 增补 r4 说明；新增测试覆盖 AC-17..20 且全量测试通过；TDD RED/GREEN 记录、证据刷新并提交。 |
+
+
+---
+
+# Spec Revision r5 — 上下文边界重建与运行时韧性（P0/P1 借鉴落地）
+
+## Objective (r5)
+把 Codex/Claude Code/Cursor/Cline/Aider/OpenHands 的最佳上下文实践落到 fish_harness：窗口解析与有效上限、压缩边界重建提示上下文、手动 /compact 与聚焦指令、防抖动与溢出恢复、可审计 compaction 元数据、大工具输出落盘、持久目标清单、预算化仓库符号地图与桌面 Compact 入口。
+
+## Acceptance Criteria (r5, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-22 | 窗口与触发：`resolve_context_window(config, model)` 支持内置模型窗口目录（精确/最长子串）+ `model_context_windows` 覆盖 + `effective_context_window` 上限；ContextPolicy.from_config 使用该解析并含 `min_reduction`；`context_warning_thresholds` 触发 `context_warning` 事件（每阈值每会话一次）。 |
+| AC-23 | 边界重建：`RuntimePromptBuilder` 每次压缩边界重建 prompt（重读项目指令、重扫技能索引、`memory_refresh_on_compact` 刷新记忆快照、`git_status_snapshot` git 状态、`repo_map_tokens` 预算符号地图）；`repomap.build_repo_map` 输出受限结构地图；`GoalStore` + `goal` 工具（set/add/done/show）持久化 `goals/<session>.md` 并在每次渲染注入（压缩后保留）；`fish map` CLI。 |
+| AC-24 | 压缩韧性：手动 `fish compact --session --instructions` 与 REPL `/compact [focus]`、desktop `POST /sessions/{id}/compact`；`compact_instructions` 自动并入；thrash guard（`compaction_min_reduction` 收益不足发 `compaction_thrashed` 并停止本 turn 再压）；摘要 provider 异常先半量输入重试一次再回退 digest；provider 语境外溢错误触发强制压缩并重试一次；compaction 事件含 `forgotten_seqs`/`reduction`/`thrashed`，`Message.seq` 投影与 tail 保留。 |
+| AC-25 | 大输出落盘：`spill_tool_outputs`+`artifact_threshold_chars`+`artifact_head_chars` 时超阈值成功工具输出写入 `artifacts/<session>/<call>.txt`，返回内容为 head+指针（含路径与字符数），不破坏既有 max_output_chars 截断语义（默认未开启的 ToolPipeline 直接调用保持兼容）。 |
+| AC-26 | 交付：新增 `tests/test_r5_context.py` 全绿且既有 296 测试保持通过；README/DESIGN/HERMES_STUDY/REVIEW 更新；T21→T23 TDD 记录、证据刷新生效；桌面 app 重建（Swift Compact 按钮）并运行。 |

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pathlib
 import re
+import subprocess
 from dataclasses import dataclass
 
 _VAR = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
@@ -61,8 +62,27 @@ def project_instructions(root: str | pathlib.Path) -> str:
     return "\n\n".join(parts)
 
 
+def git_status_snapshot(root, max_chars: int = 1500) -> str:
+    """Fresh git status/branch snapshot for prompt injection; empty when unavailable."""
+    try:
+        proc = subprocess.run(["git", "-C", str(root), "status", "--short", "--branch"],
+                              capture_output=True, text=True, timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    if proc.returncode != 0:
+        return ""
+    output = (proc.stdout or "").strip()
+    if not output:
+        return ""
+    if len(output) > max_chars:
+        output = output[:max_chars] + "\n...[truncated]"
+    return "## git status\n```\n" + output + "\n```"
+
+
 def default_sections(cwd: str = ".", model: str = "", memory_snapshot: str = "",
-                     skills_index: str = "", project_instructions: str = "", **kwargs) -> list[PromptSection]:
+                     skills_index: str = "", project_instructions: str = "",
+                     git_status: str = "", repo_map: str = "", goal: str = "",
+                     **kwargs) -> list[PromptSection]:
     sections = [
         PromptSection("identity",
                       "You are fish_harness, a careful coding agent. Work from evidence, "
@@ -72,6 +92,12 @@ def default_sections(cwd: str = ".", model: str = "", memory_snapshot: str = "",
                       "Prefer read_file/glob/grep before editing; use apply_patch or edit_file "
                       "for changes; run tests to verify; ask when approval is required.", 30),
     ]
+    if goal:
+        sections.append(PromptSection("goal", goal, 15))
+    if git_status:
+        sections.append(PromptSection("git_status", git_status, 35))
+    if repo_map:
+        sections.append(PromptSection("repo_map", repo_map, 37))
     if memory_snapshot:
         sections.append(PromptSection("memory", memory_snapshot, 40))
     if skills_index:

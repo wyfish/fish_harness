@@ -102,11 +102,14 @@ def cmd_repl(args) -> int:
             if line == "/help":
                 print("/compact  compact context   /skills  list skills   /quit  exit")
                 continue
-            if line == "/compact":
-                agent.thread.submit(Compact())
+            if line == "/compact" or line.startswith("/compact "):
+                focus = line[len("/compact"):].strip()
+                agent.thread.submit(Compact(instructions=focus, force=True))
                 agent.thread.wait_idle(timeout=30)
-                agent.events.extend(agent.thread.drain_events())
-                print("compacted")
+                events = agent.thread.drain_events()
+                agent.events.extend(events)
+                data = next((e.data for e in reversed(events) if e.type == "compaction"), {}) or {}
+                print(f"compacted {data.get('tokens_before')} -> {data.get('tokens_after')} tokens")
                 continue
             if line == "/skills":
                 for entry in agent.runtime.skills.list():
@@ -476,6 +479,65 @@ def cmd_skills(args) -> int:
                       f"created_by={entry.get('created_by')} pinned={entry.get('pinned')}")
         return 0
     return 2
+
+
+def cmd_compact(args) -> int:
+    from .conversations import ConversationIndex
+
+    config, cwd, home = _resolve(args)
+    explicit = getattr(args, "provider", None) or getattr(args, "model", None)
+    provider = make_provider(config) if explicit else None
+    runtime = FishRuntime(cwd=cwd, config=config, home=home, provider=provider)
+    try:
+        log = runtime.sessions.open(args.session)
+    except (KeyError, ValueError) as exc:
+        print(f"unknown session: {args.session} ({exc})", file=sys.stderr)
+        return 1
+    thread = runtime.create_thread(session=log)
+    thread.start()
+    try:
+        thread.submit(Compact(instructions=str(getattr(args, "instructions", "") or ""), force=True))
+        thread.wait_idle(timeout=120)
+        events = thread.drain_events()
+    finally:
+        thread.stop(timeout=3)
+        try:
+            runtime.mcp.close_all()
+        except Exception:
+            pass
+    data = next((e.data for e in reversed(events) if e.type == "compaction"), {}) or {}
+    try:
+        ConversationIndex(home).sync()
+    except Exception:
+        pass
+    payload = {"session_id": args.session, "engine": data.get("engine", "legacy"),
+               "summary": data.get("summary", ""),
+               "tokens_before": data.get("tokens_before"),
+               "tokens_after": data.get("tokens_after"),
+               "summarized_messages": data.get("summarized_messages"),
+               "pruned_tool_results": data.get("pruned_tool_results"),
+               "forgotten_seqs": data.get("forgotten_seqs", []),
+               "instructions": str(getattr(args, "instructions", "") or "")}
+    if getattr(args, "json", False):
+        print(json.dumps(payload, ensure_ascii=False))
+    else:
+        print(f"compacted {args.session}: {payload['tokens_before']} -> {payload['tokens_after']} "
+              f"tokens ({payload['engine']})")
+    return 0
+
+
+def cmd_map(args) -> int:
+    from .repomap import build_repo_map
+
+    config, cwd, home = _resolve(args)
+    tokens = int(getattr(args, "tokens", 400) or 400)
+    map_text = build_repo_map(cwd, budget_tokens=tokens)
+    if getattr(args, "json", False):
+        print(json.dumps({"map": map_text, "chars": len(map_text), "tokens": tokens},
+                         ensure_ascii=False))
+    else:
+        print(map_text or "(empty repository map)")
+    return 0
 
 
 def cmd_learn(args) -> int:
@@ -1391,6 +1453,19 @@ def build_parser() -> argparse.ArgumentParser:
     provider_p.add_argument("--force", action="store_true")
     common(provider_p)
     provider_p.set_defaults(func=cmd_provider)
+
+    compact_p = sub.add_parser("compact", help="manually compact a session context (staged)")
+    compact_p.add_argument("--session", required=True)
+    compact_p.add_argument("--instructions", default="")
+    compact_p.add_argument("--json", action="store_true")
+    common(compact_p)
+    compact_p.set_defaults(func=cmd_compact)
+
+    map_p = sub.add_parser("map", help="budgeted repository symbol map")
+    map_p.add_argument("--tokens", type=int, default=400)
+    map_p.add_argument("--json", action="store_true")
+    common(map_p)
+    map_p.set_defaults(func=cmd_map)
 
     learn_p = sub.add_parser("learn", help="author a reusable skill from a topic or sources (/learn)")
     learn_p.add_argument("topic")

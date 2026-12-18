@@ -177,6 +177,24 @@ class ToolPipeline:
             content, is_error = f"{type(exc).__name__}: {exc}", True
 
         content = redact(content)
+        threshold = int(self.config.get("artifact_threshold_chars", 0) or 0)
+        directory = self.config.get("artifact_dir")
+        if (not is_error and threshold > 0 and self.config.get("spill_tool_outputs")
+                and directory and len(content) > threshold):
+            try:
+                import pathlib as _pathlib
+                import re as _re
+                safe_id = _re.sub(r"[^A-Za-z0-9._-]", "_", str(call.id or "call"))[:80] or "call"
+                path = _pathlib.Path(directory)
+                path.mkdir(parents=True, exist_ok=True)
+                artifact = path / f"{safe_id}.txt"
+                artifact.write_text(content, encoding="utf-8")
+                head_chars = max(0, int(self.config.get("artifact_head_chars", 1500) or 0))
+                head = content[:head_chars]
+                content = (head + f"\n[output saved to {artifact} ({len(content)} chars); "
+                           "use read_file to inspect]")
+            except OSError:
+                pass
         content = truncate(content, int(self.config.get("max_output_chars", 12000)))
         if self.kernel is not None:
             try:

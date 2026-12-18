@@ -19,6 +19,7 @@ class Message:
     tool_calls: list[ToolCall] = field(default_factory=list)
     tool_call_id: str | None = None
     name: str | None = None
+    seq: int | None = None
 
     @classmethod
     def from_dict(cls, data: dict) -> "Message":
@@ -48,13 +49,18 @@ class Message:
                                           args if isinstance(args, dict) else {}))
         return cls(role=data.get("role", "user"), content=data.get("content", "") or "",
                    tool_calls=calls, tool_call_id=data.get("tool_call_id"),
-                   name=data.get("name"))
+                   name=data.get("name"), seq=data.get("seq"))
 
     def to_dict(self) -> dict:
         if self.role == "tool":
-            return {"role": "tool", "content": self.content,
+            data = {"role": "tool", "content": self.content,
                     "tool_call_id": self.tool_call_id or "", "name": self.name or ""}
+            if self.seq is not None:
+                data["seq"] = self.seq
+            return data
         data: dict = {"role": self.role, "content": self.content}
+        if self.seq is not None:
+            data["seq"] = self.seq
         if self.tool_calls:
             data["tool_calls"] = [
                 {"id": call.id, "type": "function",
@@ -99,6 +105,7 @@ class Interrupt(Op):
 @dataclass
 class Compact(Op):
     instructions: str = ""
+    force: bool = False
 
 
 @dataclass

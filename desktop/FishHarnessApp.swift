@@ -274,6 +274,21 @@ final class AppModel: ObservableObject {
         chatBusy = false
     }
 
+    func compactCurrentSession() async {
+        guard let sid = currentSessionId, !chatBusy else { return }
+        chatBusy = true
+        do {
+            let result = try await client.compactSession(sid)
+            let before = result.tokens_before ?? 0
+            let after = result.tokens_after ?? 0
+            messages.append(ChatMessage(role: "system",
+                                        text: "Context compacted: \(before) -> \(after) tokens"))
+            flash("Compacted session context")
+            await refreshAll()
+        } catch { fail(error) }
+        chatBusy = false
+    }
+
     func openSession(_ id: String) async {
         currentSessionId = id
         do {

@@ -45,16 +45,16 @@ class SessionLog:
         out: list[Message] = []
         for event in self.events:
             if event.type == "user_message":
-                out.append(Message(role="user", content=event.data.get("text", "")))
+                out.append(Message(role="user", content=event.data.get("text", ""), seq=event.seq))
             elif event.type == "assistant_message":
                 calls = [ToolCall(c.get("id", ""), c.get("name", ""), c.get("arguments") or {})
                          for c in event.data.get("tool_calls") or []]
                 out.append(Message(role="assistant", content=event.data.get("text", ""),
-                                   tool_calls=calls))
+                                   tool_calls=calls, seq=event.seq))
             elif event.type == "tool_result":
                 out.append(Message(role="tool", content=event.data.get("content", ""),
                                    tool_call_id=event.data.get("tool_call_id"),
-                                   name=event.data.get("name")))
+                                   name=event.data.get("name"), seq=event.seq))
             elif event.type == "compaction":
                 out = [Message(role="user",
                                content="[compaction summary]\n" + event.data.get("summary", ""))]

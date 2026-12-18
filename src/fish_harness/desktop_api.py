@@ -134,7 +134,56 @@ def _sessions(console, home, query, method, segs, body):
         if index.get(sid) is None:
             raise KeyError(f"unknown session: {sid}")
         return 200, index.fork(sid)
+    if method == "POST" and action == "compact":
+        if index.get(sid) is None:
+            raise KeyError(f"unknown session: {sid}")
+        from .agent import FishRuntime
+        from .types import Compact
+
+        cfg = effective_config(console, home)
+        runtime = FishRuntime(console.cwd, config=cfg, home=home, provider=None)
+        try:
+            session = runtime.sessions.open(sid)
+            thread = runtime.create_thread(session=session)
+            thread.start()
+            try:
+                thread.submit(Compact(instructions=str(body.get("instructions") or ""), force=True))
+                thread.wait_idle(timeout=60)
+                events = thread.drain_events()
+            finally:
+                thread.stop(timeout=3)
+        finally:
+            try:
+                runtime.mcp.close_all()
+            except Exception:
+                pass
+        index.sync()
+        data = next((event.data for event in reversed(events) if event.type == "compaction"), {}) or {}
+        return 200, {"ok": True, "session_id": sid, "engine": data.get("engine", "legacy"),
+                     "summary": data.get("summary", ""),
+                     "tokens_before": data.get("tokens_before"),
+                     "tokens_after": data.get("tokens_after"),
+                     "summarized_messages": data.get("summarized_messages"),
+                     "pruned_tool_results": data.get("pruned_tool_results"),
+                     "forgotten_seqs": data.get("forgotten_seqs", [])}
     return None
+
+
+def _context(console, home, query, method, segs, body):
+    from .agent import FishRuntime
+
+    if method != "GET":
+        return None
+    cfg = effective_config(console, home)
+    runtime = FishRuntime(console.cwd, config=cfg, home=home, provider=None)
+    try:
+        report = runtime.context_report(_first(query, "session"))
+    finally:
+        try:
+            runtime.mcp.close_all()
+        except Exception:
+            pass
+    return 200, report
 
 
 def _agents(console, home, query, method, segs, body):
@@ -598,7 +647,7 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
             reply = _run_turn(console, home, cfg, text, row["id"], agent=agent)
             index.sync()
             return 200, {"reply": reply, "session_id": row["id"]}
-        handler = {"sessions": _sessions, "agents": _agents, "workspaces": _workspaces,
+        handler = {"sessions": _sessions, "context": _context, "agents": _agents, "workspaces": _workspaces,
                    "cron": _cron, "skills": _skills, "plugins": _plugins, "mcp": _mcp,
                    "models": _models, "providers": _providers, "profiles": _profiles,
                    "config": _config, "gateway": _gateway}.get(head)

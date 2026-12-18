@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r4: context management v2 (staged compaction, session search, context diagnostics) + skill auto-learning (usage ledger, curator lifecycle, /learn, learning journal/candidates/graph) + tests/docs",
-  "task_hash": "4249e6270fa8",
+  "task": "fish_harness r5 (P0/P1): boundary context rebuild (fresh AGENTS/skills/memory/git status/repo map), /compact focus + compact instructions, thrash guard, overflow recovery retry, forgotten seq audit, large tool-output artifacts, persistent goal ledger, model context window catalog + effective cap + warnings, budgeted repo map, desktop compact/context",
+  "task_hash": "fcb3d8608081",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-18T11:31:44.881837+00:00",
+  "recorded_at": "2026-12-18T11:50:33.960852+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "ffbbe4ce7d8cb6f2",
-  "sig": "abc05860f89f5bc1f3ad7c0af6382e2e30dae4984049a88da8946182e166e139"
+  "router_engagement": "5fe9671584f8346a",
+  "sig": "a5a4908757315da5a5964bb17ad465c1da29263e746a6ac93368ea06c6b5e509"
 }

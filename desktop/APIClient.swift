@@ -285,6 +285,19 @@ final class APIClient {
         _ = try await send("POST", "/config/unset", body: ["key": key], as: OkResponse.self)
     }
 
+    func compactSession(_ id: String, instructions: String = "") async throws -> OkResponse {
+        try await send("POST", "/sessions/\(APIClient.enc(id))/compact",
+                       body: ["instructions": instructions], as: OkResponse.self)
+    }
+
+    func contextReport(session: String? = nil) async throws -> [String: JSONValue] {
+        var path = "/context"
+        if let session = session, !session.isEmpty {
+            path += "?session=" + APIClient.enc(session)
+        }
+        return try await get(path)
+    }
+
     func gateway() async throws -> GatewayStatus { try await get("/gateway") }
     func pairApprove(platform: String, code: String) async throws {
         _ = try await send("POST", "/gateway/pair-approve",

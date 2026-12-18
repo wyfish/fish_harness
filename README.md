@@ -168,6 +168,45 @@ Skills accumulate through an explicit learning loop:
   dismiss|graph|journal` inspects them, `accept` drafts a skill from the
   candidate, and `graph` returns skill + memory nodes with related/overlap edges.
 
+### Context resilience (r5)
+
+Borrowed from Codex / Claude Code / Cursor / Cline / Aider / OpenHands:
+
+- **Window resolution** — `resolve_context_window(config, model)` looks up a
+  built-in model catalog (`gpt-4o`, `gpt-4.1`, `claude-sonnet/opus/haiku`,
+  `gemini-2.5-*`, `deepseek-*`), honours user `model_context_windows` overrides
+  and caps everything with `effective_context_window` so 1M-window models can
+  compact early. `context_warning_thresholds` (default 0.7/0.9) emit
+  `context_warning` events once per threshold.
+- **Boundary rebuild** — `RuntimePromptBuilder` caches prompt sections between
+  compactions and `rebuild()`s them from disk at every compaction boundary:
+  AGENTS.md/FISH.md re-read, skills index re-scanned, memory snapshot reloaded
+  (`memory_refresh_on_compact`), fresh `git status --short --branch` snapshot
+  (`include_git_status`), budgeted repository symbol map (`repo_map_tokens`,
+  `repomap.build_repo_map`).
+- **Persistent goal ledger** — `goal` agent tool (`set`/`add`/`done`/`show`)
+  stores `goals/<session_id>.md`; the section is injected on every render and
+  survives compaction (Cline Focus Chain style).
+- **Manual compaction** — `fish compact --session ID [--instructions "focus…"]`,
+  REPL `/compact [focus]`, desktop `Compact` button / `POST /sessions/{id}/compact`;
+  `compact_instructions` config is appended to every compaction prompt.
+- **Thrash guard & recovery** — if a compaction reduces estimated tokens by less
+  than `compaction_min_reduction` (default 0.10), a `compaction_thrashed` event
+  is emitted and the turn stops compacting; summary provider errors retry once
+  with half the input before the deterministic fallback; provider
+  context-overflow errors trigger a forced compaction and one retry
+  (`overflow_recovery_retries`); compaction events record `forgotten_seqs`,
+  `reduction` and `thrashed` for audit.
+- **Large output artifacts** — successful tool outputs above
+  `artifact_threshold_chars` (8000) are written to
+  `~/.fish_harness/artifacts/<session>/<call_id>.txt`; the model receives the
+  head (`artifact_head_chars`) plus a pointer to read the full file with
+  `read_file` (Cursor-style), while `max_output_chars` truncation still applies
+  afterwards.
+- **Diagnostics** — `fish map [--tokens N] [--json]`, `fish context --json`
+  (now includes resolved window, min_reduction, goal/git/map sections),
+  desktop `GET /api/v1/context?session=ID`.
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -216,7 +255,9 @@ src/fish_harness/
   app_server.py           JSON-RPC app-server
   agent.py                runtime assembly + FishAgent facade
   cli.py                  `fish` CLI
-  context.py              staged context engine (tail budget, pruning, rolling summary, report)
+  context.py              staged context engine (tail budget, pruning, rolling summary, report, window resolver)
+  repomap.py              budgeted Python symbol map (ast)
+  goals.py                persistent per-session goal/task ledger
   learning.py             skill standards, usage ledger, curator, /learn prompt, learning journal/graph
   desktop_api.py          /api/v1 REST router used by the desktop app
   desktop_backend.py      desktop backend entry (prints FISH_CONSOLE_PORT=)
@@ -224,7 +265,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (296 tests, offline)
+tests/                    unittest suite (315 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

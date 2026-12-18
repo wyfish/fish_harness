@@ -354,6 +354,14 @@ struct ChatView: View {
                     } label: {
                         Label(model.chatWorkspace.isEmpty ? "Workspace: cwd" : "Workspace: \(model.chatWorkspace)", systemImage: "folder")
                     }
+                    if model.currentSessionId != nil {
+                        Button {
+                            Task { await model.compactCurrentSession() }
+                        } label: {
+                            Label("Compact", systemImage: "arrow.down.to.line")
+                        }
+                        .help("Compact this session context with the staged engine")
+                    }
                 }
             }
             Divider()

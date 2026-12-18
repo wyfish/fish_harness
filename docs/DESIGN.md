@@ -294,3 +294,14 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - `LearningJournal`：`learning/events.jsonl` 记录 turn（user_text/outcome/tools_used/files_touched/errors/summary/signature）；重复完成且工具数≥3 的工作流生成候选（`learning/candidates.json`，保留 accepted/dismissed 状态）；`accept` 生成规范草稿技能（When to use/Procedure/Files/Pitfalls/Verification）并写 ledger（created_by=learned）；`graph` 产出 skill/memory 节点与 related/词汇重叠边。
 - Runtime 接线：`FishRuntime._observe_event` 订阅 `thread/event` 聚合每 turn 的用户文本、工具序列与错误数，turn_completed/aborted 时写 journal 并在存在被托管技能时调用 `curator.maybe_run()`；`skill_view` 记 usage；`skill_manage` 强制规范校验并写 author/version/created_by/related_skills 与 ledger；`learn_with_agent` 运行 /learn 提示。
 - CLI：`fish learn <topic> [--from SRC ...] [--dry-run]`；`fish learning list|show|accept|dismiss|graph|journal [--json]`；`fish skills curator|proposals|merge|pin|unpin|state`；`fish context [--session ID] [--json]`。
+
+## v0.4 上下文边界重建与运行时韧性（r5，P0/P1 借鉴落地）
+
+- 窗口与预警：`context.resolve_context_window`（内置模型目录 + `model_context_windows` 覆盖 + `effective_context_window` 上限）；`ContextPolicy.from_config` 使用解析窗口并新增 `min_reduction`；`AgentLoop._check_context_warning` 按 `context_warning_thresholds` 每阈值每线程发一次 `context_warning`。
+- `RuntimePromptBuilder`（agent.py）：初始化与 `rebuild()` 组合 `default_sections`（新增 goal/git_status/repo_map 段）；`rebuild` 重读项目指令、重扫技能索引、按 `memory_refresh_on_compact` 刷新记忆快照、抓取 `git_status_snapshot` 与 `build_repo_map`；`render` 每次读取 GoalStore 以反映最新任务清单。`AgentLoop.do_compact` 在压缩后调用 `prompt_builder.rebuild()`。
+- `goals.GoalStore`：`<home>/goals/<session>.md`（`# Goal` + `## Tasks` checkbox 列表），`set_goal/add_task/complete_task/state/read`；`goal` 工具（set/add/done/show，toolset agent）写该文件；提示词注入 `## Persistent goal and tasks`。
+- `repomap.build_repo_map`：stdlib ast 提取 class/def 签名，按被 import 次数排序，忽略 `.git/node_modules/__pycache__/...`，按 `budget_tokens*4` 字符预算截断；`fish map` CLI。
+- 压缩韧性（loop.py）：`Compact.force` 手动强制压缩（tail 预算取 `compact_force_tail_ratio × tokens_before`）；`compact_instructions` 并入每次压缩指令；staged 事件新增 `forgotten_seqs`（older 非摘要消息 seq）、`reduction`、`thrashed`；`compaction_min_reduction` 以下发 `compaction_thrashed` 并令本 turn 停止自动压缩；`summarize_older` provider 异常先半量 `max_input_chars` 重试一次再回退 digest；`is_context_overflow` 命中 provider 报错时发 `context_overflow_recovery`、强制压缩并重试一次（`overflow_recovery_retries`）。
+- 审计序列：`Message.seq` 由 SessionLog 投影写入（compaction tail 保留），`to_dict/from_dict` 往返保序。
+- 大输出落盘（tools.ToolPipeline.run）：redact 后、truncate 前，成功且超 `artifact_threshold_chars` 的输出写入 `config["artifact_dir"]/<call_id>.txt`，返回 `head + [output saved to path (N chars); use read_file to inspect]`；FishRuntime 设默认 `artifact_dir=<home>/artifacts/<session|adhoc>` 与 spill 默认开启；直接 ToolPipeline 调用无 artifact_dir 时不触发（兼容既有截断测试）。
+- CLI/桌面：`fish compact --session --instructions [--json]`、`fish map [--tokens] [--json]`、REPL `/compact [focus]`；desktop `POST /api/v1/sessions/{id}/compact`、`GET /api/v1/context?session=`，Swift `APIClient.compactSession/contextReport` 与 Chat 头部 Compact 按钮。

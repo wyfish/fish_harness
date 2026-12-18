@@ -328,6 +328,11 @@ struct GatewayStatus: Codable {
 
 struct OkResponse: Codable {
     var ok: Bool?
+    var summary: String?
+    var engine: String?
+    var tokens_before: Int?
+    var tokens_after: Int?
+    var instructions: String?
     var removed: String?
     var deleted: String?
     var approved: Bool?
