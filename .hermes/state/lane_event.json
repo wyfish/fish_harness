@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness native macOS Desktop App (SwiftUI .app bundle + full desktop backend API)",
-  "task_hash": "d87f34b7d592",
+  "task": "fish_harness r3: native macOS desktop app (SwiftUI FishHarness.app, /api/v1 backend, build script, T19 tests) \u2014 finalize evidence, commit, verification",
+  "task_hash": "00f448b95658",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-18T11:05:02.319449+00:00",
+  "recorded_at": "2026-12-18T11:20:31.132996+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "c153c2c7690ae093",
-  "sig": "b75077862d7c34c8e52495cf55ffbe6efdd2a26abf9bd893adc25bf7fee91777"
+  "router_engagement": "aacdb0ebc008e34d",
+  "sig": "3f7eeb8123102209ac44bac239935b8f779854576e6c0031d16bcbe60cb07b5a"
 }

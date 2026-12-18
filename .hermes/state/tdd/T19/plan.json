@@ -570,5 +570,5 @@
     },
     "cross_package_checks": []
   },
-  "next": "r3: T18 desktop API -> T19 native app -> T20 integration/docs -> reviews -> final verification"
+  "next": "r3: T18/T19/T20 complete -> independent reviews -> final verification"
 }
