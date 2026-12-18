@@ -12,12 +12,15 @@ model set to echo-model
 provider added: local
 provider removed: local
 hello
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpmdq8i51o/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmprvi8vwwe/profiles/work
 active profile: work
 paused
 scheduled
 my-skill
 tap-skill
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmp38uau5xl/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpspgi8k_h/profiles/q
+active profile: q
 cli-ws
 test_cli_agent_commands (test_agents.AgentStoreTests.test_cli_agent_commands) ... cannot delete the active agent; switch or clear first
 ok
@@ -56,7 +59,7 @@ test_rename_pin_archive_delete (test_conversations.ConversationTests.test_rename
 test_search_fork_and_resume (test_conversations.ConversationTests.test_search_fork_and_resume) ... ok
 test_sync_picks_up_sessions_created_directly (test_conversations.ConversationTests.test_sync_picks_up_sessions_created_directly) ... ok
 test_background_delegate_injects_result_into_parent (test_fixes.RuntimeFixTests.test_background_delegate_injects_result_into_parent) ... ok
-test_mcp_servers_are_wired_into_runtime (test_fixes.RuntimeFixTests.test_mcp_servers_are_wired_into_runtime) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:305: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='UTF-8'>
+test_mcp_servers_are_wired_into_runtime (test_fixes.RuntimeFixTests.test_mcp_servers_are_wired_into_runtime) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -119,19 +122,16 @@ test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_l
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:305: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='UTF-8'>
+test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_cli_mcp_commands (test_mcp_manager.McpManagerTests.test_cli_mcp_commands) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='UTF-8'>
+test_cli_mcp_commands (test_mcp_manager.McpManagerTests.test_cli_mcp_commands) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_config_driven_enabled_and_filters (test_mcp_manager.McpManagerTests.test_config_driven_enabled_and_filters) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:305: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='UTF-8'>
-  client.close()
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-ok
-test_failure_isolation_and_test_server (test_mcp_manager.McpManagerTests.test_failure_isolation_and_test_server) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:298: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
+test_config_driven_enabled_and_filters (test_mcp_manager.McpManagerTests.test_config_driven_enabled_and_filters) ... ok
+test_failure_isolation_and_test_server (test_mcp_manager.McpManagerTests.test_failure_isolation_and_test_server) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -254,12 +254,43 @@ test_pre_execute_waterfall_can_rewrite_args (test_tools.ToolTests.test_pre_execu
 test_registry_schemas_and_get (test_tools.ToolTests.test_registry_schemas_and_get) ... ok
 test_secret_redaction (test_tools.ToolTests.test_secret_redaction) ... ok
 test_unknown_tool_is_error (test_tools.ToolTests.test_unknown_tool_is_error) ... ok
+test_agent_store_rejects_unknown_toolset (test_v02_fixes.FixTests.test_agent_store_rejects_unknown_toolset) ... ok
+test_cli_global_profile_flag_before_subcommand (test_v02_fixes.FixTests.test_cli_global_profile_flag_before_subcommand) ... ok
+test_console_all_query_flag_and_bad_session (test_v02_fixes.FixTests.test_console_all_query_flag_and_bad_session) ... ok
+test_console_html_renders_titles_via_textcontent (test_v02_fixes.FixTests.test_console_html_renders_titles_via_textcontent) ... ok
+test_console_non_loopback_requires_token (test_v02_fixes.FixTests.test_console_non_loopback_requires_token) ... ok
+test_console_token_required_when_configured (test_v02_fixes.FixTests.test_console_token_required_when_configured) ... ok
+test_conversation_stats_by_agent (test_v02_fixes.FixTests.test_conversation_stats_by_agent) ... ok
+test_custom_provider_requires_base_url_and_all_fallbacks_fail (test_v02_fixes.FixTests.test_custom_provider_requires_base_url_and_all_fallbacks_fail) ... ok
+test_delete_traversal_blocked_in_cli (test_v02_fixes.FixTests.test_delete_traversal_blocked_in_cli) ... unknown session: ../../cli-outside
+skill not installed: ../../cli-outside
+plugin not found: ../../cli-outside
+ok
+test_delete_traversal_blocked_in_stores (test_v02_fixes.FixTests.test_delete_traversal_blocked_in_stores) ... ok
+test_gateway_help_and_unscoped_group_key (test_v02_fixes.FixTests.test_gateway_help_and_unscoped_group_key) ... ok
+test_mcp_trust_deny_and_prompt (test_v02_fixes.FixTests.test_mcp_trust_deny_and_prompt) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='UTF-8'>
+  client.close()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=10 encoding='UTF-8'>
+  client.close()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_mcp_unknown_trust_fails_closed_to_prompt (test_v02_fixes.FixTests.test_mcp_unknown_trust_fails_closed_to_prompt) ... ok
+test_pairing_prunes_expired_codes (test_v02_fixes.FixTests.test_pairing_prunes_expired_codes) ... ok
+test_plugin_unload_idempotent_and_invalid_name_safe (test_v02_fixes.FixTests.test_plugin_unload_idempotent_and_invalid_name_safe) ... ok
+test_profile_delete_cli_recovers (test_v02_fixes.FixTests.test_profile_delete_cli_recovers) ... ok
+test_profile_delete_force_clears_active_pointer (test_v02_fixes.FixTests.test_profile_delete_force_clears_active_pointer) ... ok
+test_profiles_show_counts_after_writes (test_v02_fixes.FixTests.test_profiles_show_counts_after_writes) ... ok
+test_schedule_display_and_leap_day (test_v02_fixes.FixTests.test_schedule_display_and_leap_day) ... ok
+test_scheduler_units_and_leap_job_stays_scheduled (test_v02_fixes.FixTests.test_scheduler_units_and_leap_job_stays_scheduled) ... ok
+test_skill_library_scans_category_subdirectories (test_v02_fixes.FixTests.test_skill_library_scans_category_subdirectories) ... ok
+test_workspace_folder_remove_and_archive (test_v02_fixes.FixTests.test_workspace_folder_remove_and_archive) ... ok
 test_overview_html_chat_and_resources (test_webui.ConsoleTests.test_overview_html_chat_and_resources) ... ok
 test_cli_workspace_commands (test_workspaces.WorkspaceTests.test_cli_workspace_commands) ... ok
 test_create_list_get_and_resolve_longest_prefix (test_workspaces.WorkspaceTests.test_create_list_get_and_resolve_longest_prefix) ... ok
 test_partitions_active_archive_delete (test_workspaces.WorkspaceTests.test_partitions_active_archive_delete) ... ok
 
 ----------------------------------------------------------------------
-Ran 219 tests in 3.481s
+Ran 241 tests in 5.065s
 
 OK
