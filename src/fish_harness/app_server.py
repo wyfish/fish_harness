@@ -94,6 +94,34 @@ class AppServer:
         if method == "shutdown":
             self.shutdown()
             return {"ok": True}
+        if method == "sessions/list":
+            from .conversations import ConversationIndex
+            index = ConversationIndex(self.runtime.home, sessions=self.runtime.sessions)
+            return {"sessions": index.list(include_archived=bool(params.get("all")))}
+        if method == "agents/list":
+            from .agents import AgentStore
+            return {"agents": AgentStore(self.runtime.home).list()}
+        if method == "workspaces/list":
+            from .workspaces import WorkspaceStore
+            return {"workspaces": WorkspaceStore(self.runtime.home).list()}
+        if method == "cron/list":
+            from .scheduler import CronStore
+            return {"jobs": CronStore(self.runtime.home).jobs()}
+        if method == "skills/list":
+            return {"skills": self.runtime.skills.list()}
+        if method == "plugins/list":
+            from .pluginsys import PluginManager
+            manager = PluginManager(self.runtime.home, cwd=str(self.runtime.cwd),
+                                    config=self.runtime.config)
+            return {"plugins": [{"name": name, "path": str(path), "enabled": manager.enabled(name)}
+                                for name, path in manager.discover().items()]}
+        if method == "mcp/list":
+            from .mcp import McpManager
+            return {"servers": McpManager(self.runtime.config, cwd=str(self.runtime.cwd)).list_servers()}
+        if method == "gateway/status":
+            from .im import Gateway
+            gateway = Gateway(self.runtime.home, config=self.runtime.config, cwd=str(self.runtime.cwd))
+            return {"routes": len(gateway.routes()), **gateway.status()}
         raise ValueError(f"unknown method: {method}")
 
     def handle(self, request: dict) -> dict | None:

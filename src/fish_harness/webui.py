@@ -1,0 +1,292 @@
+"""Desktop console: a dependency-free local HTTP dashboard over the fish home."""
+from __future__ import annotations
+
+import copy
+import json
+import pathlib
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+from . import __version__
+from .agents import AgentStore
+from .config import load_config
+from .conversations import ConversationIndex
+from .mcp import McpManager
+from .pluginsys import PluginManager
+from .scheduler import CronStore
+from .skillhub import SkillHub
+from .workspaces import WorkspaceStore
+
+_HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>fish_harness console</title>
+<style>
+ body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
+ header{padding:14px 20px;background:#1e293b;font-weight:600;display:flex;gap:14px;align-items:center}
+ main{display:grid;grid-template-columns:260px 1fr;height:calc(100vh - 52px)}
+ aside{padding:14px;border-right:1px solid #334155;overflow:auto}
+ section{padding:14px;display:flex;flex-direction:column;overflow:auto}
+ #log{flex:1;overflow:auto;white-space:pre-wrap;background:#111827;border-radius:8px;padding:12px;margin-bottom:10px}
+ form{display:flex;gap:8px} input{flex:1;padding:10px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#e2e8f0}
+ button{padding:10px 16px;border-radius:6px;border:0;background:#38bdf8;color:#0f172a;font-weight:600}
+ .item{padding:6px;border-bottom:1px solid #1e293b;font-size:13px;cursor:pointer}
+</style>
+</head>
+<body>
+<header><span>fish_harness console</span><span id="summary" style="font-weight:400;font-size:13px;color:#94a3b8"></span></header>
+<main>
+ <aside><div id="sessions"></div></aside>
+ <section><div id="log"></div>
+  <form id="chat"><input id="text" placeholder="Message the agent..."><button>Send</button></form>
+ </section>
+</main>
+<script>
+let sessionId = null;
+async function api(path, options){ const r = await fetch(path, options); return await r.json(); }
+async function refresh(){
+  const ov = await api('/api/overview');
+  document.getElementById('summary').textContent =
+    `${ov.model} @ ${ov.provider} · ${ov.sessions} sessions · ${ov.agents} agents · ${ov.workspaces} workspaces · ${ov.cron_jobs} cron · ${ov.skills} skills · ${ov.plugins} plugins · ${ov.mcp_servers} mcp`;
+  const sessions = await api('/api/sessions');
+  document.getElementById('sessions').innerHTML = sessions.map(s =>
+    `<div class="item" data-id="${s.id}">${(s.title||'Untitled').slice(0,28)}</div>`).join('');
+  document.querySelectorAll('.item').forEach(el => el.onclick = () => { sessionId = el.dataset.id; });
+}
+document.getElementById('chat').onsubmit = async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('text'); const text = input.value; if(!text) return;
+  input.value = '';
+  const log = document.getElementById('log');
+  log.textContent += `\\n> ${text}\\n`;
+  const res = await api('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({text, session_id: sessionId})});
+  if(res.session_id) sessionId = res.session_id;
+  log.textContent += `${res.reply || res.error || ''}\\n`.replace(/\\n\\n$/,'\\n');
+  log.scrollTop = log.scrollHeight; refresh();
+};
+refresh();
+</script>
+</body>
+</html>
+"""
+
+
+class ConsoleServer:
+    def __init__(self, home, cwd=".", config: dict | None = None,
+                 host: str = "127.0.0.1", port: int = 8765):
+        self.home = pathlib.Path(home)
+        self.home.mkdir(parents=True, exist_ok=True)
+        self.cwd = pathlib.Path(cwd).resolve()
+        self.config = config if config is not None else load_config(self.cwd, home=self.home)
+        self.host = host
+        self.port = int(port)
+        self.httpd = None
+        self.thread = None
+
+    # -- data -------------------------------------------------------------
+    def overview(self) -> dict:
+        conversations = ConversationIndex(self.home)
+        cron = CronStore(self.home)
+        hub = SkillHub(self.home, self.cwd)
+        plugins = PluginManager(self.home, cwd=str(self.cwd), config=self.config)
+        routes = 0
+        routes_path = self.home / "gateway" / "sessions.json"
+        if routes_path.is_file():
+            try:
+                routes = len(json.loads(routes_path.read_text()).get("routes") or {})
+            except (OSError, ValueError):
+                routes = 0
+        return {
+            "version": __version__,
+            "home": str(self.home),
+            "cwd": str(self.cwd),
+            "model": self.config.get("model"),
+            "provider": self.config.get("provider"),
+            "sessions": len(conversations.list(include_archived=True)),
+            "agents": len(AgentStore(self.home).list()),
+            "workspaces": len(WorkspaceStore(self.home).list()),
+            "skills": len(hub.library().list()),
+            "plugins": len(plugins.discover()),
+            "cron_jobs": len(cron.jobs()),
+            "mcp_servers": len((self.config.get("mcp_servers") or {})),
+            "gateway_routes": routes,
+        }
+
+    def chat(self, text: str, session_id: str | None = None) -> dict:
+        from .agent import FishRuntime
+        from .types import UserInput
+
+        config = copy.deepcopy(self.config)
+        conversations = ConversationIndex(self.home)
+        runtime = FishRuntime(self.cwd, config=config, home=self.home, provider=None)
+        try:
+            if session_id:
+                session = runtime.sessions.open(session_id)
+            else:
+                row = conversations.create(source="desktop", title=(text or "")[:40],
+                                           cwd=str(self.cwd),
+                                           model=str(config.get("model", "mock-model")),
+                                           provider=str(config.get("provider", "mock")))
+                session = runtime.sessions.open(row["id"])
+            thread = runtime.create_thread(session=session)
+            thread.start()
+            try:
+                thread.submit(UserInput(text=str(text or "")))
+                thread.wait_idle(timeout=60)
+                reply = thread.log.last_assistant_text()
+            finally:
+                thread.stop(timeout=3)
+            conversations.sync()
+            return {"reply": reply, "session_id": thread.log.session_id}
+        finally:
+            try:
+                runtime.mcp.close_all()
+            except Exception:
+                pass
+
+    # -- HTTP -------------------------------------------------------------
+    def _handler(self):
+        console = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, format, *args):  # noqa: A002
+                return
+
+            def _send(self, code: int, body: str, content_type: str = "application/json") -> None:
+                data = body.encode("utf-8")
+                self.send_response(code)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def _json(self, code: int, payload) -> None:
+                self._send(code, json.dumps(payload, ensure_ascii=False))
+
+            def _body(self) -> dict:
+                length = int(self.headers.get("Content-Length") or 0)
+                try:
+                    data = json.loads(self.rfile.read(min(length, 2_000_000)) or b"{}")
+                except ValueError:
+                    return {}
+                return data if isinstance(data, dict) else {}
+
+            def do_GET(self):  # noqa: N802
+                path = urlsplit(self.path).path
+                query = parse_qs(urlsplit(self.path).query)
+                try:
+                    if path in ("/", "/index.html"):
+                        self._send(200, _HTML, "text/html; charset=utf-8")
+                        return
+                    if path == "/api/overview":
+                        self._json(200, console.overview())
+                        return
+                    if path == "/api/sessions":
+                        limit = int((query.get("limit") or ["50"])[0])
+                        self._json(200, ConversationIndex(console.home).list(
+                            include_archived=bool(query.get("all"))) [:limit])
+                        return
+                    if path == "/api/agents":
+                        self._json(200, AgentStore(console.home).list())
+                        return
+                    if path == "/api/workspaces":
+                        self._json(200, WorkspaceStore(console.home).list(
+                            include_archived=bool(query.get("all"))))
+                        return
+                    if path == "/api/cron":
+                        self._json(200, CronStore(console.home).jobs())
+                        return
+                    if path == "/api/skills":
+                        self._json(200, SkillHub(console.home, console.cwd).library().list())
+                        return
+                    if path == "/api/plugins":
+                        manager = PluginManager(console.home, cwd=str(console.cwd), config=console.config)
+                        self._json(200, [{"name": name, "path": str(path_),
+                                          "enabled": manager.enabled(name)}
+                                         for name, path_ in manager.discover().items()])
+                        return
+                    if path == "/api/mcp":
+                        manager = McpManager(console.config, cwd=str(console.cwd))
+                        self._json(200, {"servers": manager.list_servers()})
+                        return
+                    if path == "/api/gateway":
+                        routes_path = console.home / "gateway" / "sessions.json"
+                        routes = {}
+                        if routes_path.is_file():
+                            try:
+                                routes = json.loads(routes_path.read_text()).get("routes") or {}
+                            except (OSError, ValueError):
+                                routes = {}
+                        self._json(200, {"routes": routes})
+                        return
+                    self._json(404, {"error": "not found"})
+                except Exception as exc:
+                    self._json(500, {"error": f"{type(exc).__name__}: {exc}"})
+
+            def do_POST(self):  # noqa: N802
+                path = urlsplit(self.path).path
+                payload = self._body()
+                try:
+                    if path == "/api/chat":
+                        self._json(200, console.chat(str(payload.get("text", "")),
+                                                     payload.get("session_id")))
+                        return
+                    if path == "/api/sessions":
+                        row = ConversationIndex(console.home).create(
+                            source="desktop", title=payload.get("title"),
+                            cwd=str(console.cwd), agent=payload.get("agent"),
+                            workspace_id=payload.get("workspace_id"),
+                            model=str(console.config.get("model", "mock-model")))
+                        self._json(201, row)
+                        return
+                    if path == "/api/agents":
+                        spec = AgentStore(console.home).create(
+                            str(payload.get("name", "")),
+                            description=str(payload.get("description", "")),
+                            persona=str(payload.get("persona", "")),
+                            model=payload.get("model"), provider=payload.get("provider"))
+                        self._json(201, spec)
+                        return
+                    if path == "/api/workspaces":
+                        ws = WorkspaceStore(console.home).create(
+                            str(payload.get("name", "")),
+                            payload.get("path") or str(console.cwd),
+                            description=str(payload.get("description", "")))
+                        self._json(201, ws)
+                        return
+                    self._json(404, {"error": "not found"})
+                except Exception as exc:
+                    self._json(400, {"error": f"{type(exc).__name__}: {exc}"})
+
+        return Handler
+
+    def start(self, host: str | None = None, port: int | None = None) -> int:
+        if host is not None:
+            self.host = host
+        if port is not None:
+            self.port = int(port)
+        self.httpd = ThreadingHTTPServer((self.host, self.port), self._handler())
+        self.port = int(self.httpd.server_address[1])
+        self.thread = threading.Thread(target=self.httpd.serve_forever,
+                                       name=f"fish-console-{self.port}", daemon=True)
+        self.thread.start()
+        return self.port
+
+    def stop(self) -> None:
+        if self.httpd is not None:
+            try:
+                self.httpd.shutdown()
+                self.httpd.server_close()
+            finally:
+                self.httpd = None
+        if self.thread is not None:
+            self.thread.join(timeout=2)
+            self.thread = None
+
+    def serve_forever(self) -> None:
+        self.start()
+        assert self.thread is not None
+        self.thread.join()

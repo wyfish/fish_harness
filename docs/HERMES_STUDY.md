@@ -1,0 +1,47 @@
+# Hermes Agent 深度研究与 fish_harness 映射（第二阶段）
+
+本文件记录对真实安装的 Hermes Agent（`~/.hermes/hermes-agent` 与运行态 `~/.hermes`）源码级调研的结论，以及 fish_harness 第二阶段（v0.2）逐项实现的等价物与取舍。
+
+## 1. Hermes 全貌
+
+Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + 插件/技能/MCP 扩展 + Electron 桌面壳」的个人 AI 平台。
+
+- 入口：`cli.py`（REPL/TUI，多个 CLI mixin 组合）+ `hermes_cli/main.py::_build_cli_parser()`；约 72 个顶层子命令组（chat/model/config/profile/gateway/cron/sessions/skills/plugins/mcp/desktop/doctor…），每组一个 `subcommands/<name>.py::build_<name>_parser(subparsers, cmd_handler)`，handler 注入、顺序稳定、插件可插入新命令。
+- 配置：`$HERMES_HOME/config.yaml`（单文件 + 叠加）：`DEFAULT_CONFIG` → 用户 config.yaml → `${VAR}`/`${env:VAR}` 展开 → 托管 overlay → 运行期 env 投影（`_mirror_config_to_env`）。读取带文件签名缓存与 last-known-good 备份。
+- 模型/Provider：`model{default,provider,api_mode}` + `providers{<name>{base_url,key_env,default_model,models,api_mode,…}}`，`custom:<name>` 语法；`fallback_providers` 失败兜底；`resolve_runtime_provider()` 用生成器阶梯逐级短路；`key_env` 只存变量名，密钥在 `.env`。
+- Profile：`~/.hermes/profiles/<name>/` 是一个完整 HERMES_HOME；`-p/--profile` 在 argparse 前预扫描决定 home；粘性 `active_profile` 文件；新建是快照克隆而非继承。
+- 会话：`state.db`（SQLite WAL）的 `sessions`（id/source/parent_session_id/model/cwd/title/pinned/archived/session_key/chat_id/thread_id/profile_name/project_id/last_activity_at…）+ `messages`（role/content/tool_calls/active/compacted/message_uid…）+ FTS5/trigram 搜索；`sessions/*.jsonl` 快照；压缩/分叉以 `parent_session_id` 串 lineage；`session_search` 五形态（DISCOVERY/SCROLL/SEARCH-IN-SESSION/READ/BROWSE），hidden/demoted source 分级。
+- IM 网关：`gateway/platforms/base.py::BasePlatformAdapter`（connect/disconnect/send + 可选媒体/交互方法），入站转 `MessageEvent` + `SessionSource`，`build_session_key()` 生成 `<agent>:<platform>:<chat_type>[:scope][:chat_id][:thread][:user]`；`PlatformEntry` 声明式注册；`SessionStore` 维护 key→session；`PairingStore` 存加盐哈希配对码（TTL/限速/常量时间比较）；三级授权（白名单 → allow_all → 配对码，有白名单时陌生人静默）；每会话串行、跨会话并发（`_active_sessions` + pending FIFO + 旁路命令）；`delivery_ledger` 状态机；`gateway.pid/lock/sock/state.json` 文件化控制面。
+- 桌面：`apps/desktop` 是 Electron + TS/React，后端统一 `hermes serve`（HTTP + WebSocket JSON-RPC）；desktop-plugins 是单文件 ESM 区域贡献；`ui-preferences.json`/`desktop.json` 存 UI 配置。
+- 定时任务：`cron/jobs.json`（定义 + next_run_at）+ `cron/executions.db`（每次执行/事故）；schedule 支持 cron/interval/once 与自然语言；网关内 ticker 约 60s，tick 全局锁 + 先推进 `next_run_at` 再执行（至多一次）；`deliver` 支持 origin/local/platform:chat 组合；`no_agent` 脚本模式；失败重试/熔断。
+- Agent/子代理：`AIAgent` 构造参数白名单；人格三层 `SOUL.md` / `AGENTS.md`（+CLAUDE.md/.hermes.md）/ 技能索引；`delegate_task` 的 tasks[] 含 goal/context/output_schema/images；`_delegate_depth`/max_spawn_depth/max_concurrent_children；子代理工具集取交集并硬禁 delegate/kanban/cronjob/memory 等；后台委托持久 ledger + 完成后回注父会话。
+- 工作区/项目/看板：`projects.db`（projects/project_folders/project_meta/discovered_repos，最长前缀匹配 `project_for_path`）；`kanban.db` 任务状态机与租约（claim_lock/claim_expires/心跳/CAS/单写者派发）。
+- 技能：`<skills>/[category/]<skill>/SKILL.md`（frontmatter 容错解析） + references/templates/assets/scripts；分层优先级 project > profile create_dir > external；`skills_list → skill_view → linked_files` 三级渐进披露；`skills` CLI 支持 install/search/update/uninstall/audit/tap；`.hub/lock.json` 安装账本（source/hash/files）；`skills_guard` 静态扫描；技能束 bundles。
+- 插件：`plugin.yaml` v1/v2 manifest（name/version/kind/provides_hooks/provides_tools/requires_env/requires_plugins…）；`register(ctx)` 上下文（register_tool/hook/command/cli_command/skill/platform/system_prompt_section/on_unload）；hooks 白名单 `VALID_HOOKS`，pre_tool_call 阻断 fail-closed；`plugins.enabled/disabled` 白名单；插件注册账本可逆卸载；`plugin-data/<name>/` 数据目录与代码分离；无每插件 venv（依赖装宿主环境或 host 隔离进程）。
+- MCP：config 顶层 `mcp_servers`（command/args/env 或 url/headers + enabled/timeout/trust/tools.include/exclude）；stdio/sse/streamable HTTP 传输；工具名 `mcp__<server>__<tool>`（非字母数字换 `_`，>64 截断加 8 位 hash），toolset `mcp-<server>`；失败关闭的 trust 策略；`hermes mcp add/remove/list/test/enable/disable`。
+- 工具注册：`ToolRegistry` 模块 import 时注册；toolsets 分组 + 平台映射 + 插件/MCP 动态扩展；deferral（tool_search/describe/call）懒加载；审批 `approvals.mode/command_allowlist`。
+
+## 2. fish_harness v0.2 映射表
+
+| Hermes 能力 | fish_harness 实现 | 说明 / 取舍 |
+|---|---|---|
+| `hermes config get/set/unset/show/path` | `settings.py` + `fish config …` | JSON 配置单文件，点路径读写、`${VAR}`/`${env:VAR}` 展开、原子写 |
+| `model/provider` 与 custom provider | `models.py` + `fish model/provider …` | `custom:<name>` / 命名 provider、`key_env`、`default_model`、`fallback_providers` 链（`FallbackProvider` 记录 used_index/errors） |
+| Profile = 独立 HERMES_HOME | `profiles.py` + `fish profile …` | `profiles/<name>/` 完整 home，flag > FISH_PROFILE > active_profile > default，clone/clone-skills、活动 profile 不可删 |
+| `projects.db` 工作区 | `workspaces.py` + `fish workspace …` | SQLite：workspaces + workspace_folders + meta；最长前缀 `resolve_path`；`partitions()` 把主目录与附加目录作为分区 |
+| Agent 定义 / SOUL.md | `agents.py` + `fish agent …` | `agents/<name>/agent.json` + `SOUL.md`；model/provider/skills/toolsets/disabled_tools/permission_mode/workspace 绑定；运行时 `AgentSpec` 生效（人格段落、技能子集、工具过滤、cwd 跟随工作区） |
+| state.db 会话索引 | `conversations.py` + `fish sessions …` | SQLite 索引（title/source/agent/workspace/parent/pinned/archived/message_count）+ messages 表；sync 增量（size:mtime 签名）；rename/pin/archive/delete/fork/search/stats；resume 走 JSONL 真相 |
+| IM Gateway（适配器/配对/路由/账本） | `im.py` + `fish gateway …` | Message/SessionSource/build_session_key；BaseAdapter + Memory/FileQueue/Webhook(HTTP) 三种内置适配器；PairingStore（加盐 SHA-256、TTL、5 次限速、constant-time）；白名单/allow_all/pairing 三级授权（有白名单陌生人静默）；SessionRouter（key→session 持久化）；同 key 忙则排队并顺序排空；delivery.jsonl 账本；`/new` `/help` 命令 |
+| cron jobs/executions/tick | `scheduler.py` + `fish cron …` | jobs.json 原子写 + flock；5 段 cron / interval / once 解析与 next_run；tick 文件锁 + 先推进 next_run 再执行；repeat/失败计数/暂停/恢复/立即执行/日志；脚本模式与 agent prompt 模式；输出落盘 `cron/output/<job>/<exec>.txt` |
+| skills 分层与外部安装 | `skillhub.py` + `skills.py` + `fish skills …` | 扫描支持 category 子目录；install 支持本地目录/zip/URL SKILL.md/tap 引用；路径穿越、符号链接、数量/大小上限、私钥/敏感文件扫描；`.hub/lock.json`（source/hash/files）支撑 update/uninstall/audit；taps 索引（本地/HTTP）搜索与安装 |
+| plugins manifest + ctx + 卸载 | `pluginsys.py` + `fish plugins …` | plugin.json/plugin.yaml（内置简易 YAML 子集解析）；用户/项目目录发现（项目覆盖用户）；enabled 白名单/disabled；ctx.register_tool/hook/command/skill/on_unload；失败回滚；逆序卸载回收；plugin-data 与代码分离；install（目录/zip 安全解包）/remove/enable/disable |
+| MCP config 与工具命名 | `mcp.py` 扩展 + `fish mcp …` | config mcp_servers 驱动；stdio + HTTP(JSON/SSE 响应) 客户端；include/exclude fnmatch；enabled；失败隔离到 `errors`；`sanitize_tool_name`（清洗 + 64 截断 hash8）；`test_server`；toolset `mcp-<server>` |
+| Desktop（Electron + serve） | `webui.py` + `fish desktop` | 零依赖本地 HTTP 控制台：单页 HTML（概览/会话/聊天）+ JSON API（overview/sessions/agents/workspaces/cron/skills/plugins/mcp/gateway）+ POST 创建资源/聊天；app-server 增加只读资源方法 |
+
+## 3. 有意保留的差异
+
+1. **运行时零依赖**：Hermes 用 PyYAML/SQLite FTS5/croniter/平台 SDK；fish_harness 全标准库，无真实 IM SDK（适配器可插拔，内置离线/HTTP 适配器），cron 解析自实现，搜索用 LIKE 而非 FTS5。
+2. **桌面形态**：Hermes 是 Electron + WebSocket JSON-RPC；fish_harness 是本地 HTTP 单页控制台 + stdio app-server，核心资源 API 对齐但无原生窗口/主题/托盘。
+3. **插件隔离**：Hermes 支持 host 进程隔离与 pip 依赖管理；fish_harness 进程内加载、要求插件只用标准库，换来极简部署。
+4. **Agent 定义**：Hermes 以 profile + SOUL + 配置组合表达角色；fish_harness 增加显式 AgentStore（可多 agent 共用同一 home，并可绑定工作区/工具集/技能子集），profile 与 agent 正交。
+5. **技能安装来源**：fish_harness 支持本地目录/zip/URL SKILL.md/tap（Hermes 支持更多在线 hub 适配器）；安全扫描覆盖路径/链接/大小/私钥，但非完整 AST 审计。

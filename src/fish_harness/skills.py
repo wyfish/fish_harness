@@ -57,25 +57,34 @@ def render_skill(name: str, description: str, body: str, extra: dict | None = No
 
 
 class SkillLibrary:
-    def __init__(self, roots):
+    def __init__(self, roots, allowed=None, extra=None):
         self.roots = [pathlib.Path(root) for root in roots]
+        self.allowed = set(allowed) if allowed is not None else None
+        self.extra = extra if extra is not None else {}
 
     def _scan(self) -> dict[str, Skill]:
         found: dict[str, Skill] = {}
         for root in self.roots:
             if not root.is_dir():
                 continue
-            for skill_md in sorted(root.glob("*/SKILL.md")):
+            candidates = sorted(set(root.glob("*/SKILL.md")) | set(root.glob("*/*/SKILL.md")))
+            for skill_md in candidates:
                 try:
                     text = skill_md.read_text(encoding="utf-8", errors="replace")
                 except OSError:
                     continue
                 meta, body = parse_frontmatter(text)
                 name = meta.get("name") or skill_md.parent.name
+                if self.allowed is not None and name not in self.allowed:
+                    continue
                 if name in found:
                     continue  # earlier (project) root wins
                 found[name] = Skill(name=name, description=meta.get("description", ""),
                                     body=body, path=skill_md, meta=meta, root=root)
+        for name, skill in (self.extra or {}).items():
+            if self.allowed is not None and name not in self.allowed:
+                continue
+            found.setdefault(name, skill)
         return found
 
     def list(self) -> list[dict]:

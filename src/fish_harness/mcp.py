@@ -6,9 +6,13 @@ Speaks newline-delimited JSON-RPC 2.0: initialize -> notifications/initialized
 """
 from __future__ import annotations
 
+import fnmatch
+import hashlib
 import json
 import os
+import re
 import subprocess
+import urllib.request
 
 __version__ = "0.1.0"
 
@@ -108,41 +112,197 @@ class McpClient:
                 pass
 
 
+def sanitize_tool_name(server: str, tool: str) -> str:
+    """Claude/Hermes naming: ``mcp__<server>__<tool>`` cleaned and capped at 64 chars."""
+    clean = lambda value: re.sub(r"[^A-Za-z0-9_]", "_", str(value))
+    full = f"mcp__{clean(server)}__{clean(tool)}"
+    if len(full) > 64:
+        suffix = hashlib.sha256(f"{server}:{tool}".encode("utf-8")).hexdigest()[:8]
+        full = full[:55] + "_" + suffix
+    return full
+
+
+class HttpMcpClient:
+    """Minimal JSON-RPC over HTTP (streamable POST; accepts JSON or SSE data lines)."""
+
+    def __init__(self, name: str, url: str, headers: dict | None = None, timeout: float = 15):
+        self.name = name
+        self.url = url
+        self.headers = {str(k): str(v) for k, v in (headers or {}).items()}
+        self.timeout = timeout
+        self._next_id = 0
+        self._started = False
+
+    def start(self) -> None:
+        self._started = True
+
+    def _post(self, payload: dict):
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        headers.update(self.headers)
+        request = urllib.request.Request(self.url, data=json.dumps(payload).encode("utf-8"),
+                                         headers=headers, method="POST")
+        with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            raw = response.read().decode("utf-8", errors="replace")
+            content_type = response.headers.get("Content-Type", "")
+        if "text/event-stream" in content_type or raw.lstrip().startswith("data:"):
+            for line in raw.splitlines():
+                line = line.strip()
+                if not line.startswith("data:"):
+                    continue
+                try:
+                    message = json.loads(line[5:].strip())
+                except ValueError:
+                    continue
+                if message.get("id") == payload.get("id"):
+                    return message
+            raise McpError(f"mcp http server '{self.name}' returned no matching response")
+        try:
+            return json.loads(raw)
+        except ValueError as exc:
+            raise McpError(f"mcp http server '{self.name}' returned invalid JSON: {exc}")
+
+    def notify(self, method: str, params: dict | None = None) -> None:
+        message = {"jsonrpc": "2.0", "method": method}
+        if params is not None:
+            message["params"] = params
+        try:
+            self._post(message)
+        except Exception:
+            pass
+
+    def request(self, method: str, params: dict | None = None):
+        self._next_id += 1
+        request_id = self._next_id
+        message = self._post({"jsonrpc": "2.0", "id": request_id, "method": method,
+                              "params": params or {}})
+        if "error" in message:
+            raise McpError(f"mcp error from '{self.name}': {message['error']}")
+        return message.get("result", {})
+
+    def initialize(self) -> dict:
+        result = self.request("initialize", {
+            "protocolVersion": "2024-11-05", "capabilities": {},
+            "clientInfo": {"name": "fish_harness", "version": __version__}})
+        self.notify("notifications/initialized")
+        return result
+
+    def list_tools(self) -> list[dict]:
+        return list(self.request("tools/list", {}).get("tools") or [])
+
+    def call_tool(self, name: str, arguments: dict | None = None):
+        result = self.request("tools/call", {"name": name, "arguments": arguments or {}})
+        parts = [str(item.get("text", "")) for item in result.get("content") or []
+                 if isinstance(item, dict) and item.get("type") == "text"]
+        text = "\n".join(parts)
+        if result.get("isError"):
+            return text, True
+        return text
+
+    def close(self) -> None:
+        self._started = False
+
+
 class McpManager:
     def __init__(self, config: dict, cwd="."):
         self.servers = dict((config or {}).get("mcp_servers") or {})
         self.cwd = cwd
-        self.clients: dict[str, McpClient] = {}
+        self.clients: dict[str, object] = {}
+        self.errors: dict[str, str] = {}
+
+    def _make_client(self, server: str, spec: dict):
+        if spec.get("url"):
+            return HttpMcpClient(server, str(spec["url"]), spec.get("headers"),
+                                 float(spec.get("timeout", 15)))
+        return McpClient(server, spec["command"], spec.get("args"), spec.get("env"),
+                         spec.get("cwd") or self.cwd, spec.get("timeout", 15))
+
+    @staticmethod
+    def _tool_allowed(spec: dict, tool_name: str) -> bool:
+        tools = spec.get("tools") or {}
+        include = tools.get("include")
+        exclude = tools.get("exclude") or []
+        if include is not None:
+            if not any(fnmatch.fnmatch(tool_name, pattern) for pattern in include):
+                return False
+        if any(fnmatch.fnmatch(tool_name, pattern) for pattern in exclude):
+            return False
+        return True
 
     def register_tools(self, registry):
         for server, spec in self.servers.items():
-            if not isinstance(spec, dict) or not spec.get("command"):
+            if not isinstance(spec, dict) or spec.get("enabled") is False:
                 continue
-            client = McpClient(server, spec["command"], spec.get("args"), spec.get("env"),
-                               spec.get("cwd") or self.cwd, spec.get("timeout", 15))
+            if not (spec.get("command") or spec.get("url")):
+                self.errors[server] = "missing command or url"
+                continue
+            try:
+                client = self._make_client(server, spec)
+                client.start()
+                client.initialize()
+                self.clients[server] = client
+                for tool in client.list_tools():
+                    tool_name = tool.get("name")
+                    if not tool_name or not self._tool_allowed(spec, tool_name):
+                        continue
+                    full_name = sanitize_tool_name(server, tool_name)
+
+                    def _handler(tc, args, _client=client, _name=tool_name):
+                        return _client.call_tool(_name, args)
+
+                    registry.register({
+                        "name": full_name,
+                        "description": tool.get("description", ""),
+                        "parameters": tool.get("inputSchema") or {"type": "object", "properties": {}},
+                        "handler": _handler,
+                        "toolset": f"mcp-{server}",
+                        "read_only": False,
+                    })
+            except Exception as exc:
+                self.errors[server] = f"{type(exc).__name__}: {exc}"
+                self.clients.pop(server, None)
+        return registry
+
+    def list_servers(self) -> list[dict]:
+        rows = []
+        for name, spec in sorted(self.servers.items()):
+            spec = spec if isinstance(spec, dict) else {}
+            rows.append({
+                "name": name,
+                "enabled": spec.get("enabled") is not False,
+                "transport": "http" if spec.get("url") else "stdio",
+                "command": spec.get("command"),
+                "url": spec.get("url"),
+                "trust": spec.get("trust", "full"),
+            })
+        return rows
+
+    def test_server(self, name: str) -> dict:
+        spec = self.servers.get(name)
+        if not isinstance(spec, dict):
+            return {"name": name, "ok": False, "error": "unknown server", "tools": []}
+        if not (spec.get("command") or spec.get("url")):
+            return {"name": name, "ok": False, "error": "missing command or url", "tools": []}
+        client = None
+        try:
+            client = self._make_client(name, spec)
             client.start()
             client.initialize()
-            self.clients[server] = client
-            for tool in client.list_tools():
-                tool_name = tool.get("name")
-                if not tool_name:
-                    continue
-                full_name = f"mcp__{server}__{tool_name}"
-
-                def _handler(tc, args, _client=client, _name=tool_name):
-                    return _client.call_tool(_name, args)
-
-                registry.register({
-                    "name": full_name,
-                    "description": tool.get("description", ""),
-                    "parameters": tool.get("inputSchema") or {"type": "object", "properties": {}},
-                    "handler": _handler,
-                    "toolset": "mcp",
-                    "read_only": False,
-                })
-        return registry
+            tools = [tool.get("name") for tool in client.list_tools()
+                     if tool.get("name") and self._tool_allowed(spec, tool.get("name"))]
+            return {"name": name, "ok": True, "tools": tools}
+        except Exception as exc:
+            return {"name": name, "ok": False, "error": f"{type(exc).__name__}: {exc}", "tools": []}
+        finally:
+            if client is not None:
+                try:
+                    client.close()
+                except Exception:
+                    pass
 
     def close_all(self) -> None:
         for client in self.clients.values():
-            client.close()
+            try:
+                client.close()
+            except Exception:
+                pass
         self.clients.clear()

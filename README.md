@@ -30,7 +30,7 @@ cd ~/fish_harness
 ./fish app-server --provider echo --cwd .         # JSON-RPC over stdio
 ./fish sessions list
 ./fish skills list
-python3.11 -m unittest discover -s tests -v       # 155 tests
+python3.11 -m unittest discover -s tests -v       # 219 tests
 ```
 
 Install as a package (optional):
@@ -65,6 +65,42 @@ print(agent.run("What is this repo?"))
 agent.close()
 ```
 
+
+## Platform layer (v0.2)
+
+`fish` now ships the Hermes-equivalent platform surface on top of the agent core:
+
+- Model / config: `fish config show|get|set|unset|path|init`, `fish model show|list|set`,
+  `fish provider list|add|remove` (`custom:<name>` providers, `key_env`, `models`,
+  `default_model`, `fallback_providers` chain, `${VAR}` / `${env:VAR}` expansion).
+- Profiles: `fish profile list|create|use|current|show|delete` — every profile is a full
+  isolated home under `<home>/profiles/<name>` (flag > `FISH_PROFILE` > `active_profile` > default).
+- Workspaces & partitions: `fish workspace add|list|show|use|current|remove|folder-add|folder-rm|resolve`
+  (sqlite `projects.db`, longest-prefix path resolution, folder partitions).
+- Agents: `fish agent create|list|show|use|current|update|rm|clear-active`, `--agent` on
+  run/exec/repl. Persona (`SOUL.md`), model/provider, skills subset, toolsets, disabled tools,
+  permission mode and workspace binding are applied at runtime.
+- Conversations: `fish sessions new|list|show|fork|rename|pin|unpin|archive|delete|search|stats`
+  (sqlite index, incremental sync, message search, resume through the JSONL log).
+- IM gateway: `fish gateway status|routes|adapters|pairs|pair-approve|run` — pluggable adapters
+  (memory, filequeue, HTTP webhook), salted-hash pairing codes with TTL/rate-limit, allowlist /
+  allow-all / pairing authorization, per-session serial queues, delivery ledger.
+- Cron: `fish cron add|list|show|pause|resume|rm|run|tick|logs` — 5-field cron / interval / once
+  schedules, jobs.json + executions.db, at-most-once tick, script and agent-prompt jobs.
+- Skill hub: `fish skills list|view|search|install|update|uninstall|audit|taps|tap-install` —
+  install from local dir / zip / URL SKILL.md / taps with traversal, symlink, size and private-key
+  guards; `.hub/lock.json` ledger; `audit` detects tampering.
+- Plugins: `fish plugins list|show|enable|disable|install|remove|loaded` — `plugin.yaml`/`plugin.json`
+  manifests, `register(ctx)` (tools, hooks, commands, `plugin:<plugin>:<skill>` skills, `on_unload`),
+  project + user discovery, reversible unload, `plugin-data/<name>/` state.
+- MCP: `fish mcp list|add|test|rm|enable|disable` — config-driven stdio and HTTP servers,
+  `tools.include/exclude`, failure isolation, `mcp__<server>__<tool>` naming with 64-char cap.
+- Desktop console: `fish desktop [--overview] [--host 127.0.0.1] [--port 8765]` — single-page
+  HTML dashboard plus JSON API and chat; app-server gained `sessions/list`, `agents/list`,
+  `workspaces/list`, `cron/list`, `skills/list`, `plugins/list`, `mcp/list`, `gateway/status`.
+
+See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
+
 ## Layout
 
 ```
@@ -92,7 +128,7 @@ src/fish_harness/
   app_server.py           JSON-RPC app-server
   agent.py                runtime assembly + FishAgent facade
   cli.py                  `fish` CLI
-tests/                    unittest suite (150 tests, offline)
+tests/                    unittest suite (219 tests, offline)
 docs/                     RESEARCH.md, DESIGN.md, REVIEW.md
 ```
 

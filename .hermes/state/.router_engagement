@@ -1,1 +1,1 @@
-{"nonce": "295144c744b87e34ad3c8877af129edc", "route": "full", "task": "reviewer-2 evidence audit of fish_harness fixes", "created_at": "1797588028", "consumed": false, "sig": "a9e95b4cd94df0b4e1bb126a06825c9b"}
+{"nonce": "6646b2b35d76e41ebc15cb675da19540", "route": "full", "task": "fish_harness phase2: Hermes-equivalent platform features (config/models, profiles, workspaces, agents, conversations, ga", "created_at": "1797589682", "consumed": true, "sig": "4d90287380dbaad4d6df5179f6ac1f85", "consumed_at": "1797589685"}

@@ -1,0 +1,27 @@
+{
+  "id": "T14",
+  "type": "code",
+  "objective": "实现插件 manifest/发现/加载/注销/安装与运行时生效",
+  "scope": "pluginsys.py、agent.py、skills.py、tools.py、hooks.py、cli.py",
+  "files": [
+    "src/fish_harness/pluginsys.py",
+    "src/fish_harness/agent.py",
+    "src/fish_harness/skills.py",
+    "src/fish_harness/tools.py",
+    "src/fish_harness/hooks.py",
+    "src/fish_harness/cli.py"
+  ],
+  "checks": [
+    "tests/test_pluginsys.py"
+  ],
+  "tdd": "required",
+  "done": "plugins 实现与对应测试全绿",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T13"
+  ],
+  "reviewer": "reviewer-2",
+  "plan_revision": "r2",
+  "status": "pending"
+}

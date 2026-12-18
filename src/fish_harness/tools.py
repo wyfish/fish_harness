@@ -96,6 +96,21 @@ class ToolRegistry:
     def names(self) -> list[str]:
         return sorted(self._tools)
 
+    def remove(self, name: str) -> bool:
+        return self._tools.pop(name, None) is not None
+
+    def filter_keep(self, keep) -> list[str]:
+        removed = []
+        for name in list(self._tools):
+            try:
+                keep_it = keep(self._tools[name])
+            except Exception:
+                keep_it = False
+            if not keep_it:
+                del self._tools[name]
+                removed.append(name)
+        return removed
+
     def schemas(self, toolsets: set | None = None, denied: set | None = None) -> list[dict]:
         out = []
         for name in self.names():

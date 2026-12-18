@@ -83,10 +83,14 @@ class SessionStore:
         return f"{stamp}-{uuid.uuid4().hex[:8]}"
 
     def create(self, cwd: str = ".", model: str = "mock-model",
-               parent_id: str | None = None) -> SessionLog:
+               parent_id: str | None = None, extra: dict | None = None) -> SessionLog:
         session_id = self._new_id()
         log = SessionLog(self._path(session_id), session_id, parent_id=parent_id)
-        log.append("session_created", session_id=session_id, cwd=cwd, model=model, parent_id=parent_id)
+        data = {"session_id": session_id, "cwd": cwd, "model": model, "parent_id": parent_id}
+        for key, value in (extra or {}).items():
+            if value is not None and key not in data:
+                data[key] = value
+        log.append("session_created", **data)
         return log
 
     def open(self, session_id: str) -> SessionLog:
@@ -111,8 +115,12 @@ class SessionStore:
         new_id = self._new_id()
         child = SessionLog(self._path(new_id), new_id, parent_id=session_id)
         meta = parent.events[0].data if parent.events and parent.events[0].type == "session_created" else {}
-        child.append("session_created", session_id=new_id, cwd=meta.get("cwd", "."),
-                     model=meta.get("model", "mock-model"), parent_id=session_id)
+        created = {"session_id": new_id, "cwd": meta.get("cwd", "."),
+                   "model": meta.get("model", "mock-model"), "parent_id": session_id}
+        for key in ("source", "agent", "workspace_id", "provider"):
+            if meta.get(key) is not None:
+                created[key] = meta[key]
+        child.append("session_created", **created)
         for event in parent.events:
             if event.type == "session_created":
                 continue

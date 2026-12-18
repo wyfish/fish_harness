@@ -31,11 +31,26 @@ from .types import UserInput
 
 
 class FishRuntime:
-    def __init__(self, cwd=".", config=None, home=None, provider=None, approval_handler=None):
+    def __init__(self, cwd=".", config=None, home=None, provider=None, approval_handler=None,
+                 agent=None):
         self.cwd = Path(cwd).resolve()
         self.config = config if config is not None else load_config(self.cwd, home=home, env=os.environ)
         self.home = Path(home) if home is not None else Path(self.config.get("home") or fish_home())
         self.home.mkdir(parents=True, exist_ok=True)
+        self.agent_name = agent or None
+        self.agent_spec = None
+        self.persona = ""
+        if agent:
+            from .agents import AgentStore, apply_agent_to_config
+            from .workspaces import WorkspaceStore
+            store = AgentStore(self.home)
+            self.agent_spec = store.require(agent)
+            self.config = apply_agent_to_config(self.config, self.agent_spec)
+            self.persona = store.persona(agent)
+            if self.agent_spec.get("workspace"):
+                workspace = WorkspaceStore(self.home).get(self.agent_spec["workspace"])
+                if workspace is not None:
+                    self.cwd = Path(workspace["primary_path"]).resolve()
         self.kernel = Context()
         self.sessions = SessionStore(self.home / "sessions")
         self.registry = ToolRegistry()
@@ -51,7 +66,12 @@ class FishRuntime:
         self.pipeline = ToolPipeline(self.kernel, self.registry, self.tool_ctx)
         self.hooks = HookRunner(self.config, cwd=self.cwd, project_root=self.cwd)
         self.memory = MemoryStore(self.home, self.config.get("memory_budgets"))
-        self.skills = SkillLibrary([self.home / "skills", self.cwd / ".fish_harness" / "skills"])
+        allowed_skills = None
+        if self.agent_spec is not None and self.agent_spec.get("skills") is not None:
+            allowed_skills = set(self.agent_spec["skills"] or [])
+        self._plugin_skills: dict = {}
+        self.skills = SkillLibrary([self.home / "skills", self.cwd / ".fish_harness" / "skills"],
+                                   allowed=allowed_skills, extra=self._plugin_skills)
         self.mcp = McpManager(self.config, cwd=str(self.cwd))
         self.depth = 0
         self.session_id = None
@@ -62,6 +82,14 @@ class FishRuntime:
         self._register_extensions()
         if self.config.get("mcp_servers"):
             self.mcp.register_tools(self.registry)
+        from .pluginsys import PluginManager
+        self.plugins = PluginManager(self.home, cwd=str(self.cwd), config=self.config,
+                                     registry=self.registry, hooks=self.hooks,
+                                     skill_library=self.skills)
+        self.plugins.load_all()
+        if self.agent_spec is not None:
+            from .agents import filter_registry
+            filter_registry(self.registry, self.agent_spec)
 
     def _notify_subagent(self, payload: dict, thread=None) -> None:
         target = thread if thread is not None else getattr(self, "thread", None)
@@ -218,6 +246,8 @@ class FishRuntime:
             session = self.sessions.create(cwd=str(self.cwd), model=model)
         self.session_id = session.session_id
         builder = PromptBuilder()
+        if self.persona:
+            builder.add("persona", self.persona, 5)
         sections = default_sections(
             cwd=str(self.cwd), model=model,
             memory_snapshot=self.memory.snapshot(),
@@ -248,8 +278,9 @@ class FishAgent:
 
     @classmethod
     def create(cls, cwd=".", config=None, home=None, provider=None, approval_handler=None,
-               session=None, start=True):
-        runtime = FishRuntime(cwd, config, home, provider=provider, approval_handler=approval_handler)
+               session=None, start=True, agent=None):
+        runtime = FishRuntime(cwd, config, home, provider=provider, approval_handler=approval_handler,
+                              agent=agent)
         thread = runtime.create_thread(session=session)
         agent = cls(runtime, thread)
         if start:

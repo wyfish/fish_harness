@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r1",
+  "plan_revision": "r2",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r1",
+  "spec_revision": "r2",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -36,6 +36,56 @@
       "id": "AC-6",
       "text": "交付验证：unittest 全绿；四份文档与实现一致；两名独立评审者+验收/质量判定+final verification。",
       "source_ref": "用户请求:完整详细设计方案并独立评审"
+    },
+    {
+      "id": "AC-7",
+      "text": "配置与模型：点路径 config get/set/unset；${VAR} 展开；providers(custom:<name>/key_env/default_model/models/api_mode)；fallback_providers 链；model/provider CLI。",
+      "source_ref": "用户请求:配置模型;.hermes/state/spec.md#r2;docs/HERMES_STUDY.md"
+    },
+    {
+      "id": "AC-8",
+      "text": "Profile：独立 home 目录；create/use/list/show/delete/current；解析优先级 flag>FISH_PROFILE>active_profile>default；数据隔离。",
+      "source_ref": "用户请求:各种配置/分区;.hermes/state/spec.md#r2"
+    },
+    {
+      "id": "AC-9",
+      "text": "工作区与 Agent：sqlite 工作区库+folders+resolve+partitions；AgentStore+SOUL 人格+运行时 AgentSpec 生效。",
+      "source_ref": "用户请求:工作区/分区管理;智能体管理;创建Agent"
+    },
+    {
+      "id": "AC-10",
+      "text": "对话管理：sqlite 会话索引；new/list/show/fork/rename/pin/archive/delete/search/stats；resume 恢复；消息搜索。",
+      "source_ref": "用户请求:新增对话"
+    },
+    {
+      "id": "AC-11",
+      "text": "IM 网关：SessionSource/build_session_key；memory/filequeue/http-webhook 适配器；PairingStore；授权；SessionRouter 排队；delivery ledger；gateway CLI。",
+      "source_ref": "用户请求:接入IM"
+    },
+    {
+      "id": "AC-12",
+      "text": "定时任务：cron/interval/once 解析+next_run；jobs.json+executions 存储；tick 至多一次；pause/resume/run/rm/logs；CLI。",
+      "source_ref": "用户请求:定时任务"
+    },
+    {
+      "id": "AC-13",
+      "text": "技能库：category 扫描；install(local/zip/url/tap)+安全校验；lock.json；update/uninstall/audit；taps；CLI。",
+      "source_ref": "用户请求:技能库(安装/连接/下载外部技能库)"
+    },
+    {
+      "id": "AC-14",
+      "text": "插件系统：manifest；发现；enabled/disabled；register(ctx) 工具/hook/命令/技能；卸载回收；install/remove CLI；运行时生效。",
+      "source_ref": "用户请求:插件管理"
+    },
+    {
+      "id": "AC-15",
+      "text": "MCP 管理：config 驱动 stdio+HTTP；include/exclude/trust/enabled；命名清洗；失败隔离；add/list/test/rm CLI。",
+      "source_ref": "用户请求:连接MCP"
+    },
+    {
+      "id": "AC-16",
+      "text": "控制台与交付：fish desktop 控制台+JSON API；app-server 扩展；CLI 接线；测试全绿(≥240)；文档一致；独立评审+验收/质量+final verification L3。",
+      "source_ref": "用户请求:完整了解Hermes并实现核心功能;桌面端功能"
     }
   ],
   "tasks": [
@@ -196,6 +246,247 @@
         "T5"
       ],
       "reviewer": "reviewer-2"
+    },
+    {
+      "id": "T7",
+      "type": "code",
+      "objective": "实现点路径配置、env 展开、provider 解析与 fallback 链、model/provider CLI",
+      "scope": "settings.py、models.py、config.py、providers.py、cli.py",
+      "files": [
+        "src/fish_harness/settings.py",
+        "src/fish_harness/models.py",
+        "src/fish_harness/config.py",
+        "src/fish_harness/providers.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_settings.py",
+        "tests/test_models.py"
+      ],
+      "tdd": "required",
+      "done": "config/settings/models/providers 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T6"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T8",
+      "type": "code",
+      "objective": "实现 profile 独立 home 管理、粘性切换、CLI",
+      "scope": "profiles.py、cli.py",
+      "files": [
+        "src/fish_harness/profiles.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_profiles.py"
+      ],
+      "tdd": "required",
+      "done": "profiles 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T7"
+      ],
+      "reviewer": "reviewer-2",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T9",
+      "type": "code",
+      "objective": "实现 sqlite 工作区/分区、AgentStore、运行时 AgentSpec 生效 (persona/skills/tools)",
+      "scope": "workspaces.py、agents.py、agent.py、skills.py、tools.py、cli.py",
+      "files": [
+        "src/fish_harness/workspaces.py",
+        "src/fish_harness/agents.py",
+        "src/fish_harness/agent.py",
+        "src/fish_harness/skills.py",
+        "src/fish_harness/tools.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_workspaces.py",
+        "tests/test_agents.py"
+      ],
+      "tdd": "required",
+      "done": "workspaces + agents 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T8"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T10",
+      "type": "code",
+      "objective": "实现会话索引、重命名/置顶/归档/删除/搜索/统计、resume 与 CLI",
+      "scope": "conversations.py、session.py、cli.py",
+      "files": [
+        "src/fish_harness/conversations.py",
+        "src/fish_harness/session.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_conversations.py"
+      ],
+      "tdd": "required",
+      "done": "conversations 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T9"
+      ],
+      "reviewer": "reviewer-2",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T11",
+      "type": "code",
+      "objective": "实现 IM 适配器、授权配对、会话路由与排队、发送账本、HTTP webhook 与 CLI",
+      "scope": "im.py、cli.py",
+      "files": [
+        "src/fish_harness/im.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_gateway.py"
+      ],
+      "tdd": "required",
+      "done": "gateway IM 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T10"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T12",
+      "type": "code",
+      "objective": "实现 schedule 解析、jobs/executions 存储、tick 至多一次、脚本/agent 执行与 CLI",
+      "scope": "scheduler.py、cli.py",
+      "files": [
+        "src/fish_harness/scheduler.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_scheduler.py"
+      ],
+      "tdd": "required",
+      "done": "cron scheduler 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T11"
+      ],
+      "reviewer": "reviewer-2",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T13",
+      "type": "code",
+      "objective": "实现技能分层扫描、安装/更新/卸载/审计、taps 与 CLI",
+      "scope": "skillhub.py、skills.py、cli.py",
+      "files": [
+        "src/fish_harness/skillhub.py",
+        "src/fish_harness/skills.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_skillhub.py"
+      ],
+      "tdd": "required",
+      "done": "skill hub 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T12"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T14",
+      "type": "code",
+      "objective": "实现插件 manifest/发现/加载/注销/安装与运行时生效",
+      "scope": "pluginsys.py、agent.py、skills.py、tools.py、hooks.py、cli.py",
+      "files": [
+        "src/fish_harness/pluginsys.py",
+        "src/fish_harness/agent.py",
+        "src/fish_harness/skills.py",
+        "src/fish_harness/tools.py",
+        "src/fish_harness/hooks.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_pluginsys.py"
+      ],
+      "tdd": "required",
+      "done": "plugins 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T13"
+      ],
+      "reviewer": "reviewer-2",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T15",
+      "type": "code",
+      "objective": "扩展 MCP：config 驱动、include/exclude、HTTP/stdio、失败隔离、CLI",
+      "scope": "mcp.py、agent.py、cli.py",
+      "files": [
+        "src/fish_harness/mcp.py",
+        "src/fish_harness/agent.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_mcp_manager.py"
+      ],
+      "tdd": "required",
+      "done": "mcp manager 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T14"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T16",
+      "type": "code",
+      "objective": "实现控制台 HTTP API/HTML、app-server 扩展、CLI 集成与文档",
+      "scope": "webui.py、app_server.py、cli.py、docs/HERMES_STUDY.md、docs/DESIGN.md、README.md",
+      "files": [
+        "src/fish_harness/webui.py",
+        "src/fish_harness/app_server.py",
+        "src/fish_harness/cli.py",
+        "docs/HERMES_STUDY.md",
+        "docs/DESIGN.md",
+        "README.md"
+      ],
+      "checks": [
+        "tests/test_webui.py",
+        "tests/test_app_server_ext.py"
+      ],
+      "tdd": "required",
+      "done": "desktop + app-server + docs 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T15"
+      ],
+      "reviewer": "reviewer-2",
+      "plan_revision": "r2"
     }
   ],
   "verification_scope": {
@@ -231,5 +522,5 @@
     },
     "cross_package_checks": []
   },
-  "next": "implementation: T1→T2→T3→T4→T5"
+  "next": "T7..T16 implement via TDD; then reviews + final verification"
 }

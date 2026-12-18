@@ -9,6 +9,7 @@ import platform
 import sys
 
 from . import __version__
+from . import models, profiles, settings
 from .agent import FishAgent, FishRuntime
 from .app_server import AppServer
 from .config import fish_home, load_config
@@ -20,8 +21,9 @@ from .types import Compact
 def _resolve(args):
     env = dict(os.environ)
     cwd = str(pathlib.Path(getattr(args, "cwd", None) or os.getcwd()).resolve())
-    home = getattr(args, "home", None) or fish_home(env)
-    config = load_config(cwd, profile=getattr(args, "profile", None), home=home, env=env)
+    base_home = pathlib.Path(getattr(args, "home", None) or fish_home(env))
+    home, _profile_name = profiles.resolve_home(base_home, getattr(args, "profile", None), env)
+    config = load_config(cwd, home=home, env=env)
     if getattr(args, "provider", None):
         config["provider"] = args.provider
     if getattr(args, "model", None):
@@ -33,8 +35,10 @@ def _resolve(args):
 
 def cmd_run(args) -> int:
     config, cwd, home = _resolve(args)
-    provider = make_provider(config)
-    agent = FishAgent.create(cwd=cwd, config=config, home=home, provider=provider)
+    explicit = getattr(args, "provider", None) or getattr(args, "model", None)
+    provider = make_provider(config) if explicit else None
+    agent = FishAgent.create(cwd=cwd, config=config, home=home, provider=provider,
+                             agent=getattr(args, "agent", None))
     try:
         answer = agent.run(args.text)
     finally:
@@ -48,8 +52,10 @@ def cmd_run(args) -> int:
 
 def cmd_exec(args) -> int:
     config, cwd, home = _resolve(args)
-    provider = make_provider(config)
-    agent = FishAgent.create(cwd=cwd, config=config, home=home, provider=provider)
+    explicit = getattr(args, "provider", None) or getattr(args, "model", None)
+    provider = make_provider(config) if explicit else None
+    agent = FishAgent.create(cwd=cwd, config=config, home=home, provider=provider,
+                             agent=getattr(args, "agent", None))
     try:
         agent.run(args.text)
     finally:
@@ -76,9 +82,11 @@ def make_approval_handler(input_fn=None):
 
 def cmd_repl(args) -> int:
     config, cwd, home = _resolve(args)
-    provider = make_provider(config)
+    explicit = getattr(args, "provider", None) or getattr(args, "model", None)
+    provider = make_provider(config) if explicit else None
     agent = FishAgent.create(cwd=cwd, config=config, home=home, provider=provider,
-                             approval_handler=make_approval_handler())
+                             approval_handler=make_approval_handler(),
+                             agent=getattr(args, "agent", None))
     print(f"fish_harness {__version__} — /help for commands, /quit to exit")
     try:
         while True:
@@ -118,39 +126,338 @@ def cmd_app_server(args) -> int:
 
 
 def cmd_sessions(args) -> int:
+    from .conversations import ConversationIndex
     config, cwd, home = _resolve(args)
-    runtime = FishRuntime(cwd=cwd, config=config, home=home, provider=make_provider(config))
-    if args.action == "list" or not args.action:
-        for session_id in runtime.sessions.list():
-            print(session_id)
+    index = ConversationIndex(home)
+    action = args.action or "list"
+    as_json = bool(getattr(args, "json", False))
+    if action == "list":
+        rows = index.list(include_archived=bool(getattr(args, "all", False)),
+                          agent=getattr(args, "agent_filter", None),
+                          workspace_id=getattr(args, "workspace_filter", None))
+        if as_json:
+            print(json.dumps(rows, ensure_ascii=False))
+        else:
+            for row in rows:
+                print(row["id"])
         return 0
-    if args.action == "show":
-        log = runtime.sessions.open(args.session_id)
+    if action == "new":
+        row = index.create(source="cli", agent=getattr(args, "agent", None),
+                           workspace_id=getattr(args, "workspace", None),
+                           title=getattr(args, "title", None), cwd=cwd,
+                           model=str(config.get("model", "mock-model")),
+                           provider=str(config.get("provider", "mock")))
+        print(json.dumps(row, ensure_ascii=False) if as_json else row["id"])
+        return 0
+    if action == "show":
+        log = index.sessions.open(args.session_id)
         for event in log.events:
             print(json.dumps(event.to_dict(), ensure_ascii=False))
         return 0
-    if args.action == "fork":
-        fork = runtime.sessions.fork(args.session_id)
-        print(fork.session_id)
+    if action == "fork":
+        row = index.fork(args.session_id)
+        print(json.dumps(row, ensure_ascii=False) if as_json else row["id"])
+        return 0
+    if action == "rename":
+        if not getattr(args, "value", None):
+            print("new title required", file=sys.stderr)
+            return 2
+        if not index.rename(args.session_id, args.value):
+            print(f"unknown session: {args.session_id}", file=sys.stderr)
+            return 1
+        return 0
+    if action in ("pin", "unpin"):
+        if not index.pin(args.session_id, action == "pin"):
+            print(f"unknown session: {args.session_id}", file=sys.stderr)
+            return 1
+        return 0
+    if action in ("archive", "unarchive"):
+        if not index.archive(args.session_id, action == "archive"):
+            print(f"unknown session: {args.session_id}", file=sys.stderr)
+            return 1
+        return 0
+    if action == "delete":
+        if not index.delete(args.session_id):
+            print(f"unknown session: {args.session_id}", file=sys.stderr)
+            return 1
+        return 0
+    if action == "search":
+        query = getattr(args, "value", None) or args.session_id or ""
+        hits = index.search(query)
+        if as_json:
+            print(json.dumps(hits, ensure_ascii=False))
+        else:
+            for hit in hits:
+                print(f"{hit['session_id']} #{hit['seq']} [{hit['role']}] {hit['snippet']}")
+        return 0
+    if action == "stats":
+        print(json.dumps(index.stats(), ensure_ascii=False))
         return 0
     raise SystemExit(f"unknown sessions action: {args.action}")
 
 
-def cmd_skills(args) -> int:
+def cmd_mcp(args) -> int:
+    from .mcp import McpManager
     config, cwd, home = _resolve(args)
-    if args.action == "view":
-        from .skills import SkillLibrary
-        library = SkillLibrary([pathlib.Path(home) / "skills",
-                                pathlib.Path(cwd) / ".fish_harness" / "skills"])
-        skill = library.get(args.name)
-        if skill is None:
-            print(f"unknown skill: {args.name}", file=sys.stderr)
-            return 1
-        print(skill.body)
+    action = getattr(args, "action", None) or "list"
+    as_json = bool(getattr(args, "json", False))
+    name = getattr(args, "name", None)
+    data = settings.load_home_config(home)
+    servers = data.setdefault("mcp_servers", {})
+    if action == "list":
+        manager = McpManager({"mcp_servers": servers}, cwd=cwd)
+        payload = {"servers": manager.list_servers(), "configured": sorted(servers)}
+        if as_json:
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+        else:
+            for row in payload["servers"]:
+                print(f"{row['name']} {'enabled' if row['enabled'] else 'disabled'} {row['transport']}")
         return 0
-    runtime = FishRuntime(cwd=cwd, config=config, home=home, provider=make_provider(config))
-    for entry in runtime.skills.list():
-        print(f"{entry['name']}: {entry['description']}")
+    if action == "add":
+        if not name:
+            print("server name required", file=sys.stderr)
+            return 2
+        entry: dict = {}
+        if getattr(args, "command", None):
+            entry["command"] = args.command
+            entry["args"] = list(getattr(args, "mcp_args", None) or [])
+        elif getattr(args, "url", None):
+            entry["url"] = args.url
+        else:
+            print("--command or --url is required", file=sys.stderr)
+            return 2
+        if getattr(args, "env", None):
+            env = {}
+            for item in args.env:
+                if "=" in item:
+                    key, _, value = item.partition("=")
+                    env[key] = value
+            if env:
+                entry["env"] = env
+        if getattr(args, "trust", None):
+            entry["trust"] = args.trust
+        if getattr(args, "timeout", None):
+            entry["timeout"] = args.timeout
+        entry["enabled"] = True
+        servers[name] = entry
+        settings.save_home_config(home, data)
+        print(name)
+        return 0
+    if action in ("enable", "disable"):
+        if name not in servers:
+            print(f"unknown mcp server: {name}", file=sys.stderr)
+            return 1
+        servers[name]["enabled"] = action == "enable"
+        settings.save_home_config(home, data)
+        return 0
+    if action == "rm":
+        if name not in servers:
+            print(f"unknown mcp server: {name}", file=sys.stderr)
+            return 1
+        servers.pop(name)
+        settings.save_home_config(home, data)
+        return 0
+    if action == "test":
+        manager = McpManager({"mcp_servers": servers}, cwd=cwd)
+        result = manager.test_server(name or "")
+        print(json.dumps(result, ensure_ascii=False))
+        return 0 if result["ok"] else 1
+    return 2
+
+
+def cmd_plugins(args) -> int:
+    from .pluginsys import PluginManager, load_manifest
+    config, cwd, home = _resolve(args)
+    manager = PluginManager(home, cwd=cwd, config=config)
+    action = getattr(args, "action", None) or "list"
+    as_json = bool(getattr(args, "json", False))
+    name = getattr(args, "name", None)
+    value = getattr(args, "value", None)
+    if action == "list":
+        rows = []
+        for plugin_name, path in manager.discover().items():
+            rows.append({"name": plugin_name, "path": str(path), "enabled": manager.enabled(plugin_name)})
+        if as_json:
+            print(json.dumps(rows, ensure_ascii=False))
+        else:
+            for row in rows:
+                print(f"{row['name']} {'enabled' if row['enabled'] else 'disabled'} {row['path']}")
+        return 0
+    if action == "show":
+        directories = manager.discover()
+        if name not in directories:
+            print(f"unknown plugin: {name}", file=sys.stderr)
+            return 1
+        try:
+            manifest = load_manifest(directories[name])
+        except (ValueError, OSError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps({"manifest": manifest, "path": str(directories[name]),
+                          "enabled": manager.enabled(name)}, ensure_ascii=False, indent=2))
+        return 0
+    if action == "enable":
+        if name not in manager.discover():
+            print(f"unknown plugin: {name}", file=sys.stderr)
+            return 1
+        manager.enable(name)
+        return 0
+    if action == "disable":
+        if name not in manager.discover():
+            print(f"unknown plugin: {name}", file=sys.stderr)
+            return 1
+        manager.disable(name)
+        return 0
+    if action == "install":
+        source = value or name
+        if not source:
+            print("plugin source required", file=sys.stderr)
+            return 2
+        try:
+            record = manager.install(source, name=getattr(args, "install_name", None),
+                                     force=bool(getattr(args, "force", False)))
+        except (ValueError, FileExistsError, OSError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(record["name"])
+        return 0
+    if action == "remove":
+        if not manager.remove(name or ""):
+            print(f"plugin not found: {name}", file=sys.stderr)
+            return 1
+        return 0
+    if action == "loaded":
+        runtime = FishRuntime(cwd=cwd, config=config, home=home, provider=None)
+        try:
+            print(json.dumps(runtime.plugins.status(), ensure_ascii=False, indent=2))
+        finally:
+            try:
+                runtime.mcp.close_all()
+            except Exception:
+                pass
+        return 0
+    return 2
+
+
+def cmd_skills(args) -> int:
+    from .skillhub import SkillHub
+    config, cwd, home = _resolve(args)
+    hub = SkillHub(home, cwd)
+    action = getattr(args, "action", None) or "list"
+    as_json = bool(getattr(args, "json", False))
+    name = getattr(args, "name", None)
+    value = getattr(args, "value", None)
+    if action == "list":
+        for entry in hub.library().list():
+            print(f"{entry['name']}: {entry['description']}")
+        return 0
+    if action == "view":
+        skill = hub.library().get(name)
+        if skill is None:
+            print(f"unknown skill: {name}", file=sys.stderr)
+            return 1
+        if value:
+            print(hub.library().read_file(name, value))
+        else:
+            print(skill.body)
+        return 0
+    if action == "search":
+        hits = hub.search(name or "")
+        if as_json:
+            print(json.dumps(hits, ensure_ascii=False))
+        else:
+            for hit in hits:
+                print(f"{hit['name']} [{hit['source']}] {hit['description']}")
+        return 0
+    if action == "install":
+        source = value or name
+        if not source:
+            print("skill source required", file=sys.stderr)
+            return 2
+        try:
+            record = hub.install(source, name=getattr(args, "install_name", None),
+                                 force=bool(getattr(args, "force", False)))
+        except (ValueError, FileExistsError, OSError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(record, ensure_ascii=False) if as_json else record["name"])
+        return 0
+    if action == "update":
+        try:
+            records = hub.update(name)
+        except (KeyError, ValueError, OSError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(records, ensure_ascii=False) if as_json else
+              "\n".join(r["name"] for r in records))
+        return 0
+    if action == "uninstall":
+        if not name or not hub.uninstall(name):
+            print(f"skill not installed: {name}", file=sys.stderr)
+            return 1
+        return 0
+    if action == "audit":
+        report = hub.audit()
+        print(json.dumps(report, ensure_ascii=False))
+        return 0 if report["ok"] else 1
+    if action == "taps":
+        sub = name or "list"
+        if sub == "add":
+            try:
+                hub.tap_add(value or "", getattr(args, "extra", None) or "")
+            except ValueError as exc:
+                print(str(exc), file=sys.stderr)
+                return 1
+            return 0
+        if sub == "rm":
+            return 0 if hub.tap_remove(value or name or "") else 1
+        print(json.dumps(hub.tap_list(), ensure_ascii=False))
+        return 0
+    if action == "tap-install":
+        try:
+            record = hub.install_from_tap(name or "", value or "",
+                                          force=bool(getattr(args, "force", False)))
+        except (KeyError, ValueError, FileExistsError, OSError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(record["name"])
+        return 0
+    return 2
+
+
+def runtime_agents(home):
+    from .agents import AgentStore
+    return AgentStore(home).list()
+
+
+def runtime_workspaces(home):
+    from .workspaces import WorkspaceStore
+    return WorkspaceStore(home).list()
+
+
+def runtime_cron_jobs(home):
+    from .scheduler import CronStore
+    return CronStore(home).jobs()
+
+
+def cmd_desktop(args) -> int:
+    from .webui import ConsoleServer
+    config, cwd, home = _resolve(args)
+    console = ConsoleServer(home, cwd, config=config,
+                            host=getattr(args, "host", None) or "127.0.0.1",
+                            port=int(getattr(args, "port", 8765) or 8765))
+    if getattr(args, "overview", False):
+        print(json.dumps(console.overview(), ensure_ascii=False, indent=2))
+        return 0
+    port = console.start()
+    print(f"fish_harness console listening on http://{console.host}:{port}")
+    try:
+        if console.thread is not None:
+            console.thread.join()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        console.stop()
     return 0
 
 
@@ -171,6 +478,10 @@ def cmd_doctor(args) -> int:
         f"mcp_servers {len(config.get('mcp_servers') or {})}",
         f"skills {len(runtime.skills.list())}",
         f"sessions {len(runtime.sessions.list())}",
+        f"agents {len(runtime_agents(runtime.home))}",
+        f"workspaces {len(runtime_workspaces(runtime.home))}",
+        f"plugins {len(runtime.plugins.discover())}",
+        f"cron_jobs {len(runtime_cron_jobs(runtime.home))}",
     ]
     print("\n".join(lines))
     return 0
@@ -189,6 +500,506 @@ def cmd_init(args) -> int:
     return 0
 
 
+def _base_home(args):
+    base = pathlib.Path(getattr(args, "home", None) or fish_home(dict(os.environ)))
+    env = dict(os.environ)
+    home, _name = profiles.resolve_home(base, getattr(args, "profile", None), env)
+    return home
+
+
+def cmd_cron(args) -> int:
+    from .scheduler import Scheduler, parse_schedule
+    config, cwd, home = _resolve(args)
+    store = Scheduler(home, config=config).store
+    action = getattr(args, "action", None) or "list"
+    as_json = bool(getattr(args, "json", False))
+    if action == "add":
+        spec = None
+        if getattr(args, "every", None):
+            spec = args.every
+        elif getattr(args, "cron", None):
+            spec = args.cron
+        elif getattr(args, "at", None):
+            spec = args.at
+        if not spec:
+            print("--every, --cron or --at is required", file=sys.stderr)
+            return 2
+        try:
+            parsed = parse_schedule(spec)
+            job = store.create(name=getattr(args, "name", None) or "",
+                               prompt=getattr(args, "prompt", None) or "", schedule=parsed,
+                               script=getattr(args, "script", None),
+                               workdir=getattr(args, "workdir", None) or cwd,
+                               agent=getattr(args, "agent", None), model=getattr(args, "model", None),
+                               provider=getattr(args, "provider", None),
+                               deliver=getattr(args, "deliver", None) or "local",
+                               repeat_times=getattr(args, "repeat", None))
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(job, ensure_ascii=False) if as_json else job["id"])
+        return 0
+    if action == "list":
+        rows = store.jobs()
+        if as_json:
+            print(json.dumps(rows, ensure_ascii=False))
+        else:
+            for job in rows:
+                print(f"{job['id']} {job['state']} {job['name']} {job.get('next_run_at')}")
+        return 0
+    if action == "show":
+        job = store.get(getattr(args, "job_id", None))
+        if job is None:
+            print("job not found", file=sys.stderr)
+            return 1
+        print(json.dumps(job, ensure_ascii=False, indent=2))
+        return 0
+    if action in ("pause", "resume"):
+        sched = Scheduler(home, config=config)
+        job = sched.pause(args.job_id) if action == "pause" else sched.resume(args.job_id)
+        if job is None:
+            print("job not found", file=sys.stderr)
+            return 1
+        print(job["state"])
+        return 0
+    if action == "rm":
+        if not store.delete(args.job_id):
+            print("job not found", file=sys.stderr)
+            return 1
+        return 0
+    if action == "run":
+        sched = Scheduler(home, config=config)
+        try:
+            result = sched.run_now(args.job_id, now=getattr(args, "now", None))
+        except KeyError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(result, ensure_ascii=False))
+        return 0 if result.get("status") == "ok" else 1
+    if action == "tick":
+        sched = Scheduler(home, config=config)
+        results = sched.tick(now=getattr(args, "now", None))
+        print(json.dumps(results, ensure_ascii=False))
+        return 0
+    if action == "logs":
+        sched = Scheduler(home, config=config)
+        rows = sched.logs(args.job_id, limit=int(getattr(args, "limit", 20) or 20))
+        if as_json:
+            print(json.dumps(rows, ensure_ascii=False))
+        else:
+            for row in rows:
+                print(f"{row['id']} {row['status']} {row['started_at']}")
+        return 0
+    return 2
+
+
+def cmd_gateway(args) -> int:
+    from .im import BUILTIN_ADAPTERS, FileQueueAdapter, Gateway, MemoryAdapter, PairingStore, WebhookAdapter
+    config, cwd, home = _resolve(args)
+    action = getattr(args, "action", None) or "status"
+    as_json = bool(getattr(args, "json", False))
+    if action == "status":
+        gateway = Gateway(home, config=config, cwd=cwd)
+        status = gateway.status()
+        gateway_cfg = config.get("gateway") or {}
+        status["configured"] = sorted((gateway_cfg.get("adapters") or {}).keys())
+        print(json.dumps(status, ensure_ascii=False, indent=2))
+        return 0
+    if action == "routes":
+        gateway = Gateway(home, config=config, cwd=cwd)
+        print(json.dumps(gateway.routes(), ensure_ascii=False, indent=2))
+        return 0
+    if action == "adapters":
+        print(json.dumps({"builtin": list(BUILTIN_ADAPTERS)}, ensure_ascii=False))
+        return 0
+    if action == "pairs":
+        store = PairingStore(home)
+        platforms = getattr(args, "platform", None)
+        names = [platforms] if platforms else sorted({
+            p.name[:-len("-pending.json")] for p in (home / "pairing").glob("*-pending.json")})
+        print(json.dumps({name: store.list_pending(name) for name in names}, ensure_ascii=False))
+        return 0
+    if action == "pair-approve":
+        platform = getattr(args, "platform", None)
+        code = getattr(args, "code", None)
+        if not platform or not code:
+            print("platform and code required", file=sys.stderr)
+            return 2
+        if not PairingStore(home).verify(platform, code, getattr(args, "user", None)):
+            print("pairing code rejected", file=sys.stderr)
+            return 1
+        print("approved")
+        return 0
+    if action == "run":
+        gateway = Gateway(home, config=config, cwd=cwd)
+        configured = (config.get("gateway") or {}).get("adapters") or {}
+        for name, spec in configured.items():
+            kind = (spec or {}).get("type") if isinstance(spec, dict) else spec
+            if kind in ("filequeue", "file"):
+                gateway.register_adapter(FileQueueAdapter(home, name))
+            elif kind == "webhook":
+                adapter = WebhookAdapter(name)
+                adapter.start(str((spec or {}).get("host", "127.0.0.1")), int((spec or {}).get("port", 0)))
+                gateway.register_adapter(adapter)
+            elif kind == "memory":
+                gateway.register_adapter(MemoryAdapter(name))
+        if not gateway.adapters:
+            print("no adapters configured; set gateway.adapters in config", file=sys.stderr)
+            return 1
+        if getattr(args, "once", False):
+            count = gateway.run_once()
+            print(json.dumps({"processed": count}, ensure_ascii=False))
+            return 0
+        gateway.run(interval=float(getattr(args, "interval", 0.5) or 0.5),
+                    iterations=getattr(args, "iterations", None))
+        return 0
+    return 2
+
+
+def _csv(value):
+    if not value:
+        return None
+    if isinstance(value, list):
+        return value
+    items = [item.strip() for item in str(value).split(",") if item.strip()]
+    return items
+
+
+def cmd_workspace(args) -> int:
+    from .workspaces import WorkspaceStore
+    store = WorkspaceStore(_base_home(args))
+    action = getattr(args, "action", None) or "list"
+    as_json = bool(getattr(args, "json", False))
+    name = getattr(args, "name", None)
+    arg = getattr(args, "arg", None)
+    if action == "add":
+        if not name:
+            print("workspace name required", file=sys.stderr)
+            return 2
+        try:
+            ws = store.create(name, path=getattr(args, "path", None) or ".",
+                              description=getattr(args, "description", "") or "")
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(ws, ensure_ascii=False) if as_json else ws["id"])
+        return 0
+    if action == "list":
+        rows = store.list(include_archived=bool(getattr(args, "all", False)))
+        if as_json:
+            print(json.dumps(rows, ensure_ascii=False))
+        else:
+            for row in rows:
+                print(f"{row['id']} {row['slug']} {row['name']} {row['primary_path']}")
+        return 0
+    if action == "show":
+        try:
+            ws = store.require(name)
+        except KeyError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(ws, ensure_ascii=False, indent=2))
+        return 0
+    if action == "use":
+        try:
+            ws = store.set_active(name)
+        except KeyError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(ws["slug"])
+        return 0
+    if action == "current":
+        ws = store.get_active()
+        if ws is None:
+            print("none")
+            return 1
+        print(json.dumps(ws, ensure_ascii=False, indent=2) if as_json else ws["slug"])
+        return 0
+    if action == "remove":
+        ok = store.delete(name)
+        if not ok:
+            print(f"workspace not found: {name}", file=sys.stderr)
+            return 1
+        return 0
+    if action == "folder-add":
+        try:
+            store.add_folder(name, arg or "")
+        except KeyError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        return 0
+    if action == "folder-rm":
+        try:
+            ok = store.remove_folder(name, arg or "")
+        except KeyError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        return 0 if ok else 1
+    if action == "resolve":
+        ws = store.resolve_path(arg or ".")
+        print(json.dumps(ws, ensure_ascii=False) if ws else "none")
+        return 0 if ws else 1
+    return 2
+
+
+def cmd_agent(args) -> int:
+    from .agents import AgentStore
+    store = AgentStore(_base_home(args))
+    action = getattr(args, "action", None) or "list"
+    name = getattr(args, "name", None)
+    as_json = bool(getattr(args, "json", False))
+    if action == "create":
+        if not name:
+            print("agent name required", file=sys.stderr)
+            return 2
+        persona = getattr(args, "persona", None)
+        if getattr(args, "persona_file", None):
+            persona = pathlib.Path(args.persona_file).read_text(encoding="utf-8")
+        try:
+            spec = store.create(name, description=getattr(args, "description", "") or "",
+                                persona=persona or "", model=getattr(args, "model", None),
+                                provider=getattr(args, "provider", None),
+                                skills=_csv(getattr(args, "skills", None)),
+                                toolsets=_csv(getattr(args, "toolsets", None)),
+                                disabled_tools=_csv(getattr(args, "disable_tools", None)),
+                                permission_mode=getattr(args, "permission_mode", None),
+                                workspace=getattr(args, "workspace", None))
+        except (ValueError, FileExistsError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(spec, ensure_ascii=False, indent=2) if as_json else spec["name"])
+        return 0
+    if action == "list":
+        rows = store.list()
+        if as_json:
+            print(json.dumps(rows, ensure_ascii=False))
+        else:
+            for row in rows:
+                print(f"{row['name']}: {row.get('description', '')}")
+        return 0
+    if action == "show":
+        spec = store.get(name) if name else store.current()
+        if spec is None:
+            print(f"unknown agent: {name}", file=sys.stderr)
+            return 1
+        print(json.dumps({**spec, "persona": store.persona(spec["name"])}, ensure_ascii=False, indent=2))
+        return 0
+    if action == "use":
+        try:
+            store.use(name)
+        except (KeyError, ValueError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(name)
+        return 0
+    if action == "current":
+        current = store.active()
+        if not current:
+            print("none")
+            return 1
+        print(current)
+        return 0
+    if action == "update":
+        try:
+            spec = store.require(name)
+        except KeyError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        updates = {}
+        for field in ("description", "model", "provider", "permission_mode", "workspace"):
+            value = getattr(args, field, None)
+            if value is not None:
+                updates[field] = value
+        for field in ("skills", "toolsets", "disable_tools"):
+            values = _csv(getattr(args, field, None))
+            if values is not None:
+                updates["disabled_tools" if field == "disable_tools" else field] = values
+        if getattr(args, "persona_file", None):
+            store.set_persona(name, pathlib.Path(args.persona_file).read_text(encoding="utf-8"))
+        elif getattr(args, "persona", None) is not None:
+            store.set_persona(name, args.persona)
+        spec = store.update(name, **updates)
+        print(json.dumps(spec, ensure_ascii=False, indent=2) if as_json else spec["name"])
+        return 0
+    if action == "rm":
+        try:
+            removed = store.delete(name)
+        except (ValueError, KeyError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        if not removed:
+            print(f"agent not found: {name}", file=sys.stderr)
+            return 1
+        return 0
+    if action == "clear-active":
+        store.clear_active()
+        return 0
+    return 2
+
+
+def cmd_profile(args) -> int:
+    base = pathlib.Path(getattr(args, "home", None) or fish_home(dict(os.environ)))
+    manager = profiles.ProfileManager(base)
+    action = getattr(args, "action", None) or "list"
+    name = getattr(args, "name", None)
+    if action == "list":
+        for entry in manager.list():
+            marker = "*" if entry == manager.current() else " "
+            print(f"{marker} {entry}")
+        return 0
+    if action == "create":
+        if not name:
+            print("profile name required", file=sys.stderr)
+            return 2
+        try:
+            path = manager.create(name, clone=bool(getattr(args, "clone", False)),
+                                  clone_skills=bool(getattr(args, "clone_skills", False)))
+        except (ValueError, FileExistsError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(str(path))
+        return 0
+    if action == "use":
+        if not name:
+            print("profile name required", file=sys.stderr)
+            return 2
+        try:
+            manager.use(name)
+        except (ValueError, KeyError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(f"active profile: {name}")
+        return 0
+    if action == "current":
+        print(manager.current())
+        return 0
+    if action == "show":
+        try:
+            info = manager.show(name)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(info, ensure_ascii=False, indent=2))
+        return 0
+    if action == "delete":
+        if not name:
+            print("profile name required", file=sys.stderr)
+            return 2
+        try:
+            removed = manager.delete(name, force=bool(getattr(args, "force", False)))
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        if not removed:
+            print(f"profile not found: {name}", file=sys.stderr)
+            return 1
+        return 0
+    return 2
+
+
+def cmd_config(args) -> int:
+    home = _base_home(args)
+    action = getattr(args, "action", None) or "show"
+    if action == "show":
+        print(json.dumps(settings.load_home_config(home), ensure_ascii=False, indent=2))
+        return 0
+    if action == "path":
+        print(str(settings.config_path(home)))
+        return 0
+    if action == "init":
+        path = settings.config_path(home)
+        if not path.exists():
+            settings.save_home_config(home, {})
+        print(str(path))
+        return 0
+    key = getattr(args, "key", None)
+    if not key:
+        print("config key required", file=sys.stderr)
+        return 2
+    if action == "get":
+        value = settings.config_get(home, key)
+        if value is None:
+            print(f"config key not found: {key}", file=sys.stderr)
+            return 1
+        print(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False))
+        return 0
+    if action == "set":
+        raw = getattr(args, "value", None)
+        if raw is None:
+            print("config value required", file=sys.stderr)
+            return 2
+        settings.set_config_value(home, key, settings.parse_value(raw))
+        return 0
+    if action == "unset":
+        if not settings.unset_config_value(home, key):
+            print(f"config key not found: {key}", file=sys.stderr)
+            return 1
+        return 0
+    return 2
+
+
+def cmd_model(args) -> int:
+    home = _base_home(args)
+    action = getattr(args, "action", None) or "show"
+    env = dict(os.environ)
+    if action == "set":
+        name = getattr(args, "name", None)
+        if not name:
+            print("model name required", file=sys.stderr)
+            return 2
+        models.set_default_model(home, name, getattr(args, "provider", None))
+        print(f"model set to {name}")
+        return 0
+    cfg = load_config(getattr(args, "cwd", None) or ".", home=home, env=env)
+    if action == "list":
+        for entry in models.list_models(cfg, env):
+            print(entry)
+        return 0
+    print(json.dumps({"model": cfg.get("model"), "provider": cfg.get("provider"),
+                      "providers": sorted((cfg.get("providers") or {}).keys())},
+                     ensure_ascii=False))
+    return 0
+
+
+def cmd_provider(args) -> int:
+    home = _base_home(args)
+    action = getattr(args, "action", None) or "list"
+    if action == "list":
+        data = settings.load_home_config(home)
+        print(json.dumps({"providers": data.get("providers") or {}}, ensure_ascii=False, indent=2))
+        return 0
+    if action == "add":
+        name = getattr(args, "name", None)
+        if not name:
+            print("provider name required", file=sys.stderr)
+            return 2
+        if not (getattr(args, "base_url", None) or ""):
+            print("--base-url is required", file=sys.stderr)
+            return 2
+        models_list = None
+        if getattr(args, "models", None):
+            models_list = [item.strip() for item in args.models.split(",") if item.strip()]
+        models.add_provider(home, name, base_url=args.base_url, key_env=getattr(args, "key_env", "") or "",
+                            model=getattr(args, "model", "") or "",
+                            default_model=getattr(args, "default_model", "") or "",
+                            models=models_list, api_mode=getattr(args, "api_mode", "") or "")
+        print(f"provider added: {name}")
+        return 0
+    if action == "remove":
+        name = getattr(args, "name", None)
+        try:
+            removed = models.remove_provider(home, name, force=bool(getattr(args, "force", False)))
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            raise SystemExit(1)
+        if not removed:
+            print(f"provider not found: {name}", file=sys.stderr)
+            raise SystemExit(1)
+        print(f"provider removed: {name}")
+        return 0
+    return 2
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="fish", description="fish_harness agent platform")
     parser.add_argument("--home", help="fish home directory (default ~/.fish_harness)")
@@ -201,6 +1012,7 @@ def build_parser() -> argparse.ArgumentParser:
         p.add_argument("--model", default=None)
         p.add_argument("--home", default=argparse.SUPPRESS)
         p.add_argument("--permission-mode", dest="permission_mode", default=None)
+        p.add_argument("--agent", default=None)
 
     run_p = sub.add_parser("run", help="run one task and print the answer")
     run_p.add_argument("text")
@@ -221,17 +1033,67 @@ def build_parser() -> argparse.ArgumentParser:
     common(server_p)
     server_p.set_defaults(func=cmd_app_server)
 
-    sessions_p = sub.add_parser("sessions", help="list/show/fork sessions")
-    sessions_p.add_argument("action", nargs="?", choices=["list", "show", "fork"], default="list")
+    sessions_p = sub.add_parser("sessions", help="manage conversations (new/list/show/fork/pin/archive/search/stats)")
+    sessions_p.add_argument("action", nargs="?",
+                            choices=["list", "new", "show", "fork", "rename", "pin", "unpin",
+                                     "archive", "unarchive", "delete", "search", "stats"],
+                            default="list")
     sessions_p.add_argument("session_id", nargs="?")
+    sessions_p.add_argument("value", nargs="?")
+    sessions_p.add_argument("--title", default=None)
+    sessions_p.add_argument("--workspace", default=None)
+    sessions_p.add_argument("--agent-filter", dest="agent_filter", default=None)
+    sessions_p.add_argument("--workspace-filter", dest="workspace_filter", default=None)
+    sessions_p.add_argument("--all", action="store_true")
+    sessions_p.add_argument("--json", action="store_true")
     common(sessions_p)
     sessions_p.set_defaults(func=cmd_sessions)
 
-    skills_p = sub.add_parser("skills", help="list/view skills")
-    skills_p.add_argument("action", nargs="?", choices=["list", "view"], default="list")
+    mcp_p = sub.add_parser("mcp", help="MCP servers: list/add/test/rm/enable/disable")
+    mcp_p.add_argument("action", nargs="?",
+                       choices=["list", "add", "test", "rm", "enable", "disable"], default="list")
+    mcp_p.add_argument("name", nargs="?")
+    mcp_p.add_argument("--command", default=None)
+    mcp_p.add_argument("--arg", action="append", dest="mcp_args", default=None)
+    mcp_p.add_argument("--url", default=None)
+    mcp_p.add_argument("--env", action="append", default=None)
+    mcp_p.add_argument("--trust", default=None)
+    mcp_p.add_argument("--timeout", type=float, default=None)
+    mcp_p.add_argument("--json", action="store_true")
+    common(mcp_p)
+    mcp_p.set_defaults(func=cmd_mcp)
+
+    plugins_p = sub.add_parser("plugins", help="plugin management: list/show/enable/disable/install/remove/loaded")
+    plugins_p.add_argument("action", nargs="?",
+                           choices=["list", "show", "enable", "disable", "install", "remove", "loaded"],
+                           default="list")
+    plugins_p.add_argument("name", nargs="?")
+    plugins_p.add_argument("value", nargs="?")
+    plugins_p.add_argument("--json", action="store_true")
+    plugins_p.add_argument("--force", action="store_true")
+    plugins_p.add_argument("--name", dest="install_name", default=None)
+    common(plugins_p)
+    plugins_p.set_defaults(func=cmd_plugins)
+
+    skills_p = sub.add_parser("skills", help="skill library: list/view/search/install/update/uninstall/audit/taps")
+    skills_p.add_argument("action", nargs="?",
+                          choices=["list", "view", "search", "install", "update", "uninstall",
+                                   "audit", "taps", "tap-install"], default="list")
     skills_p.add_argument("name", nargs="?")
+    skills_p.add_argument("value", nargs="?")
+    skills_p.add_argument("extra", nargs="?")
+    skills_p.add_argument("--json", action="store_true")
+    skills_p.add_argument("--force", action="store_true")
+    skills_p.add_argument("--name", dest="install_name", default=None)
     common(skills_p)
     skills_p.set_defaults(func=cmd_skills)
+
+    desktop_p = sub.add_parser("desktop", help="local HTTP console (dashboard + chat)")
+    desktop_p.add_argument("--host", default="127.0.0.1")
+    desktop_p.add_argument("--port", type=int, default=8765)
+    desktop_p.add_argument("--overview", action="store_true")
+    common(desktop_p)
+    desktop_p.set_defaults(func=cmd_desktop)
 
     doctor_p = sub.add_parser("doctor", help="report environment and config")
     common(doctor_p)
@@ -240,6 +1102,112 @@ def build_parser() -> argparse.ArgumentParser:
     init_p = sub.add_parser("init", help="create .fish_harness/ in the project")
     init_p.add_argument("--cwd", default=None)
     init_p.set_defaults(func=cmd_init)
+
+
+
+    def agent_opts(p):
+        p.add_argument("--description", default=None)
+        p.add_argument("--persona", default=None)
+        p.add_argument("--persona-file", dest="persona_file", default=None)
+        p.add_argument("--skills", default=None)
+        p.add_argument("--toolsets", default=None)
+        p.add_argument("--disable-tools", dest="disable_tools", default=None)
+        p.add_argument("--workspace", default=None)
+        p.add_argument("--json", action="store_true")
+
+    ws_p = sub.add_parser("workspace", help="manage workspaces (projects) and folder partitions")
+    ws_p.add_argument("action", nargs="?",
+                      choices=["add", "list", "show", "use", "current", "remove",
+                               "folder-add", "folder-rm", "resolve"], default="list")
+    ws_p.add_argument("name", nargs="?")
+    ws_p.add_argument("arg", nargs="?")
+    ws_p.add_argument("--path", default=None)
+    ws_p.add_argument("--description", default="")
+    ws_p.add_argument("--json", action="store_true")
+    ws_p.add_argument("--all", action="store_true")
+    common(ws_p)
+    ws_p.set_defaults(func=cmd_workspace)
+
+    agent_p = sub.add_parser("agent", help="manage agents (persona, model, skills, toolsets, workspace)")
+    agent_p.add_argument("action", nargs="?",
+                         choices=["create", "list", "show", "use", "current", "update", "rm",
+                                  "clear-active"], default="list")
+    agent_p.add_argument("name", nargs="?")
+    agent_opts(agent_p)
+    common(agent_p)
+    agent_p.set_defaults(func=cmd_agent)
+
+
+
+    cron_p = sub.add_parser("cron", help="scheduled jobs: add/list/show/pause/resume/run/rm/tick/logs")
+    cron_p.add_argument("action", nargs="?",
+                        choices=["add", "list", "show", "pause", "resume", "rm", "run", "tick", "logs"],
+                        default="list")
+    cron_p.add_argument("job_id", nargs="?")
+    cron_p.add_argument("--name", default=None)
+    cron_p.add_argument("--prompt", default=None)
+    cron_p.add_argument("--every", default=None)
+    cron_p.add_argument("--cron", default=None)
+    cron_p.add_argument("--at", default=None)
+    cron_p.add_argument("--script", default=None)
+    cron_p.add_argument("--workdir", default=None)
+    cron_p.add_argument("--deliver", default=None)
+    cron_p.add_argument("--repeat", type=int, default=None)
+    cron_p.add_argument("--now", default=None)
+    cron_p.add_argument("--limit", type=int, default=20)
+    cron_p.add_argument("--json", action="store_true")
+    common(cron_p)
+    cron_p.set_defaults(func=cmd_cron)
+
+    gw_p = sub.add_parser("gateway", help="IM gateway: status/routes/pairs/pair-approve/adapters/run")
+    gw_p.add_argument("action", nargs="?",
+                      choices=["status", "routes", "pairs", "pair-approve", "adapters", "run"],
+                      default="status")
+    gw_p.add_argument("platform", nargs="?")
+    gw_p.add_argument("code", nargs="?")
+    gw_p.add_argument("--user", default=None)
+    gw_p.add_argument("--once", action="store_true")
+    gw_p.add_argument("--interval", type=float, default=0.5)
+    gw_p.add_argument("--iterations", type=int, default=None)
+    gw_p.add_argument("--json", action="store_true")
+    common(gw_p)
+    gw_p.set_defaults(func=cmd_gateway)
+
+    profile_p = sub.add_parser("profile", help="manage isolated profile homes")
+    profile_p.add_argument("action", nargs="?",
+                           choices=["list", "create", "use", "current", "show", "delete"], default="list")
+    profile_p.add_argument("name", nargs="?")
+    profile_p.add_argument("--clone", action="store_true")
+    profile_p.add_argument("--clone-skills", dest="clone_skills", action="store_true")
+    profile_p.add_argument("--force", action="store_true")
+    common(profile_p)
+    profile_p.set_defaults(func=cmd_profile)
+
+    cfg_p = sub.add_parser("config", help="read/write home config (show/get/set/unset/path/init)")
+    cfg_p.add_argument("action", nargs="?", choices=["show", "get", "set", "unset", "path", "init"],
+                       default="show")
+    cfg_p.add_argument("key", nargs="?")
+    cfg_p.add_argument("value", nargs="?")
+    common(cfg_p)
+    cfg_p.set_defaults(func=cmd_config)
+
+    model_p = sub.add_parser("model", help="show/list/set the default model and provider")
+    model_p.add_argument("action", nargs="?", choices=["show", "list", "set"], default="show")
+    model_p.add_argument("name", nargs="?")
+    common(model_p)
+    model_p.set_defaults(func=cmd_model)
+
+    provider_p = sub.add_parser("provider", help="manage named model providers")
+    provider_p.add_argument("action", nargs="?", choices=["list", "add", "remove"], default="list")
+    provider_p.add_argument("name", nargs="?")
+    provider_p.add_argument("--base-url", dest="base_url", default="")
+    provider_p.add_argument("--key-env", dest="key_env", default="")
+    provider_p.add_argument("--default-model", dest="default_model", default="")
+    provider_p.add_argument("--models", dest="models", default="")
+    provider_p.add_argument("--api-mode", dest="api_mode", default="")
+    provider_p.add_argument("--force", action="store_true")
+    common(provider_p)
+    provider_p.set_defaults(func=cmd_provider)
 
     return parser
 

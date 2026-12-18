@@ -27,6 +27,11 @@ DEFAULTS: dict[str, Any] = {
     "rules": [],
     "mcp_servers": {},
     "provider_config": {},
+    "providers": {},
+    "fallback_providers": [],
+    "plugins": {"enabled": [], "disabled": []},
+    "skills": {"external_dirs": []},
+    "gateway": {"allow_all_users": False, "platforms": {}},
     "memory_budgets": {"memory": 2200, "user": 1375},
 }
 
@@ -88,11 +93,13 @@ def load_config(project_root: str | os.PathLike = ".", profile: str | None = Non
     home_path = pathlib.Path(home or fish_home(environ))
     project = pathlib.Path(project_root)
 
+    from . import settings as _settings
+
     cfg = copy.deepcopy(DEFAULTS)
 
-    home_cfg = _read_json(home_path / "config.json")
+    home_cfg = _settings.expand_env(_read_json(home_path / "config.json"), environ)
     for bundle in list(DEFAULTS["bundles"]) + list(home_cfg.get("bundles", [])):
-        cfg = _deep_merge(cfg, _read_json(home_path / "bundles" / f"{bundle}.json"))
+        cfg = _deep_merge(cfg, _settings.expand_env(_read_json(home_path / "bundles" / f"{bundle}.json"), environ))
     cfg = _deep_merge(cfg, home_cfg)
 
     if profile and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(profile)):
@@ -100,9 +107,9 @@ def load_config(project_root: str | os.PathLike = ".", profile: str | None = Non
         cfg = _deep_merge(cfg, profile_cfg)
         cfg["profile"] = profile
 
-    project_cfg = _read_json(project / ".fish_harness" / "config.json")
+    project_cfg = _settings.expand_env(_read_json(project / ".fish_harness" / "config.json"), environ)
     for bundle in project_cfg.get("bundles", []):
-        cfg = _deep_merge(cfg, _read_json(project / ".fish_harness" / "bundles" / f"{bundle}.json"))
+        cfg = _deep_merge(cfg, _settings.expand_env(_read_json(project / ".fish_harness" / "bundles" / f"{bundle}.json"), environ))
     cfg = _deep_merge(cfg, project_cfg)
 
     cfg = _apply_env(cfg, environ)

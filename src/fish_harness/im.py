@@ -1,0 +1,544 @@
+"""IM gateway: pluggable adapters, pairing/authz, session routing and delivery ledger.
+
+Mirrors Hermes' gateway architecture in a dependency-free form:
+Message/SessionSource -> build_session_key -> authz/pairing -> SessionRouter ->
+agent turn -> outbound send + delivery ledger.
+"""
+from __future__ import annotations
+
+import copy
+import hashlib
+import hmac
+import json
+import os
+import pathlib
+import re
+import secrets
+import threading
+import time
+import urllib.request
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from .conversations import ConversationIndex
+
+BUILTIN_ADAPTERS = ("memory", "filequeue", "webhook")
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+@dataclass
+class Message:
+    platform: str
+    chat_id: str
+    user_id: str
+    text: str
+    chat_type: str = "dm"
+    thread_id: str | None = None
+    id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
+    reply_to: str | None = None
+    metadata: dict = field(default_factory=dict)
+
+
+@dataclass
+class SessionSource:
+    platform: str
+    chat_id: str
+    chat_type: str = "dm"
+    user_id: str = ""
+    thread_id: str | None = None
+    scope_id: str | None = None
+    profile: str = "default"
+    agent: str | None = None
+    workspace: str | None = None
+
+
+@dataclass
+class SendResult:
+    ok: bool
+    message_id: str = ""
+    error: str = ""
+
+
+def build_session_key(source: SessionSource) -> str:
+    name = getattr(source, "profile", None) or "default"
+    namespace = "agent:main" if name in (None, "default") else f"agent:{name}"
+    parts = [namespace, source.platform, source.chat_type or "dm"]
+    if getattr(source, "scope_id", None):
+        parts.append(str(source.scope_id))
+    parts.append(str(source.chat_id))
+    if source.thread_id:
+        parts.append(str(source.thread_id))
+    if (source.chat_type or "dm") != "dm" and source.user_id:
+        parts.append(str(source.user_id))
+    return ":".join(parts)
+
+
+class BaseAdapter:
+    platform = "generic"
+    max_message_length = 4000
+
+    def __init__(self, platform: str | None = None):
+        if platform:
+            self.platform = platform
+        self.on_message = None
+
+    def connect(self) -> bool:
+        return True
+
+    def disconnect(self) -> None:
+        return None
+
+    def send(self, chat_id: str, text: str, reply_to: str | None = None,
+             metadata: dict | None = None) -> SendResult:
+        raise NotImplementedError
+
+    def poll(self) -> list[Message]:
+        return []
+
+
+class MemoryAdapter(BaseAdapter):
+    platform = "memory"
+
+    def __init__(self, platform: str | None = None):
+        super().__init__(platform)
+        self.sent: list[dict] = []
+
+    def inject(self, text: str, chat_id: str = "memory-chat", user_id: str = "memory-user",
+               chat_type: str = "dm", thread_id: str | None = None) -> Message:
+        return Message(platform=self.platform, chat_id=chat_id, user_id=user_id, text=text,
+                       chat_type=chat_type, thread_id=thread_id)
+
+    def send(self, chat_id: str, text: str, reply_to: str | None = None,
+             metadata: dict | None = None) -> SendResult:
+        self.sent.append({"chat_id": chat_id, "text": text, "reply_to": reply_to})
+        return SendResult(ok=True, message_id=str(len(self.sent)))
+
+
+class FileQueueAdapter(BaseAdapter):
+    """Offline adapter: poll ``inbox.jsonl`` and append replies to ``outbox.jsonl``."""
+
+    def __init__(self, home, platform: str = "filequeue"):
+        super().__init__(platform)
+        self.root = pathlib.Path(home) / "gateway" / platform
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.inbox = self.root / "inbox.jsonl"
+        self.outbox = self.root / "outbox.jsonl"
+        self.offset_file = self.root / "offset.txt"
+
+    def _offset(self) -> int:
+        try:
+            return int(self.offset_file.read_text().strip() or "0")
+        except (OSError, ValueError):
+            return 0
+
+    def poll(self) -> list[Message]:
+        if not self.inbox.is_file():
+            return []
+        lines = self.inbox.read_text(encoding="utf-8").splitlines()
+        offset = self._offset()
+        out: list[Message] = []
+        for line in lines[offset:]:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                data = json.loads(line)
+            except ValueError:
+                continue
+            out.append(Message(platform=self.platform, chat_id=str(data.get("chat_id", "file-chat")),
+                               user_id=str(data.get("user_id", "file-user")),
+                               text=str(data.get("text", "")),
+                               chat_type=str(data.get("chat_type", "dm")),
+                               thread_id=data.get("thread_id")))
+        self.offset_file.write_text(str(len(lines)), encoding="utf-8")
+        return out
+
+    def send(self, chat_id: str, text: str, reply_to: str | None = None,
+             metadata: dict | None = None) -> SendResult:
+        entry = {"chat_id": chat_id, "text": text, "reply_to": reply_to, "ts": _now()}
+        with self.outbox.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        return SendResult(ok=True, message_id=uuid.uuid4().hex[:8])
+
+
+class WebhookAdapter(BaseAdapter):
+    """HTTP webhook adapter: POST /webhook -> synchronous agent reply; GET /health."""
+
+    platform = "webhook"
+
+    def __init__(self, platform: str | None = None):
+        super().__init__(platform)
+        self.server = None
+        self.thread = None
+        self.port = 0
+
+    def start(self, host: str = "127.0.0.1", port: int = 0) -> int:
+        adapter = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, format, *args):  # noqa: A002 - silence access logs
+                return
+
+            def _json(self, code: int, payload: dict) -> None:
+                body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):  # noqa: N802
+                if self.path == "/health":
+                    self._json(200, {"ok": True, "platform": adapter.platform})
+                else:
+                    self._json(404, {"error": "not found"})
+
+            def do_POST(self):  # noqa: N802
+                if self.path != "/webhook":
+                    self._json(404, {"error": "not found"})
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                    payload = json.loads(self.rfile.read(min(length, 1_000_000)) or b"{}")
+                except ValueError:
+                    self._json(400, {"error": "invalid json"})
+                    return
+                message = Message(
+                    platform=adapter.platform, chat_id=str(payload.get("chat_id", "web-chat")),
+                    user_id=str(payload.get("user_id", "web-user")),
+                    text=str(payload.get("text", "")),
+                    chat_type=str(payload.get("chat_type", "dm")),
+                    thread_id=payload.get("thread_id"))
+                result = adapter.on_message(message) if adapter.on_message else None
+                self._json(200, {
+                    "reply": (result or {}).get("text"),
+                    "session_id": (result or {}).get("session_id"),
+                    "queued": bool((result or {}).get("queued")),
+                })
+
+        self.server = ThreadingHTTPServer((host, int(port)), Handler)
+        self.port = int(self.server.server_address[1])
+        self.thread = threading.Thread(target=self.server.serve_forever,
+                                       name=f"fish-webhook-{self.port}", daemon=True)
+        self.thread.start()
+        return self.port
+
+    def stop(self) -> None:
+        if self.server is not None:
+            try:
+                self.server.shutdown()
+                self.server.server_close()
+            finally:
+                self.server = None
+        if self.thread is not None:
+            self.thread.join(timeout=2)
+            self.thread = None
+
+    def send(self, chat_id: str, text: str, reply_to: str | None = None,
+             metadata: dict | None = None) -> SendResult:
+        return SendResult(ok=True, message_id="webhook")
+
+
+class PairingStore:
+    """Pairing codes stored as salted hashes with TTL and attempt limits."""
+
+    def __init__(self, home, ttl: int = 600, max_attempts: int = 5):
+        self.root = pathlib.Path(home) / "pairing"
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.ttl = ttl
+        self.max_attempts = max_attempts
+
+    def _load(self, path: pathlib.Path) -> dict:
+        if not path.is_file():
+            return {}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _save(self, path: pathlib.Path, data: dict) -> None:
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    @staticmethod
+    def _digest(salt: str, code: str) -> str:
+        return hashlib.sha256(f"{salt}:{code}".encode("utf-8")).hexdigest()
+
+    def generate_code(self, platform: str, user_id: str) -> str:
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        salt = secrets.token_hex(8)
+        pending = self._load(self.root / f"{platform}-pending.json")
+        digest = self._digest(salt, code)
+        pending[digest] = {"salt": salt, "user_id": str(user_id), "attempts": 0,
+                           "created_at": _now(), "expires_at": time.time() + self.ttl}
+        self._save(self.root / f"{platform}-pending.json", pending)
+        return code
+
+    def verify(self, platform: str, code: str, user_id: str | None = None) -> bool:
+        pending_path = self.root / f"{platform}-pending.json"
+        pending = self._load(pending_path)
+        now = time.time()
+        matched_key = None
+        candidates = []
+        for key, entry in pending.items():
+            if user_id is not None and str(entry.get("user_id")) != str(user_id):
+                continue
+            candidates.append(key)
+            if float(entry.get("expires_at", 0)) < now:
+                continue
+            if int(entry.get("attempts", 0)) >= self.max_attempts:
+                continue
+            if hmac.compare_digest(key, self._digest(str(entry.get("salt", "")), str(code))):
+                matched_key = key
+                break
+        if matched_key is None:
+            for key in candidates:
+                pending[key]["attempts"] = int(pending[key].get("attempts", 0)) + 1
+            self._save(pending_path, pending)
+            return False
+        entry = pending.pop(matched_key)
+        self._save(pending_path, pending)
+        approved_path = self.root / f"{platform}-approved.json"
+        approved = self._load(approved_path)
+        approved[str(entry.get("user_id"))] = {"approved_at": _now()}
+        self._save(approved_path, approved)
+        return True
+
+    def is_approved(self, platform: str, user_id: str) -> bool:
+        approved = self._load(self.root / f"{platform}-approved.json")
+        return str(user_id) in approved
+
+    def revoke(self, platform: str, user_id: str) -> bool:
+        path = self.root / f"{platform}-approved.json"
+        approved = self._load(path)
+        removed = approved.pop(str(user_id), None) is not None
+        if removed:
+            self._save(path, approved)
+        return removed
+
+    def list_pending(self, platform: str) -> list[dict]:
+        pending = self._load(self.root / f"{platform}-pending.json")
+        return [{"user_id": entry.get("user_id"), "attempts": entry.get("attempts", 0),
+                 "expires_in": max(0, int(float(entry.get("expires_at", 0)) - time.time()))}
+                for entry in pending.values()]
+
+
+class Gateway:
+    def __init__(self, home, config: dict | None = None, runner=None, cwd="."):
+        self.home = pathlib.Path(home)
+        self.home.mkdir(parents=True, exist_ok=True)
+        self.gateway_dir = self.home / "gateway"
+        self.gateway_dir.mkdir(parents=True, exist_ok=True)
+        self.config = config or {}
+        self.cwd = cwd
+        self.runner = runner
+        self.adapters: dict[str, BaseAdapter] = {}
+        self.pairing = PairingStore(self.home)
+        self.index = ConversationIndex(self.home)
+        self.routes_path = self.gateway_dir / "sessions.json"
+        self.ledger_path = self.gateway_dir / "delivery.jsonl"
+        self._routes = self._load_routes()
+        self._active: set[str] = set()
+        self._pending: dict[str, list] = {}
+        self._lock = threading.Lock()
+
+    # -- persistence ------------------------------------------------------
+    def _load_routes(self) -> dict:
+        if not self.routes_path.is_file():
+            return {}
+        try:
+            data = json.loads(self.routes_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        routes = data.get("routes") if isinstance(data, dict) else None
+        return routes if isinstance(routes, dict) else {}
+
+    def _save_routes(self) -> None:
+        payload = {"routes": self._routes, "updated_at": _now()}
+        tmp = self.routes_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, self.routes_path)
+
+    def routes(self) -> dict:
+        return dict(self._routes)
+
+    def register_adapter(self, adapter: BaseAdapter) -> BaseAdapter:
+        adapter.on_message = self.handle_message
+        self.adapters[adapter.platform] = adapter
+        return adapter
+
+    # -- authorization ----------------------------------------------------
+    def _authorize(self, message: Message) -> str:
+        gateway_cfg = self.config.get("gateway") or {}
+        platform_cfg = (gateway_cfg.get("platforms") or {}).get(message.platform) or {}
+        if (gateway_cfg.get("allow_all_users") or platform_cfg.get("allow_all_users")
+                or str(os.environ.get("FISH_GATEWAY_ALLOW_ALL", "")).lower() in ("1", "true", "yes")):
+            return "allow"
+        users = [str(u) for u in (platform_cfg.get("allowed_users") or [])]
+        chats = [str(c) for c in (platform_cfg.get("allowed_chats") or [])]
+        if message.user_id in users or "*" in users or message.chat_id in chats:
+            return "allow"
+        if self.pairing.is_approved(message.platform, message.user_id):
+            return "allow"
+        if users or chats:
+            return "ignore"
+        return "pair"
+
+    # -- delivery ---------------------------------------------------------
+    def _deliver(self, adapter, message: Message, text: str, session_id: str | None) -> None:
+        ok, error = True, None
+        chunks = []
+        remaining = str(text or "")
+        limit = max(200, int(getattr(adapter, "max_message_length", 4000) or 4000))
+        while remaining:
+            chunks.append(remaining[:limit])
+            remaining = remaining[limit:]
+        if not chunks:
+            chunks = [""]
+        for chunk in chunks:
+            if adapter is None:
+                ok, error = False, "no adapter"
+                break
+            try:
+                result = adapter.send(message.chat_id, chunk, reply_to=message.reply_to)
+                if not result.ok:
+                    ok, error = False, result.error or "send failed"
+                    break
+            except Exception as exc:
+                ok, error = False, f"{type(exc).__name__}: {exc}"
+                break
+        entry = {"id": uuid.uuid4().hex[:10], "platform": message.platform,
+                 "chat_id": message.chat_id, "user_id": message.user_id,
+                 "session_id": session_id, "text_sha256": hashlib.sha256(str(text or "").encode()).hexdigest(),
+                 "status": "delivered" if ok else "failed", "error": error, "ts": _now()}
+        with self.ledger_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+    # -- default agent runner --------------------------------------------
+    def _default_run(self, session_id: str | None, text: str, source: SessionSource):
+        from .agent import FishRuntime
+        from .types import UserInput
+
+        runtime = FishRuntime(self.cwd, config=copy.deepcopy(self.config), home=self.home, provider=None)
+        try:
+            if session_id:
+                session = runtime.sessions.open(session_id)
+            else:
+                session = runtime.sessions.create(
+                    cwd=str(self.cwd), model=str(self.config.get("model", "mock-model")),
+                    extra={"source": f"gateway:{source.platform}", "agent": source.agent})
+            thread = runtime.create_thread(session=session)
+            thread.start()
+            try:
+                thread.submit(UserInput(text=text))
+                thread.wait_idle(timeout=60)
+                reply = thread.log.last_assistant_text()
+            finally:
+                thread.stop(timeout=3)
+            self.index.sync()
+            return reply, thread.log.session_id
+        finally:
+            try:
+                runtime.mcp.close_all()
+            except Exception:
+                pass
+
+    def _process(self, message: Message, adapter, source: SessionSource, key: str):
+        decision = self._authorize(message)
+        if decision == "ignore":
+            return None
+        if decision == "pair":
+            code = self.pairing.generate_code(message.platform, message.user_id)
+            text = f"Pairing required. Send this code to the operator: {code}"
+            self._deliver(adapter, message, text, None)
+            return {"text": text, "session_id": None, "pairing": True, "key": key}
+        command = (message.text or "").strip()
+        if command in ("/new", "/reset"):
+            self._routes.pop(key, None)
+            self._save_routes()
+            text = "Started a new conversation."
+            self._deliver(adapter, message, text, None)
+            return {"text": text, "session_id": None, "key": key}
+        if command == "/help":
+            text = "Commands: /new (fresh conversation), /help"
+            self._deliver(adapter, message, text, None)
+            return {"text": text, "session_id": None, "key": key}
+        route = self._routes.get(key) or {}
+        session_id = route.get("session_id")
+        if self.runner is not None:
+            reply, new_session = self.runner(key, session_id, message.text, source)
+        else:
+            reply, new_session = self._default_run(session_id, message.text, source)
+        if new_session and new_session != session_id:
+            self._routes[key] = {"session_id": new_session, "platform": message.platform,
+                                 "chat_id": message.chat_id, "user_id": message.user_id,
+                                 "updated_at": _now()}
+            self._save_routes()
+        self._deliver(adapter, message, str(reply or ""), new_session)
+        return {"text": reply, "session_id": new_session, "key": key}
+
+    # -- public API -------------------------------------------------------
+    def handle_message(self, message: Message):
+        adapter = self.adapters.get(message.platform)
+        source = SessionSource(platform=message.platform, chat_id=message.chat_id,
+                               chat_type=message.chat_type, user_id=message.user_id,
+                               thread_id=message.thread_id)
+        key = build_session_key(source)
+        with self._lock:
+            if key in self._active:
+                self._pending.setdefault(key, []).append((message, adapter, source))
+                return {"queued": True, "key": key}
+            self._active.add(key)
+        try:
+            result = self._process(message, adapter, source, key)
+            while True:
+                with self._lock:
+                    queue = self._pending.get(key)
+                    if not queue:
+                        self._active.discard(key)
+                        break
+                    nxt, nxt_adapter, nxt_source = queue.pop(0)
+                self._process(nxt, nxt_adapter, nxt_source, key)
+            return result
+        except Exception:
+            with self._lock:
+                self._active.discard(key)
+            raise
+
+    def pair_approve(self, platform: str, code: str, user_id: str | None = None) -> bool:
+        return self.pairing.verify(platform, code, user_id)
+
+    def run_once(self) -> int:
+        count = 0
+        for adapter in list(self.adapters.values()):
+            try:
+                messages = adapter.poll()
+            except Exception:
+                continue
+            for message in messages:
+                self.handle_message(message)
+                count += 1
+        return count
+
+    def run(self, interval: float = 0.5, iterations: int | None = None) -> None:
+        loops = 0
+        while iterations is None or loops < iterations:
+            self.run_once()
+            loops += 1
+            if iterations is None or loops < iterations:
+                time.sleep(interval)
+
+    def status(self) -> dict:
+        return {
+            "adapters": {name: type(adapter).__name__ for name, adapter in self.adapters.items()},
+            "configured_adapters": sorted((self.config.get("gateway") or {}).get("adapters") or {}),
+            "builtin_adapters": list(BUILTIN_ADAPTERS),
+            "routes": len(self._routes),
+            "pending": sum(len(q) for q in self._pending.values()),
+            "ledger": str(self.ledger_path),
+        }

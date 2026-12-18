@@ -107,15 +107,23 @@ def to_openai_tools(schemas: list[dict]) -> list[dict]:
             for s in schemas]
 
 
-def make_provider(config: dict):
+def build_single_provider(config: dict, env=None):
+    """Build one concrete provider (mock/echo/custom/openai-compatible)."""
+    from . import models
+
     kind = str(config.get("provider", "mock"))
     if kind == "mock":
         return MockProvider(config.get("mock_script", []))
     if kind == "echo":
         return EchoProvider()
-    if kind in ("openai", "openai-compatible"):
-        pc = config.get("provider_config") or {}
-        base_url = pc.get("base_url") or os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
-        api_key = pc.get("api_key") or os.environ.get("OPENAI_API_KEY", "")
-        return OpenAICompatProvider(base_url, api_key, config.get("model", ""), int(pc.get("timeout", 120)))
-    raise ValueError(f"unknown provider: {kind}")
+    spec = models.resolve_provider(config, env=env)
+    return OpenAICompatProvider(spec.base_url, spec.api_key, spec.model, spec.timeout)
+
+
+def make_provider(config: dict):
+    from . import models
+
+    chain = (config or {}).get("fallback_providers") or []
+    if chain:
+        return models.build_provider_chain(config)
+    return build_single_provider(config)

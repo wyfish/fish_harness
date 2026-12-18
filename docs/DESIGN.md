@@ -175,3 +175,72 @@
 5. fork 继承父会话历史的 subagent（Claude fork 模式，复用 prompt cache）。
 6. 插件目录发现与 entry-point 加载；profile bundle 生态。
 7. 富前端（TUI/Web）复用同一 JSON-RPC 事件流。
+
+---
+
+# v0.2 平台层（Hermes 等价核心能力）
+
+在 v0.1 智能体内核（kernel/config/session/thread/loop/tools/patch/permissions/sandbox/hooks/skills/memory/compaction/subagents/mcp/app_server/cli）之上新增平台层模块，全部纯标准库：
+
+```
+settings.py     点路径配置读写 + ${VAR}/${env:VAR} 展开（config.json 原子写）
+models.py       ProviderSpec / resolve_provider / FallbackProvider / list_models（custom:<name>）
+profiles.py     ProfileManager：profile = 独立 home（profiles/<name>/），flag > FISH_PROFILE > active_profile > default
+workspaces.py   WorkspaceStore(sqlite projects.db)：workspaces + workspace_folders + meta；resolve_path 最长前缀；partitions
+agents.py       AgentStore(agents/<name>/agent.json + SOUL.md)；apply_agent_to_config / filter_registry / allowed_tool_names
+conversations.py ConversationIndex(sessions.db)：conversations + messages + session_files(size:mtime 签名)；sync/search/stats
+im.py           Message/SessionSource/build_session_key；BaseAdapter + Memory/FileQueue/Webhook(HTTP)；
+                PairingStore（加盐 SHA-256、TTL、5 次限速、constant-time）；Gateway（授权、路由、排队、账本）
+scheduler.py    parse_schedule/validate_cron/compute_next_run；CronStore(jobs.json+flock)；Scheduler(tick/executions.db/run_now)
+skillhub.py     SkillHub：install(local/zip/url/tap)/update/uninstall/audit；lock.json；taps；safe_zip_extract/copy_local_safe
+pluginsys.py    parse_simple_yaml/load_manifest；PluginContext(register_tool/hook/command/skill/on_unload)；PluginManager
+mcp.py(扩展)    sanitize_tool_name；HttpMcpClient；McpManager(enabled/include/exclude/errors/test_server/list_servers)
+webui.py        ConsoleServer：单页 HTML + JSON API + chat
+```
+
+## v0.2 关键流程
+
+### 配置与 Provider 解析
+`load_config`: DEFAULTS → home bundles → home config.json（先做 env 展开）→ project bundles/config → env 覆盖。`make_provider(config)`：若 `fallback_providers` 非空则构建 `FallbackProvider(primary, fallback...)`，每个条目按 `config.update(entry)` 合并后解析；`resolve_provider` 支持 mock/echo/openai/openai-compatible/`custom:<name>`/命名 provider，`key_env`/`api_key_env` 只存变量名，缺失 base_url 或未知 provider 抛 ValueError。
+
+### Profile 隔离
+`cli._resolve` 用 `profiles.resolve_home(base_home, --profile, env)` 决定 home；所有命令（config/model/agent/sessions/gateway/cron/skills/plugins/mcp/desktop）都基于解析后的 home，因此配置、会话、技能、插件、cron、gateway 状态天然隔离。load_config 保留旧 `profiles/<name>.json` 覆盖兼容。
+
+### 工作区与 Agent
+工作区主路径 + folders 构成分区，`resolve_path` 选最长前缀；`partitions()` 输出 primary/folder 角色。`FishRuntime(agent=...)`：加载 AgentSpec → `apply_agent_to_config`（model/provider/permission_mode）→ workspace 覆盖 cwd → 读 SOUL.md 作为 persona（prompt priority 5）→ SkillLibrary 仅暴露 spec.skills → 工具注册后 `filter_registry` 按 toolsets/disabled_tools 过滤（mcp__* 走 mcp toolset）。SessionStore.create 接受 `extra`（source/agent/workspace_id/title/provider）写入 session_created 事件，ConversationIndex 据此索引。
+
+### 对话索引
+会话 JSONL 仍是唯一真相；索引只是投影：`sync()` 对每个 `*.jsonl` 计算 `size:mtime_ns` 签名，变化则重投影 conversations 行与 messages 表；手动 title（title_source=manual）与 pinned/archived 不被覆盖。`search` 对 messages.content 做 LIKE（转义 %/_）返回片段；`fork` 调 SessionStore.fork 再索引；`delete` 同时删 JSONL 与索引行。
+
+### IM 网关
+消息流：adapter（Memory/FileQueue/Webhook）→ `Gateway.handle_message` → `build_session_key` → 同 key 串行（`_active` 集合；忙则进 `_pending[key]`，处理完顺序排空）→ 授权：allow_all / 白名单(user/chat/*) / 已配对 → allow；有白名单但不匹配 → ignore（静默）；无白名单 → pair（生成 6 位码，只存盐+哈希，TTL 600s，5 次失败锁死）→ 命令 `/new` 清路由、`/help` → runner（默认 FishRuntime echo/mock/providers，按 route 的 session_id 续跑）→ 分块发送（max_message_length）→ `gateway/delivery.jsonl` 记录 id/platform/chat/user/session/text_sha256/status/error/ts。路由持久化 `gateway/sessions.json`（原子替换）。
+
+### 定时任务
+`parse_schedule`: 字符串 `every 30m` / `15m` / `every 2 hours` → interval(minutes)；`in 10m` / ISO 时间 → once；5 段 cron（校验范围与步长）；`compute_next_run`: interval=after+分钟, once=run_at(>after), cron 从 after+1min 逐分钟匹配（dom/dow 同时受限用 OR，否则 AND；dow 0/7=周日）。`tick`: flock 非阻塞锁；到期作业先写回 next_run_at（或标记 completed）再执行——崩溃也不会重跑；执行：script → `/bin/sh -c`（60s 超时）；否则 agent prompt → FishRuntime。每次执行写 executions.db、`cron/output/<job>/<exec>.txt`，更新 last_status/error/failure_streak/repeat.completed。`run_now` 忽略调度；`pause/resume` 维护 state 与 next_run。
+
+### 技能库
+`install(source)`：fetch 到 `cache/skill-*` 暂存 → `safe_zip_extract`（条目数/总大小/单文件上限、拒绝 abs/../盘符/符号链接）或 `copy_local_safe`（拒绝符号链接、上限）或 HTTP 下载（2MB 上限，zip 或 SKILL.md）→ `_guard_scan`（拒 .env/.pem/.key/.p12 与私钥块）→ frontmatter 取名/校验 → 复制到 skills/<name> → `_hash_tree`（sha256 over sorted relpath+filehash）→ lock.json 记录 source/identifier/install_path/content_hash/files/version。taps：taps.json 存本地目录/索引 JSON 或 HTTP；`search` 合并已安装与所有 tap；`install_from_tap` 解析 `<tap>/index.json` 的 path/url 安装并把 source 记为 `tap:<tap>:<skill>`；`update` 复用 identifier 重装；`audit` 复核 hash 与文件缺失。
+
+### 插件
+`discover`: `<home>/plugins/<name>` 与 `<cwd>/.fish_harness/plugins/<name>`（项目覆盖用户）。`enabled`：disabled 中→False；enabled 非空→白名单；否则 True。`load`: 读 manifest（json 或 YAML 子集）→ spec_from_file_location 导入 `__init__.py`（临时加入 sys.path）→ `register(ctx)` → 记录 ledger（tool/hook/command/skill）；异常时 `_rollback` 逆序回收。`PluginContext`：register_tool → ToolRegistry；register_hook 包装 dict→HookResult（pre_tool_use 可 block）；register_command；register_skill 写入 `SkillLibrary.extra["plugin:<p>:<name>"]`；on_unload；data_dir=`plugin-data/<name>`。`unload` 逆序回调 + 回收注册。`install` 复用 safe_zip_extract/copy_local_safe，force 覆盖。
+
+### MCP
+`McpManager.register_tools`: 跳过 enabled=False；缺 command/url 记 errors；按 url 选 HttpMcpClient（JSON 或 SSE `data:` 响应，POST JSON-RPC）否则 stdio McpClient；initialize → tools/list → 过滤 include（fnmatch 白名单）/exclude → 注册 `sanitize_tool_name`（`mcp__<server>__<tool>`，非字母数字→`_`，>64 截断为前 55 + `_` + sha256 前 8）与 toolset `mcp-<server>`；异常只记 `errors[server]` 不中断其它服务器。`test_server` 临时连接返回 tools 列表。
+
+### 控制台
+`ConsoleServer`：GET `/` 单页 HTML（概览/会话/聊天，无外部资源）；GET `/api/{overview,sessions,agents,workspaces,cron,skills,plugins,mcp,gateway}`；POST `/api/chat`（复用 ConversationIndex + FishRuntime，source=desktop）、`/api/sessions`、`/api/agents`、`/api/workspaces`（201）。app-server 增加对应只读方法，与 console 共用管理器。
+
+## v0.2 安全考虑
+
+- 外部来源（zip/目录/URL/插件）统一经过路径穿越、符号链接、条目数/大小上限、私钥/敏感文件名扫描；失败即拒绝，不留半成品目录（暂存目录 finally 清理）。
+- 配对码只存加盐 SHA-256，常量时间比较，TTL 与尝试上限；有白名单时对陌生人静默，避免暴露存在性。
+- Gateway 路由/账本/定时任务输出均为 home 内数据文件，原子替换写；cron tick 用 flock 防并发双跑；先推进 next_run 再执行保证至多一次。
+- Plugin 加载失败自动回滚已注册项；unload 逆序执行并回收工具/hook/命令/技能。
+- 配置中的密钥通过 `key_env` 引用，`${VAR}` 未解析时保留字面量而不是猜测。
+
+## v0.2 权衡与后续
+
+- 进程内插件、无每插件虚拟环境、无真实 IM SDK（HTTP/文件/内存适配器可插拔），换取零依赖与可离线测试。
+- cron 用逐分钟匹配（最多 366 天），简单可靠；更高频需求可换位运算。
+- 搜索为 LIKE 匹配；数据量增长后可加 FTS5。
+- 控制台是单一 HTML + JSON API，无 Electron 壳；需要时可在其上接入桌面应用或 WebSocket。

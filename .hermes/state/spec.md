@@ -41,3 +41,30 @@
 - 测试命令：`cd /Users/yuwang/fish_harness && python3.11 -m unittest discover -s tests -v`
 - 运行演示：`python3.11 -m fish_harness.cli run "..." --provider mock`
 - 独立评审证据：`.hermes/state/reviews/`，最终验证使用 `gate_enforcer.py --outputs`。
+
+---
+
+# Spec Revision r2 — Hermes 等价平台层（第二阶段）
+
+## Objective (r2)
+在已冻结的 full 路线基础上，把 Hermes Agent 的核心平台能力落到 fish_harness：配置与模型/Provider、Profile 隔离、工作区/分区、Agent 管理、对话管理、IM 网关接入、定时任务、技能库（含外部技能源与 tap）、插件管理、MCP 管理、桌面/控制台。
+
+## Constraints (r2)
+- 仍为纯标准库（Python ≥3.10），零第三方运行时依赖；所有联网能力可离线测试（本地 HTTP 假服务器/本地目录/zip）。
+- 保持既有 155 个测试全绿；不破坏既有 CLI/JSON-RPC/事件流契约。
+- 凭证只以环境变量名或 ${VAR} 引用，不落明文；外部内容（zip/url/插件/技能）安装前做路径穿越、符号链接、大小上限与 secret 扫描。
+
+## Acceptance Criteria (r2)
+
+| ID | 可观察结果 | source_ref |
+|---|---|---|
+| AC-7 | 配置与模型：点路径 config get/set/unset 持久化；${VAR}/${env:VAR} 展开；providers 定义（custom:<name>/key_env/default_model/models/api_mode）解析；fallback_providers 链在首选失败时切换；fish model/provider CLI 可用。 | 用户请求:配置模型;Hermes study CLI/配置/模型 |
+| AC-8 | Profile：profile 即独立 home 目录；create/use/list/show/delete/current；解析优先级 flag > FISH_PROFILE > active_profile > default；配置、会话、技能、插件、cron 随 profile 隔离。 | 用户请求:各种配置/分区;Hermes study Profile |
+| AC-9 | 工作区与 Agent：sqlite 工作区库（add/list/show/use/remove/folder/最长前缀 resolve/partitions）；AgentStore（create/list/show/use/update/rm，persona SOUL.md、model/provider/skills/toolsets/disabled_tools/permission_mode/workspace）；运行时按 AgentSpec 生效（人格段落、技能子集、工具过滤）。 | 用户请求:工作区/分区管理;智能体管理;创建Agent |
+| AC-10 | 对话管理：sqlite 会话索引；new/list/show/fork/rename/pin/unpin/archive/delete/search/stats；记录 title/agent/workspace/source/parent；resume 恢复上下文；搜索命中消息内容。 | 用户请求:新增对话;Hermes study 会话 |
+| AC-11 | IM 网关：Message/SessionSource/build_session_key；Adapter 基类 + memory/filequeue/http-webhook 实现；PairingStore（加盐哈希配对码、TTL、限速、常量时间比较）；授权（白名单/allow_all/pairing，白名单存在时陌生人静默）；SessionRouter（key→session，忙时排队，/new /help）；delivery ledger；gateway CLI；HTTP webhook 端到端 echo 回复。 | 用户请求:接入IM;Hermes study gateway/IM |
+| AC-12 | 定时任务：schedule 解析（cron 5 段/interval/once）+ compute_next_run；jobs.json 原子存储与锁；tick 抢锁、先推进 next_run_at 再执行（至多一次）、repeat/失败计数/暂停/恢复/立即执行/日志；script 无 agent 与 agent prompt 两种模式；executions 存储；cron CLI。 | 用户请求:定时任务;Hermes study cron |
+| AC-13 | 技能库：分层扫描含 category 子目录；install（本地目录/zip/URL SKILL.md/tap 引用）带路径穿越/符号链接/大小/私钥扫描；lock.json 账本（source/hash/files）；update/uninstall/audit；taps add/list/rm/search/tap-install；skills CLI。 | 用户请求:技能库(安装/连接/下载外部技能库);Hermes study skills |
+| AC-14 | 插件系统：plugin.yaml/json manifest；用户与项目插件发现；enabled/disabled 配置；register(ctx) 上下文（register_tool/hook/command/skill/on_unload）；逆序卸载回收工具/hook/命令；plugin-data 目录；install/remove/enable/disable CLI；插件工具与 hook 在运行时生效。 | 用户请求:插件管理;Hermes study plugins |
+| AC-15 | MCP 管理：config mcp_servers 驱动（stdio command/args/env 与 HTTP url/headers，enabled、tools.include/exclude、trust、timeout）；mcp__server__tool 命名（清洗+64 截断）；失败隔离记录；test/list/add/rm/enable/disable CLI；HTTP 与 stdio 均经假服务器端到端验证。 | 用户请求:连接MCP;Hermes study MCP |
+| AC-16 | 控制台与交付：fish desktop 本地 HTTP 控制台（单页 HTML + overview/sessions/agents/workspaces/cron/skills/plugins/mcp JSON API + chat POST）；app-server 扩展只读方法；全部 CLI 组接线；unittest 全绿（≥240）；docs/HERMES_STUDY.md、DESIGN/README/REVIEW 同步；两名独立评审 + 验收/质量 + final verification L3。 | 用户请求:完整了解Hermes并实现核心功能;桌面端功能 |
