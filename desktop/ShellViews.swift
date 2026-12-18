@@ -201,8 +201,11 @@ struct SidebarView: View {
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Fish Harness").font(.system(size: 20, weight: .semibold))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                     Text("Agent").font(FishFont.meta).foregroundStyle(.secondary)
                 }
+                .layoutPriority(1)
                 Spacer()
                 Button {
                     state.showSearch.toggle()
@@ -345,7 +348,7 @@ struct SidebarView: View {
             .padding(.top, 6)
             .padding(.bottom, 8)
         }
-        .navigationSplitViewColumnWidth(min: 210, ideal: 232, max: 280)
+        .navigationSplitViewColumnWidth(min: 224, ideal: 248, max: 300)
     }
 }
 
