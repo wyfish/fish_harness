@@ -17,7 +17,7 @@ import sqlite3
 import subprocess
 import threading
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 
 
 def _iso(dt: datetime) -> str:
@@ -118,7 +118,8 @@ def parse_schedule(spec, now=None) -> dict:
             run_at = reference + timedelta(seconds=seconds)
             return {"kind": "once", "run_at": _iso(run_at), "display": f"in {amount}{unit}"}
         minutes = seconds / 60 if seconds % 60 else seconds // 60
-        return {"kind": "interval", "minutes": minutes, "display": f"every {text}"}
+        display = text if prefix.lower() == "every" else f"every {minutes:g}m"
+        return {"kind": "interval", "minutes": minutes, "display": display}
     try:
         run_at = _parse_dt(text)
         return {"kind": "once", "run_at": _iso(run_at), "display": _iso(run_at)}
@@ -160,22 +161,30 @@ def compute_next_run(schedule: dict, after: datetime) -> datetime | None:
     if kind != "cron":
         raise ValueError(f"unknown schedule kind: {kind!r}")
     fields = schedule["expr"].split()
-    dt = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
-    limit = dt + timedelta(days=366)
-    while dt <= limit:
-        month = _field_match(fields[3], dt.month, 1, 12)
-        dow_value = (dt.weekday() + 1) % 7  # cron: 0=Sunday
-        dow = _field_match(fields[4], dow_value, 0, 7) or (
+    start = after.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    day = start.date()
+    end_day = day + timedelta(days=366 * 5)
+    while day <= end_day:
+        month_ok = _field_match(fields[3], day.month, 1, 12)
+        dow_value = (day.weekday() + 1) % 7  # cron: 0=Sunday
+        dow_ok = _field_match(fields[4], dow_value, 0, 7) or (
             dow_value == 0 and _field_match(fields[4], 7, 0, 7))
-        dom = _field_match(fields[2], dt.day, 1, 31)
+        dom_ok = _field_match(fields[2], day.day, 1, 31)
         if fields[2] != "*" and fields[4] != "*":
-            day_ok = dom or dow
+            day_ok = dom_ok or dow_ok
         else:
-            day_ok = dom and dow
-        if (month and day_ok and _field_match(fields[1], dt.hour, 0, 23)
-                and _field_match(fields[0], dt.minute, 0, 59)):
-            return dt
-        dt += timedelta(minutes=1)
+            day_ok = dom_ok and dow_ok
+        if month_ok and day_ok:
+            for hour in range(24):
+                if not _field_match(fields[1], hour, 0, 23):
+                    continue
+                for minute in range(60):
+                    candidate = datetime.combine(day, time(hour, minute), tzinfo=timezone.utc)
+                    if candidate < start:
+                        continue
+                    if _field_match(fields[0], minute, 0, 59):
+                        return candidate
+        day += timedelta(days=1)
     return None
 
 

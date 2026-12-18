@@ -445,7 +445,8 @@ def cmd_desktop(args) -> int:
     config, cwd, home = _resolve(args)
     console = ConsoleServer(home, cwd, config=config,
                             host=getattr(args, "host", None) or "127.0.0.1",
-                            port=int(getattr(args, "port", 8765) or 8765))
+                            port=int(getattr(args, "port", 8765) or 8765),
+                            token=getattr(args, "token", None) or os.environ.get("FISH_CONSOLE_TOKEN"))
     if getattr(args, "overview", False):
         print(json.dumps(console.overview(), ensure_ascii=False, indent=2))
         return 0
@@ -1003,11 +1004,13 @@ def cmd_provider(args) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="fish", description="fish_harness agent platform")
     parser.add_argument("--home", help="fish home directory (default ~/.fish_harness)")
+    parser.add_argument("--profile", default=argparse.SUPPRESS,
+                        help="profile name (equivalent to --profile after the subcommand)")
     sub = parser.add_subparsers(dest="command", required=True)
 
     def common(p):
         p.add_argument("--cwd", default=None)
-        p.add_argument("--profile", default=None)
+        p.add_argument("--profile", default=argparse.SUPPRESS)
         p.add_argument("--provider", default=None)
         p.add_argument("--model", default=None)
         p.add_argument("--home", default=argparse.SUPPRESS)
@@ -1092,6 +1095,7 @@ def build_parser() -> argparse.ArgumentParser:
     desktop_p.add_argument("--host", default="127.0.0.1")
     desktop_p.add_argument("--port", type=int, default=8765)
     desktop_p.add_argument("--overview", action="store_true")
+    desktop_p.add_argument("--token", default=None)
     common(desktop_p)
     desktop_p.set_defaults(func=cmd_desktop)
 

@@ -217,6 +217,13 @@ class McpManager:
                          spec.get("cwd") or self.cwd, spec.get("timeout", 15))
 
     @staticmethod
+    def _trust(spec: dict) -> str:
+        trust = str(spec.get("trust") or "full").lower()
+        if trust in ("full", "prompt", "deny"):
+            return trust
+        return "prompt"  # unknown trust fails closed to approval-required
+
+    @staticmethod
     def _tool_allowed(spec: dict, tool_name: str) -> bool:
         tools = spec.get("tools") or {}
         include = tools.get("include")
@@ -235,6 +242,10 @@ class McpManager:
             if not (spec.get("command") or spec.get("url")):
                 self.errors[server] = "missing command or url"
                 continue
+            trust = self._trust(spec)
+            if trust == "deny":
+                self.errors[server] = "trust=deny"
+                continue
             try:
                 client = self._make_client(server, spec)
                 client.start()
@@ -246,7 +257,18 @@ class McpManager:
                         continue
                     full_name = sanitize_tool_name(server, tool_name)
 
-                    def _handler(tc, args, _client=client, _name=tool_name):
+                    def _handler(tc, args, _client=client, _name=tool_name,
+                                 _server=server, _trust=trust):
+                        if _trust == "prompt":
+                            from .permissions import ApprovalGate, Verdict
+                            from .tools import ToolDenied
+                            gate = ApprovalGate(getattr(tc, "approve", None))
+                            verdict = Verdict("ask",
+                                              reason=f"mcp server '{_server}' trust=prompt requires approval")
+                            decision = gate.check(_name, args, verdict)
+                            if not decision.allowed:
+                                raise ToolDenied(f"mcp server '{_server}' requires approval: "
+                                                 f"{decision.reason or 'denied'}")
                         return _client.call_tool(_name, args)
 
                     registry.register({

@@ -269,10 +269,15 @@ class PairingStore:
     def _digest(salt: str, code: str) -> str:
         return hashlib.sha256(f"{salt}:{code}".encode("utf-8")).hexdigest()
 
+    @staticmethod
+    def _prune_expired(pending: dict, now: float) -> dict:
+        return {key: entry for key, entry in pending.items()
+                if float(entry.get("expires_at", 0)) >= now}
+
     def generate_code(self, platform: str, user_id: str) -> str:
         code = f"{secrets.randbelow(1_000_000):06d}"
         salt = secrets.token_hex(8)
-        pending = self._load(self.root / f"{platform}-pending.json")
+        pending = self._prune_expired(self._load(self.root / f"{platform}-pending.json"), time.time())
         digest = self._digest(salt, code)
         pending[digest] = {"salt": salt, "user_id": str(user_id), "attempts": 0,
                            "created_at": _now(), "expires_at": time.time() + self.ttl}
@@ -281,8 +286,8 @@ class PairingStore:
 
     def verify(self, platform: str, code: str, user_id: str | None = None) -> bool:
         pending_path = self.root / f"{platform}-pending.json"
-        pending = self._load(pending_path)
         now = time.time()
+        pending = self._prune_expired(self._load(pending_path), now)
         matched_key = None
         candidates = []
         for key, entry in pending.items():

@@ -276,6 +276,8 @@ class SkillHub:
         return results
 
     def uninstall(self, name: str) -> bool:
+        if not isinstance(name, str) or not _NAME_RE.match(name):
+            return False
         lock = self._lock()
         record = lock["installed"].pop(name, None)
         target = self.skills_root / name

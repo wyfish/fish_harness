@@ -51,9 +51,16 @@ async function refresh(){
   document.getElementById('summary').textContent =
     `${ov.model} @ ${ov.provider} · ${ov.sessions} sessions · ${ov.agents} agents · ${ov.workspaces} workspaces · ${ov.cron_jobs} cron · ${ov.skills} skills · ${ov.plugins} plugins · ${ov.mcp_servers} mcp`;
   const sessions = await api('/api/sessions');
-  document.getElementById('sessions').innerHTML = sessions.map(s =>
-    `<div class="item" data-id="${s.id}">${(s.title||'Untitled').slice(0,28)}</div>`).join('');
-  document.querySelectorAll('.item').forEach(el => el.onclick = () => { sessionId = el.dataset.id; });
+  const list = document.getElementById('sessions');
+  list.textContent = '';
+  for (const s of sessions) {
+    const el = document.createElement('div');
+    el.className = 'item';
+    el.textContent = (s.title || 'Untitled').slice(0, 28);
+    el.dataset.id = s.id;
+    el.addEventListener('click', () => { sessionId = el.dataset.id; });
+    list.appendChild(el);
+  }
 }
 document.getElementById('chat').onsubmit = async (e) => {
   e.preventDefault();
@@ -76,13 +83,14 @@ refresh();
 
 class ConsoleServer:
     def __init__(self, home, cwd=".", config: dict | None = None,
-                 host: str = "127.0.0.1", port: int = 8765):
+                 host: str = "127.0.0.1", port: int = 8765, token: str | None = None):
         self.home = pathlib.Path(home)
         self.home.mkdir(parents=True, exist_ok=True)
         self.cwd = pathlib.Path(cwd).resolve()
         self.config = config if config is not None else load_config(self.cwd, home=self.home)
         self.host = host
         self.port = int(port)
+        self.token = token
         self.httpd = None
         self.thread = None
 
@@ -166,6 +174,14 @@ class ConsoleServer:
             def _json(self, code: int, payload) -> None:
                 self._send(code, json.dumps(payload, ensure_ascii=False))
 
+            def _authorized(self) -> bool:
+                if not console.token:
+                    return True
+                if self.headers.get("X-Fish-Token") == console.token:
+                    return True
+                query = parse_qs(urlsplit(self.path).query)
+                return (query.get("token") or [""])[0] == console.token
+
             def _body(self) -> dict:
                 length = int(self.headers.get("Content-Length") or 0)
                 try:
@@ -177,6 +193,10 @@ class ConsoleServer:
             def do_GET(self):  # noqa: N802
                 path = urlsplit(self.path).path
                 query = parse_qs(urlsplit(self.path).query)
+                if not self._authorized():
+                    self._json(401, {"error": "unauthorized"})
+                    return
+                include_archived = str((query.get("all") or ["0"])[0]).lower() in ("1", "true", "yes")
                 try:
                     if path in ("/", "/index.html"):
                         self._send(200, _HTML, "text/html; charset=utf-8")
@@ -187,14 +207,14 @@ class ConsoleServer:
                     if path == "/api/sessions":
                         limit = int((query.get("limit") or ["50"])[0])
                         self._json(200, ConversationIndex(console.home).list(
-                            include_archived=bool(query.get("all"))) [:limit])
+                            include_archived=include_archived) [:limit])
                         return
                     if path == "/api/agents":
                         self._json(200, AgentStore(console.home).list())
                         return
                     if path == "/api/workspaces":
                         self._json(200, WorkspaceStore(console.home).list(
-                            include_archived=bool(query.get("all"))))
+                            include_archived=include_archived))
                         return
                     if path == "/api/cron":
                         self._json(200, CronStore(console.home).jobs())
@@ -227,6 +247,9 @@ class ConsoleServer:
                     self._json(500, {"error": f"{type(exc).__name__}: {exc}"})
 
             def do_POST(self):  # noqa: N802
+                if not self._authorized():
+                    self._json(401, {"error": "unauthorized"})
+                    return
                 path = urlsplit(self.path).path
                 payload = self._body()
                 try:
@@ -268,6 +291,9 @@ class ConsoleServer:
             self.host = host
         if port is not None:
             self.port = int(port)
+        if self.host not in ("127.0.0.1", "localhost", "::1") and not self.token:
+            raise ValueError("non-loopback console binding requires an explicit token "
+                             "(ConsoleServer token=... / fish desktop --token ...)")
         self.httpd = ThreadingHTTPServer((self.host, self.port), self._handler())
         self.port = int(self.httpd.server_address[1])
         self.thread = threading.Thread(target=self.httpd.serve_forever,

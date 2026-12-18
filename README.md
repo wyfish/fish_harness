@@ -30,7 +30,7 @@ cd ~/fish_harness
 ./fish app-server --provider echo --cwd .         # JSON-RPC over stdio
 ./fish sessions list
 ./fish skills list
-python3.11 -m unittest discover -s tests -v       # 219 tests
+python3.11 -m unittest discover -s tests -v       # 241 tests
 ```
 
 Install as a package (optional):
@@ -95,9 +95,14 @@ agent.close()
   project + user discovery, reversible unload, `plugin-data/<name>/` state.
 - MCP: `fish mcp list|add|test|rm|enable|disable` — config-driven stdio and HTTP servers,
   `tools.include/exclude`, failure isolation, `mcp__<server>__<tool>` naming with 64-char cap.
-- Desktop console: `fish desktop [--overview] [--host 127.0.0.1] [--port 8765]` — single-page
-  HTML dashboard plus JSON API and chat; app-server gained `sessions/list`, `agents/list`,
-  `workspaces/list`, `cron/list`, `skills/list`, `plugins/list`, `mcp/list`, `gateway/status`.
+- Desktop console: `fish desktop [--overview] [--host 127.0.0.1] [--port 8765] [--token T]` —
+  single-page HTML dashboard (titles rendered via textContent) plus JSON API and chat; non-loopback
+  binding requires an explicit token (`X-Fish-Token` header or `?token=`); app-server gained
+  `sessions/list`, `agents/list`, `workspaces/list`, `cron/list`, `skills/list`, `plugins/list`,
+  `mcp/list`, `gateway/status`.
+- Hardening: delete/uninstall/remove validate names before touching paths; profile delete clears the
+  active pointer; MCP `trust` is enforced (`full` / `prompt` approval / `deny`); expired pairing
+  codes are pruned; agent toolsets are validated; `--profile` works before or after the subcommand.
 
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
@@ -128,7 +133,7 @@ src/fish_harness/
   app_server.py           JSON-RPC app-server
   agent.py                runtime assembly + FishAgent facade
   cli.py                  `fish` CLI
-tests/                    unittest suite (219 tests, offline)
+tests/                    unittest suite (241 tests, offline)
 docs/                     RESEARCH.md, DESIGN.md, REVIEW.md
 ```
 

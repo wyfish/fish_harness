@@ -216,7 +216,7 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 消息流：adapter（Memory/FileQueue/Webhook）→ `Gateway.handle_message` → `build_session_key` → 同 key 串行（`_active` 集合；忙则进 `_pending[key]`，处理完顺序排空）→ 授权：allow_all / 白名单(user/chat/*) / 已配对 → allow；有白名单但不匹配 → ignore（静默）；无白名单 → pair（生成 6 位码，只存盐+哈希，TTL 600s，5 次失败锁死）→ 命令 `/new` 清路由、`/help` → runner（默认 FishRuntime echo/mock/providers，按 route 的 session_id 续跑）→ 分块发送（max_message_length）→ `gateway/delivery.jsonl` 记录 id/platform/chat/user/session/text_sha256/status/error/ts。路由持久化 `gateway/sessions.json`（原子替换）。
 
 ### 定时任务
-`parse_schedule`: 字符串 `every 30m` / `15m` / `every 2 hours` → interval(minutes)；`in 10m` / ISO 时间 → once；5 段 cron（校验范围与步长）；`compute_next_run`: interval=after+分钟, once=run_at(>after), cron 从 after+1min 逐分钟匹配（dom/dow 同时受限用 OR，否则 AND；dow 0/7=周日）。`tick`: flock 非阻塞锁；到期作业先写回 next_run_at（或标记 completed）再执行——崩溃也不会重跑；执行：script → `/bin/sh -c`（60s 超时）；否则 agent prompt → FishRuntime。每次执行写 executions.db、`cron/output/<job>/<exec>.txt`，更新 last_status/error/failure_streak/repeat.completed。`run_now` 忽略调度；`pause/resume` 维护 state 与 next_run。
+`parse_schedule`: 字符串 `every 30m` / `15m` / `every 2 hours` → interval(minutes)；`in 10m` / ISO 时间 → once；5 段 cron（校验范围与步长）；`compute_next_run`: interval=after+分钟, once=run_at(>after), cron 窗口 5 年, cron 从 after+1min 起按天迭代（最多 5 年，覆盖闰年 2 月 29 日；每天内再按 hour/minute 匹配；dom/dow 同时受限用 OR，否则 AND；dow 0/7=周日）。`tick`: flock 非阻塞锁；到期作业先写回 next_run_at（或标记 completed）再执行——崩溃也不会重跑；执行：script → `/bin/sh -c`（60s 超时）；否则 agent prompt → FishRuntime。每次执行写 executions.db、`cron/output/<job>/<exec>.txt`，更新 last_status/error/failure_streak/repeat.completed。`run_now` 忽略调度；`pause/resume` 维护 state 与 next_run。
 
 ### 技能库
 `install(source)`：fetch 到 `cache/skill-*` 暂存 → `safe_zip_extract`（条目数/总大小/单文件上限、拒绝 abs/../盘符/符号链接）或 `copy_local_safe`（拒绝符号链接、上限）或 HTTP 下载（2MB 上限，zip 或 SKILL.md）→ `_guard_scan`（拒 .env/.pem/.key/.p12 与私钥块）→ frontmatter 取名/校验 → 复制到 skills/<name> → `_hash_tree`（sha256 over sorted relpath+filehash）→ lock.json 记录 source/identifier/install_path/content_hash/files/version。taps：taps.json 存本地目录/索引 JSON 或 HTTP；`search` 合并已安装与所有 tap；`install_from_tap` 解析 `<tap>/index.json` 的 path/url 安装并把 source 记为 `tap:<tap>:<skill>`；`update` 复用 identifier 重装；`audit` 复核 hash 与文件缺失。
@@ -244,3 +244,15 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - cron 用逐分钟匹配（最多 366 天），简单可靠；更高频需求可换位运算。
 - 搜索为 LIKE 匹配；数据量增长后可加 FTS5。
 - 控制台是单一 HTML + JSON API，无 Electron 壳；需要时可在其上接入桌面应用或 WebSocket。
+
+
+## v0.2 评审修复（T17）
+
+- 删除操作路径安全：`ConversationIndex.delete` 复用 `SessionStore._path` 校验；`SkillHub.uninstall` 与 `PluginManager.remove` 先按名称正则校验，非法名称返回 False 且不触碰文件系统（CLI 返回非零）。
+- `ProfileManager.delete(force=True)` 删除前记录是否活动 profile，删除后清理 `active_profile`，避免后续命令 KeyError。
+- 控制台：会话标题改用 DOM `textContent`（移除 innerHTML 注入面）；支持 `token`（`--token` 或 `FISH_CONSOLE_TOKEN`，校验 `X-Fish-Token` 头或 `?token=`）；非回环绑定而无 token 时拒绝启动；`?all=0` 正确视为不包含归档。
+- 调度：interval 的 display 不再出现 `every every`；cron 采用日期迭代 + 5 年窗口，合法闰年表达式 `0 0 29 2 *` 可正确落到 2028-02-29。
+- MCP trust 强制：`trust=deny` 不注册工具并记录 errors；`trust=prompt`（及未知值，失败关闭）每次调用需经 `ApprovalGate`（无 approver/拒绝则 ToolDenied）；`full` 直通。
+- 配对码：生成与校验前清理过期 pending 条目。
+- AgentStore 校验 toolset 名（仅 file/shell/skills/memory/agent/mcp）；全局 `--profile` 可写在子命令前（子解析器用 SUPPRESS 保留全局值）。
+- 证据链：补录 T10 GREEN 包，T7/T8/T10/T17 GREEN 重新绑定当前测试快照；`tdd.json` 指向 T17（RED 15 个断言失败 → GREEN 241/241）。

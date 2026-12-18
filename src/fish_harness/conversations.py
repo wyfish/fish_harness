@@ -239,8 +239,11 @@ class ConversationIndex:
         return True
 
     def delete(self, session_id: str) -> bool:
+        try:
+            path = self.sessions._path(session_id)
+        except ValueError:
+            return False
         exists = self.get(session_id) is not None
-        path = self.sessions.root / f"{session_id}.jsonl"
         if path.is_file():
             try:
                 path.unlink()

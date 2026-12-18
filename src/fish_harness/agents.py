@@ -19,6 +19,15 @@ TOOLSET_TOOLS = {
 }
 FIELDS = ("name", "description", "model", "provider", "skills", "toolsets",
           "disabled_tools", "permission_mode", "workspace")
+ALLOWED_TOOLSETS = set(TOOLSET_TOOLS) | {"mcp"}
+
+
+def _validate_toolsets(toolsets) -> None:
+    if toolsets is None:
+        return
+    unknown = [item for item in toolsets if item not in ALLOWED_TOOLSETS]
+    if unknown:
+        raise ValueError(f"unknown toolset(s): {', '.join(map(str, unknown))}")
 
 
 def _now() -> str:
@@ -52,6 +61,7 @@ class AgentStore:
                provider: str | None = None, skills: list | None = None, toolsets: list | None = None,
                disabled_tools: list | None = None, permission_mode: str | None = None,
                workspace: str | None = None) -> dict:
+        _validate_toolsets(toolsets)
         directory = self._dir(name)
         if (directory / "agent.json").exists():
             raise FileExistsError(f"agent already exists: {name}")
@@ -97,6 +107,7 @@ class AgentStore:
 
     def update(self, name: str, **fields) -> dict:
         spec = self.require(name)
+        _validate_toolsets(fields.get("toolsets"))
         for key, value in fields.items():
             if key in FIELDS and key not in ("name",) and value is not None:
                 spec[key] = list(value) if isinstance(value, list) else value

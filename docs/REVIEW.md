@@ -68,6 +68,19 @@
 
 ---
 
-# 第二阶段（r2）评审
+# 第二阶段（r2）评审（v0.2 平台层）
 
-（评审轮次与修复记录见本节末尾更新；评审绑定候选指纹见 `.hermes/state/reviews/`。）
+## 第一轮（候选指纹 ba2824ad…）
+
+- reviewer-1（功能/安全派生评审）：**PASS**，阻塞 0、非阻塞 10。AC-7..AC-16 全部 met（附注 AC-16 测试数 219 < 240 门槛）。它实际跑通 219 测试（两种发现方式）、全部新 CLI 组、Memory/HTTP/FileQueue 适配器、配对码哈希/限速/陌生人静默、cron 并发 tick 仅 1 次、skill/plugin 危险包拒绝、插件回滚与逆序卸载、MCP stdio/HTTP(JSON+SSE)、desktop API。非阻塞发现：FN-1 删除命令名称未校验（`skills uninstall ../../X`、`plugins remove ../../X`、`sessions delete ../../X` 可删 home 外路径）；FN-2 `profile delete --force` 后 active_profile 残留导致 KeyError；FN-3 控制台 innerHTML 渲染会话标题（XSS）且无鉴权；FN-4 interval display 重复 `every`；FN-5 MCP trust 仅存储不执行；FN-6 测试数 219<240；FN-7 全局 `--profile` 位置；FN-8 `?all=0` 判真；FN-9 cron 366 天窗口导致闰年任务被静默完成；FN-10 过期配对码不清理。
+- reviewer-2（证据审计+验收/质量）：**FAIL**（acceptance FAIL、quality PASS），阻塞 2：B1 AC-16 要求 ≥240 测试，实测 219；B2 T10 缺少 GREEN TDD 包。非阻塞：README Layout 未列 v0.2 模块；T7/T8 测试文件在各自 GREEN 后被修改；REVIEW r2 占位；加固建议（配对码熵/限速重置、trust 未强制、zip 体积按声明值）。
+
+## 修复批次（T17，全部带回归测试）
+
+- 路径安全删除（FN-1）；profile 活跃指针清理（FN-2）；控制台 textContent + token + 非回环需 token + `?all=0` 修复（FN-3/FN-8）；cron display 与按天迭代 5 年窗口（FN-4/FN-9）；MCP trust 强制为 deny/prompt(失败关闭)/full（FN-5）；配对码过期清理（FN-10）；AgentStore toolset 校验；全局 `--profile`（FN-7）。
+- 证据链：补录 T10 GREEN；T7/T8/T10/T17 GREEN 重新绑定当前测试快照；新增 `tests/test_v02_fixes.py`（22 用例）后测试总数 241 ≥ 240（FN-6）。
+- README/DESIGN/REVIEW 同步（README Layout 增列 v0.2 模块）。
+
+## 第二轮确认（绑定最终候选指纹）
+
+修复后候选由两名独立评审者在最终指纹上确认；评审 JSON、acceptance/quality 判定、L3 final verification 与 gate-results 保存在 `.hermes/state/`（reviews/、verification.json、gate-results.json、gate-compliance.json）。

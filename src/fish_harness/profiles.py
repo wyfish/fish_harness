@@ -112,13 +112,14 @@ class ProfileManager:
     def delete(self, name: str, force: bool = False) -> bool:
         if name == "default":
             raise ValueError("cannot delete the default profile")
-        if name == self.current() and not force:
-            raise ValueError("cannot delete the active profile; switch profiles first")
+        was_active = self.current() == name
+        if was_active and not force:
+            raise ValueError("cannot delete the active profile; switch profiles first or pass --force")
         path = self._path(name)
         if not path.exists():
             return False
         shutil.rmtree(path)
-        if self.current() == name:
+        if was_active:
             self.active_file.unlink(missing_ok=True)
         return True
 

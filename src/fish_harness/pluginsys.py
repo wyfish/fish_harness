@@ -359,6 +359,8 @@ class PluginManager:
             shutil.rmtree(staging, ignore_errors=True)
 
     def remove(self, name: str) -> bool:
+        if not isinstance(name, str) or not _PLUGIN_NAME_RE.match(name):
+            return False
         directory = self.home / "plugins" / name
         if not directory.is_dir():
             return False
