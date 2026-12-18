@@ -1,0 +1,248 @@
+{
+  "plan_revision": "r1",
+  "mode": "standard",
+  "spec_ref": ".hermes/state/spec.md",
+  "spec_revision": "r1",
+  "approved_by": "user-yuwang",
+  "approval_state": "approved",
+  "implementer_id": "fish-agent",
+  "acceptance_criteria": [
+    {
+      "id": "AC-1",
+      "text": "插件内核：服务/事件监听/可逆 effect 注册；waterfall 可改写或短路；dispose 回滚全部注册；profile/bundle 配置分层合并生效。",
+      "source_ref": "用户请求:完整借鉴优点;docs/RESEARCH.md#4"
+    },
+    {
+      "id": "AC-2",
+      "text": "会话与协议：仅追加 JSONL 日志为唯一真相；resume 重建；fork 带 parent 独立会话；Thread submit/next_event 解耦；CLI/exec JSONL/app-server 共用同一事件流。",
+      "source_ref": "用户请求:完整借鉴优点;docs/RESEARCH.md#2,#4"
+    },
+    {
+      "id": "AC-3",
+      "text": "循环与工具：条件驱动 turn/step；mock provider 驱动多步 tool call；工具管线 pre→execute→post；apply_patch 锚点+模糊；输出截断与脱敏。",
+      "source_ref": "用户请求:完整借鉴优点;docs/RESEARCH.md#2,#4"
+    },
+    {
+      "id": "AC-4",
+      "text": "安全：三档权限模式+规则 DSL(deny>ask>allow)+路径越界/敏感路径阻断+审批回调+Seatbelt profile 生成+Guardian fail-closed。",
+      "source_ref": "用户请求:完整借鉴优点;docs/RESEARCH.md#2,#3"
+    },
+    {
+      "id": "AC-5",
+      "text": "扩展能力：hooks 可 block；skills 渐进披露+skill_manage；memory 硬预算+冻结快照；compaction 边界事件；subagents 隔离/过滤/深度/后台回注；MCP stdio 客户端可发现并调用假服务器工具。",
+      "source_ref": "用户请求:完整借鉴优点;docs/RESEARCH.md#1,#3,#4"
+    },
+    {
+      "id": "AC-6",
+      "text": "交付验证：unittest 全绿；四份文档与实现一致；两名独立评审者+验收/质量判定+final verification。",
+      "source_ref": "用户请求:完整详细设计方案并独立评审"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "type": "code",
+      "objective": "实现插件内核 kernel.py 与配置 profile/bundle 解析 config.py",
+      "scope": "Context 服务/事件/effect；profile 分层合并；home 解析",
+      "files": [
+        "src/fish_harness/kernel.py",
+        "src/fish_harness/config.py"
+      ],
+      "checks": [
+        "tests/test_kernel.py",
+        "tests/test_config.py"
+      ],
+      "tdd": "required",
+      "done": "服务注册、waterfall、dispose 回滚、配置分层测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T2",
+      "type": "code",
+      "objective": "实现类型协议、仅追加会话日志、Thread Op/Event 双队列",
+      "scope": "types.py；session.py 投影/resume/fork；thread.py submit/next_event",
+      "files": [
+        "src/fish_harness/types.py",
+        "src/fish_harness/session.py",
+        "src/fish_harness/thread.py"
+      ],
+      "checks": [
+        "tests/test_session.py",
+        "tests/test_thread.py"
+      ],
+      "tdd": "required",
+      "done": "日志重放、fork、Op/Event 解耦与事件流测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T1"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T3",
+      "type": "code",
+      "objective": "实现安全层（权限规则/审批/路径守卫/Seatbelt/Guardian）与工具系统（注册表/管线/内置工具/patch）",
+      "scope": "permissions.py、sandbox.py、tools.py、builtin_tools.py、patch.py",
+      "files": [
+        "src/fish_harness/permissions.py",
+        "src/fish_harness/sandbox.py",
+        "src/fish_harness/tools.py",
+        "src/fish_harness/builtin_tools.py",
+        "src/fish_harness/patch.py"
+      ],
+      "checks": [
+        "tests/test_permissions.py",
+        "tests/test_tools.py",
+        "tests/test_patch.py"
+      ],
+      "tdd": "required",
+      "done": "规则优先级、越界阻断、审批、patch 模糊锚点、管线与脱敏测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T1"
+      ],
+      "reviewer": "reviewer-2"
+    },
+    {
+      "id": "T4",
+      "type": "code",
+      "objective": "实现提示装配、Provider 抽象、Agent 循环与压缩",
+      "scope": "prompt.py、providers.py(mock/openai)、compaction.py、loop.py",
+      "files": [
+        "src/fish_harness/prompt.py",
+        "src/fish_harness/providers.py",
+        "src/fish_harness/compaction.py",
+        "src/fish_harness/loop.py"
+      ],
+      "checks": [
+        "tests/test_prompt.py",
+        "tests/test_loop.py",
+        "tests/test_compaction.py"
+      ],
+      "tdd": "required",
+      "done": "多步工具循环、steering、stop hook、compact_boundary 测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T2",
+        "T3"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T5",
+      "type": "code",
+      "objective": "实现扩展能力：hooks、skills、memory、subagents、mcp、app-server、CLI 与文档",
+      "scope": "hooks.py、skills.py、memory.py、subagents.py、mcp.py、app_server.py、cli.py、agent.py、README.md、docs/DESIGN.md",
+      "files": [
+        "src/fish_harness/hooks.py",
+        "src/fish_harness/skills.py",
+        "src/fish_harness/memory.py",
+        "src/fish_harness/subagents.py",
+        "src/fish_harness/mcp.py",
+        "src/fish_harness/app_server.py",
+        "src/fish_harness/cli.py",
+        "src/fish_harness/agent.py",
+        "README.md",
+        "docs/DESIGN.md"
+      ],
+      "checks": [
+        "tests/test_hooks.py",
+        "tests/test_skills.py",
+        "tests/test_memory.py",
+        "tests/test_subagents.py",
+        "tests/test_mcp.py",
+        "tests/test_app_server.py",
+        "tests/test_cli.py"
+      ],
+      "tdd": "required",
+      "done": "扩展能力、MCP 假服务器调用、JSON-RPC server、CLI 端到端测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T4"
+      ],
+      "reviewer": "reviewer-2"
+    },
+    {
+      "id": "T6",
+      "type": "verification",
+      "objective": "两名独立评审者评审 + 最终验证 + 评审报告",
+      "scope": "独立评审 (deriving + evidence-auditing)，验收/质量判定，gate_enforcer final verification",
+      "files": [
+        "docs/REVIEW.md",
+        ".hermes/state/reviews/reviewer-1.json",
+        ".hermes/state/reviews/reviewer-2.json"
+      ],
+      "checks": [
+        "两名独立评审者",
+        "最终验证"
+      ],
+      "tdd": "not applicable",
+      "reason": "验证任务不改变产品行为",
+      "done": "reviewer-1 派生评审、reviewer-2 审计其证据，gate_enforcer 全门通过或如实报告缺口",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "reviewer": "reviewer-2"
+    }
+  ],
+  "verification_scope": {
+    "packages": [
+      {
+        "id": "fish-harness-tests",
+        "command": [
+          "python3.11",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-v"
+        ],
+        "cwd": "/Users/yuwang/fish_harness",
+        "test_root": "tests"
+      }
+    ],
+    "workspace": {
+      "command": [
+        "python3.11",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-v"
+      ],
+      "cwd": "/Users/yuwang/fish_harness"
+    },
+    "cross_package_checks": [
+      {
+        "id": "cli-smoke",
+        "ac_ids": [
+          "AC-3",
+          "AC-7"
+        ],
+        "command": [
+          "python3.11",
+          "-m",
+          "fish_harness.cli",
+          "doctor"
+        ],
+        "cwd": "/Users/yuwang/fish_harness"
+      }
+    ]
+  },
+  "next": "implementation: T1→T2→T3→T4→T5"
+}

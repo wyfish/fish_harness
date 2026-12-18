@@ -1,0 +1,168 @@
+test_bundle_layers_apply_before_user_config (test_config.ConfigTests.test_bundle_layers_apply_before_user_config) ... ok
+test_defaults_present (test_config.ConfigTests.test_defaults_present) ... ok
+test_env_overrides (test_config.ConfigTests.test_env_overrides) ... ok
+test_fish_home_env_override (test_config.ConfigTests.test_fish_home_env_override) ... ok
+test_home_and_project_merge_order (test_config.ConfigTests.test_home_and_project_merge_order) ... ok
+test_invalid_json_is_ignored_with_warning (test_config.ConfigTests.test_invalid_json_is_ignored_with_warning) ... ok
+test_profile_overrides_home_but_not_project (test_config.ConfigTests.test_profile_overrides_home_but_not_project) ... ok
+test_bail_returns_first_non_none (test_kernel.KernelEventTests.test_bail_returns_first_non_none) ... ok
+test_emit_returns_all_handler_results (test_kernel.KernelEventTests.test_emit_returns_all_handler_results) ... ok
+test_listener_disposable_unregisters (test_kernel.KernelEventTests.test_listener_disposable_unregisters) ... ok
+test_serial_runs_in_registration_order (test_kernel.KernelEventTests.test_serial_runs_in_registration_order) ... ok
+test_waterfall_middleware_order_and_transform (test_kernel.KernelEventTests.test_waterfall_middleware_order_and_transform) ... ok
+test_waterfall_short_circuit (test_kernel.KernelEventTests.test_waterfall_short_circuit) ... ok
+test_child_listener_unwinds_with_scope (test_kernel.KernelScopeTests.test_child_listener_unwinds_with_scope) ... ok
+test_child_shadows_service_and_dispose_restores (test_kernel.KernelScopeTests.test_child_shadows_service_and_dispose_restores) ... ok
+test_context_dispose_unwinds_children (test_kernel.KernelScopeTests.test_context_dispose_unwinds_children) ... ok
+test_plugin_context_disposes_registrations (test_kernel.KernelScopeTests.test_plugin_context_disposes_registrations) ... ok
+test_provide_require_and_dispose (test_kernel.KernelServiceTests.test_provide_require_and_dispose) ... ok
+test_require_missing_raises_key_error (test_kernel.KernelServiceTests.test_require_missing_raises_key_error) ... ok
+test_append_sequence_is_monotonic_and_persisted (test_session.SessionLogTests.test_append_sequence_is_monotonic_and_persisted) ... FAIL
+test_compaction_replaces_prior_messages_with_summary (test_session.SessionLogTests.test_compaction_replaces_prior_messages_with_summary) ... FAIL
+test_create_writes_session_created_and_metadata (test_session.SessionLogTests.test_create_writes_session_created_and_metadata) ... FAIL
+test_fork_creates_independent_child_session (test_session.SessionLogTests.test_fork_creates_independent_child_session) ... FAIL
+test_list_sessions_and_unknown_id (test_session.SessionLogTests.test_list_sessions_and_unknown_id) ... FAIL
+test_message_to_dict_roundtrip (test_session.SessionLogTests.test_message_to_dict_roundtrip) ... FAIL
+test_messages_projection_roles_and_tool_calls (test_session.SessionLogTests.test_messages_projection_roles_and_tool_calls) ... FAIL
+test_ctx_listeners_receive_thread_events (test_thread.ThreadTests.test_ctx_listeners_receive_thread_events) ... FAIL
+test_interrupt_event (test_thread.ThreadTests.test_interrupt_event) ... FAIL
+test_next_event_timeout_returns_none_when_idle (test_thread.ThreadTests.test_next_event_timeout_returns_none_when_idle) ... ok
+test_shutdown_stops_engine (test_thread.ThreadTests.test_shutdown_stops_engine) ... FAIL
+test_steering_is_consumed_on_next_step (test_thread.ThreadTests.test_steering_is_consumed_on_next_step) ... FAIL
+test_submit_and_next_event_stream (test_thread.ThreadTests.test_submit_and_next_event_stream) ... FAIL
+
+======================================================================
+FAIL: test_append_sequence_is_monotonic_and_persisted (test_session.SessionLogTests.test_append_sequence_is_monotonic_and_persisted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_session.py", line 32, in test_append_sequence_is_monotonic_and_persisted
+    self.assertEqual([e.seq for e in log.events], [1, 2, 3])
+AssertionError: Lists differ: [] != [1, 2, 3]
+
+Second list contains 3 additional elements.
+First extra element 0:
+1
+
+- []
++ [1, 2, 3]
+
+======================================================================
+FAIL: test_compaction_replaces_prior_messages_with_summary (test_session.SessionLogTests.test_compaction_replaces_prior_messages_with_summary)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_session.py", line 60, in test_compaction_replaces_prior_messages_with_summary
+    self.assertEqual(len(msgs), 2)
+AssertionError: 0 != 2
+
+======================================================================
+FAIL: test_create_writes_session_created_and_metadata (test_session.SessionLogTests.test_create_writes_session_created_and_metadata)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_session.py", line 22, in test_create_writes_session_created_and_metadata
+    self.assertEqual(len(log.events), 1)
+AssertionError: 0 != 1
+
+======================================================================
+FAIL: test_fork_creates_independent_child_session (test_session.SessionLogTests.test_fork_creates_independent_child_session)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_session.py", line 69, in test_fork_creates_independent_child_session
+    self.assertNotEqual(fork.session_id, log.session_id)
+AssertionError: 'stub' == 'stub'
+
+======================================================================
+FAIL: test_list_sessions_and_unknown_id (test_session.SessionLogTests.test_list_sessions_and_unknown_id)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_session.py", line 80, in test_list_sessions_and_unknown_id
+    self.assertEqual(sorted(self.store.list()), sorted([a.session_id, b.session_id]))
+AssertionError: Lists differ: [] != ['stub', 'stub']
+
+Second list contains 2 additional elements.
+First extra element 0:
+'stub'
+
+- []
++ ['stub', 'stub']
+
+======================================================================
+FAIL: test_message_to_dict_roundtrip (test_session.SessionLogTests.test_message_to_dict_roundtrip)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_session.py", line 87, in test_message_to_dict_roundtrip
+    self.assertEqual(data.get("role"), "assistant")
+AssertionError: None != 'assistant'
+
+======================================================================
+FAIL: test_messages_projection_roles_and_tool_calls (test_session.SessionLogTests.test_messages_projection_roles_and_tool_calls)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_session.py", line 46, in test_messages_projection_roles_and_tool_calls
+    self.assertEqual([m.role for m in msgs], ["user", "assistant", "tool", "assistant"])
+AssertionError: Lists differ: [] != ['user', 'assistant', 'tool', 'assistant']
+
+Second list contains 4 additional elements.
+First extra element 0:
+'user'
+
+- []
++ ['user', 'assistant', 'tool', 'assistant']
+
+======================================================================
+FAIL: test_ctx_listeners_receive_thread_events (test_thread.ThreadTests.test_ctx_listeners_receive_thread_events)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_thread.py", line 70, in test_ctx_listeners_receive_thread_events
+    self.assertIn("assistant_message", seen)
+AssertionError: 'assistant_message' not found in []
+
+======================================================================
+FAIL: test_interrupt_event (test_thread.ThreadTests.test_interrupt_event)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_thread.py", line 94, in test_interrupt_event
+    self.assertEqual([e.type for e in events], ["turn_aborted"])
+AssertionError: Lists differ: [] != ['turn_aborted']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'turn_aborted'
+
+- []
++ ['turn_aborted']
+
+======================================================================
+FAIL: test_shutdown_stops_engine (test_thread.ThreadTests.test_shutdown_stops_engine)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_thread.py", line 101, in test_shutdown_stops_engine
+    self.assertFalse(thread.is_alive())
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_steering_is_consumed_on_next_step (test_thread.ThreadTests.test_steering_is_consumed_on_next_step)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_thread.py", line 84, in test_steering_is_consumed_on_next_step
+    self.assertEqual(len(assistant), 1)
+AssertionError: 0 != 1
+
+======================================================================
+FAIL: test_submit_and_next_event_stream (test_thread.ThreadTests.test_submit_and_next_event_stream)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_thread.py", line 55, in test_submit_and_next_event_stream
+    self.assertEqual(types, ["turn_started", "user_message", "assistant_message", "turn_completed"])
+AssertionError: Lists differ: [] != ['turn_started', 'user_message', 'assistant_message', 'turn_completed']
+
+Second list contains 4 additional elements.
+First extra element 0:
+'turn_started'
+
+- []
++ ['turn_started', 'user_message', 'assistant_message', 'turn_completed']
+
+----------------------------------------------------------------------
+Ran 32 tests in 0.007s
+
+FAILED (failures=12)

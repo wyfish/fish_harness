@@ -1,0 +1,131 @@
+"""Skills: progressive-disclosure SKILL.md libraries (Hermes-compatible).
+
+Level 0 lists name + description only; level 1 loads the full body via
+``get()``; level 2 reads linked reference files via ``read_file()``.
+Project skills shadow user skills; ``save()`` creates/updates a skill.
+"""
+from __future__ import annotations
+
+import pathlib
+import re
+from dataclasses import dataclass, field
+
+_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+
+@dataclass
+class Skill:
+    name: str
+    description: str
+    body: str
+    path: pathlib.Path
+    meta: dict = field(default_factory=dict)
+    root: pathlib.Path | None = None
+
+
+def parse_frontmatter(text: str) -> tuple[dict, str]:
+    if not text.startswith("---"):
+        return {}, text
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return {}, text
+    meta: dict = {}
+    end = None
+    for index in range(1, len(lines)):
+        if lines[index].strip() == "---":
+            end = index
+            break
+        line = lines[index]
+        if ":" in line:
+            key, value = line.split(":", 1)
+            meta[key.strip()] = value.strip().strip('"').strip("'")
+    if end is None:
+        return {}, text
+    body = "\n".join(lines[end + 1:]).strip()
+    return meta, body
+
+
+def render_skill(name: str, description: str, body: str, extra: dict | None = None) -> str:
+    lines = ["---", f"name: {name}", f"description: {description}"]
+    for key, value in (extra or {}).items():
+        lines.append(f"{key}: {value}")
+    lines.append("---")
+    lines.append("")
+    lines.append(body.strip())
+    lines.append("")
+    return "\n".join(lines)
+
+
+class SkillLibrary:
+    def __init__(self, roots):
+        self.roots = [pathlib.Path(root) for root in roots]
+
+    def _scan(self) -> dict[str, Skill]:
+        found: dict[str, Skill] = {}
+        for root in self.roots:
+            if not root.is_dir():
+                continue
+            for skill_md in sorted(root.glob("*/SKILL.md")):
+                try:
+                    text = skill_md.read_text(encoding="utf-8", errors="replace")
+                except OSError:
+                    continue
+                meta, body = parse_frontmatter(text)
+                name = meta.get("name") or skill_md.parent.name
+                if name in found:
+                    continue  # earlier (project) root wins
+                found[name] = Skill(name=name, description=meta.get("description", ""),
+                                    body=body, path=skill_md, meta=meta, root=root)
+        return found
+
+    def list(self) -> list[dict]:
+        skills = self._scan()
+        return [{"name": s.name, "description": s.description, "path": str(s.path)}
+                for _, s in sorted(skills.items())]
+
+    def get(self, name: str) -> Skill | None:
+        return self._scan().get(name)
+
+    def read_file(self, name: str, relpath: str) -> str:
+        skill = self.get(name)
+        if skill is None:
+            raise KeyError(name)
+        rel = pathlib.Path(relpath)
+        if rel.is_absolute() or ".." in rel.parts:
+            raise ValueError(f"path escapes skill directory: {relpath}")
+        base = skill.path.parent.resolve()
+        target = (base / rel).resolve()
+        if base not in target.parents and target != base:
+            raise ValueError(f"path escapes skill directory: {relpath}")
+        if not target.is_file():
+            raise FileNotFoundError(relpath)
+        return target.read_text(encoding="utf-8", errors="replace")
+
+    def save(self, name: str, description: str, body: str, root_index: int = 0) -> pathlib.Path:
+        if not _NAME_RE.match(name or ""):
+            raise ValueError(f"invalid skill name: {name!r}")
+        root = self.roots[root_index]
+        target = root / name / "SKILL.md"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(render_skill(name, description, body), encoding="utf-8")
+        return target
+
+    def delete(self, name: str) -> bool:
+        skill = self.get(name)
+        if skill is None:
+            return False
+        try:
+            skill.path.unlink()
+            return True
+        except OSError:
+            return False
+
+    def index_text(self, max_chars: int = 2000) -> str:
+        entries = self.list()
+        if not entries:
+            return ""
+        lines = ["Available skills (load with skill_view):"]
+        for entry in entries:
+            lines.append(f"- {entry['name']}: {entry['description']}")
+        text = "\n".join(lines)
+        return text[:max_chars]

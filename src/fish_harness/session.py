@@ -1,0 +1,119 @@
+"""Append-only, replayable session log ("model-visible means logged").
+
+Each session is one JSONL file: ``<root>/<session_id>.jsonl``. The log is the
+single source of truth; ``messages()`` derives the model view by projection,
+``fork()`` creates an independent child session, and resuming simply re-reads
+the file (DeepSeek Harness event sourcing + Codex rollout persistence).
+"""
+from __future__ import annotations
+
+import json
+import pathlib
+import uuid
+from datetime import datetime, timezone
+
+from .types import Event, Message, ToolCall
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class SessionLog:
+    def __init__(self, path: pathlib.Path | None = None, session_id: str = "",
+                 parent_id: str | None = None, events: list[Event] | None = None):
+        self.path = path
+        self.session_id = session_id
+        self.parent_id = parent_id
+        self.events: list[Event] = list(events or ())
+
+    # -- writing ----------------------------------------------------------
+    def append(self, type: str, **data) -> Event:
+        seq = (self.events[-1].seq + 1) if self.events else 1
+        event = Event(seq=seq, ts=now_iso(), type=type, data=data)
+        self.events.append(event)
+        if self.path is not None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(event.to_dict(), ensure_ascii=False) + "\n")
+        return event
+
+    # -- reading ----------------------------------------------------------
+    def messages(self) -> list[Message]:
+        """Project the event log into the model-visible message list."""
+        out: list[Message] = []
+        for event in self.events:
+            if event.type == "user_message":
+                out.append(Message(role="user", content=event.data.get("text", "")))
+            elif event.type == "assistant_message":
+                calls = [ToolCall(c.get("id", ""), c.get("name", ""), c.get("arguments") or {})
+                         for c in event.data.get("tool_calls") or []]
+                out.append(Message(role="assistant", content=event.data.get("text", ""),
+                                   tool_calls=calls))
+            elif event.type == "tool_result":
+                out.append(Message(role="tool", content=event.data.get("content", ""),
+                                   tool_call_id=event.data.get("tool_call_id"),
+                                   name=event.data.get("name")))
+            elif event.type == "compaction":
+                out = [Message(role="user",
+                               content="[compaction summary]\n" + event.data.get("summary", ""))]
+        return out
+
+    def last_assistant_text(self) -> str:
+        for message in reversed(self.messages()):
+            if message.role == "assistant" and message.content:
+                return message.content
+        return ""
+
+
+class SessionStore:
+    def __init__(self, root: str | pathlib.Path):
+        self.root = pathlib.Path(root)
+        self.root.mkdir(parents=True, exist_ok=True)
+
+    def _path(self, session_id: str) -> pathlib.Path:
+        return self.root / f"{session_id}.jsonl"
+
+    def _new_id(self) -> str:
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        return f"{stamp}-{uuid.uuid4().hex[:8]}"
+
+    def create(self, cwd: str = ".", model: str = "mock-model",
+               parent_id: str | None = None) -> SessionLog:
+        session_id = self._new_id()
+        log = SessionLog(self._path(session_id), session_id, parent_id=parent_id)
+        log.append("session_created", session_id=session_id, cwd=cwd, model=model, parent_id=parent_id)
+        return log
+
+    def open(self, session_id: str) -> SessionLog:
+        path = self._path(session_id)
+        if not path.is_file():
+            raise KeyError(session_id)
+        events = []
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            data = json.loads(line)
+            events.append(Event(seq=data["seq"], ts=data["ts"], type=data["type"],
+                                data=data.get("data") or {}))
+        parent_id = None
+        if events and events[0].type == "session_created":
+            parent_id = events[0].data.get("parent_id")
+        return SessionLog(path, session_id, parent_id, events)
+
+    def fork(self, session_id: str) -> SessionLog:
+        parent = self.open(session_id)
+        new_id = self._new_id()
+        child = SessionLog(self._path(new_id), new_id, parent_id=session_id)
+        meta = parent.events[0].data if parent.events and parent.events[0].type == "session_created" else {}
+        child.append("session_created", session_id=new_id, cwd=meta.get("cwd", "."),
+                     model=meta.get("model", "mock-model"), parent_id=session_id)
+        for event in parent.events:
+            if event.type == "session_created":
+                continue
+            child.append(event.type, **event.data)
+        return child
+
+    def list(self) -> list[str]:
+        return sorted(p.stem for p in self.root.glob("*.jsonl"))

@@ -1,0 +1,183 @@
+"""Tool registry and segmented execution pipeline.
+
+Pipeline (DeepSeek Harness tool pipeline + Hermes cleaning):
+validate -> tools/pre-execute waterfall -> permission decide -> approval ->
+execute -> truncate -> redact -> tools/post-execute waterfall -> ToolOutcome.
+Read-only calls in a round run concurrently; mutating calls stay serial.
+"""
+from __future__ import annotations
+
+import re
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+
+from .permissions import ApprovalGate, Verdict
+
+SECRET_PATTERNS = (
+    (re.compile(r"sk-[A-Za-z0-9_\-]{12,}"), "sk-REDACTED"),
+    (re.compile(r"gh[pousr]_[A-Za-z0-9]{16,}"), "gh-REDACTED"),
+    (re.compile(r"AKIA[0-9A-Z]{12,}"), "AKIA-REDACTED"),
+    (re.compile(r"(?i)\b(api[_-]?key|token|secret|password)\s*[=:]\s*\S+"), r"\1=REDACTED"),
+)
+
+
+class ToolDenied(Exception):
+    pass
+
+
+def redact(text: str) -> str:
+    for pattern, replacement in SECRET_PATTERNS:
+        text = pattern.sub(replacement, text)
+    return text
+
+
+def truncate(text: str, limit: int) -> str:
+    if limit <= 0 or len(text) <= limit:
+        return text
+    head_len = max(1, (limit * 2) // 3)
+    tail_len = max(1, limit - head_len)
+    omitted = len(text) - head_len - tail_len
+    return text[:head_len] + f"\n...[truncated {omitted} chars]...\n" + text[-tail_len:]
+
+
+@dataclass
+class Tool:
+    name: str
+    description: str = ""
+    parameters: dict = field(default_factory=dict)
+    handler: object = None
+    toolset: str = "core"
+    read_only: bool = False
+    requires_approval: bool = False
+
+
+@dataclass
+class ToolOutcome:
+    tool_call_id: str
+    name: str
+    content: str = ""
+    is_error: bool = False
+
+
+@dataclass
+class ToolContext:
+    cwd: object
+    kernel: object = None
+    permissions: object = None
+    config: dict = field(default_factory=dict)
+    approve: object = None
+    hooks: object = None
+    thread: object = None
+    extra: dict = field(default_factory=dict)
+
+
+class ToolRegistry:
+    def __init__(self):
+        self._tools: dict[str, Tool] = {}
+
+    def register(self, tool) -> Tool:
+        if isinstance(tool, dict):
+            known = {k: tool[k] for k in ("name", "description", "parameters", "handler",
+                                          "toolset", "read_only", "requires_approval") if k in tool}
+            tool = Tool(**known)
+        if not tool.name:
+            raise ValueError("tool requires a name")
+        self._tools[tool.name] = tool
+        return tool
+
+    def get(self, name: str) -> Tool | None:
+        return self._tools.get(name)
+
+    def names(self) -> list[str]:
+        return sorted(self._tools)
+
+    def schemas(self, toolsets: set | None = None, denied: set | None = None) -> list[dict]:
+        out = []
+        for name in self.names():
+            tool = self._tools[name]
+            if toolsets is not None and tool.toolset not in toolsets:
+                continue
+            if denied and name in denied:
+                continue
+            out.append({"name": tool.name, "description": tool.description,
+                        "parameters": tool.parameters,
+                        "toolset": tool.toolset, "read_only": tool.read_only})
+        return out
+
+
+class ToolPipeline:
+    def __init__(self, kernel, registry: ToolRegistry, tool_ctx: ToolContext):
+        self.kernel = kernel
+        self.registry = registry
+        self.tool_ctx = tool_ctx
+        self.permissions = tool_ctx.permissions
+        self.config = tool_ctx.config if tool_ctx.config is not None else {}
+
+    def _error(self, call, message: str) -> ToolOutcome:
+        return ToolOutcome(call.id, call.name, message, True)
+
+    def run(self, tc: ToolContext, call) -> ToolOutcome:
+        tool = self.registry.get(call.name)
+        if tool is None:
+            return self._error(call, f"unknown tool: {call.name}")
+        args = dict(call.arguments or {})
+        required = (tool.parameters or {}).get("required") or []
+        for key in required:
+            if key not in args:
+                return self._error(call, f"missing required argument: {key}")
+
+        if self.kernel is not None:
+            try:
+                rewritten = self.kernel.waterfall("tools/pre-execute", args, tool=call.name, tool_ctx=tc)
+                if isinstance(rewritten, dict):
+                    args = rewritten
+            except ToolDenied as exc:
+                return self._error(call, f"denied: {exc}")
+            except Exception as exc:  # middleware failure fails closed
+                return self._error(call, f"denied: pre-execute middleware error: {exc}")
+
+        if self.permissions is not None:
+            verdict = self.permissions.decide(call.name, args, mutating=not tool.read_only)
+        else:
+            verdict = Verdict("allow")
+        if verdict.action != "allow":
+            gate = ApprovalGate(tc.approve)
+            approval = gate.check(call.name, args, verdict)
+            if not approval.allowed:
+                return self._error(call, f"denied: {approval.reason or verdict.reason}")
+
+        try:
+            result = tool.handler(tc, args) if tool.handler else ""
+            if isinstance(result, tuple):
+                content, is_error = result
+            else:
+                content, is_error = result, False
+            content = "" if content is None else str(content)
+        except Exception as exc:
+            content, is_error = f"{type(exc).__name__}: {exc}", True
+
+        content = truncate(content, int(self.config.get("max_output_chars", 12000)))
+        content = redact(content)
+        if self.kernel is not None:
+            try:
+                post = self.kernel.waterfall("tools/post-execute", content, tool=call.name,
+                                             tool_ctx=tc, is_error=is_error)
+                if isinstance(post, str):
+                    content = post
+            except ToolDenied as exc:
+                return self._error(call, f"denied: {exc}")
+        return ToolOutcome(call.id, call.name, content, bool(is_error))
+
+    def run_round(self, tc: ToolContext, calls) -> list[ToolOutcome]:
+        results: list[ToolOutcome | None] = [None] * len(calls)
+        parallel = [i for i, c in enumerate(calls)
+                    if (self.registry.get(c.name) is not None and self.registry.get(c.name).read_only)]
+        serial = [i for i, c in enumerate(calls) if i not in parallel]
+        if parallel:
+            with ThreadPoolExecutor(max_workers=min(8, len(parallel))) as pool:
+                futures = {i: pool.submit(self.run, tc, calls[i]) for i in parallel}
+                for i, future in futures.items():
+                    results[i] = future.result()
+        for i in serial:
+            results[i] = self.run(tc, calls[i])
+        return [r for r in results if r is not None]

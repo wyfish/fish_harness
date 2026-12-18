@@ -1,0 +1,184 @@
+test_bundle_layers_apply_before_user_config (test_config.ConfigTests.test_bundle_layers_apply_before_user_config) ... FAIL
+test_defaults_present (test_config.ConfigTests.test_defaults_present) ... ok
+test_env_overrides (test_config.ConfigTests.test_env_overrides) ... FAIL
+test_fish_home_env_override (test_config.ConfigTests.test_fish_home_env_override) ... FAIL
+test_home_and_project_merge_order (test_config.ConfigTests.test_home_and_project_merge_order) ... FAIL
+test_invalid_json_is_ignored_with_warning (test_config.ConfigTests.test_invalid_json_is_ignored_with_warning) ... ok
+test_profile_overrides_home_but_not_project (test_config.ConfigTests.test_profile_overrides_home_but_not_project) ... FAIL
+test_bail_returns_first_non_none (test_kernel.KernelEventTests.test_bail_returns_first_non_none) ... FAIL
+test_emit_returns_all_handler_results (test_kernel.KernelEventTests.test_emit_returns_all_handler_results) ... FAIL
+test_listener_disposable_unregisters (test_kernel.KernelEventTests.test_listener_disposable_unregisters) ... ok
+test_serial_runs_in_registration_order (test_kernel.KernelEventTests.test_serial_runs_in_registration_order) ... FAIL
+test_waterfall_middleware_order_and_transform (test_kernel.KernelEventTests.test_waterfall_middleware_order_and_transform) ... FAIL
+test_waterfall_short_circuit (test_kernel.KernelEventTests.test_waterfall_short_circuit) ... FAIL
+test_child_listener_unwinds_with_scope (test_kernel.KernelScopeTests.test_child_listener_unwinds_with_scope) ... FAIL
+test_child_shadows_service_and_dispose_restores (test_kernel.KernelScopeTests.test_child_shadows_service_and_dispose_restores) ... FAIL
+test_context_dispose_unwinds_children (test_kernel.KernelScopeTests.test_context_dispose_unwinds_children) ... ok
+test_plugin_context_disposes_registrations (test_kernel.KernelScopeTests.test_plugin_context_disposes_registrations) ... FAIL
+test_provide_require_and_dispose (test_kernel.KernelServiceTests.test_provide_require_and_dispose) ... FAIL
+test_require_missing_raises_key_error (test_kernel.KernelServiceTests.test_require_missing_raises_key_error) ... FAIL
+
+======================================================================
+FAIL: test_bundle_layers_apply_before_user_config (test_config.ConfigTests.test_bundle_layers_apply_before_user_config)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_config.py", line 52, in test_bundle_layers_apply_before_user_config
+    self.assertEqual(cfg["provider"], "bundle-provider")
+AssertionError: 'mock' != 'bundle-provider'
+- mock
++ bundle-provider
+
+
+======================================================================
+FAIL: test_env_overrides (test_config.ConfigTests.test_env_overrides)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_config.py", line 59, in test_env_overrides
+    self.assertEqual(cfg["model"], "env-model")
+AssertionError: 'mock-model' != 'env-model'
+- mock-model
++ env-model
+
+
+======================================================================
+FAIL: test_fish_home_env_override (test_config.ConfigTests.test_fish_home_env_override)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_config.py", line 64, in test_fish_home_env_override
+    self.assertEqual(fish_home({"FISH_HARNESS_HOME": str(self.base / "h2")}), str(self.base / "h2"))
+AssertionError: '' != '/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmp_25fi0rh/h2'
++ /var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmp_25fi0rh/h2
+
+======================================================================
+FAIL: test_home_and_project_merge_order (test_config.ConfigTests.test_home_and_project_merge_order)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_config.py", line 38, in test_home_and_project_merge_order
+    self.assertEqual(cfg["model"], "project-model")
+AssertionError: 'mock-model' != 'project-model'
+- mock-model
++ project-model
+
+
+======================================================================
+FAIL: test_profile_overrides_home_but_not_project (test_config.ConfigTests.test_profile_overrides_home_but_not_project)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_config.py", line 45, in test_profile_overrides_home_but_not_project
+    self.assertEqual(cfg["model"], "review-model")
+AssertionError: 'mock-model' != 'review-model'
+- mock-model
++ review-model
+
+
+======================================================================
+FAIL: test_bail_returns_first_non_none (test_kernel.KernelEventTests.test_bail_returns_first_non_none)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_kernel.py", line 40, in test_bail_returns_first_non_none
+    self.assertEqual(ctx.bail("decide"), "first")
+AssertionError: None != 'first'
+
+======================================================================
+FAIL: test_emit_returns_all_handler_results (test_kernel.KernelEventTests.test_emit_returns_all_handler_results)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_kernel.py", line 33, in test_emit_returns_all_handler_results
+    self.assertEqual(ctx.emit("ping"), ["a", "b"])
+AssertionError: Lists differ: [] != ['a', 'b']
+
+Second list contains 2 additional elements.
+First extra element 0:
+'a'
+
+- []
++ ['a', 'b']
+
+======================================================================
+FAIL: test_serial_runs_in_registration_order (test_kernel.KernelEventTests.test_serial_runs_in_registration_order)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_kernel.py", line 48, in test_serial_runs_in_registration_order
+    self.assertEqual(seen, ["1", "2"])
+AssertionError: Lists differ: [] != ['1', '2']
+
+Second list contains 2 additional elements.
+First extra element 0:
+'1'
+
+- []
++ ['1', '2']
+
+======================================================================
+FAIL: test_waterfall_middleware_order_and_transform (test_kernel.KernelEventTests.test_waterfall_middleware_order_and_transform)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_kernel.py", line 69, in test_waterfall_middleware_order_and_transform
+    self.assertEqual(result, "base|inner|outer")
+AssertionError: 'base' != 'base|inner|outer'
+- base
++ base|inner|outer
+
+
+======================================================================
+FAIL: test_waterfall_short_circuit (test_kernel.KernelEventTests.test_waterfall_short_circuit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_kernel.py", line 77, in test_waterfall_short_circuit
+    self.assertEqual(ctx.waterfall("shape", "base"), "blocked")
+AssertionError: 'base' != 'blocked'
+- base
++ blocked
+
+
+======================================================================
+FAIL: test_child_listener_unwinds_with_scope (test_kernel.KernelScopeTests.test_child_listener_unwinds_with_scope)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_kernel.py", line 105, in test_child_listener_unwinds_with_scope
+    self.assertEqual(hits, ["child", "parent"])
+AssertionError: Lists differ: [] != ['child', 'parent']
+
+Second list contains 2 additional elements.
+First extra element 0:
+'child'
+
+- []
++ ['child', 'parent']
+
+======================================================================
+FAIL: test_child_shadows_service_and_dispose_restores (test_kernel.KernelScopeTests.test_child_shadows_service_and_dispose_restores)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_kernel.py", line 93, in test_child_shadows_service_and_dispose_restores
+    self.assertEqual(child.require("model"), "child-model")
+AssertionError: None != 'child-model'
+
+======================================================================
+FAIL: test_plugin_context_disposes_registrations (test_kernel.KernelScopeTests.test_plugin_context_disposes_registrations)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_kernel.py", line 115, in test_plugin_context_disposes_registrations
+    self.assertTrue(plug.has("tool.x"))
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_provide_require_and_dispose (test_kernel.KernelServiceTests.test_provide_require_and_dispose)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_kernel.py", line 14, in test_provide_require_and_dispose
+    self.assertTrue(ctx.has("model"))
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_require_missing_raises_key_error (test_kernel.KernelServiceTests.test_require_missing_raises_key_error)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_kernel.py", line 24, in test_require_missing_raises_key_error
+    with self.assertRaises(KeyError):
+AssertionError: KeyError not raised
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.004s
+
+FAILED (failures=15)

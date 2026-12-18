@@ -1,0 +1,175 @@
+# fish_harness 设计方案（Design）
+
+> 版本 0.1.0 · 2026-12-18 · 设计与实现同源（本文与 `src/fish_harness/` 一一对应）
+> 四家架构研究见 `docs/RESEARCH.md`；独立评审见 `docs/REVIEW.md`。
+
+## 1. 目标与非目标
+
+**目标**：一个可运行、可测试、零第三方运行时依赖（Python ≥3.10 标准库）的 agent harness 平台，在架构层面完整吸收 Hermes、OpenAI Codex CLI、Claude Code、DeepSeek Harness 的核心机制：
+
+| 来源 | 吸收的机制 |
+|---|---|
+| DeepSeek Harness (Cordis) | 「一切皆插件」的服务/事件/可逆注册内核；事件溯源会话；工具管线分段；`agent.ctx` 作用域隔离；有序 PromptSection；profile/bundle 分层 |
+| OpenAI Codex CLI | `Op`/`Event` 双队列与 UI 无关引擎；JSON-RPC app-server；条件驱动 `run_turn`；`apply_patch` 锚点+模糊匹配；四层安全；`ToolOrchestrator` 审批-沙箱-执行；Guardian fail-closed |
+| Claude Code | gather→act→verify 循环；hooks 生命周期矩阵；skills 渐进披露；subagent 隔离与工具过滤；权限模式 + `deny>ask>allow` 规则；`compact_boundary` 与压缩后重载 |
+| Hermes Agent | 缓存稳定的系统提示；硬预算冻结记忆（MEMORY.md/USER.md）；两层压缩（剪枝+摘要）；`delegate_task` 深度/并发/后台回注；`skill_manage` 自管理技能；多 profile home 隔离 |
+
+**非目标**：GUI/TUI 富界面、IM 网关适配器、远程执行、Linux/Windows 内核沙箱实现、商业模型凭据内置。
+
+## 2. 总体架构
+
+```
+┌──────────────────────────── 前端 (frontends) ─────────────────────────────┐
+│  CLI `fish run|exec|repl`        JSONL exec            JSON-RPC app-server  │
+│         └──────────────┬───────────────┴──────────────────────┬───────────┘
+│                        │ submit(Op) / next_event()/notif      │
+│                 ┌──────▼───────────────────────────────────────▼─────┐
+│                 │ Thread: Op 队列 + Event 队列（UI 无关）            │
+│                 └──────┬───────────────────────────────▲───────────┘
+│               ops      │                               │ events
+│                 ┌──────▼───────────────────────────────┴───────────┐
+│                 │ AgentLoop: turn/step, steering, compact, hooks   │
+│                 └──┬──────────┬─────────────┬──────────────┬───────┘
+│                    │          │             │              │
+│          ┌─────────▼──┐ ┌─────▼──────┐ ┌────▼─────┐ ┌──────▼────────┐
+│          │ Prompt     │ │ Providers  │ │ Tool     │ │ SessionLog    │
+│          │ sections   │ │ mock/echo/ │ │ pipeline │ │ JSONL 事件流  │
+│          │ +vars      │ │ openai     │ │ +registry│ │ 投影/分叉     │
+│          └────────────┘ └────────────┘ └────┬─────┘ └───────────────┘
+│                                             │
+│   ┌────────────┬────────────┬───────────────┼─────────────┬─────────────┐
+│   │ Permissions│  Sandbox   │ Hooks         │ Skills      │ Memory      │
+│   │ 规则/审批  │  Seatbelt  │ 命令+进程内   │ SKILL.md    │ 硬预算冻结  │
+│   │ Guardian   │  profile   │ 事件矩阵      │ 渐进披露    │ patch/remove│
+│   └────────────┴────────────┴───────────────┴─────────────┴─────────────┘
+│   ┌───────────────────────────┬───────────────────────────┬─────────────┐
+│   │ Subagents (隔离/深度/后台)│ MCP client (stdio JSONRPC)│ Config      │
+│   └───────────────────────────┴───────────────────────────┴─────────────┘
+│   ┌──────────────────────────────────────────────────────────────────────┐
+│   │ Kernel Context：services + events(emit/bail/serial/waterfall) + effects│
+│   └──────────────────────────────────────────────────────────────────────┘
+└───────────────────────────────────────────────────────────────────────────┘
+```
+
+## 3. 内核（`kernel.py`）
+
+- **Context**：`provide(name, value)` 注册服务并返回 `Disposable`；`require/get/has` 解析（子作用域覆盖同名服务）。
+- **事件**：
+  - `emit(event, **payload)` 扇出；`bail` 首个非 None 胜出；`serial` 顺序执行；
+  - `waterfall(event, value, **payload)` **around-middleware**：`handler(value, nxt, **payload)`，不调用 `nxt()` 即短路（拦截/改写）。
+  - 子作用域事件先本地处理，再向父级冒泡（`StopPropagation` 可截断）；父事件不会下发给子作用域——实现 per-agent 隔离。
+- **可逆注册**：`Disposable` 幂等；`ctx.plugin(name)` 上下文管理器在退出时回滚该作用域全部注册；`ctx.dispose()` 自底向上释放子作用域与 effect。
+- **插件模型**：内置能力全部以「向 Context 注册」的方式装配，无特权内核；新增能力 = 注册工具/事件监听/提示段/服务。
+
+## 4. 会话与协议（`session.py` / `thread.py` / `app_server.py`）
+
+- **仅追加 JSONL 日志**是唯一真相（`"model-visible means logged"`）：`<home>/sessions/<session_id>.jsonl`，事件带单调 `seq` 与 UTC `ts`。
+- **事件类型**：`session_created`、`turn_started`、`user_message`、`step_started`、`assistant_message`（含 `tool_calls`）、`tool_result`、`compaction`、`turn_completed`、`turn_aborted`、`steering_queued`、`error`、`thread_stopped`。
+- **投影**：`SessionLog.messages()` 由日志投影出模型可见消息；遇到 `compaction` 事件时用摘要 user 消息替换之前历史（摘要后事件继续追加），支持任意时点重放。
+- **resume / fork**：`SessionStore.open(id)` 重新读文件重建；`fork(id)` 复制事件到新文件并写 `parent_id`，与原会话完全隔离。
+- **Thread（Codex 双队列）**：`submit(Op)` 入队（`UserInput/Steer/Interrupt/Compact/Shutdown`），引擎 `next_op()` 消费；`emit_event()` 同时写日志、推事件队列并广播 `thread/event`。`next_event()` 供任意前端拉取同一事件流。
+- **app-server**：行分隔 JSON-RPC 2.0，`initialize`、`thread/start`、`thread/resume`、`thread/submit`、`thread/compact`、`thread/interrupt`、`thread/wait`、`thread/list`、`shutdown`；服务端 `thread/event` 通知推送全部事件。
+
+## 5. 智能体循环（`loop.py`）
+
+- **条件驱动**（无固定步数上限，安全阀 `max_steps=50`，可配）：`turn = 认领一条 UserInput`；`step = 一次模型请求 + 本轮工具执行`。
+- 每步开始：消费 `steering`（写入用户消息事件）→ 视 token 预算自动压缩 → 构建消息（稳定 system + 日志投影）。
+- 响应无工具调用 → `stop` hook 可改写 `stop_reason=stop_hook` → `turn_completed`；有工具调用 → `run_round`（只读并发、写/副作用串行）→ 每个结果写入 `tool_result` → 继续下一 step。
+- 错误隔离：provider 异常 → `error` + `turn_aborted(reason=provider_error)`，线程继续存活。
+- 压缩：`_maybe_auto_compact` 按 `context_window * auto_compact_threshold` 触发；`Compact` op 手动触发；均写 `compaction` 边界事件（含摘要、被摘要条数、剪枝工具结果数）。
+
+## 6. 提示装配（`prompt.py`）
+
+- 有序 `PromptSection(name, content, priority)`，按 `(priority, 插入序)` 输出；`{{variable}}` 严格解析，未知变量抛 `PromptError`（DeepSeek 语义）。
+- 默认段：`identity(10)`、`environment(20)`、`guidelines(30)`、`memory(40)`、`skills(50)`、`project_instructions(60)`。
+- 项目指令按 `FISH.md` → `AGENTS.md` 叠加；内存快照在会话创建时冻结并注入（Hermes 语义）；技能只注入索引（name + description），正文按需 `skill_view`。
+
+## 7. 工具系统（`tools.py` / `builtin_tools.py` / `patch.py`）
+
+- **注册表**：`Tool(name, description, parameters(JSON Schema), handler, toolset, read_only, requires_approval)`；`schemas(toolsets, denied)` 供模型与过滤。
+- **管线**：参数必填校验 → `tools/pre-execute` waterfall（可改写/raise `ToolDenied` 拒绝对话）→ 权限判定 → 审批 → 执行（异常转错误结果）→ 截断（`max_output_chars`，头 2/3+尾 1/3+省略标记）→ 密钥脱敏（`sk-*`、`gh*_`、`AKIA*`、`api_key/token/secret/password=...`）→ `tools/post-execute` waterfall → `ToolOutcome`。
+- **轮次调度**：`run_round` 对 `read_only` 工具用线程池并发，副作用工具保持串行；结果顺序与调用顺序一致（parallel/exclusive 屏障的轻量实现）。
+- **内置工具**：`read_file`（行号）、`write_file`、`edit_file`（唯一匹配）、`apply_patch`、`shell`（经沙箱包装）、`glob`、`grep`。
+- **`apply_patch`**：Codex 风格信封 `*** Begin Patch` / `*** Add File` / `*** Update File` / `*** Delete File`；`@@ 锚点` 定位 + 上下文/增删行；先精确匹配（忽略行尾空白），失败后 strip 级模糊匹配；多重匹配或找不到即 `PatchError`（fail-closed）；路径逃逸拒绝。
+- **agent 级工具**：`memory`、`skills_list`、`skill_view`、`skill_manage`、`delegate_task`（按角色与深度过滤）。
+
+## 8. 安全（`permissions.py` / `sandbox.py`）
+
+- **三档模式**：`read-only`（仅只读工具；禁写与 shell）、`workspace-write`（默认；写限于工作区，危险 shell 需审批）、`danger-full-access`。
+- **规则 DSL**：`{"action": allow|ask|deny, "tool": glob, "pattern": glob/前缀}`；优先级 `deny > ask > allow`，同类按声明顺序首匹配。
+- **默认 shell 策略**：`mkfs/dd if=/shutdown/reboot/...` → deny；`rm -rf/sudo/git push/git reset --hard/curl/wget/chmod 777/...` → ask；其余 allow。
+- **路径守卫**：真实路径解析后必须位于工作区内（写）；`~/.ssh ~/.aws ~/.gnupg ~/.config` 写与 `id_rsa/id_ed25519/*.pem/*.key` 读一律 deny（即使 danger-full-access）。
+- **审批**：`ApprovalGate` 在 `ask` 时调用回调（交互前端询问用户）；非交互且无回调 → fail-closed 拒绝。
+- **Guardian**：`approval_policy="auto"` 时对 `ask` 做规则自动评审，危险模式与未知工具一律 deny（fail-closed）。
+- **OS 沙箱**：macOS 用 `/usr/bin/sandbox-exec` + Seatbelt profile：`(deny default)`、`(allow process-exec*)`、`(allow file-read*)`、仅声明目录 `file-write*`、默认无网络（`allow_network` 才放行）；非 macOS 返回 `enforced=False` 并在输出中显式提示「仅策略门」。
+- **hook 拦截**：`pre_tool_use` 可通过 kernel waterfall 拒绝或改写参数（exit code 2 或 `{"decision":"block"}`）。
+
+## 9. 扩展能力
+
+### 9.1 Hooks（`hooks.py`）
+事件矩阵：`session_start`、`user_prompt_submit`、`pre_tool_use`、`post_tool_use`、`pre_compact`、`stop`、`subagent_start`、`subagent_stop`。命令 hook 从配置 `hooks` 与项目 `.fish_harness/hooks.json` 加载：stdin 收 JSON（含 event/cwd 与负载），exit 2 阻断，stdout JSON 支持 `decision/reason/context/modified_args`；进程内 `on(event, fn)` 注册；非零退出仅记录错误不阻断（避免误伤）；hook 异常不拖垮运行。
+
+### 9.2 Skills（`skills.py`）
+`SKILL.md` = frontmatter(`name/description/...`) + 正文；根目录解析顺序：项目 `.fish_harness/skills`（遮蔽）→ 用户 `<home>/skills`。渐进披露：`list()` 仅返回 name/description；`get()` 返回正文；`read_file()` 读取 `references/...` 并拒绝路径穿越；`save()/delete()` 管理技能（名称白名单正则）；`index_text()` 截断注入提示。
+
+### 9.3 Memory（`memory.py`）
+`<home>/memories/MEMORY.md`（默认 2200 字符）与 `USER.md`（1375 字符）；条目以 `\n§\n` 分隔；`apply(target, operations)` 原子批处理 `add/patch/remove`，最终长度超预算抛 `MemoryBudgetError` 且不落盘；`snapshot()` 首次调用后冻结（会话内稳定、护缓存），`refresh()` 显式刷新；写入用临时文件替换。
+
+### 9.4 Compaction（`compaction.py`）
+`estimate_tokens = Σ(max(1, len(content)//4)+4+工具参数)`；`should_compact(tokens, window, threshold)`；`compact(messages, provider, keep_recent)`：先剪枝旧工具结果（>200 字符 → `[pruned tool output]`），再把较早消息交给模型摘要（无 provider/失败时用确定性转录摘要兜底），返回 `CompactionResult(summary, kept, pruned_tool_results, summarized_messages, boundary)`；循环写 `compaction` 事件，投影据此重建上下文。
+
+### 9.5 Subagents（`subagents.py`）
+`SubagentManager(runtime)`：
+- 深度：`depth = runtime.depth`（动态跟随）；`depth >= max_spawn_depth` 抛 `DepthLimitError`；子运行时 `depth+1`。
+- 隔离：子 `Context.child()` 作用域 + 独立会话（`parent_id` 指向父会话）+ 独立 Thread/AgentLoop。
+- 工具过滤：`scout`/`reviewer` 仅保留 `read_only` 工具；`tools` 白名单；永远移除 `ask_user`；到达最大深度移除 `delegate_task`。
+- 角色人设：`worker` / `scout` / `reviewer` 独立提示段。
+- 后台：`spawn_async` 返回 `BackgroundHandle`（`done()/result(timeout)`）；`delegate(tasks, background)`；`spawn-ledger.jsonl` 记录每次派生（id/goal/role/depth/parent/session/status）。
+
+### 9.6 MCP（`mcp.py`）
+行分隔 JSON-RPC 2.0 stdio 客户端：`initialize → notifications/initialized → tools/list → tools/call`；工具命名为 `mcp__<server>__<tool>`；`McpManager.register_tools(registry)` 把远端工具注册为普通工具（`toolset="mcp"`），共享同一权限/审批/截断/脱敏管线；`close_all()` 回收子进程。测试内置假 MCP 服务器覆盖真实进程往返。
+
+## 10. 配置与 Profile（`config.py`）
+
+合并顺序（后者覆盖前者）：`DEFAULTS` → home 的 `bundles/*.json`（默认 `core` + 配置列出的）→ `home/config.json` → `profiles/<name>.json` → 项目 `bundles/*.json` → 项目 `.fish_harness/config.json` → 环境变量（`FISH_MODEL`、`FISH_PROVIDER`、`FISH_PERMISSION_MODE`、`FISH_APPROVAL_POLICY`、`FISH_CONTEXT_WINDOW`）。Home 由 `FISH_HARNESS_HOME` 或 `~/.fish_harness` 决定（Hermes 多 profile 隔离思路）。默认配置：`model=mock-model`、`provider=mock`、`context_window=128000`、`auto_compact_threshold=0.8`、`permission_mode=workspace-write`、`approval_policy=on-request`、`max_spawn_depth=3`、`max_output_chars=12000`、`memory_budgets={memory:2200,user:1375}`。
+
+## 11. Provider 与运行时（`providers.py` / `agent.py`）
+
+- `Provider.complete(messages, tools, model) -> ProviderResponse(text, tool_calls, usage)`；
+  `MockProvider`（脚本列表或 callable，离线确定性）、`EchoProvider`（冒烟）、`OpenAICompatProvider`（`urllib` 调用 `/chat/completions`，工具转 OpenAI function 格式）。
+- `FishRuntime` 装配：kernel、sessions、内置工具、permissions、pipeline、hooks、memory、skills、mcp、扩展工具；把 hooks 注册为 `tools/pre-execute` 与 `tools/post-execute` 中间件。
+- `clone()` 为子代理创建共享权限/配置、独立 kernel 作用域与工具子集的新运行时。
+- `FishAgent.create(...)` + `run(text)`：同步封装（启动 Thread、提交 `UserInput`、等待 idle、返回最后助手文本）。
+
+## 12. CLI 与前端（`cli.py`）
+
+`fish run|exec|repl|app-server|sessions|skills|doctor|init`；`./fish` 为零安装启动脚本；`--provider/--model/--permission-mode/--cwd/--home/--profile`；`exec` 输出 JSONL 事件（Codex `exec` 风格）；`repl` 支持 `/help /compact /skills /quit`；`app-server` 走 JSON-RPC stdio。
+
+## 13. 关键设计权衡
+
+| 决策 | 选择 | 理由 / 代价 |
+|---|---|---|
+| 语言与依赖 | Python 3.10+ 标准库 | 与 Hermes 生态一致、零安装、易测；代价：无编译期类型约束、沙箱仅 macOS（其余显式降级） |
+| 内核 | 轻量 Cordis 子集 | 保留可逆注册/waterfall/作用域隔离；未做 TS 式类型事件与依赖注入图 |
+| 工具表 | 保留 Hermes 细粒度文件工具 + Codex `apply_patch` | 模型友好、权限可按工具名精确判定；代价：read_file 等原生读工具需自行叠加路径/敏感文件守卫（已实现） |
+| 安全默认 | fail-closed | 非交互无审批回调即拒绝 `ask`；Guardian 未知工具拒绝 |
+| 沙箱 profile | 读放行、写白名单、网络默认关 | 实测 macOS Seatbelt 下窄读白名单会令 `/bin/sh` 崩溃（SIGABRT）；写与网络仍严格受限 |
+| 压缩 | 剪枝 + 摘要 + 附录兜底 | 无 provider 也可用；摘要后历史不可逆（符合两家语义），日志保留原文可追溯 |
+| 子代理 | 进程内线程 + 独立日志/作用域 | 简单可测；未做跨进程隔离与持久后台队列（Hermes 亦不跨重启） |
+| MCP | 同步行协议最小客户端 | 覆盖 tools 发现/调用；不含 resources/prompts/流式/超时中断 |
+
+## 14. 测试策略
+
+- `python3.11 -m unittest discover -s tests -v`：132 个用例，离线、零网络，覆盖内核、配置、会话/线程、补丁、权限/沙箱、工具管线、提示、压缩、循环、hooks、skills、memory、subagents、MCP（真实子进程）、app-server（JSON-RPC）、CLI（子进程）。
+- 每个任务包在 `.hermes/state/tdd/T1..T5/` 保留 RED（断言失败）与 GREEN（全部通过）的执行记录与源码快照，经 `green_contract_validator` schema v3 校验。
+- 独立评审：两名评审者（派生 + 证据审计）与验收/质量判定见 `.hermes/state/reviews/`。
+
+## 15. 演进路线
+
+1. Linux 原生沙箱（bubblewrap + landlock + seccomp）与网络出口代理白名单。
+2. MCP 双向（client + server）、resources/prompts、SSE/HTTP 传输。
+3. 会话索引（SQLite FTS5）与 `session_search` 回溯。
+4. 流式 provider（SSE）+ 增量事件。
+5. fork 继承父会话历史的 subagent（Claude fork 模式，复用 prompt cache）。
+6. 插件目录发现与 entry-point 加载；profile bundle 生态。
+7. 富前端（TUI/Web）复用同一 JSON-RPC 事件流。

@@ -1,0 +1,160 @@
+"""Subagents: isolated child sessions with tool filtering, depth limits and
+background result delivery (Hermes delegation + Claude Code subagents).
+"""
+from __future__ import annotations
+
+import json
+import threading
+from dataclasses import dataclass
+
+from .loop import AgentLoop
+from .prompt import PromptBuilder, default_sections
+from .thread import Thread
+from .tools import ToolRegistry
+from .types import UserInput
+
+ROLE_PERSONAS = {
+    "worker": "You are a delegated worker. Complete the assigned task and reply with a concise result.",
+    "scout": "You are a read-only scout. Inspect files and report findings; do not modify anything.",
+    "reviewer": "You are an independent reviewer. Verify claims against evidence and report blocking defects only.",
+}
+
+
+class DepthLimitError(RuntimeError):
+    pass
+
+
+@dataclass
+class SubagentResult:
+    id: str = ""
+    status: str = "completed"
+    summary: str = ""
+    session_id: str = ""
+
+
+class BackgroundHandle:
+    def __init__(self, thread: threading.Thread, holder: dict):
+        self._thread = thread
+        self._holder = holder
+
+    def done(self) -> bool:
+        return not self._thread.is_alive()
+
+    def result(self, timeout: float = 30.0) -> SubagentResult:
+        self._thread.join(timeout)
+        if "error" in self._holder:
+            raise self._holder["error"]
+        return self._holder.get("result", SubagentResult(status="failed"))
+
+
+class SubagentManager:
+    def __init__(self, runtime, depth: int | None = None):
+        self.runtime = runtime
+        self._depth = depth
+        self.max_depth = int(runtime.config.get("max_spawn_depth", 3))
+
+    @property
+    def depth(self) -> int:
+        return self.runtime.depth if self._depth is None else self._depth
+
+    def _filtered_names(self, role: str = "worker", allowed=None) -> list[str]:
+        names = []
+        for name in self.runtime.registry.names():
+            tool = self.runtime.registry.get(name)
+            if tool is None:
+                continue
+            if role in ("scout", "reviewer") and not tool.read_only:
+                continue
+            if allowed is not None and name not in set(allowed):
+                continue
+            if name == "ask_user":
+                continue
+            if name == "delegate_task" and self.depth + 1 >= self.max_depth:
+                continue
+            names.append(name)
+        return names
+
+    def child_tool_names(self, role: str = "worker", allowed=None) -> list[str]:
+        return self._filtered_names(role, allowed)
+
+    def _append_ledger(self, entry: dict) -> None:
+        try:
+            home = self.runtime.home
+            home = type(home)(home) if not hasattr(home, "mkdir") else home
+            home.mkdir(parents=True, exist_ok=True)
+            with (home / "spawn-ledger.jsonl").open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+
+    def run_sync(self, spec: dict, parent_session_id: str | None = None) -> SubagentResult:
+        if self.depth >= self.max_depth:
+            raise DepthLimitError(f"max_spawn_depth {self.max_depth} reached")
+        goal = str(spec.get("goal", "")).strip()
+        if not goal:
+            raise ValueError("subagent requires a goal")
+        role = str(spec.get("role") or "worker")
+        allowed = spec.get("tools")
+        names = self._filtered_names(role, allowed)
+
+        child_kernel = self.runtime.kernel.child(f"subagent:{role}")
+        registry = ToolRegistry()
+        for name in names:
+            tool = self.runtime.registry.get(name)
+            if tool is not None:
+                registry.register(tool)
+        child = self.runtime.clone(registry=registry, kernel=child_kernel,
+                                   depth=self.depth + 1, tool_names=set(names))
+        provider = child.provider_factory()
+        model = child.config.get("model", "mock")
+        parent_id = parent_session_id or getattr(self.runtime, "session_id", None)
+        if parent_id is None:
+            parent_log = self.runtime.sessions.create(cwd=str(self.runtime.cwd), model=model)
+            parent_id = parent_log.session_id
+            self.runtime.session_id = parent_id
+        session = child.sessions.create(cwd=str(child.cwd), model=model, parent_id=parent_id)
+
+        builder = PromptBuilder()
+        for section in default_sections(cwd=str(child.cwd), model=model):
+            builder.add(section.name, section.content, section.priority)
+        builder.add("subagent_role", ROLE_PERSONAS.get(role, ROLE_PERSONAS["worker"]), priority=25)
+
+        loop = AgentLoop(child_kernel, provider, child.pipeline, child.tool_ctx, builder,
+                         config=dict(child.config), hooks=None,
+                         variables={"cwd": str(child.cwd), "model": model})
+        thread = Thread(child_kernel, log=session, engine=loop, cwd=str(child.cwd))
+        thread.start()
+        try:
+            prompt = goal
+            if spec.get("context"):
+                prompt += "\n\nContext:\n" + str(spec["context"])
+            thread.submit(UserInput(prompt))
+            thread.wait_idle(timeout=float(child.config.get("subagent_timeout", 30)))
+        finally:
+            thread.stop(timeout=3)
+        summary = session.last_assistant_text()
+        result = SubagentResult(id=session.session_id, status="completed", summary=summary,
+                                session_id=session.session_id)
+        self._append_ledger({"id": result.id, "goal": goal, "role": role, "depth": self.depth + 1,
+                             "parent_session_id": parent_id, "session_id": session.session_id,
+                             "status": result.status})
+        return result
+
+    def spawn_async(self, spec: dict, parent_session_id: str | None = None) -> BackgroundHandle:
+        holder: dict = {}
+
+        def _target():
+            try:
+                holder["result"] = self.run_sync(spec, parent_session_id)
+            except Exception as exc:  # propagate to result()
+                holder["error"] = exc
+
+        thread = threading.Thread(target=_target, name="fish-subagent", daemon=True)
+        thread.start()
+        return BackgroundHandle(thread, holder)
+
+    def delegate(self, tasks: list[dict], parent_session_id: str | None = None,
+                 background: bool = False) -> list:
+        if background:
+            return [self.spawn_async(task, parent_session_id) for task in tasks]
+        return [self.run_sync(task, parent_session_id) for task in tasks]

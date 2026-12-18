@@ -1,0 +1,24 @@
+test_bundle_layers_apply_before_user_config (test_config.ConfigTests.test_bundle_layers_apply_before_user_config) ... ok
+test_defaults_present (test_config.ConfigTests.test_defaults_present) ... ok
+test_env_overrides (test_config.ConfigTests.test_env_overrides) ... ok
+test_fish_home_env_override (test_config.ConfigTests.test_fish_home_env_override) ... ok
+test_home_and_project_merge_order (test_config.ConfigTests.test_home_and_project_merge_order) ... ok
+test_invalid_json_is_ignored_with_warning (test_config.ConfigTests.test_invalid_json_is_ignored_with_warning) ... ok
+test_profile_overrides_home_but_not_project (test_config.ConfigTests.test_profile_overrides_home_but_not_project) ... ok
+test_bail_returns_first_non_none (test_kernel.KernelEventTests.test_bail_returns_first_non_none) ... ok
+test_emit_returns_all_handler_results (test_kernel.KernelEventTests.test_emit_returns_all_handler_results) ... ok
+test_listener_disposable_unregisters (test_kernel.KernelEventTests.test_listener_disposable_unregisters) ... ok
+test_serial_runs_in_registration_order (test_kernel.KernelEventTests.test_serial_runs_in_registration_order) ... ok
+test_waterfall_middleware_order_and_transform (test_kernel.KernelEventTests.test_waterfall_middleware_order_and_transform) ... ok
+test_waterfall_short_circuit (test_kernel.KernelEventTests.test_waterfall_short_circuit) ... ok
+test_child_listener_unwinds_with_scope (test_kernel.KernelScopeTests.test_child_listener_unwinds_with_scope) ... ok
+test_child_shadows_service_and_dispose_restores (test_kernel.KernelScopeTests.test_child_shadows_service_and_dispose_restores) ... ok
+test_context_dispose_unwinds_children (test_kernel.KernelScopeTests.test_context_dispose_unwinds_children) ... ok
+test_plugin_context_disposes_registrations (test_kernel.KernelScopeTests.test_plugin_context_disposes_registrations) ... ok
+test_provide_require_and_dispose (test_kernel.KernelServiceTests.test_provide_require_and_dispose) ... ok
+test_require_missing_raises_key_error (test_kernel.KernelServiceTests.test_require_missing_raises_key_error) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.004s
+
+OK

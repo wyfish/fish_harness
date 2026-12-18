@@ -1,0 +1,110 @@
+"""Layered configuration: defaults -> bundles -> home -> profile -> project -> env.
+
+Mirrors DeepSeek Harness' profile/bundle layering and Hermes' per-profile home
+isolation, using plain JSON so the platform stays dependency-free.
+"""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import pathlib
+from typing import Any
+
+DEFAULTS: dict[str, Any] = {
+    "model": "mock-model",
+    "provider": "mock",
+    "context_window": 128000,
+    "auto_compact_threshold": 0.8,
+    "permission_mode": "workspace-write",
+    "approval_policy": "on-request",
+    "max_spawn_depth": 3,
+    "max_output_chars": 12000,
+    "max_parallel_subagents": 8,
+    "bundles": ["core"],
+    "hooks": [],
+    "rules": [],
+    "mcp_servers": {},
+    "provider_config": {},
+    "memory_budgets": {"memory": 2200, "user": 1375},
+}
+
+ENV_MAP = {
+    "FISH_MODEL": "model",
+    "FISH_PROVIDER": "provider",
+    "FISH_PERMISSION_MODE": "permission_mode",
+    "FISH_APPROVAL_POLICY": "approval_policy",
+    "FISH_CONTEXT_WINDOW": "context_window",
+}
+
+
+def fish_home(env: dict | None = None) -> str:
+    environ = os.environ if env is None else env
+    override = environ.get("FISH_HARNESS_HOME")
+    if override:
+        return override
+    return str(pathlib.Path.home() / ".fish_harness")
+
+
+def _deep_merge(base: dict, override: dict) -> dict:
+    out = copy.deepcopy(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = _deep_merge(out[key], value)
+        else:
+            out[key] = copy.deepcopy(value)
+    return out
+
+
+def _read_json(path: pathlib.Path) -> dict:
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _apply_env(cfg: dict, env: dict) -> dict:
+    for env_key, cfg_key in ENV_MAP.items():
+        if env.get(env_key):
+            cfg[cfg_key] = env[env_key]
+    if env.get("FISH_CONTEXT_WINDOW") and str(cfg.get("context_window", "")).isdigit():
+        cfg["context_window"] = int(cfg["context_window"])
+    return cfg
+
+
+def load_config(project_root: str | os.PathLike = ".", profile: str | None = None,
+                home: str | os.PathLike | None = None, env: dict | None = None) -> dict:
+    """Resolve effective config.
+
+    Order (later wins): DEFAULTS -> home bundles -> home config.json ->
+    profile config -> project bundles -> project .fish_harness/config.json ->
+    environment overrides.
+    """
+    environ = os.environ if env is None else env
+    home_path = pathlib.Path(home or fish_home(environ))
+    project = pathlib.Path(project_root)
+
+    cfg = copy.deepcopy(DEFAULTS)
+
+    home_cfg = _read_json(home_path / "config.json")
+    for bundle in list(DEFAULTS["bundles"]) + list(home_cfg.get("bundles", [])):
+        cfg = _deep_merge(cfg, _read_json(home_path / "bundles" / f"{bundle}.json"))
+    cfg = _deep_merge(cfg, home_cfg)
+
+    if profile:
+        profile_cfg = _read_json(home_path / "profiles" / f"{profile}.json")
+        cfg = _deep_merge(cfg, profile_cfg)
+        cfg["profile"] = profile
+
+    project_cfg = _read_json(project / ".fish_harness" / "config.json")
+    for bundle in project_cfg.get("bundles", []):
+        cfg = _deep_merge(cfg, _read_json(project / ".fish_harness" / "bundles" / f"{bundle}.json"))
+    cfg = _deep_merge(cfg, project_cfg)
+
+    cfg = _apply_env(cfg, environ)
+    cfg.setdefault("home", str(home_path))
+    cfg.setdefault("project_root", str(project))
+    return cfg

@@ -1,0 +1,22 @@
+{
+  "id": "T1",
+  "type": "code",
+  "objective": "实现插件内核 kernel.py 与配置 profile/bundle 解析 config.py",
+  "scope": "Context 服务/事件/effect；profile 分层合并；home 解析",
+  "files": [
+    "src/fish_harness/kernel.py",
+    "src/fish_harness/config.py"
+  ],
+  "checks": [
+    "tests/test_kernel.py",
+    "tests/test_config.py"
+  ],
+  "tdd": "required",
+  "done": "服务注册、waterfall、dispose 回滚、配置分层测试全绿",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r1",
+  "status": "pending"
+}

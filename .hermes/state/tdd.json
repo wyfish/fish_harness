@@ -1,0 +1,14 @@
+{
+  "status": "GREEN",
+  "green_command": [
+    "python3.11",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests",
+    "-v"
+  ],
+  "red_ref": "tdd/T5/red.json",
+  "green_ref": "tdd/T5/green.json"
+}

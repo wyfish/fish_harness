@@ -1,0 +1,28 @@
+{
+  "id": "T3",
+  "type": "code",
+  "objective": "实现安全层（权限规则/审批/路径守卫/Seatbelt/Guardian）与工具系统（注册表/管线/内置工具/patch）",
+  "scope": "permissions.py、sandbox.py、tools.py、builtin_tools.py、patch.py",
+  "files": [
+    "src/fish_harness/permissions.py",
+    "src/fish_harness/sandbox.py",
+    "src/fish_harness/tools.py",
+    "src/fish_harness/builtin_tools.py",
+    "src/fish_harness/patch.py"
+  ],
+  "checks": [
+    "tests/test_permissions.py",
+    "tests/test_tools.py",
+    "tests/test_patch.py"
+  ],
+  "tdd": "required",
+  "done": "规则优先级、越界阻断、审批、patch 模糊锚点、管线与脱敏测试全绿",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T1"
+  ],
+  "reviewer": "reviewer-2",
+  "plan_revision": "r1",
+  "status": "pending"
+}

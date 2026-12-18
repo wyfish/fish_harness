@@ -1,0 +1,117 @@
+{
+  "schema_version": 3,
+  "phase": "GREEN",
+  "command": [
+    "python3.11",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests",
+    "-v"
+  ],
+  "cwd": "/Users/yuwang/fish_harness",
+  "candidate_root": "/Users/yuwang/fish_harness",
+  "exit_code": 0,
+  "output_ref": "green.raw",
+  "output_sha256": "9bd8e8791a8912efe9d0355722ffe533e99cb6d0b99633ff9536d3ba1d090f1e",
+  "started_at": "2026-12-18T09:42:50.757666+00:00",
+  "completed_at": "2026-12-18T09:42:50.799370+00:00",
+  "source_before": {
+    "tests/test_kernel.py": "d6323670dcbbfbb4e9c90600fcc22e9d18fea862c112378729b9034ef50e8749",
+    "tests/test_config.py": "3c5a13994330f91a2f66675cabbb114e108906ada56986f566412c15d17fe346"
+  },
+  "source_after": {
+    "tests/test_kernel.py": "d6323670dcbbfbb4e9c90600fcc22e9d18fea862c112378729b9034ef50e8749",
+    "tests/test_config.py": "3c5a13994330f91a2f66675cabbb114e108906ada56986f566412c15d17fe346"
+  },
+  "source_snapshot_ref": "green-source",
+  "machine": {
+    "runner": "unittest",
+    "sources": [
+      "/Users/yuwang/fish_harness/tests/test_config.py",
+      "/Users/yuwang/fish_harness/tests/test_kernel.py"
+    ],
+    "test_ids": [
+      "test_config.ConfigTests.test_bundle_layers_apply_before_user_config",
+      "test_config.ConfigTests.test_defaults_present",
+      "test_config.ConfigTests.test_env_overrides",
+      "test_config.ConfigTests.test_fish_home_env_override",
+      "test_config.ConfigTests.test_home_and_project_merge_order",
+      "test_config.ConfigTests.test_invalid_json_is_ignored_with_warning",
+      "test_config.ConfigTests.test_profile_overrides_home_but_not_project",
+      "test_kernel.KernelEventTests.test_bail_returns_first_non_none",
+      "test_kernel.KernelEventTests.test_emit_returns_all_handler_results",
+      "test_kernel.KernelEventTests.test_listener_disposable_unregisters",
+      "test_kernel.KernelEventTests.test_serial_runs_in_registration_order",
+      "test_kernel.KernelEventTests.test_waterfall_middleware_order_and_transform",
+      "test_kernel.KernelEventTests.test_waterfall_short_circuit",
+      "test_kernel.KernelScopeTests.test_child_listener_unwinds_with_scope",
+      "test_kernel.KernelScopeTests.test_child_shadows_service_and_dispose_restores",
+      "test_kernel.KernelScopeTests.test_context_dispose_unwinds_children",
+      "test_kernel.KernelScopeTests.test_plugin_context_disposes_registrations",
+      "test_kernel.KernelServiceTests.test_provide_require_and_dispose",
+      "test_kernel.KernelServiceTests.test_require_missing_raises_key_error"
+    ],
+    "test_results": {
+      "test_config.ConfigTests.test_bundle_layers_apply_before_user_config": "passed",
+      "test_config.ConfigTests.test_defaults_present": "passed",
+      "test_config.ConfigTests.test_env_overrides": "passed",
+      "test_config.ConfigTests.test_fish_home_env_override": "passed",
+      "test_config.ConfigTests.test_home_and_project_merge_order": "passed",
+      "test_config.ConfigTests.test_invalid_json_is_ignored_with_warning": "passed",
+      "test_config.ConfigTests.test_profile_overrides_home_but_not_project": "passed",
+      "test_kernel.KernelEventTests.test_bail_returns_first_non_none": "passed",
+      "test_kernel.KernelEventTests.test_emit_returns_all_handler_results": "passed",
+      "test_kernel.KernelEventTests.test_listener_disposable_unregisters": "passed",
+      "test_kernel.KernelEventTests.test_serial_runs_in_registration_order": "passed",
+      "test_kernel.KernelEventTests.test_waterfall_middleware_order_and_transform": "passed",
+      "test_kernel.KernelEventTests.test_waterfall_short_circuit": "passed",
+      "test_kernel.KernelScopeTests.test_child_listener_unwinds_with_scope": "passed",
+      "test_kernel.KernelScopeTests.test_child_shadows_service_and_dispose_restores": "passed",
+      "test_kernel.KernelScopeTests.test_context_dispose_unwinds_children": "passed",
+      "test_kernel.KernelScopeTests.test_plugin_context_disposes_registrations": "passed",
+      "test_kernel.KernelServiceTests.test_provide_require_and_dispose": "passed",
+      "test_kernel.KernelServiceTests.test_require_missing_raises_key_error": "passed"
+    },
+    "total": 19,
+    "passed": 19,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "assertion_failures": 0
+  },
+  "dependency_before": {
+    "schema_version": 1,
+    "fingerprint_version": 2,
+    "dependencies": {
+      "final-verification/scripts/green_contract_validator.py": "4845f463bd652bff1cb6212dba4a1dc6315aa93417f33ac0b4e0f38e16189c68",
+      "workflow-shared-references/references/route-contracts.json": "aff718c48bd0ae46cd64c122cb9652fbe282f1d59c4f9234bb524a0d5a7543e6",
+      "workflow-shared-references/scripts/gate_enforcer.py": "8d3b6ea1373f258cee95ec53ffbeefe4d2b0fac3f018f369e337746a043f310f",
+      "workflow-shared-references/scripts/lane_contract_validator.py": "37bb562084fb458465231b83eb15e86cb8b30be8e2c29c9ffd2647879f3884bb",
+      "workflow-shared-references/scripts/route_contracts.py": "24edd2b9e4ce5114a0df27a20dd37d8d5eb80318b727cbb37a7d650877e97282"
+    },
+    "digest": "e95e0c8089eac6237f0e21e72052ccf5941089ecc9f0673456932dfb1551c201"
+  },
+  "dependency_after": {
+    "schema_version": 1,
+    "fingerprint_version": 2,
+    "dependencies": {
+      "final-verification/scripts/green_contract_validator.py": "4845f463bd652bff1cb6212dba4a1dc6315aa93417f33ac0b4e0f38e16189c68",
+      "workflow-shared-references/references/route-contracts.json": "aff718c48bd0ae46cd64c122cb9652fbe282f1d59c4f9234bb524a0d5a7543e6",
+      "workflow-shared-references/scripts/gate_enforcer.py": "8d3b6ea1373f258cee95ec53ffbeefe4d2b0fac3f018f369e337746a043f310f",
+      "workflow-shared-references/scripts/lane_contract_validator.py": "37bb562084fb458465231b83eb15e86cb8b30be8e2c29c9ffd2647879f3884bb",
+      "workflow-shared-references/scripts/route_contracts.py": "24edd2b9e4ce5114a0df27a20dd37d8d5eb80318b727cbb37a7d650877e97282"
+    },
+    "digest": "e95e0c8089eac6237f0e21e72052ccf5941089ecc9f0673456932dfb1551c201"
+  },
+  "task_ref": "tasks/T1.json",
+  "task_id": "T1",
+  "task_sha256": "0ad344bac581b8f1eb63be37bdbd3b573aaf68b15d1751bdededfec3cf12bf35",
+  "task_after_sha256": "0ad344bac581b8f1eb63be37bdbd3b573aaf68b15d1751bdededfec3cf12bf35",
+  "plan_ref": "plan.json",
+  "plan_sha256": "03bee829b8586799eddb0d0ebb67b12d83fc31455d2d6c048c14a17260a3bb13",
+  "plan_after_sha256": "03bee829b8586799eddb0d0ebb67b12d83fc31455d2d6c048c14a17260a3bb13",
+  "red_ref": "red.json",
+  "red_sha256": "cfb1125ed333f9c4ada3e5436b27ad36911da31466d0610586410821da51e590"
+}

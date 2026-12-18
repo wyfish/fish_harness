@@ -1,0 +1,25 @@
+{
+  "id": "T2",
+  "type": "code",
+  "objective": "实现类型协议、仅追加会话日志、Thread Op/Event 双队列",
+  "scope": "types.py；session.py 投影/resume/fork；thread.py submit/next_event",
+  "files": [
+    "src/fish_harness/types.py",
+    "src/fish_harness/session.py",
+    "src/fish_harness/thread.py"
+  ],
+  "checks": [
+    "tests/test_session.py",
+    "tests/test_thread.py"
+  ],
+  "tdd": "required",
+  "done": "日志重放、fork、Op/Event 解耦与事件流测试全绿",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T1"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r1",
+  "status": "complete"
+}

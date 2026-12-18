@@ -1,0 +1,16 @@
+[project]
+name = "fish-harness"
+version = "0.1.0"
+description = "fish_harness — a plugin-kernel agent harness platform synthesizing the best of Hermes, Codex CLI, Claude Code and DeepSeek Harness"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+fish = "fish_harness.cli:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
