@@ -276,6 +276,35 @@ Borrowed from Codex / Claude Code / Cursor / Cline / Aider / OpenHands:
   Set active) above the grouped schema form.
 - Tests: `tests/test_r7_models.py` (7) — total 333.
 
+### Per-conversation model & reasoning effort (r8)
+
+- **Session settings in the event log** — chat sessions now persist per-session
+  `model`, `provider`, `reasoning_effort` via `session_settings` events in the
+  session JSONL; `SessionLog.settings()` merges the latest settings,
+  `ConversationIndex` mirrors `reasoning_effort` into SQLite (auto-migrates old
+  DBs), `fork()` copies the effective settings, and re-sync rebuilds them.
+- **API** — `POST /api/v1/sessions/{id}/settings` accepts
+  `model` / `provider` / `reasoning_effort` (`""`, `none`, `minimal`, `low`,
+  `medium`, `high`, `xhigh`; invalid values 400, unknown provider 400, unknown
+  session 404) and returns the updated session row. `POST /chat` and
+  `POST /sessions/{id}/chat` also accept these fields (new chats store them;
+  existing chats update settings first), `POST /sessions` accepts them at
+  creation, `GET /sessions/{id}` returns `session.reasoning_effort`, and
+  `POST /sessions/{id}/compact` uses the session's model/provider.
+- **Request payload** — `OpenAICompatProvider(..., reasoning_effort=...)` adds
+  `reasoning_effort` to the `/chat/completions` payload only when set; the
+  session's model overrides the provider default model per turn. Global
+  `config.json` model/provider are not mutated by per-session switches.
+- **Desktop Chat window (Hermes-style)** — the Chat header now has a
+  **Model** menu grouped by provider (`provider › model · ctx N`, current one
+  ticked, plus "Reset to global default") and a **Reasoning** menu
+  (`Default (provider)`, none/minimal/low/medium/high/xhigh, current ticked).
+  Selecting updates the open session through the settings endpoint; with no
+  session yet it applies to the next message via `POST /chat`. Opening a
+  session loads its model/provider/reasoning into the header; New chat resets
+  to the global defaults.
+- Tests: `tests/test_r8_chat_model.py` (5) — total 338.
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -338,7 +367,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (333 tests, offline)
+tests/                    unittest suite (338 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

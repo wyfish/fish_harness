@@ -65,6 +65,22 @@ class SessionLog:
                         out.append(item)
         return out
 
+    SETTING_KEYS = ("model", "provider", "reasoning_effort")
+
+    def settings(self) -> dict:
+        """Effective per-session settings from session_created + session_settings events."""
+        out: dict = {}
+        for event in self.events:
+            if event.type == "session_created":
+                for key in self.SETTING_KEYS:
+                    if key in event.data and event.data[key] is not None:
+                        out[key] = event.data[key]
+            elif event.type == "session_settings":
+                for key in self.SETTING_KEYS:
+                    if key in event.data:
+                        out[key] = event.data[key]
+        return out
+
     def last_assistant_text(self) -> str:
         for message in reversed(self.messages()):
             if message.role == "assistant" and message.content:
@@ -120,11 +136,14 @@ class SessionStore:
         new_id = self._new_id()
         child = SessionLog(self._path(new_id), new_id, parent_id=session_id)
         meta = parent.events[0].data if parent.events and parent.events[0].type == "session_created" else {}
+        effective = parent.settings()
         created = {"session_id": new_id, "cwd": meta.get("cwd", "."),
-                   "model": meta.get("model", "mock-model"), "parent_id": session_id}
-        for key in ("source", "agent", "workspace_id", "provider"):
-            if meta.get(key) is not None:
-                created[key] = meta[key]
+                   "model": effective.get("model", meta.get("model", "mock-model")),
+                   "parent_id": session_id}
+        for key in ("source", "agent", "workspace_id", "provider", "reasoning_effort"):
+            value = effective.get(key) if key in ("provider", "reasoning_effort") else meta.get(key)
+            if value is not None:
+                created[key] = value
         child.append("session_created", **created)
         for event in parent.events:
             if event.type == "session_created":

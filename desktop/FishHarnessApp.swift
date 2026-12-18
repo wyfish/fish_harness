@@ -69,6 +69,9 @@ final class AppModel: ObservableObject {
     @Published var chatBusy = false
     @Published var chatAgent = ""
     @Published var chatWorkspace = ""
+    @Published var chatModel = ""
+    @Published var chatProvider = ""
+    @Published var chatReasoningEffort = ""
 
     @Published var agents: [AgentSpec] = []
     @Published var workspaces: [WorkspaceRow] = []
@@ -224,6 +227,8 @@ final class AppModel: ObservableObject {
             plugins = try await client.plugins()
             mcpServers = try await client.mcpServers()
             modelsInfo = try await client.models()
+            if chatModel.isEmpty { chatModel = modelsInfo?.model ?? overview?.model ?? "" }
+            if chatProvider.isEmpty { chatProvider = normalizeProvider(modelsInfo?.provider ?? overview?.provider) }
             providers = try await client.providers()
             profilesInfo = try await client.profiles()
             gateway = try await client.gateway()
@@ -246,6 +251,68 @@ final class AppModel: ObservableObject {
         currentSessionId = nil
         messages = []
         chatInput = ""
+        chatModel = modelsInfo?.model ?? overview?.model ?? ""
+        chatProvider = normalizeProvider(modelsInfo?.provider ?? overview?.provider)
+        chatReasoningEffort = ""
+    }
+
+    func normalizeProvider(_ value: String?) -> String {
+        let raw = value ?? ""
+        if raw.hasPrefix("custom:") { return String(raw.dropFirst("custom:".count)) }
+        return raw
+    }
+
+    var chatProviderNames: [String] {
+        var names = ["mock", "echo", "openai"]
+        for key in ((modelsInfo?.providers ?? []) + providers.keys.sorted()) where !names.contains(key) {
+            names.append(key)
+        }
+        if !chatProvider.isEmpty && !names.contains(normalizeProvider(chatProvider)) {
+            names.append(normalizeProvider(chatProvider))
+        }
+        return names
+    }
+
+    func chatModelOptions(for provider: String) -> [ModelOption] {
+        if let options = modelsInfo?.models_by_provider?[provider], !options.isEmpty {
+            return options
+        }
+        if provider == "echo" {
+            return [ModelOption(id: "echo", name: "echo", context: 0, output: 0, reasoning: nil,
+                                tool_call: nil, source: "builtin", configured: true)]
+        }
+        if provider == "mock" {
+            return [ModelOption(id: "mock-model", name: "mock-model", context: 0, output: 0,
+                                reasoning: nil, tool_call: nil, source: "builtin", configured: true)]
+        }
+        if let model = modelsInfo?.model, !model.isEmpty, normalizeProvider(modelsInfo?.provider) == provider {
+            return [ModelOption(id: model, name: model, context: modelsInfo?.active_context_window ?? 0,
+                                output: 0, reasoning: nil, tool_call: nil, source: "configured", configured: true)]
+        }
+        return []
+    }
+
+    func setChatModel(_ modelName: String, provider: String) async {
+        chatModel = modelName
+        chatProvider = normalizeProvider(provider)
+        guard let sid = currentSessionId else { return }
+        do {
+            _ = try await client.updateSessionSettings(sid, model: modelName, provider: chatProvider,
+                                                       reasoningEffort: nil)
+            await refreshAll()
+            flash("Chat model: \(modelName) @ \(chatProvider)")
+        } catch { fail(error) }
+    }
+
+    func setChatReasoningEffort(_ effort: String) async {
+        chatReasoningEffort = effort
+        guard let sid = currentSessionId else { return }
+        do {
+            _ = try await client.updateSessionSettings(sid, model: nil, provider: nil,
+                                                       reasoningEffort: effort)
+            await refreshAll()
+            flash("Reasoning effort: \(effort.isEmpty ? "default" : effort)")
+        } catch { fail(error) }
     }
 
     func sendChat() async {
@@ -257,11 +324,17 @@ final class AppModel: ObservableObject {
         do {
             let reply: ChatReply
             if let sid = currentSessionId {
-                reply = try await client.chatInSession(sid, text: text)
+                reply = try await client.chatInSession(sid, text: text,
+                                                       model: chatModel.isEmpty ? nil : chatModel,
+                                                       provider: chatProvider.isEmpty ? nil : chatProvider,
+                                                       reasoningEffort: chatReasoningEffort)
             } else {
                 reply = try await client.chat(text: text,
                                               agent: chatAgent.isEmpty ? nil : chatAgent,
-                                              workspace: chatWorkspace.isEmpty ? nil : chatWorkspace)
+                                              workspace: chatWorkspace.isEmpty ? nil : chatWorkspace,
+                                              model: chatModel.isEmpty ? nil : chatModel,
+                                              provider: chatProvider.isEmpty ? nil : chatProvider,
+                                              reasoningEffort: chatReasoningEffort)
                 if let sid = reply.session_id { currentSessionId = sid }
             }
             messages.append(ChatMessage(role: "assistant", text: reply.reply ?? ""))
@@ -293,6 +366,9 @@ final class AppModel: ObservableObject {
         currentSessionId = id
         do {
             let detail = try await client.sessionDetail(id)
+            if let value = detail.session.model, !value.isEmpty { chatModel = value }
+            if let value = detail.session.provider, !value.isEmpty { chatProvider = normalizeProvider(value) }
+            chatReasoningEffort = detail.session.reasoning_effort ?? ""
             messages = detail.events.compactMap { event -> ChatMessage? in
                 switch event.type {
                 case "user_message":

@@ -66,14 +66,18 @@ class EchoProvider:
 class OpenAICompatProvider:
     """Minimal OpenAI-compatible /chat/completions client (stdlib only)."""
 
-    def __init__(self, base_url: str = "", api_key: str = "", model: str = "", timeout: int = 120):
+    def __init__(self, base_url: str = "", api_key: str = "", model: str = "", timeout: int = 120,
+                 reasoning_effort: str = ""):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
         self.timeout = timeout
+        self.reasoning_effort = str(reasoning_effort or "")
 
     def complete(self, messages, tools, model=None) -> ProviderResponse:
         payload = {"model": model or self.model, "messages": messages}
+        if self.reasoning_effort:
+            payload["reasoning_effort"] = self.reasoning_effort
         if tools:
             payload["tools"] = to_openai_tools(tools)
         request = urllib.request.Request(
@@ -117,7 +121,9 @@ def build_single_provider(config: dict, env=None):
     if kind == "echo":
         return EchoProvider()
     spec = models.resolve_provider(config, env=env)
-    return OpenAICompatProvider(spec.base_url, spec.api_key, spec.model, spec.timeout)
+    effort = str(config.get("reasoning_effort") or "")
+    return OpenAICompatProvider(spec.base_url, spec.api_key, spec.model, spec.timeout,
+                                reasoning_effort=effort)
 
 
 def make_provider(config: dict):

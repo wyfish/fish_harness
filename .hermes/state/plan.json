@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r7",
+  "plan_revision": "r8",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r7",
+  "spec_revision": "r8",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -131,6 +131,26 @@
       "id": "AC-37",
       "text": "新增 tests/test_r7_models.py + 全量通过 + 文档/TDD/证据/提交 + 桌面重建 + 重跑导入。",
       "source_ref": "用户请求:实现并导入;.hermes/state/spec.md#r7"
+    },
+    {
+      "id": "AC-38",
+      "text": "会话级 model/provider/reasoning_effort 持久化、fork 复制与索引迁移。",
+      "source_ref": "用户请求:聊天窗口选择模型和推理强度;.hermes/state/spec.md#r8"
+    },
+    {
+      "id": "AC-39",
+      "text": "session settings API、chat 覆盖生效、reasoning_effort payload、全局 config 不变。",
+      "source_ref": "用户请求:聊天窗口选择模型和推理强度;.hermes/state/spec.md#r8"
+    },
+    {
+      "id": "AC-40",
+      "text": "Desktop Chat 头部 Model/Reasoning 菜单（Hermes 风格），会话同步与构建通过。",
+      "source_ref": "用户请求:像Hermes桌面端那样;.hermes/state/spec.md#r8"
+    },
+    {
+      "id": "AC-41",
+      "text": "测试 338 通过、文档、TDD/证据/提交、桌面重建与 AX 验证。",
+      "source_ref": "用户请求:实现;.hermes/state/spec.md#r8"
     }
   ],
   "tasks": [
@@ -876,6 +896,61 @@
       "reviewer": "reviewer-1",
       "plan_revision": "r7",
       "status": "pending"
+    },
+    {
+      "id": "T29",
+      "type": "code",
+      "objective": "实现 r8：会话级 model/provider/reasoning_effort 持久化与 API、OpenAI reasoning_effort payload、Chat 头部模型/推理强度菜单，新增 tests/test_r8_chat_model.py。",
+      "scope": "src/fish_harness/{session.py,conversations.py,providers.py,desktop_api.py}, desktop/{Models.swift,APIClient.swift,FishHarnessApp.swift,Views.swift}, tests/test_r8_chat_model.py",
+      "files": [
+        "src/fish_harness/session.py",
+        "src/fish_harness/conversations.py",
+        "src/fish_harness/providers.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/Views.swift",
+        "tests/test_r8_chat_model.py"
+      ],
+      "checks": [
+        "tests/test_r8_chat_model.py"
+      ],
+      "tdd": "required",
+      "done": "r8 后端+桌面 Chat 选择器完成并通过测试/构建",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T28"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r8",
+      "status": "pending"
+    },
+    {
+      "id": "T30",
+      "type": "code",
+      "objective": "更新 r8 文档、桌面重建启动与 AX 验证、TDD/证据/提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r8_chat_model.py"
+      ],
+      "tdd": "required",
+      "done": "r8 文档/验证/证据/提交完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T29"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r8",
+      "status": "pending"
     }
   ],
   "verification_scope": {
@@ -911,5 +986,5 @@
     },
     "cross_package_checks": []
   },
-  "next": "r7: T27/T28 complete -> TDD packets -> real import refresh -> evidence -> commit"
+  "next": "r8: T29/T30 complete -> TDD packets -> evidence -> commit"
 }

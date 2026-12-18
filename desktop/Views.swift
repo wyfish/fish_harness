@@ -339,6 +339,43 @@ struct ChatView: View {
                         Label("Sessions", systemImage: "list.bullet")
                     }
                     Menu {
+                        ForEach(model.chatProviderNames, id: \.self) { provider in
+                            Menu(provider) {
+                                if model.chatModelOptions(for: provider).isEmpty {
+                                    Button("No models configured") {}.disabled(true)
+                                } else {
+                                    ForEach(model.chatModelOptions(for: provider)) { option in
+                                        Button((model.normalizeProvider(model.chatProvider) == provider && model.chatModel == option.id ? "✓ " : "") + option.id + " · ctx \(option.context ?? 0)") {
+                                            Task { await model.setChatModel(option.id, provider: provider) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Divider()
+                        Button("Reset to global default") {
+                            Task {
+                                await model.setChatModel(model.modelsInfo?.model ?? "",
+                                                         provider: model.normalizeProvider(model.modelsInfo?.provider))
+                            }
+                        }
+                    } label: {
+                        Label("Model: \(model.chatModel.isEmpty ? "default" : model.chatModel)", systemImage: "cpu")
+                    }
+                    Menu {
+                        Button((model.chatReasoningEffort.isEmpty ? "✓ " : "") + "Default (provider)") {
+                            Task { await model.setChatReasoningEffort("") }
+                        }
+                        Divider()
+                        ForEach(["none", "minimal", "low", "medium", "high", "xhigh"], id: \.self) { effort in
+                            Button((model.chatReasoningEffort == effort ? "✓ " : "") + effort.capitalized) {
+                                Task { await model.setChatReasoningEffort(effort) }
+                            }
+                        }
+                    } label: {
+                        Label("Reasoning: \(model.chatReasoningEffort.isEmpty ? "default" : model.chatReasoningEffort)", systemImage: "brain")
+                    }
+                    Menu {
                         Button("Default (no override)") { model.chatAgent = "" }
                         ForEach(model.agents) { agent in
                             Button(agent.name) { model.chatAgent = agent.name }

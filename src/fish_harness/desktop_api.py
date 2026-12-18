@@ -75,6 +75,53 @@ def _run_turn(console, home: pathlib.Path, cfg: dict, text: str, session_id: str
 
 
 # ---------------------------------------------------------------------------
+REASONING_EFFORTS = ("", "none", "minimal", "low", "medium", "high", "xhigh")
+
+
+def _validate_provider_choice(cfg: dict, provider) -> str:
+    value = str(provider or "").strip()
+    if not value:
+        raise ValueError("provider must not be empty")
+    if value in ("mock", "echo", "openai", "openai-compatible"):
+        return value
+    name = value.split(":", 1)[1] if value.startswith("custom:") else value
+    if name not in (cfg.get("providers") or {}):
+        raise ValueError(f"unknown provider: {value}")
+    return value
+
+
+def _validate_reasoning(value) -> str:
+    effort = str(value if value is not None else "")
+    if effort not in REASONING_EFFORTS:
+        raise ValueError(f"invalid reasoning_effort: {value!r}")
+    return effort
+
+
+def _apply_session_overrides(cfg: dict, row: dict | None) -> dict:
+    merged = dict(cfg or {})
+    if row:
+        if row.get("model"):
+            merged["model"] = row["model"]
+        if row.get("provider"):
+            merged["provider"] = row["provider"]
+        if row.get("reasoning_effort") is not None:
+            merged["reasoning_effort"] = row.get("reasoning_effort") or ""
+    return merged
+
+
+def _overrides_from_body(body: dict, cfg: dict) -> dict:
+    overrides: dict = {}
+    if "model" in body:
+        model = str(body.get("model") or "").strip()
+        if model:
+            overrides["model"] = model
+    if "provider" in body and str(body.get("provider") or "").strip():
+        overrides["provider"] = _validate_provider_choice(cfg, body.get("provider"))
+    if "reasoning_effort" in body and body.get("reasoning_effort") is not None:
+        overrides["reasoning_effort"] = _validate_reasoning(body.get("reasoning_effort"))
+    return overrides
+
+
 def _sessions(console, home, query, method, segs, body):
     index = ConversationIndex(home)
     if method == "GET" and len(segs) == 1:
@@ -84,9 +131,17 @@ def _sessions(console, home, query, method, segs, body):
         return 200, index.list(agent=_first(query, "agent"),
                                workspace_id=_first(query, "workspace"))
     if method == "POST" and len(segs) == 1:
+        cfg = effective_config(console, home)
+        create_model = str(body.get("model") or "echo").strip()
+        create_provider = (str(body.get("provider")).strip() if body.get("provider") else None)
+        if create_provider:
+            create_provider = _validate_provider_choice(cfg, create_provider)
+        create_effort = (_validate_reasoning(body.get("reasoning_effort"))
+                         if body.get("reasoning_effort") is not None else None)
         row = index.create(source=body.get("source") or "desktop", agent=body.get("agent"),
                            workspace_id=body.get("workspace_id"), title=body.get("title"),
-                           cwd=str(console.cwd), model=str(body.get("model") or "echo"))
+                           cwd=str(console.cwd), model=create_model, provider=create_provider,
+                           reasoning_effort=create_effort)
         return 201, row
     if segs[1] == "search":
         q = _first(query, "q")
@@ -112,9 +167,29 @@ def _sessions(console, home, query, method, segs, body):
             raise KeyError(f"unknown session: {sid}")
         text = str(body.get("text", ""))
         cfg = effective_config(console, home)
+        overrides = _overrides_from_body(body, cfg)
+        if overrides:
+            row = index.update_settings(sid, **overrides)
+        cfg = _apply_session_overrides(cfg, row)
         reply = _run_turn(console, home, cfg, text, sid, agent=row.get("agent"))
         index.sync()
         return 200, {"reply": reply, "session_id": sid}
+    if method == "POST" and action == "settings":
+        row = index.get(sid)
+        if row is None:
+            raise KeyError(f"unknown session: {sid}")
+        cfg = effective_config(console, home)
+        payload: dict = {}
+        if "model" in body:
+            payload["model"] = str(body.get("model") or "").strip()
+        if "provider" in body:
+            payload["provider"] = _validate_provider_choice(cfg, body.get("provider"))
+        if "reasoning_effort" in body:
+            payload["reasoning_effort"] = _validate_reasoning(body.get("reasoning_effort"))
+        if not payload:
+            raise ValueError("no settings provided")
+        updated = index.update_settings(sid, **payload)
+        return 200, updated
     if method == "POST" and action == "rename":
         title = body.get("title")
         if not title:
@@ -140,7 +215,7 @@ def _sessions(console, home, query, method, segs, body):
         from .agent import FishRuntime
         from .types import Compact
 
-        cfg = effective_config(console, home)
+        cfg = _apply_session_overrides(effective_config(console, home), index.get(sid))
         runtime = FishRuntime(console.cwd, config=cfg, home=home, provider=None)
         try:
             session = runtime.sessions.open(sid)
@@ -776,6 +851,8 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
             if not text:
                 return 400, {"error": "text is required"}
             cfg = effective_config(console, home)
+            overrides = _overrides_from_body(body, cfg)
+            cfg.update(overrides)
             workspace = body.get("workspace")
             workdir = pathlib.Path(console.cwd)
             workspace_slug = None
@@ -790,7 +867,8 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
             row = index.create(source="desktop", agent=agent, workspace_id=workspace_slug,
                                title=text[:40], cwd=str(workdir),
                                model=str(cfg.get("model", "echo")),
-                               provider=str(cfg.get("provider", "echo")))
+                               provider=str(cfg.get("provider", "echo")),
+                               reasoning_effort=overrides.get("reasoning_effort"))
             reply = _run_turn(console, home, cfg, text, row["id"], agent=agent)
             index.sync()
             return 200, {"reply": reply, "session_id": row["id"]}

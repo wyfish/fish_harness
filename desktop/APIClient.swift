@@ -82,14 +82,33 @@ final class APIClient {
 
     func overview() async throws -> Overview { try await get("/overview") }
     func doctor() async throws -> DoctorInfo { try await get("/doctor") }
-    func chat(text: String, agent: String? = nil, workspace: String? = nil) async throws -> ChatReply {
+    func chat(text: String, agent: String? = nil, workspace: String? = nil,
+              model: String? = nil, provider: String? = nil,
+              reasoningEffort: String? = nil) async throws -> ChatReply {
         var body: [String: Any] = ["text": text]
         if let agent = agent, !agent.isEmpty { body["agent"] = agent }
         if let workspace = workspace, !workspace.isEmpty { body["workspace"] = workspace }
+        if let model = model, !model.isEmpty { body["model"] = model }
+        if let provider = provider, !provider.isEmpty { body["provider"] = provider }
+        if let reasoningEffort = reasoningEffort { body["reasoning_effort"] = reasoningEffort }
         return try await send("POST", "/chat", body: body, as: ChatReply.self)
     }
-    func chatInSession(_ id: String, text: String) async throws -> ChatReply {
-        try await send("POST", "/sessions/\(APIClient.enc(id))/chat", body: ["text": text], as: ChatReply.self)
+    func chatInSession(_ id: String, text: String, model: String? = nil,
+                       provider: String? = nil, reasoningEffort: String? = nil) async throws -> ChatReply {
+        var body: [String: Any] = ["text": text]
+        if let model = model, !model.isEmpty { body["model"] = model }
+        if let provider = provider, !provider.isEmpty { body["provider"] = provider }
+        if let reasoningEffort = reasoningEffort { body["reasoning_effort"] = reasoningEffort }
+        return try await send("POST", "/sessions/\(APIClient.enc(id))/chat", body: body, as: ChatReply.self)
+    }
+    func updateSessionSettings(_ id: String, model: String?, provider: String?,
+                               reasoningEffort: String?) async throws -> SessionRow {
+        var body: [String: Any] = [:]
+        if let model = model { body["model"] = model }
+        if let provider = provider { body["provider"] = provider }
+        if let reasoningEffort = reasoningEffort { body["reasoning_effort"] = reasoningEffort }
+        return try await send("POST", "/sessions/\(APIClient.enc(id))/settings", body: body,
+                              as: SessionRow.self)
     }
 
     func sessions(all: Bool = false) async throws -> [SessionRow] {

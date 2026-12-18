@@ -176,3 +176,17 @@ r6 导入仅复制 Hermes config.yaml 中每个 provider 显式声明的 models�
 | AC-35 | 模型 CRUD：`POST /providers/{name}/models` 添加缺失模型；`PUT /providers/{name}/models/{model}` 重命名并可写 `model_context_windows[model]` 覆盖上下文窗口（`resolve_context_window` 生效），同步 default_model/active?（default_model 跟随重命名）；`DELETE /providers/{name}/models/{model}` 删除并回落 default_model；`POST /models/set` 支持 `add_if_missing`（默认 true）将缺失模型补入 provider 列表；`GET /models` 的 `models_by_provider` 带 name/context/output/reasoning/source/configured 元数据。 |
 | AC-36 | Desktop Models & Providers 页：Provider 可展开管理模型（逐模型 Use/Edit/Delete + Add model + Sync from /models）；Active model 卡片提供 Provider 选择器 + 模型下拉/搜索选择 + 自定义缺失模型输入（Set & add）；catalog 卡片对已配置 provider 支持 "Add model"/"Add all catalog models"/"Use model"（自动补入并切换）；provider Edit/Delete 保持可用。 |
 | AC-37 | 测试与交付：新增 tests/test_r7_models.py 全绿且 326 既有测试保持通过；文档更新；TDD 记录/证据/提交；重建并启动桌面 app；重跑 `fish import-hermes` 刷新本机 ~/.fish_harness 模型列表并可验证同步结果。 |
+
+
+---
+
+# Spec Revision r8 — Desktop Chat 会话级模型与推理强度选择（Hermes Desktop 风格）
+
+## Acceptance Criteria (r8, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-38 | 会话设置持久化：会话 JSONL 记录 `session_settings` 事件（model/provider/reasoning_effort），`SessionLog.settings()` 合并最新设置；ConversationIndex 镜像 `reasoning_effort`（旧库自动加列），`create(reasoning_effort=)`、`update_settings`（校验枚举）、fork 复制、重新 sync 保留设置。 |
+| AC-39 | 会话设置 API 与请求生效：`POST /sessions/{id}/settings`（校验 effort/provider/model，404/400）；`POST /chat`、`POST /sessions/{id}/chat` 接受并持久化覆盖；`GET /sessions/{id}` 返回 reasoning_effort；`POST /sessions/{id}/compact` 使用会话 model/provider；全局 config 不被改写；OpenAI 兼容请求在有 reasoning_effort 时 payload 携带 `reasoning_effort` 且 model 使用会话模型。 |
+| AC-40 | Desktop Chat 头部：Model 菜单（按 provider 分组列出模型+ctx，当前 ✓，Reset to global default）与 Reasoning 菜单（Default/none/minimal/low/medium/high/xhigh，当前 ✓）；选择立即更新当前会话（无会话时作用于下一条消息），openSession 加载会话设置，newChat 重置全局默认；桌面构建通过。 |
+| AC-41 | 交付：tests/test_r8_chat_model.py 全绿且既有 333 测试通过（338 总计）；文档更新；TDD/证据/提交；重建并启动桌面 app，AX 验证 Chat 头部出现 Model/Reasoning 控件。 |

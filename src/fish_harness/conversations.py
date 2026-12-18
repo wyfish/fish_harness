@@ -38,6 +38,7 @@ class ConversationIndex:
                     workspace_id TEXT,
                     model TEXT,
                     provider TEXT,
+                    reasoning_effort TEXT,
                     cwd TEXT,
                     parent_id TEXT,
                     created_at TEXT,
@@ -61,13 +62,21 @@ class ConversationIndex:
                 """
             )
             self._conn.commit()
+            columns = {row["name"] for row in self._conn.execute("PRAGMA table_info(conversations)").fetchall()}
+            if "reasoning_effort" not in columns:
+                try:
+                    self._conn.execute("ALTER TABLE conversations ADD COLUMN reasoning_effort TEXT")
+                    self._conn.commit()
+                except sqlite3.OperationalError:
+                    pass
 
     # -- helpers ----------------------------------------------------------
     def _row(self, row) -> dict:
         return {
             "id": row["id"], "title": row["title"], "source": row["source"],
             "agent": row["agent"], "workspace_id": row["workspace_id"],
-            "model": row["model"], "provider": row["provider"], "cwd": row["cwd"],
+            "model": row["model"], "provider": row["provider"],
+            "reasoning_effort": row["reasoning_effort"], "cwd": row["cwd"],
             "parent_id": row["parent_id"], "created_at": row["created_at"],
             "updated_at": row["updated_at"], "message_count": row["message_count"],
             "pinned": bool(row["pinned"]), "archived": bool(row["archived"]),
@@ -83,6 +92,10 @@ class ConversationIndex:
         if log.events and log.events[0].type == "session_created":
             meta = dict(log.events[0].data or {})
         for event in log.events:
+            if event.type == "session_settings":
+                for key in ("model", "provider", "reasoning_effort"):
+                    if key in (event.data or {}):
+                        meta[key] = event.data[key]
             if event.type == "user_message":
                 text = str(event.data.get("text", ""))
                 messages.append((event.seq, "user", text, event.ts))
@@ -113,13 +126,15 @@ class ConversationIndex:
         with self._lock:
             self._conn.execute(
                 """INSERT OR REPLACE INTO conversations
-                   (id, title, title_source, source, agent, workspace_id, model, provider, cwd,
-                    parent_id, created_at, updated_at, message_count, pinned, archived)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                   (id, title, title_source, source, agent, workspace_id, model, provider,
+                    reasoning_effort, cwd, parent_id, created_at, updated_at, message_count,
+                    pinned, archived)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (session_id, title, title_source, str(meta.get("source") or "cli"),
                  meta.get("agent"), meta.get("workspace_id"), meta.get("model"),
-                 meta.get("provider"), meta.get("cwd"), meta.get("parent_id") or log.parent_id,
-                 created_at, updated_at, len(messages), pinned, archived))
+                 meta.get("provider"), meta.get("reasoning_effort"), meta.get("cwd"),
+                 meta.get("parent_id") or log.parent_id, created_at, updated_at, len(messages),
+                 pinned, archived))
             self._conn.execute("DELETE FROM messages WHERE session_id=?", (session_id,))
             self._conn.executemany(
                 "INSERT INTO messages (session_id, seq, role, content, ts) VALUES (?, ?, ?, ?, ?)",
@@ -135,12 +150,39 @@ class ConversationIndex:
     def create(self, *, source: str = "cli", agent: str | None = None,
                workspace_id: str | None = None, title: str | None = None,
                cwd: str | None = None, model: str = "mock-model",
-               provider: str | None = None, parent_id: str | None = None) -> dict:
+               provider: str | None = None, parent_id: str | None = None,
+               reasoning_effort: str | None = None) -> dict:
         extra = {"source": source, "agent": agent, "workspace_id": workspace_id,
-                 "title": title, "provider": provider}
+                 "title": title, "provider": provider, "reasoning_effort": reasoning_effort}
         log = self.sessions.create(cwd=cwd or ".", model=model, parent_id=parent_id, extra=extra)
         self._index_session(log.session_id)
         return self.get(log.session_id)
+
+    def update_settings(self, session_id: str, *, model: str | None = None,
+                        provider: str | None = None,
+                        reasoning_effort: str | None = None) -> dict:
+        allowed_efforts = ("", "none", "minimal", "low", "medium", "high", "xhigh")
+        if reasoning_effort is not None and str(reasoning_effort) not in allowed_efforts:
+            raise ValueError(f"invalid reasoning_effort: {reasoning_effort!r}")
+        log = self.sessions.open(session_id)
+        payload: dict = {}
+        if model is not None:
+            value = str(model).strip()
+            if not value:
+                raise ValueError("model must not be empty")
+            payload["model"] = value
+        if provider is not None:
+            value = str(provider).strip()
+            if not value:
+                raise ValueError("provider must not be empty")
+            payload["provider"] = value
+        if reasoning_effort is not None:
+            payload["reasoning_effort"] = str(reasoning_effort)
+        if not payload:
+            raise ValueError("no settings provided")
+        log.append("session_settings", **payload)
+        self._index_session(session_id)
+        return self.get(session_id)
 
     def register(self, log, *, source: str = "cli", agent: str | None = None,
                  workspace_id: str | None = None, title: str | None = None) -> dict:

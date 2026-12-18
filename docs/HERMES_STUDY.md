@@ -77,3 +77,7 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 ## 6. 模型列表与切换（r7 补全）
 
 - Hermes 可选模型来自 provider config 声明 + models.dev 目录 + provider `/models` 动态列表；r7 在导入时合并目录模型（deepseek 4、zai 21），为自定义/代理 provider 提供 `sync-models`（GET /models）补全，并在桌面 Models 页提供 provider 级模型管理（Use/Edit/Delete/Add/Sync）与 Active model 切换（含缺失模型自动补录），对应 Hermes Models 页的模型选择与 provider endpoint 编辑体验。
+
+## 7. Chat 窗口模型与推理强度选择（r8）
+
+- Hermes Desktop 在对话窗口提供模型选择（按 provider 分组）与推理强度（reasoning effort）选择，并随会话持久化。fish_harness 等价实现：会话日志 `session_settings` 事件 + SQLite 镜像 + `/sessions/{id}/settings` API；Chat 头部 Model/Reasoning 两个菜单（当前选中打勾、无会话时作用于下一条消息）；请求 payload 仅在用户选择后发送 `reasoning_effort`。

@@ -129,3 +129,9 @@
 - 后端：`hermes_import` 合并目录模型并报告 `models_imported`；`models.fetch_provider_models/add_provider_model(s)/rename_provider_model/remove_provider_model/set_active_model`；API 新增 `POST/DELETE/PUT /providers/{name}/models...`、`POST /providers/{name}/sync-models`、`POST /models/set` 支持 `add_if_missing` 与 `added_model`、`/models` 元数据补齐（configured/source/context override）。
 - 桌面：ModelsView Active model 切换（Provider Picker + 过滤模型菜单 + 缺失模型输入 + ctx 显示）、Provider 模型管理器（展开：Use/Edit/Delete/Add/Sync）、catalog Add/Add all/Use model；ConfigView 顶部 Active model 切换卡片。
 - 测试：新增 `tests/test_r7_models.py` 7 项，总计 333；RED（r6 实现 6 断言失败 1 既有通过）→ GREEN 333/333；桌面重新构建通过。
+
+## r8 — 会话级模型与推理强度选择（T29–T30）
+
+- 后端：`session.py` settings()/fork 复制；`conversations.py` reasoning_effort 列迁移、create/update_settings/_project 合并；`providers.py` OpenAICompatProvider reasoning_effort payload；`desktop_api.py` /sessions/{id}/settings、/chat 与 /sessions/{id}/chat 覆盖支持、校验与 compact 会话配置。
+- 桌面：AppModel chatModel/chatProvider/chatReasoningEffort + 持久化方法；ChatView 头部 Model（按 provider 分组、✓ 当前、ctx 显示、Reset to global default）与 Reasoning（Default + 6 档）菜单；openSession/newChat 同步。
+- 测试：新增 `tests/test_r8_chat_model.py`（5），总计 338；RED（r7 实现 5 失败）→ GREEN 338/338。

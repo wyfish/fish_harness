@@ -112,6 +112,7 @@ struct SessionRow: Codable, Identifiable, Hashable {
     var workspace_id: String?
     var model: String?
     var provider: String?
+    var reasoning_effort: String?
     var cwd: String?
     var parent_id: String?
     var created_at: String?
