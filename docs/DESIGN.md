@@ -264,3 +264,33 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 配对码：生成与校验前清理过期 pending 条目。
 - AgentStore 校验 toolset 名（仅 file/shell/skills/memory/agent/mcp）；全局 `--profile` 可写在子命令前（子解析器用 SUPPRESS 保留全局值）。
 - 证据链：补录 T10 GREEN 包，T7/T8/T10/T17 GREEN 重新绑定当前测试快照；`tdd.json` 指向 T17（RED 15 个断言失败 → GREEN 241/241）。
+
+## v0.3 对话上下文管理 v2 与技能学习闭环（r4）
+
+### 上下文引擎（context.py）
+- `ContextPolicy`（`from_config`）：context_window / auto_compact_threshold / context_tail_ratio（默认 0.25）/ min_tail_messages / prune_tool_min_chars（400）/ prune_keep_recent_tools（2）/ max_summary_chars（6000）/ max_input_chars（24000）/ max_compactions_per_turn（1）。`tail_budget_tokens() = max(64, window * ratio)`。
+- `split_tail`：从最新消息向前累计 token 预算；始终保留当前用户请求；若尾部以 tool 消息开头则把其 assistant tool_call 消息一并纳入；summary 消息永远进入 older（滚动摘要头部）。
+- `prune_tool_outputs`：对 older 中超过阈值的旧 tool 输出做确定性替换（保留最近 N 条与头部 160 字符），不修改原对象。
+- `build_summary_messages`：结构化摘要 system 提示（Goal/Constraints & Preferences/Decisions/Files & Paths/Commands & Results/Errors & Fixes/Open Tasks/Verbatim User Requests；要求区分已验证事实与未验证假设、逐字保留用户请求、合并旧 summary、不臆造）+ user 载荷（旧 summary、压缩转录（截断 max_input_chars）、逐字请求、路径/工具锚点、尾部当前请求、附加指令）。
+- `summarize_older`：provider 调用失败或为空时回退 `_deterministic_digest`（当前请求、工具、路径、最近用户请求与上下文）；附加 instructions；`_cap_summary` 截断时保留截断标记与指令后缀。
+- `staged_compact`：返回 `CompactionOutcome(summary, tail, summarized_messages, pruned_tool_results, tokens_before, tokens_after, boundary, merged_previous)`；older 为空或仅旧 summary 时 no-op。
+- `context_report`：供 `fish context` 与 FishRuntime.context_report 使用，输出 policy、history tokens/messages、prompt sections 字符/token、skills index/memory snapshot 字符数、last_compaction、total_tokens、ratio。
+
+### 会话投影与循环
+- `SessionLog.messages()` 的 compaction 事件支持 `tail`（消息 dict 列表，`Message.from_dict` 兼容 OpenAI function 格式与扁平格式）；旧事件无 tail 仍折叠为单条 summary。追加新事件在 tail 之后继续投影。
+- `AgentLoop` 在 `context_engine == "staged"` 时调用 `staged_compact`，事件含 `engine="staged"`、`tail`、`tokens_before/after`、`merged_previous`、`instructions`；每 turn 压缩次数受 `max_compactions_per_turn` 限制；`pre_compact`/`post_compact` hooks。未设置 `context_engine` 的直接 AgentLoop 调用保持 legacy `compact()` 行为（既有测试兼容）。
+- `config.DEFAULTS` 默认 `context_engine="staged"`，并带 tail ratio、pruning、summary/input 上限、max_compactions 与 curator 配置。
+
+### 会话检索与记忆
+- `FishRuntime` 注册 `session_search` 工具（read_only）：`query` 跨会话检索（ConversationIndex.search 命中片段）；`session_id` 读取该会话消息（可选 query 过滤）；均无则返回最近会话列表。
+- `FishRuntime.context_report(session_id)`：复用 default_sections 计算分段大小与记忆/技能索引大小，并附带最近 compaction 事件摘要。
+- 记忆快照仍在 `create_thread` 时冻结注入；compaction 事件与消息投影不触碰记忆存储。
+
+### 技能学习（learning.py）
+- `validate_skill`：名称正则、描述单行 ≤60 字符句号结尾、禁营销词、正文非空。`authoring_guidelines` 与 `build_learn_prompt` 承载 /learn 指令（收集来源、检查既有技能避免重复、references/ 长文、related_skills）。
+- `SkillLedger`（`<home>/skills/.usage.json`）：record_save（created_by/session/version/related_skills/时间）、record_use（views/last_used/last_session）、pin、set_state、record_archive；原子写。
+- `SkillCurator`：`apply_transitions` 按 last_used/created 闲置天数把被托管技能 active→stale→archived（pinned/archived 跳过；归档移动到 root/.archive/<name>[-ts]，永不删除，ledger 记 archive_path）；`maybe_run` 按 interval_hours（默认 168h）节流并写 `.curator_state.json`；`proposals` 用描述词 Jaccard≥0.6 生成合并建议并写 `.curator_proposals.json`。
+- `merge_skills`：把 secondary 正文以 "## Merged from <secondary>" 追加进 primary，更新 related_skills 与元数据，归档 secondary（可恢复）。
+- `LearningJournal`：`learning/events.jsonl` 记录 turn（user_text/outcome/tools_used/files_touched/errors/summary/signature）；重复完成且工具数≥3 的工作流生成候选（`learning/candidates.json`，保留 accepted/dismissed 状态）；`accept` 生成规范草稿技能（When to use/Procedure/Files/Pitfalls/Verification）并写 ledger（created_by=learned）；`graph` 产出 skill/memory 节点与 related/词汇重叠边。
+- Runtime 接线：`FishRuntime._observe_event` 订阅 `thread/event` 聚合每 turn 的用户文本、工具序列与错误数，turn_completed/aborted 时写 journal 并在存在被托管技能时调用 `curator.maybe_run()`；`skill_view` 记 usage；`skill_manage` 强制规范校验并写 author/version/created_by/related_skills 与 ledger；`learn_with_agent` 运行 /learn 提示。
+- CLI：`fish learn <topic> [--from SRC ...] [--dry-run]`；`fish learning list|show|accept|dismiss|graph|journal [--json]`；`fish skills curator|proposals|merge|pin|unpin|state`；`fish context [--session ID] [--json]`。

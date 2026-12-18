@@ -97,3 +97,27 @@ AC-10=原 AC-11（IM 网关）；AC-11=原 AC-12（定时任务）；AC-12=原 A
 | AC-14 | 原生 app：`desktop/*.swift` 编译为 `dist/FishHarness.app`（Info.plist、图标、内置后端 src），`--smoke` 自检通过；GUI 启动后进程与窗口存活，自动拉起后端并连接；退出时清理子进程。 |
 | AC-15 | Desktop 完整功能界面：侧栏导航 Chat/Sessions/Agents/Workspaces/Cron/Skills/Plugins/MCP/Models/Profiles/Gateway/Overview/Config，聊天可发送并展示回复、可新建/切换会话；各资源可列表/创建/编辑/删除/操作；支持文件夹选择器（NSOpenPanel）、搜索、顶部状态与错误提示、菜单快捷键（新建对话/刷新）。 |
 | AC-16 | 集成验证与交付：新增 Python 测试（API + app bundle/smoke）全绿且总数 ≥261；`scripts/build_desktop_app.sh` 可重复构建；docs/HERMES_STUDY.md 与 README 增补 Desktop App 说明；双独立评审 + 验收/质量 + L3 final verification 绑定最终指纹。 |
+
+
+---
+
+# Spec Revision r4 — 对话上下文管理 v2 与技能自动学习/积累
+
+## Objective (r4)
+把对话上下文管理从「阈值触发、全量摘要」升级为 Hermes 式分层上下文引擎，并引入可积累的技能学习闭环：词法/使用计量 -> 生命周期 curator -> /learn 生成规范技能 -> 学习日志与重复工作流候选 -> 学习图谱。
+
+## Constraints (r4)
+- 零第三方依赖；保持既有 264 测试全绿（旧 compaction 行为在未启用 staged 引擎时兼容）。
+- 新能力默认在 FishRuntime 生效；旧 AgentLoop 配置兼容（未配置 context_engine 时走 legacy）。
+- 学习永不静默删除用户技能：归档可恢复；promote 仅生成草稿/规范技能，不覆盖已有同名技能（需显式 action）。
+- 敏感信息：学习日志只存摘要与元数据，不落密钥；技能文本不得包含自动采集的凭据。
+
+## Acceptance Criteria (r4, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-17 | 上下文引擎 v2（`context.py`）：`staged_compact` 保护头部摘要与预算尾部（保留当前用户请求与 tool_call/result 配对）；先对旧工具输出做确定性裁剪（保留最近若干条），再用结构化摘要提示（Goal/Constraints/Decisions/Files/Commands/Errors/Open Tasks/Verbatim User Requests + 路径锚点 + 已知事实 vs 未验证假设）调用 compaction provider；失败回退确定性 digest；滚动摘要合并旧 summary；拒绝无进展压缩（older 为空 no-op）；输出 tokens_before/tokens_after/pruned/summarized/merged_previous。 |
+| AC-18 | 会话投影与循环接线：`compaction` 事件可携带 `tail`（消息 dict 列表）+ 指标；`SessionLog.messages()` 兼容旧事件（无 tail 仍折叠为单条）与新事件（summary + tail）；AgentLoop staged 模式在 turn 内限制最多 N 次压缩（默认 1），触发 `post_compact` hook；`fish context` 输出策略、历史 token、提示分段大小、记忆/技能索引字符数与最近一次压缩指标。 |
+| AC-19 | 会话检索与记忆：agent 工具 `session_search`（跨会话 LIKE 搜索命中片段 / 指定 session_id 时读取或过滤该会话事件与消息 / 无参数列出最近会话），返回 JSON；记忆快照仍在会话开始冻结（不被中途写入改变），compaction 提示不丢失既有 memory snapshot。 |
+| AC-20 | 技能学习闭环（`learning.py` + runtime + CLI）：使用账本 `.usage.json`（views/created/last_used/created_by/session/version/related_skills/pinned/state）；`skill_view` 记录使用；`skill_manage` 按作者规范校验（名称、描述 ≤60 字符单行句号结尾、无营销词、正文非空）并写 provenance/version；`fish learn <topic> [--from src]` 运行标准 /learn 提示并保存技能；`SkillCurator` 按闲置天数 active→stale→archived（pinned 豁免，移动至 `.archive/` 可恢复，永不删除），生成相似技能合并建议并支持 `fish skills curator`/`merge`/`pin`；`LearningJournal` 记录每轮 turn（工具序列/文件/结果），重复模式生成候选，`fish learning list/show/accept/dismiss/graph` 可接受候选生成草稿技能并输出技能+记忆+关联的学习图谱。 |
+| AC-21 | 文档与交付：DESIGN/README/HERMES_STUDY/REVIEW 增补 r4 说明；新增测试覆盖 AC-17..20 且全量测试通过；TDD RED/GREEN 记录、证据刷新并提交。 |

@@ -58,6 +58,11 @@ class SessionLog:
             elif event.type == "compaction":
                 out = [Message(role="user",
                                content="[compaction summary]\n" + event.data.get("summary", ""))]
+                for item in event.data.get("tail") or []:
+                    if isinstance(item, dict):
+                        out.append(Message.from_dict(item))
+                    elif isinstance(item, Message):
+                        out.append(item)
         return out
 
     def last_assistant_text(self) -> str:

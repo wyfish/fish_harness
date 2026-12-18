@@ -20,6 +20,36 @@ class Message:
     tool_call_id: str | None = None
     name: str | None = None
 
+    @classmethod
+    def from_dict(cls, data: dict) -> "Message":
+        calls = []
+        for call in data.get("tool_calls") or []:
+            if isinstance(call, ToolCall):
+                calls.append(call)
+            elif isinstance(call, dict):
+                if "function" in call and isinstance(call["function"], dict):
+                    fn = call["function"]
+                    raw_args = fn.get("arguments") or {}
+                    if isinstance(raw_args, str):
+                        try:
+                            raw_args = json.loads(raw_args)
+                        except ValueError:
+                            raw_args = {}
+                    calls.append(ToolCall(call.get("id", ""), fn.get("name", ""),
+                                          raw_args if isinstance(raw_args, dict) else {}))
+                else:
+                    args = call.get("arguments") or {}
+                    if isinstance(args, str):
+                        try:
+                            args = json.loads(args)
+                        except ValueError:
+                            args = {}
+                    calls.append(ToolCall(call.get("id", ""), call.get("name", ""),
+                                          args if isinstance(args, dict) else {}))
+        return cls(role=data.get("role", "user"), content=data.get("content", "") or "",
+                   tool_calls=calls, tool_call_id=data.get("tool_call_id"),
+                   name=data.get("name"))
+
     def to_dict(self) -> dict:
         if self.role == "tool":
             return {"role": "tool", "content": self.content,
@@ -33,22 +63,6 @@ class Message:
                 for call in self.tool_calls
             ]
         return data
-
-    @classmethod
-    def from_dict(cls, data: dict) -> "Message":
-        calls = []
-        for item in data.get("tool_calls") or []:
-            fn = item.get("function") or {}
-            arguments = fn.get("arguments", "{}")
-            if isinstance(arguments, str):
-                try:
-                    arguments = json.loads(arguments or "{}")
-                except ValueError:
-                    arguments = {}
-            calls.append(ToolCall(item.get("id", ""), fn.get("name", ""), arguments or {}))
-        return cls(role=data.get("role", ""), content=data.get("content") or "",
-                   tool_calls=calls, tool_call_id=data.get("tool_call_id"),
-                   name=data.get("name"))
 
 
 @dataclass

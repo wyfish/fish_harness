@@ -100,3 +100,11 @@
 - 本机实测：构建退出码 0；`--smoke` 输出 `SMOKE_OK {"chat":"echo: smoke","ok":true,"provider":"echo","version":"0.2.0",...}`；`open dist/FishHarness.app` 后进程存活、CGWindowList 可见窗口 `Fish Harness` 1120×772、子进程 `desktop_backend` 监听回环端口且 `/api/v1/overview` 返回 0.2.0、`POST /api/v1/chat` 返回 `echo: …`。
 - 测试：`tests/test_desktop_app.py`（bundle 结构/可重复构建/`--smoke`）RED 3 失败 → GREEN 264/264；`tdd.json` 指向 T19 包。
 - 工具链注意：本机仅有 CommandLineTools（缺少 SwiftUI 宏插件），视图状态未用 `@State`，改用 `ObservableObject + @Published + @StateObject`。
+
+## r4 — 对话上下文管理 v2 与技能学习闭环（T21–T22）
+
+- 上下文引擎：`context.py`（`ContextPolicy`、`split_tail`、`prune_tool_outputs`、`build_summary_messages`、`summarize_older`、`_cap_summary`、`staged_compact`、`context_report`）；`SessionLog.messages()` 支持 compaction `tail`（旧事件兼容）；`AgentLoop` staged 路径 + 每 turn 压缩限次 + `pre_compact`/`post_compact` hooks；`config.DEFAULTS` 默认 staged。
+- 会话检索：`session_search` 工具（跨会话搜索/会话内读取过滤/最近会话）；`fish context` 诊断报告。
+- 技能学习：`learning.py`（作者规范校验、SkillLedger、SkillCurator 生命周期/建议/合并/归档可恢复、LearningJournal 候选/accept/graph、learn_with_agent）；`skill_manage`/`skill_view` 接线；`fish learn`、`fish learning`、`fish skills curator|merge|pin|unpin|state`。
+- 测试：新增 `tests/test_context_engine.py`（17）与 `tests/test_skill_learning.py`（15），总计 296；RED 阶段（旧实现）仅断言失败、GREEN 296/296。
+- 说明：保持既有 264 测试全部通过（legacy compaction 仅在显式未启用 staged 的 AgentLoop 直接调用中保留）；TDD 记录与证据见 `.hermes/state`。

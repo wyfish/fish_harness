@@ -70,6 +70,12 @@ class SkillLibrary:
             candidates = sorted(set(root.glob("*/SKILL.md")) | set(root.glob("*/*/SKILL.md")))
             for skill_md in candidates:
                 try:
+                    rel_parts = skill_md.relative_to(root).parts
+                except ValueError:
+                    continue
+                if any(part.startswith(".") for part in rel_parts):
+                    continue
+                try:
                     text = skill_md.read_text(encoding="utf-8", errors="replace")
                 except OSError:
                     continue
@@ -110,13 +116,14 @@ class SkillLibrary:
             raise FileNotFoundError(relpath)
         return target.read_text(encoding="utf-8", errors="replace")
 
-    def save(self, name: str, description: str, body: str, root_index: int = 0) -> pathlib.Path:
+    def save(self, name: str, description: str, body: str, root_index: int = 0,
+             extra: dict | None = None) -> pathlib.Path:
         if not _NAME_RE.match(name or ""):
             raise ValueError(f"invalid skill name: {name!r}")
         root = self.roots[root_index]
         target = root / name / "SKILL.md"
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(render_skill(name, description, body), encoding="utf-8")
+        target.write_text(render_skill(name, description, body, extra=extra), encoding="utf-8")
         return target
 
     def delete(self, name: str) -> bool:

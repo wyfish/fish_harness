@@ -114,6 +114,60 @@ agent.close()
   active pointer; MCP `trust` is enforced (`full` / `prompt` approval / `deny`); expired pairing
   codes are pruned; agent toolsets are validated; `--profile` works before or after the subcommand.
 
+## Context management & skill learning
+
+fish_harness keeps one append-only JSONL session log and projects a compacted
+model view from it (staged context engine, default on in `FishRuntime`):
+
+- **Head / tail protection** — the current user request and the most recent
+  messages stay verbatim inside a token budget (`context_tail_ratio`, default
+  25% of `context_window`); the tail never starts with an orphan tool result.
+- **Tool-output pruning** — older long tool outputs are replaced with
+  deterministic stubs before summarization (`prune_tool_min_chars`,
+  `prune_keep_recent_tools`).
+- **Rolling structured summary** — the middle is summarized by the compaction
+  provider (or the active provider) with sections Goal / Constraints /
+  Decisions / Files & Paths / Commands & Results / Errors & Fixes / Open Tasks /
+  Verbatim User Requests, path+tool anchors, verified-vs-unverified labelling,
+  and the previous summary merged forward (`merged_previous`). Provider failure
+  falls back to a deterministic digest; `max_summary_chars` caps the output.
+- **Compaction event** stores `summary`, `tail` (message dicts), `tokens_before`,
+  `tokens_after`, `summarized_messages`, `pruned_tool_results`, `engine`; the
+  session log stays the single truth and replay/fork work unchanged (legacy
+  events without `tail` still project to a single summary message).
+- **Loop guard** — at most `max_compactions_per_turn` (default 1) compactions per
+  turn; `pre_compact`/`post_compact` hooks fire.
+- **Memory** — `MEMORY.md`/`USER.md` snapshot is frozen at session start and
+  injected as a stable prompt section; the compaction prompt never drops it.
+- **Session retrieval** — `session_search` agent tool searches past sessions
+  (cross-session hits with snippets), reads/filters one session, or lists
+  recent sessions; `fish context [--session ID] [--json]` reports policy,
+  history tokens, prompt sections, skills-index/memory sizes and last compaction.
+
+Skills accumulate through an explicit learning loop:
+
+- **Usage ledger** `~/.fish_harness/skills/.usage.json` records views, creation
+  source (`agent` / `learn` / `learned` / `user`), source session, version,
+  related skills, pinned flag and lifecycle state; `skill_view` updates usage.
+- **Authoring standards** — `skill_manage` validates name, a single-sentence
+  description ≤ 60 chars ending with a period, no marketing words, non-empty
+  body; it writes `author: fish_harness`, `version`, `related_skills` metadata.
+- **`fish learn "<topic>" [--from SOURCE ...] [--dry-run]`** runs the `/learn`
+  prompt: gather sources with tools, then author or update one skill via
+  `skill_manage` (references/ for long material).
+- **Curator** — `SkillCurator` ages managed skills active → stale (14d) →
+  archived (30d), pinnable, never deletes (moves to `skills/.archive/<name>`),
+  suggests duplicate merges (`skills/curator_proposals.json`) and merges skills
+  (`fish skills merge <primary> <secondary>`). Commands: `fish skills curator
+  [--force] [--json]`, `fish skills pin|unpin <name>`, `fish skills state
+  [--json]`. Runs opportunistically (`maybe_run`) after turns when managed
+  skills exist.
+- **Learning journal** `~/.fish_harness/learning/events.jsonl` records each turn
+  (tools used, outcome, errors); repeated completed tool workflows become
+  candidates (`learning/candidates.json`); `fish learning list|show|accept|
+  dismiss|graph|journal` inspects them, `accept` drafts a skill from the
+  candidate, and `graph` returns skill + memory nodes with related/overlap edges.
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -162,13 +216,15 @@ src/fish_harness/
   app_server.py           JSON-RPC app-server
   agent.py                runtime assembly + FishAgent facade
   cli.py                  `fish` CLI
+  context.py              staged context engine (tail budget, pruning, rolling summary, report)
+  learning.py             skill standards, usage ledger, curator, /learn prompt, learning journal/graph
   desktop_api.py          /api/v1 REST router used by the desktop app
   desktop_backend.py      desktop backend entry (prints FISH_CONSOLE_PORT=)
   settings.py models.py profiles.py workspaces.py agents.py conversations.py
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (264 tests, offline)
+tests/                    unittest suite (296 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

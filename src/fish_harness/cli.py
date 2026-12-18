@@ -422,7 +422,172 @@ def cmd_skills(args) -> int:
             return 1
         print(record["name"])
         return 0
+    if action == "curator":
+        from .learning import SkillCurator, SkillLedger
+        curator = SkillCurator(home, hub.library(), SkillLedger(home))
+        if name == "proposals":
+            proposals = curator.proposals()
+            payload = {"proposals": proposals}
+        elif getattr(args, "force", False):
+            result = curator.apply_transitions()
+            proposals = curator.proposals()
+            if proposals:
+                curator.save_proposals(proposals)
+            payload = {"stale": result["stale"], "archived": result["archived"],
+                       "proposals": proposals}
+        else:
+            payload = curator.maybe_run()
+        if as_json:
+            print(json.dumps(payload, ensure_ascii=False))
+        else:
+            print(f"stale={payload.get('stale', [])} archived={payload.get('archived', [])} "
+                  f"proposals={len(payload.get('proposals', []))}")
+        return 0
+    if action == "merge":
+        from .learning import SkillLedger, merge_skills
+        if not name or not value:
+            print("usage: fish skills merge <primary> <secondary>", file=sys.stderr)
+            return 2
+        try:
+            payload = merge_skills(hub.library(), SkillLedger(home), name, value)
+        except (KeyError, ValueError, OSError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(payload, ensure_ascii=False) if as_json else
+              f"merged {value} into {name} (archived: {payload['archived_to']})")
+        return 0
+    if action in ("pin", "unpin"):
+        from .learning import SkillLedger
+        if not name:
+            print("skill name required", file=sys.stderr)
+            return 2
+        entry = SkillLedger(home).pin(name, action == "pin")
+        print(json.dumps(entry, ensure_ascii=False) if as_json else
+              f"{name}: pinned={entry['pinned']}")
+        return 0
+    if action == "state":
+        from .learning import SkillLedger
+        data = SkillLedger(home).all()
+        if as_json:
+            print(json.dumps(data, ensure_ascii=False))
+        else:
+            for key, entry in sorted(data.items()):
+                print(f"{key}: state={entry.get('state')} views={entry.get('views')} "
+                      f"created_by={entry.get('created_by')} pinned={entry.get('pinned')}")
+        return 0
     return 2
+
+
+def cmd_learn(args) -> int:
+    from .learning import build_learn_prompt, learn_with_agent
+    from .skills import SkillLibrary
+
+    config, cwd, home = _resolve(args)
+    library = SkillLibrary([pathlib.Path(home) / "skills",
+                            pathlib.Path(cwd) / ".fish_harness" / "skills"])
+    existing = [entry["name"] for entry in library.list()]
+    sources = list(getattr(args, "sources", None) or [])
+    prompt = build_learn_prompt(args.topic, sources=sources, existing_skills=existing)
+    if getattr(args, "dry_run", False):
+        print(prompt)
+        return 0
+    explicit = getattr(args, "provider", None) or getattr(args, "model", None)
+    provider = make_provider(config) if explicit else None
+    agent = FishAgent.create(cwd=cwd, config=config, home=home, provider=provider,
+                             agent=getattr(args, "agent", None))
+    try:
+        reply = learn_with_agent(agent, args.topic, sources=sources, existing_skills=existing)
+    finally:
+        agent.close()
+    print(reply)
+    return 0
+
+
+def cmd_learning(args) -> int:
+    from .learning import LearningJournal, SkillLedger
+    from .memory import MemoryStore
+    from .skills import SkillLibrary
+
+    config, cwd, home = _resolve(args)
+    library = SkillLibrary([pathlib.Path(home) / "skills",
+                            pathlib.Path(cwd) / ".fish_harness" / "skills"])
+    ledger = SkillLedger(home)
+    journal = LearningJournal(home)
+    action = getattr(args, "action", None) or "list"
+    candidate_id = getattr(args, "id", None)
+    as_json = bool(getattr(args, "json", False))
+
+    def _emit(payload, lines):
+        if as_json:
+            print(json.dumps(payload, ensure_ascii=False))
+        else:
+            for line in lines:
+                print(line)
+
+    if action == "list":
+        candidates = journal.candidates(min_repeats=int(getattr(args, "min_repeats", 2) or 2))
+        _emit(candidates, [f"{c['id']} [{c['status']}] x{c['count']} {c['suggested_name']} "
+                           f"({c['signature']})" for c in candidates] or ["no learning candidates"])
+        return 0
+    if action == "show":
+        if not candidate_id:
+            return 2
+        matches = [c for c in journal.candidates() if c["id"] == candidate_id]
+        if not matches:
+            print(f"unknown candidate: {candidate_id}", file=sys.stderr)
+            return 1
+        candidate = matches[0]
+        _emit(candidate, [json.dumps(candidate, ensure_ascii=False, indent=2)])
+        return 0
+    if action == "accept":
+        if not candidate_id:
+            return 2
+        try:
+            payload = journal.accept(candidate_id, library, ledger)
+        except (KeyError, ValueError, OSError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(payload, ensure_ascii=False))
+        return 0
+    if action == "dismiss":
+        if not candidate_id:
+            return 2
+        ok = journal.dismiss(candidate_id)
+        if not ok:
+            print(f"unknown candidate: {candidate_id}", file=sys.stderr)
+            return 1
+        _emit({"dismissed": candidate_id}, [f"dismissed {candidate_id}"])
+        return 0
+    if action == "graph":
+        graph = journal.graph(ledger=ledger, library=library, memory_store=MemoryStore(home))
+        _emit(graph, [f"nodes={len(graph['nodes'])} edges={len(graph['edges'])}"] +
+              [f"  {n['type']}: {n['label']}" for n in graph["nodes"]])
+        return 0
+    if action == "journal":
+        events = journal.events()
+        _emit(events, [f"{e['ts']} {e['session_id']} [{e['outcome']}] tools={e['tools_used']}"
+                       for e in events] or ["learning journal is empty"])
+        return 0
+    return 2
+
+
+def cmd_context(args) -> int:
+    config, cwd, home = _resolve(args)
+    runtime = FishRuntime(cwd=cwd, config=config, home=home)
+    report = runtime.context_report(getattr(args, "session", None))
+    if getattr(args, "json", False):
+        print(json.dumps(report, ensure_ascii=False))
+        return 0
+    print(f"context window: {report['context_window']}  history: {report['history_messages']} msgs / "
+          f"{report['history_tokens']} tok  prompt: {report['prompt_chars']} chars  "
+          f"total ratio: {report['ratio']}")
+    print(f"skills index: {report['skills_index_chars']} chars  memory snapshot: "
+          f"{report['memory_snapshot_chars']} chars")
+    for section in report["sections"]:
+        print(f"  section {section['name']}: {section['chars']} chars")
+    if report.get("last_compaction"):
+        print("last compaction: " + json.dumps(report["last_compaction"], ensure_ascii=False)[:300])
+    return 0
 
 
 def runtime_agents(home):
@@ -1087,7 +1252,8 @@ def build_parser() -> argparse.ArgumentParser:
     skills_p = sub.add_parser("skills", help="skill library: list/view/search/install/update/uninstall/audit/taps")
     skills_p.add_argument("action", nargs="?",
                           choices=["list", "view", "search", "install", "update", "uninstall",
-                                   "audit", "taps", "tap-install"], default="list")
+                                   "audit", "taps", "tap-install", "curator", "merge", "pin",
+                                   "unpin", "state"], default="list")
     skills_p.add_argument("name", nargs="?")
     skills_p.add_argument("value", nargs="?")
     skills_p.add_argument("extra", nargs="?")
@@ -1225,6 +1391,29 @@ def build_parser() -> argparse.ArgumentParser:
     provider_p.add_argument("--force", action="store_true")
     common(provider_p)
     provider_p.set_defaults(func=cmd_provider)
+
+    learn_p = sub.add_parser("learn", help="author a reusable skill from a topic or sources (/learn)")
+    learn_p.add_argument("topic")
+    learn_p.add_argument("--from", dest="sources", action="append", default=[])
+    learn_p.add_argument("--dry-run", action="store_true")
+    common(learn_p)
+    learn_p.set_defaults(func=cmd_learn)
+
+    learning_p = sub.add_parser("learning", help="learning journal, skill candidates and learning graph")
+    learning_p.add_argument("action", nargs="?",
+                            choices=["list", "show", "accept", "dismiss", "graph", "journal"],
+                            default="list")
+    learning_p.add_argument("id", nargs="?")
+    learning_p.add_argument("--json", action="store_true")
+    learning_p.add_argument("--min-repeats", dest="min_repeats", type=int, default=2)
+    common(learning_p)
+    learning_p.set_defaults(func=cmd_learning)
+
+    context_p = sub.add_parser("context", help="report context window usage, prompt sections and last compaction")
+    context_p.add_argument("--session", default=None)
+    context_p.add_argument("--json", action="store_true")
+    common(context_p)
+    context_p.set_defaults(func=cmd_context)
 
     return parser
 

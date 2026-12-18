@@ -16,6 +16,7 @@ from .builtin_tools import register_builtin_tools
 from .config import fish_home, load_config
 from .hooks import HookRunner
 from .kernel import Context
+from .learning import (LearningJournal, SkillCurator, SkillLedger, validate_skill)
 from .loop import AgentLoop
 from .mcp import McpManager
 from .memory import MemoryStore
@@ -28,6 +29,14 @@ from .subagents import SubagentManager
 from .thread import Thread
 from .tools import ToolContext, ToolDenied, ToolPipeline, ToolRegistry
 from .types import UserInput
+
+
+def defaults_context_engine() -> str:
+    try:
+        from .config import DEFAULTS
+        return str(DEFAULTS.get("context_engine", "staged"))
+    except Exception:
+        return "staged"
 
 
 class FishRuntime:
@@ -72,6 +81,18 @@ class FishRuntime:
         self._plugin_skills: dict = {}
         self.skills = SkillLibrary([self.home / "skills", self.cwd / ".fish_harness" / "skills"],
                                    allowed=allowed_skills, extra=self._plugin_skills)
+        context_engine = self.config.get("context_engine", defaults_context_engine())
+        self.config.setdefault("context_engine", context_engine)
+        self.ledger = SkillLedger(self.home)
+        self.learning = LearningJournal(self.home)
+        curator_cfg = self.config.get("curator") or {}
+        self.curator = SkillCurator(
+            self.home, self.skills, self.ledger,
+            stale_after_days=int(curator_cfg.get("stale_after_days", 14)),
+            archive_after_days=int(curator_cfg.get("archive_after_days", 30)),
+            interval_hours=int(curator_cfg.get("interval_hours", 168)))
+        self._learning_state = {}
+        self._learning_lock = threading.Lock()
         self.mcp = McpManager(self.config, cwd=str(self.cwd))
         self.depth = 0
         self.session_id = None
@@ -80,6 +101,7 @@ class FishRuntime:
         self.thread = None
         self._register_hook_middleware()
         self._register_extensions()
+        self.kernel.on("thread/event", self._observe_event)
         if self.config.get("mcp_servers"):
             self.mcp.register_tools(self.registry)
         from .pluginsys import PluginManager
@@ -90,6 +112,82 @@ class FishRuntime:
         if self.agent_spec is not None:
             from .agents import filter_registry
             filter_registry(self.registry, self.agent_spec)
+
+    def _observe_event(self, event=None) -> None:
+        """Track turn outcomes into the learning journal and age skills."""
+        if event is None:
+            return
+        etype = getattr(event, "type", None)
+        data = getattr(event, "data", None) or {}
+        key = self.session_id or "unknown"
+        with self._learning_lock:
+            state = self._learning_state.setdefault(key, {})
+            if etype == "turn_started":
+                state.clear()
+                state.update({"prompt": "", "tools": [], "errors": 0, "active": True})
+                return
+            if not state.get("active"):
+                return
+            if etype == "user_message":
+                text = str(data.get("text") or "")
+                if text:
+                    state["prompt"] = (state["prompt"] + "\n" + text).strip()[:2000]
+            elif etype == "tool_result":
+                name = data.get("name")
+                if name:
+                    state.setdefault("tools", []).append(str(name))
+                if data.get("is_error"):
+                    state["errors"] = int(state.get("errors", 0)) + 1
+            elif etype in ("turn_completed", "turn_aborted"):
+                state["active"] = False
+                outcome = "completed" if etype == "turn_completed" else "aborted"
+                summary = data.get("stop_reason") or data.get("reason")
+                tools = list(state.get("tools") or [])
+                prompt = state.get("prompt") or ""
+                errors = int(state.get("errors", 0))
+                state.clear()
+                try:
+                    self.learning.record_turn(key, prompt, outcome=outcome, tools_used=tools,
+                                              errors=errors, summary=summary)
+                except Exception:
+                    pass
+                try:
+                    if self.ledger.all():
+                        self.curator.maybe_run()
+                except Exception:
+                    pass
+
+    def context_report(self, session_id: str | None = None) -> dict:
+        from .context import ContextPolicy, context_report as build_context_report
+        from .prompt import default_sections
+
+        policy = ContextPolicy.from_config(self.config)
+        history = []
+        last_compaction = None
+        if session_id:
+            try:
+                log = self.sessions.open(session_id)
+                history = log.messages()
+                for event in reversed(log.events):
+                    if event.type == "compaction":
+                        last_compaction = dict(event.data)
+                        break
+            except (KeyError, ValueError, OSError):
+                history = []
+        sections = default_sections(
+            cwd=str(self.cwd), model=str(self.config.get("model", "")),
+            memory_snapshot=self.memory.snapshot(), skills_index=self.skills.index_text(),
+            project_instructions=project_instructions(self.cwd))
+        pairs = []
+        if self.persona:
+            pairs.append(("persona", self.persona))
+        pairs.extend((section.name, section.content) for section in sections)
+        report = build_context_report(
+            history, sections=pairs, skills_index=self.skills.index_text(),
+            memory_snapshot=self.memory.snapshot(), policy=policy,
+            last_compaction=last_compaction)
+        report["session_id"] = session_id
+        return report
 
     def _notify_subagent(self, payload: dict, thread=None) -> None:
         target = thread if thread is not None else getattr(self, "thread", None)
@@ -153,10 +251,16 @@ class FishRuntime:
         if want("skill_view"):
             skills = self.skills
 
+            runtime = self
+
             def skill_view(tc, args):
                 skill = skills.get(args["name"])
                 if skill is None:
                     raise KeyError(f"unknown skill: {args['name']}")
+                try:
+                    runtime.ledger.record_use(str(args["name"]), session_id=runtime.session_id)
+                except Exception:
+                    pass
                 if args.get("file"):
                     return skills.read_file(args["name"], args["file"])
                 return skill.body
@@ -170,23 +274,98 @@ class FishRuntime:
 
         if want("skill_manage"):
             skills = self.skills
+            runtime = self
 
             def skill_manage(tc, args):
                 action = args.get("action")
+                name = str(args.get("name") or "")
                 if action in ("create", "update"):
-                    path = skills.save(args["name"], args.get("description", ""), args.get("body", ""))
-                    return f"saved {path}"
+                    existing = skills.get(name)
+                    description = args.get("description")
+                    if description is None:
+                        description = existing.description if existing is not None else ""
+                    body = args.get("body")
+                    if body is None:
+                        body = existing.body if existing is not None else ""
+                    problems = validate_skill(name, description, body)
+                    if problems:
+                        raise ValueError("skill standards violated: " + "; ".join(problems))
+                    related = list(args.get("related_skills") or [])
+                    entry = runtime.ledger.get(name) or {}
+                    version = str(args.get("version") or entry.get("version") or "0.1.0")
+                    extra = {"version": version, "author": "fish_harness",
+                             "created_by": "agent",
+                             "related_skills": ", ".join(str(item) for item in related)}
+                    path = skills.save(name, description, body, extra=extra)
+                    try:
+                        runtime.ledger.record_save(
+                            name, description, created_by="agent",
+                            session_id=runtime.session_id, related_skills=related, version=version)
+                    except Exception:
+                        pass
+                    return json.dumps({"saved": str(path), "name": name, "version": version},
+                                      ensure_ascii=False)
                 if action == "delete":
-                    return "deleted" if skills.delete(args["name"]) else "not found"
+                    return "deleted" if skills.delete(name) else "not found"
                 raise ValueError(f"unknown action: {action}")
 
             self.registry.register({
                 "name": "skill_manage", "toolset": "agent",
-                "description": "Create, update or delete a skill (SKILL.md).",
+                "description": ("Create, update or delete a skill (SKILL.md). Description must be one "
+                                "sentence <= 60 chars ending with a period; body is markdown."),
                 "parameters": {"type": "object", "required": ["action", "name"], "properties": {
                     "action": {"type": "string"}, "name": {"type": "string"},
-                    "description": {"type": "string"}, "body": {"type": "string"}}},
+                    "description": {"type": "string"}, "body": {"type": "string"},
+                    "version": {"type": "string"},
+                    "related_skills": {"type": "array", "items": {"type": "string"}}}},
                 "handler": skill_manage})
+
+        if want("session_search"):
+            runtime = self
+
+            def session_search(tc, args):
+                from .conversations import ConversationIndex
+
+                index = ConversationIndex(runtime.home, runtime.sessions)
+                query = str(args.get("query") or "").strip()
+                sid = args.get("session_id")
+                try:
+                    limit = max(1, min(50, int(args.get("limit") or 10)))
+                except (TypeError, ValueError):
+                    limit = 10
+                if sid:
+                    log = runtime.sessions.open(str(sid))
+                    rows = []
+                    for message in log.messages():
+                        if message.role not in ("user", "assistant"):
+                            continue
+                        if query and query.lower() not in message.content.lower():
+                            continue
+                        rows.append({"role": message.role, "content": message.content[:400]})
+                    if query:
+                        return json.dumps({"session_id": str(sid), "query": query,
+                                           "messages": rows[:limit], "total": len(rows)},
+                                          ensure_ascii=False)
+                    return json.dumps({"session_id": str(sid), "messages": rows[-limit:],
+                                       "total": len(rows)}, ensure_ascii=False)
+                if query:
+                    return json.dumps({"query": query, "hits": index.search(query, limit=limit)},
+                                      ensure_ascii=False)
+                sessions = index.list(include_archived=True)[:limit]
+                return json.dumps({"sessions": [
+                    {"id": row.get("id"), "title": row.get("title"),
+                     "updated_at": row.get("updated_at"), "message_count": row.get("message_count")}
+                    for row in sessions]}, ensure_ascii=False)
+
+            self.registry.register({
+                "name": "session_search", "toolset": "agent", "read_only": True,
+                "description": ("Search past conversations and read session history: with `query` "
+                                "search across sessions; with `session_id` read or filter one session; "
+                                "with neither list recent sessions."),
+                "parameters": {"type": "object", "properties": {
+                    "query": {"type": "string"}, "session_id": {"type": "string"},
+                    "limit": {"type": "integer"}}},
+                "handler": session_search})
 
         max_depth = int(self.config.get("max_spawn_depth", 3))
         if want("delegate_task") and self.depth < max_depth:

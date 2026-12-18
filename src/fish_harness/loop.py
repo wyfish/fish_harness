@@ -8,6 +8,7 @@ may inject steering, auto-compact and run hooks.
 from __future__ import annotations
 
 from .compaction import compact, estimate_tokens, should_compact
+from .context import ContextPolicy, staged_compact
 from .types import Compact, Interrupt, Shutdown, Steer, UserInput
 
 DEFAULT_CONFIG = {
@@ -70,6 +71,8 @@ class AgentLoop:
         thread.emit_event("user_message", text=text)
         steps = 0
         max_steps = int(self.config.get("max_steps", 50))
+        max_compactions = max(0, int(self.config.get("max_compactions_per_turn", 1)))
+        compactions = 0
         while True:
             steps += 1
             if steps > max_steps:
@@ -81,7 +84,8 @@ class AgentLoop:
                 return
             for steer_text in thread.take_steering():
                 thread.emit_event("user_message", text=steer_text)
-            self._maybe_auto_compact(thread)
+            if compactions < max_compactions and self._maybe_auto_compact(thread):
+                compactions += 1
 
             messages = self.build_messages(thread)
             schemas = self.pipeline.registry.schemas(
@@ -140,8 +144,27 @@ class AgentLoop:
             self.hooks.run("pre_compact", {"session_id": thread.session_id})
         history = thread.log.messages() if getattr(thread, "log", None) is not None else []
         provider = self.compaction_provider if self.compaction_provider is not None else self.provider
+        if self.config.get("context_engine") == "staged":
+            policy = ContextPolicy.from_config(self.config)
+            outcome = staged_compact(history, provider=provider, policy=policy, instructions=instructions)
+            summary = outcome.summary or "No prior context."
+            event = thread.emit_event(
+                "compaction", summary=summary, engine="staged",
+                tail=[message.to_dict() for message in outcome.tail],
+                summarized_messages=outcome.summarized_messages,
+                pruned_tool_results=outcome.pruned_tool_results,
+                tokens_before=outcome.tokens_before, tokens_after=outcome.tokens_after,
+                merged_previous=outcome.merged_previous, instructions=instructions)
+            if self.hooks is not None:
+                self.hooks.run("post_compact", {"session_id": thread.session_id, "summary": summary,
+                                                "tokens_before": outcome.tokens_before,
+                                                "tokens_after": outcome.tokens_after})
+            return event
         result = compact(history, provider=provider, keep_recent=0, instructions=instructions)
         summary = result.summary or "No prior context."
-        return thread.emit_event("compaction", summary=summary,
-                                 summarized_messages=result.summarized_messages,
-                                 pruned_tool_results=result.pruned_tool_results)
+        event = thread.emit_event("compaction", summary=summary,
+                                  summarized_messages=result.summarized_messages,
+                                  pruned_tool_results=result.pruned_tool_results)
+        if self.hooks is not None:
+            self.hooks.run("post_compact", {"session_id": thread.session_id, "summary": summary})
+        return event

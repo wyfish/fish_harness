@@ -36,6 +36,11 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 | skills 分层与外部安装 | `skillhub.py` + `skills.py` + `fish skills …` | 扫描支持 category 子目录；install 支持本地目录/zip/URL SKILL.md/tap 引用；路径穿越、符号链接、数量/大小上限、私钥/敏感文件扫描；`.hub/lock.json`（source/hash/files）支撑 update/uninstall/audit；taps 索引（本地/HTTP）搜索与安装 |
 | plugins manifest + ctx + 卸载 | `pluginsys.py` + `fish plugins …` | plugin.json/plugin.yaml（内置简易 YAML 子集解析）；用户/项目目录发现（项目覆盖用户）；enabled 白名单/disabled；ctx.register_tool/hook/command/skill/on_unload；失败回滚；逆序卸载回收；plugin-data 与代码分离；install（目录/zip 安全解包）/remove/enable/disable |
 | MCP config 与工具命名 | `mcp.py` 扩展 + `fish mcp …` | config mcp_servers 驱动；stdio + HTTP(JSON/SSE 响应) 客户端；include/exclude fnmatch；enabled；失败隔离到 `errors`；`sanitize_tool_name`（清洗 + 64 截断 hash8）；`test_server`；toolset `mcp-<server>` |
+| 上下文压缩（head/tail、工具摘要、滚动 summary） | `context.py` + `loop.py` staged 引擎 | 尾部 token 预算 + 工具输出确定性裁剪 + 结构化摘要（Verbatim/路径锚点/已验证 vs 未验证/旧 summary 合并）+ 失败回退 digest + 截断保留指令；compaction 事件保存 tail 与前后 token；每 turn 压缩限次与 post_compact hook；legacy 模式保留兼容 |
+| 会话检索 session_search | `session_search` 工具 + ConversationIndex | 跨会话 LIKE 搜索命中片段 / 会话内读取或过滤 / 最近会话列表；只返回用户与助手消息摘要 |
+| 技能使用计量与生命周期 | `learning.py` SkillLedger + SkillCurator + `fish skills curator/pin/state/merge` | `.usage.json` 记录 views/created_by/session/version/related_skills/pinned/state；闲置 14d→stale、30d→archived（移动 .archive 可恢复，永不删除）；pinned 豁免；描述相似度合并建议 + merge 归档 secondary；间隔节流（默认 168h） |
+| /learn 与技能作者规范 | `learning.py` build_learn_prompt/validate_skill + `fish learn` | 名称/描述 ≤60 字符单行句号结尾/禁营销词/正文非空硬校验；skill_manage 写 author/version/related_skills 与 provenance；/learn 提示收集来源、避免重复、references/ 长文 |
+| 学习积累（学习图谱/候选） | `LearningJournal` + `fish learning` | events.jsonl 记录每 turn 工具序列/结果/错误；重复工作流→候选→accept 生成草稿技能；graph 输出 skill/memory 节点与 related/词汇重叠边（对应 Hermes learning_graph 的零依赖简化版） |
 | Desktop（Electron + serve） | `desktop/` SwiftUI app + `desktop_api.py` + `desktop_backend.py` | 原生 macOS 应用 `FishHarness.app`（SwiftUI/AppKit，非网页）：侧栏 Chat/Sessions/Agents/Workspaces/Cron/Skills/Plugins/MCP/Models/Profiles/Gateway/Overview/Config；启动时拉起随包内嵌的 Python 后端（`-m fish_harness.desktop_backend --port 0`，读取 `FISH_CONSOLE_PORT=`），经回环 `/api/v1/*` REST 操作全部资源；`--smoke` 无头端到端自检；`fish desktop` 网页控制台保留为可选 |
 
 ## 3. 有意保留的差异
@@ -45,3 +50,4 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 3. **插件隔离**：Hermes 支持 host 进程隔离与 pip 依赖管理；fish_harness 进程内加载、要求插件只用标准库，换来极简部署。
 4. **Agent 定义**：Hermes 以 profile + SOUL + 配置组合表达角色；fish_harness 增加显式 AgentStore（可多 agent 共用同一 home，并可绑定工作区/工具集/技能子集），profile 与 agent 正交。
 5. **技能安装来源**：fish_harness 支持本地目录/zip/URL SKILL.md/tap（Hermes 支持更多在线 hub 适配器）；安全扫描覆盖路径/链接/大小/私钥，但非完整 AST 审计。
+6. **学习自动化边界**：Hermes 的 curator 可选分叉辅助 LLM 合并/整理技能；fish_harness 默认只做确定性生命周期转换、合并建议与候选草稿（accept 才落盘），不自动删除或自动覆盖用户技能，LLM 只用于压缩摘要与 /learn 回合。

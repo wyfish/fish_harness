@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r3",
+  "plan_revision": "r4",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r3",
+  "spec_revision": "r4",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -26,6 +26,31 @@
       "id": "AC-16",
       "text": "集成验证与交付：新增测试全绿且总数>=261；build_desktop_app.sh 可重复构建；README/HERMES_STUDY 更新 Desktop App；双独立评审+验收/质量+L3 终验绑定最终指纹。",
       "source_ref": "用户请求:完整Delivery;.hermes/state/spec.md#r3"
+    },
+    {
+      "id": "AC-17",
+      "text": "上下文引擎 v2：staged_compact 头部摘要/预算尾部保护、工具输出裁剪、结构化滚动摘要、确定性回退与指标；既有 legacy compaction 兼容。",
+      "source_ref": "用户请求:对话上下文管理;.hermes/state/spec.md#r4"
+    },
+    {
+      "id": "AC-18",
+      "text": "会话投影与循环接线：compaction 事件带 tail+指标且可回溯，AgentLoop staged 模式限次与 post_compact hook，fish context 诊断输出。",
+      "source_ref": "用户请求:对话上下文管理;.hermes/state/spec.md#r4"
+    },
+    {
+      "id": "AC-19",
+      "text": "session_search 工具支持跨会话搜索/会话内读取过滤/最近会话列表；记忆冻结快照语义不变。",
+      "source_ref": "用户请求:对话管理;.hermes/state/spec.md#r4"
+    },
+    {
+      "id": "AC-20",
+      "text": "技能学习闭环：使用账本与 provenance、作者规范校验、fish learn、SkillCurator 生命周期/合并建议/归档可恢复、LearningJournal 候选与 fish learning 命令、学习图谱。",
+      "source_ref": "用户请求:技能自动学习与积累;.hermes/state/spec.md#r4"
+    },
+    {
+      "id": "AC-21",
+      "text": "文档与交付：DESIGN/README/HERMES_STUDY/REVIEW 更新，新测试 + 全量测试通过，TDD 记录与证据刷新并提交。",
+      "source_ref": "用户请求:技能自动学习与积累;.hermes/state/spec.md#r4"
     }
   ],
   "tasks": [
@@ -535,6 +560,66 @@
       "reviewer": "reviewer-1",
       "plan_revision": "r3",
       "status": "pending"
+    },
+    {
+      "id": "T21",
+      "type": "code",
+      "objective": "实现上下文引擎 v2、session_search 工具、技能学习闭环（learning.py）并接入 FishRuntime/AgentLoop/SessionLog/CLI，编写 tests/test_context_engine.py 与 tests/test_skill_learning.py。",
+      "scope": "src/fish_harness/{context.py,learning.py,compaction.py,loop.py,session.py,types.py,agent.py,skills.py,cli.py,config.py}, tests/test_context_engine.py, tests/test_skill_learning.py",
+      "files": [
+        "src/fish_harness/context.py",
+        "src/fish_harness/learning.py",
+        "src/fish_harness/compaction.py",
+        "src/fish_harness/loop.py",
+        "src/fish_harness/session.py",
+        "src/fish_harness/types.py",
+        "src/fish_harness/agent.py",
+        "src/fish_harness/skills.py",
+        "src/fish_harness/cli.py",
+        "src/fish_harness/config.py",
+        "tests/test_context_engine.py",
+        "tests/test_skill_learning.py"
+      ],
+      "checks": [
+        "tests/test_context_engine.py",
+        "tests/test_skill_learning.py"
+      ],
+      "tdd": "required",
+      "done": "上下文引擎 v2 + 会话检索 + 技能学习闭环 + CLI 接线实现并通过测试",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T20"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r4",
+      "status": "pending"
+    },
+    {
+      "id": "T22",
+      "type": "code",
+      "objective": "更新 DESIGN/README/HERMES_STUDY/REVIEW 的 r4 章节，刷新证据与 TDD 记录并提交。",
+      "scope": "docs/HERMES_STUDY.md, docs/DESIGN.md, docs/REVIEW.md, README.md",
+      "files": [
+        "docs/HERMES_STUDY.md",
+        "docs/DESIGN.md",
+        "docs/REVIEW.md",
+        "README.md"
+      ],
+      "checks": [
+        "tests/test_context_engine.py",
+        "tests/test_skill_learning.py"
+      ],
+      "tdd": "required",
+      "done": "r4 文档、证据与提交完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T21"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r4",
+      "status": "pending"
     }
   ],
   "verification_scope": {
@@ -570,5 +655,5 @@
     },
     "cross_package_checks": []
   },
-  "next": "r3: T18/T19/T20 complete -> independent reviews -> final verification"
+  "next": "r4: T21/T22 complete -> TDD packets -> evidence -> commit/review"
 }

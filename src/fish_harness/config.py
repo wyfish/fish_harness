@@ -33,6 +33,14 @@ DEFAULTS: dict[str, Any] = {
     "skills": {"external_dirs": []},
     "gateway": {"allow_all_users": False, "platforms": {}},
     "memory_budgets": {"memory": 2200, "user": 1375},
+    "context_engine": "staged",
+    "context_tail_ratio": 0.25,
+    "prune_tool_min_chars": 400,
+    "prune_keep_recent_tools": 2,
+    "max_summary_chars": 6000,
+    "max_input_chars": 24000,
+    "max_compactions_per_turn": 1,
+    "curator": {"stale_after_days": 14, "archive_after_days": 30, "interval_hours": 168},
 }
 
 ENV_MAP = {

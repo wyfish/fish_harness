@@ -27,7 +27,7 @@ class HookResult:
 
 class HookRunner:
     EVENTS = ("session_start", "user_prompt_submit", "pre_tool_use", "post_tool_use",
-              "pre_compact", "stop", "subagent_start", "subagent_stop")
+              "pre_compact", "post_compact", "stop", "subagent_start", "subagent_stop")
 
     def __init__(self, config=None, cwd=".", project_root=None):
         self.config = config or {}

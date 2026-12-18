@@ -12,14 +12,14 @@ model set to echo-model
 provider added: local
 provider removed: local
 hello
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpkf_sicqq/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpbi6lfy7j/profiles/work
 active profile: work
 paused
 scheduled
 my-skill
 tap-skill
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpux_ljm17/profiles/work
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmp1p7aqd3e/profiles/q
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpvm7s0mu1/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmps7hg3bn4/profiles/q
 active profile: q
 cli-ws
 test_cli_agent_commands (test_agents.AgentStoreTests.test_cli_agent_commands) ... cannot delete the active agent; switch or clear first
@@ -53,6 +53,23 @@ test_fish_home_env_override (test_config.ConfigTests.test_fish_home_env_override
 test_home_and_project_merge_order (test_config.ConfigTests.test_home_and_project_merge_order) ... ok
 test_invalid_json_is_ignored_with_warning (test_config.ConfigTests.test_invalid_json_is_ignored_with_warning) ... ok
 test_profile_overrides_home_but_not_project (test_config.ConfigTests.test_profile_overrides_home_but_not_project) ... ok
+test_policy_from_config_and_tail_budget (test_context_engine.ContextPolicyTests.test_policy_from_config_and_tail_budget) ... ok
+test_context_report_fields (test_context_engine.ContextReportTests.test_context_report_fields) ... ok
+test_compaction_event_with_tail_projects_summary_then_tail (test_context_engine.SessionProjectionTests.test_compaction_event_with_tail_projects_summary_then_tail) ... ok
+test_legacy_compaction_event_without_tail_is_still_single_message (test_context_engine.SessionProjectionTests.test_legacy_compaction_event_without_tail_is_still_single_message) ... ok
+test_tail_roundtrip_preserves_tool_calls (test_context_engine.SessionProjectionTests.test_tail_roundtrip_preserves_tool_calls) ... ok
+test_session_search_across_sessions_within_session_and_recent (test_context_engine.SessionSearchToolTests.test_session_search_across_sessions_within_session_and_recent) ... ok
+test_staged_compact_caps_summary_and_appends_instructions (test_context_engine.StagedCompactTests.test_staged_compact_caps_summary_and_appends_instructions) ... ok
+test_staged_compact_fallback_without_provider_and_provider_error (test_context_engine.StagedCompactTests.test_staged_compact_fallback_without_provider_and_provider_error) ... ok
+test_staged_compact_keeps_summary_tail_and_metrics (test_context_engine.StagedCompactTests.test_staged_compact_keeps_summary_tail_and_metrics) ... ok
+test_staged_compact_merges_previous_summary (test_context_engine.StagedCompactTests.test_staged_compact_merges_previous_summary) ... ok
+test_staged_compact_noop_when_everything_fits_tail (test_context_engine.StagedCompactTests.test_staged_compact_noop_when_everything_fits_tail) ... ok
+test_staged_loop_compacts_once_and_fires_post_compact (test_context_engine.StagedLoopTests.test_staged_loop_compacts_once_and_fires_post_compact) ... ok
+test_build_summary_messages_structure (test_context_engine.SummaryPromptTests.test_build_summary_messages_structure) ... ok
+test_collect_verbatim_requests_paths_and_tools (test_context_engine.SummaryPromptTests.test_collect_verbatim_requests_paths_and_tools) ... ok
+test_prune_tool_outputs_replaces_old_keeps_recent (test_context_engine.TailAndPruneTests.test_prune_tool_outputs_replaces_old_keeps_recent) ... ok
+test_split_tail_does_not_orphan_tool_result (test_context_engine.TailAndPruneTests.test_split_tail_does_not_orphan_tool_result) ... ok
+test_split_tail_keeps_current_request_and_respects_budget (test_context_engine.TailAndPruneTests.test_split_tail_keeps_current_request_and_respects_budget) ... ok
 test_cli_sessions_commands (test_conversations.ConversationTests.test_cli_sessions_commands) ... ok
 test_create_list_get_metadata (test_conversations.ConversationTests.test_create_list_get_metadata) ... ok
 test_rename_pin_archive_delete (test_conversations.ConversationTests.test_rename_pin_archive_delete) ... ok
@@ -67,7 +84,7 @@ test_cron_create_run_logs_pause_resume (test_desktop_api.DesktopApiTests.test_cr
 test_cron_prompt_mode_invalid_schedule_and_400 (test_desktop_api.DesktopApiTests.test_cron_prompt_mode_invalid_schedule_and_400) ... ok
 test_errors_404_and_400 (test_desktop_api.DesktopApiTests.test_errors_404_and_400) ... ok
 test_gateway_status_and_pair_approve (test_desktop_api.DesktopApiTests.test_gateway_status_and_pair_approve) ... ok
-test_mcp_add_test_toggle_remove (test_desktop_api.DesktopApiTests.test_mcp_add_test_toggle_remove) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='UTF-8'>
+test_mcp_add_test_toggle_remove (test_desktop_api.DesktopApiTests.test_mcp_add_test_toggle_remove) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=14 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -144,11 +161,11 @@ test_provider_error_produces_error_event (test_loop.LoopTests.test_provider_erro
 test_provider_sees_system_prompt_and_tools (test_loop.LoopTests.test_provider_sees_system_prompt_and_tools) ... ok
 test_steering_is_injected_before_next_step (test_loop.LoopTests.test_steering_is_injected_before_next_step) ... ok
 test_stop_hook_blocks_completion (test_loop.LoopTests.test_stop_hook_blocks_completion) ... ok
-test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='UTF-8'>
+test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='UTF-8'>
+test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -232,6 +249,21 @@ test_cli_config_get_set_unset_show (test_settings.SettingsTests.test_cli_config_
 test_dotted_get_set_unset (test_settings.SettingsTests.test_dotted_get_set_unset) ... ok
 test_expand_env_in_loaded_config (test_settings.SettingsTests.test_expand_env_in_loaded_config) ... ok
 test_parse_value_types (test_settings.SettingsTests.test_parse_value_types) ... ok
+test_curator_duplicate_proposals (test_skill_learning.CuratorTests.test_curator_duplicate_proposals) ... ok
+test_curator_lifecycle_moves_archives_and_never_deletes (test_skill_learning.CuratorTests.test_curator_lifecycle_moves_archives_and_never_deletes) ... ok
+test_merge_skills_archives_secondary_and_links_related (test_skill_learning.CuratorTests.test_merge_skills_archives_secondary_and_links_related) ... ok
+test_cli_context_json (test_skill_learning.LearningCliTests.test_cli_context_json) ... ok
+test_cli_learn_dry_run (test_skill_learning.LearningCliTests.test_cli_learn_dry_run) ... ok
+test_cli_learning_and_skills_state (test_skill_learning.LearningCliTests.test_cli_learning_and_skills_state) ... ok
+test_journal_dismiss_and_persistence (test_skill_learning.LearningJournalTests.test_journal_dismiss_and_persistence) ... ok
+test_journal_records_turns_builds_candidates_and_accepts (test_skill_learning.LearningJournalTests.test_journal_records_turns_builds_candidates_and_accepts) ... ok
+test_learning_graph_contains_skill_memory_nodes_and_edges (test_skill_learning.LearningJournalTests.test_learning_graph_contains_skill_memory_nodes_and_edges) ... ok
+test_learn_with_agent_creates_skill_via_tool_call (test_skill_learning.RuntimeLearningTests.test_learn_with_agent_creates_skill_via_tool_call) ... ok
+test_runtime_records_learning_journal_on_turn_completion (test_skill_learning.RuntimeLearningTests.test_runtime_records_learning_journal_on_turn_completion) ... ok
+test_skill_manage_validates_records_usage_and_provenance (test_skill_learning.RuntimeLearningTests.test_skill_manage_validates_records_usage_and_provenance) ... ok
+test_ledger_records_usage_save_and_persists (test_skill_learning.SkillLedgerTests.test_ledger_records_usage_save_and_persists) ... ok
+test_learn_prompt_follows_authoring_standards (test_skill_learning.SkillStandardsTests.test_learn_prompt_follows_authoring_standards) ... ok
+test_validate_skill_standards (test_skill_learning.SkillStandardsTests.test_validate_skill_standards) ... ok
 test_cli_skills_commands (test_skillhub.SkillHubTests.test_cli_skills_commands) ... ok
 test_guard_rejects_private_key_and_invalid_names (test_skillhub.SkillHubTests.test_guard_rejects_private_key_and_invalid_names) ... ok
 test_install_from_url (test_skillhub.SkillHubTests.test_install_from_url) ... ok
@@ -294,10 +326,7 @@ plugin not found: ../../cli-outside
 ok
 test_delete_traversal_blocked_in_stores (test_v02_fixes.FixTests.test_delete_traversal_blocked_in_stores) ... ok
 test_gateway_help_and_unscoped_group_key (test_v02_fixes.FixTests.test_gateway_help_and_unscoped_group_key) ... ok
-test_mcp_trust_deny_and_prompt (test_v02_fixes.FixTests.test_mcp_trust_deny_and_prompt) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='UTF-8'>
-  client.close()
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='UTF-8'>
+test_mcp_trust_deny_and_prompt (test_v02_fixes.FixTests.test_mcp_trust_deny_and_prompt) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -317,6 +346,6 @@ test_create_list_get_and_resolve_longest_prefix (test_workspaces.WorkspaceTests.
 test_partitions_active_archive_delete (test_workspaces.WorkspaceTests.test_partitions_active_archive_delete) ... ok
 
 ----------------------------------------------------------------------
-Ran 264 tests in 25.318s
+Ran 296 tests in 26.025s
 
 OK

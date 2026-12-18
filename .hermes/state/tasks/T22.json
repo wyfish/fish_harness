@@ -1,0 +1,26 @@
+{
+  "id": "T22",
+  "type": "code",
+  "objective": "更新 DESIGN/README/HERMES_STUDY/REVIEW 的 r4 章节，刷新证据与 TDD 记录并提交。",
+  "scope": "docs/HERMES_STUDY.md, docs/DESIGN.md, docs/REVIEW.md, README.md",
+  "files": [
+    "docs/HERMES_STUDY.md",
+    "docs/DESIGN.md",
+    "docs/REVIEW.md",
+    "README.md"
+  ],
+  "checks": [
+    "tests/test_context_engine.py",
+    "tests/test_skill_learning.py"
+  ],
+  "tdd": "required",
+  "done": "r4 文档、证据与提交完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T21"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r4",
+  "status": "complete"
+}
