@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import uuid
 from datetime import datetime, timezone
 
@@ -72,6 +73,9 @@ class SessionStore:
         self.root.mkdir(parents=True, exist_ok=True)
 
     def _path(self, session_id: str) -> pathlib.Path:
+        if (not isinstance(session_id, str) or not session_id
+                or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", session_id) or ".." in session_id):
+            raise ValueError(f"invalid session id: {session_id!r}")
         return self.root / f"{session_id}.jsonl"
 
     def _new_id(self) -> str:

@@ -96,13 +96,15 @@
 ## 8. 安全（`permissions.py` / `sandbox.py`）
 
 - **三档模式**：`read-only`（仅只读工具；禁写与 shell）、`workspace-write`（默认；写限于工作区，危险 shell 需审批）、`danger-full-access`。
-- **规则 DSL**：`{"action": allow|ask|deny, "tool": glob, "pattern": glob/前缀}`；优先级 `deny > ask > allow`，同类按声明顺序首匹配。
-- **默认 shell 策略**：`mkfs/dd if=/shutdown/reboot/...` → deny；`rm -rf/sudo/git push/git reset --hard/curl/wget/chmod 777/...` → ask；其余 allow。
+- **硬守卫（不可被规则覆盖）**：敏感路径（`~/.ssh ~/.aws ~/.gnupg ~/.config` 读与写、`id_rsa/id_ed25519/authorized_keys/credentials/*.pem/*.key/*.p12`）、工作区外写、`read-only` 模式下的写与 shell、破坏性 shell 模式（`mkfs/dd if=/shutdown/reboot/...`）、引用敏感路径的 shell 命令、`apply_patch` 目标路径（逐条解析校验）。硬守卫先于规则执行，`allow` 规则无法取消。
+- **规则 DSL**：`{"action": allow|ask|deny, "tool": glob, "pattern": glob/前缀}`；优先级 `deny > ask > allow`，同类按声明顺序首匹配；规则只能在硬守卫放行之上细化软基线。
+- **默认 shell 策略**：正则识别 `rm` 的分裂/组合标志（`rm -rf`、`rm -r -f`、`rm --recursive --force`）；`sudo/git push/git reset --hard/curl/wget/chmod 777/npm publish` → ask；其余 allow。
 - **路径守卫**：真实路径解析后必须位于工作区内（写）；`~/.ssh ~/.aws ~/.gnupg ~/.config` 写与 `id_rsa/id_ed25519/*.pem/*.key` 读一律 deny（即使 danger-full-access）。
-- **审批**：`ApprovalGate` 在 `ask` 时调用回调（交互前端询问用户）；非交互且无回调 → fail-closed 拒绝。
+- **审批**：`ApprovalGate` 在 `ask` 时调用回调（REPL 用 `make_approval_handler()` 打印动作并提示 `Allow? [y/N]`，默认 N）；run/exec 等非交互路径无回调 → fail-closed 拒绝。
 - **Guardian**：`approval_policy="auto"` 时对 `ask` 做规则自动评审，危险模式与未知工具一律 deny（fail-closed）。
 - **OS 沙箱**：macOS 用 `/usr/bin/sandbox-exec` + Seatbelt profile：`(deny default)`、`(allow process-exec*)`、`(allow file-read*)`、仅声明目录 `file-write*`、默认无网络（`allow_network` 才放行）；非 macOS 返回 `enforced=False` 并在输出中显式提示「仅策略门」。
-- **hook 拦截**：`pre_tool_use` 可通过 kernel waterfall 拒绝或改写参数（exit code 2 或 `{"decision":"block"}`）。
+- **hook 拦截**：事件矩阵全部触发：`session_start`（创建线程时）、`user_prompt_submit`（轮次开始时，可阻断）、`pre_tool_use` / `post_tool_use`（kernel waterfall，可拒绝或改写参数）、`pre_compact`、`stop`、`subagent_start` / `subagent_stop`。命令 hook 退出码 2 或 `{"decision":"block"}` 阻断。
+- **输出清洗顺序**：先脱敏再截断，避免密钥被截断边界切成两段而绕过脱敏。
 
 ## 9. 扩展能力
 
@@ -124,10 +126,10 @@
 - 隔离：子 `Context.child()` 作用域 + 独立会话（`parent_id` 指向父会话）+ 独立 Thread/AgentLoop。
 - 工具过滤：`scout`/`reviewer` 仅保留 `read_only` 工具；`tools` 白名单；永远移除 `ask_user`；到达最大深度移除 `delegate_task`。
 - 角色人设：`worker` / `scout` / `reviewer` 独立提示段。
-- 后台：`spawn_async` 返回 `BackgroundHandle`（`done()/result(timeout)`）；`delegate(tasks, background)`；`spawn-ledger.jsonl` 记录每次派生（id/goal/role/depth/parent/session/status）。
+- **后台**：`spawn_async` 返回 `BackgroundHandle`（`done()/result(timeout)`）；`delegate(tasks, background)`；后台 watcher 在子代理完成后向父 Thread 写入 `subagent_result` 事件（含 summary/session_id/status）实现回注；超时如实标记 `status="timeout"`；`spawn-ledger.jsonl` 记录每次派生（id/goal/role/depth/parent/session/status）。
 
 ### 9.6 MCP（`mcp.py`）
-行分隔 JSON-RPC 2.0 stdio 客户端：`initialize → notifications/initialized → tools/list → tools/call`；工具命名为 `mcp__<server>__<tool>`；`McpManager.register_tools(registry)` 把远端工具注册为普通工具（`toolset="mcp"`），共享同一权限/审批/截断/脱敏管线；`close_all()` 回收子进程。测试内置假 MCP 服务器覆盖真实进程往返。
+行分隔 JSON-RPC 2.0 stdio 客户端：`initialize → notifications/initialized → tools/list → tools/call`；工具命名为 `mcp__<server>__<tool>`；`FishRuntime` 在配置含 `mcp_servers` 时自动调用 `McpManager.register_tools(registry)` 把远端工具注册为普通工具（`toolset="mcp"`），共享同一权限/审批/脱敏/截断管线；`close_all()` 回收子进程。测试内置假 MCP 服务器覆盖真实进程往返。
 
 ## 10. 配置与 Profile（`config.py`）
 
@@ -160,7 +162,7 @@
 
 ## 14. 测试策略
 
-- `python3.11 -m unittest discover -s tests -v`：132 个用例，离线、零网络，覆盖内核、配置、会话/线程、补丁、权限/沙箱、工具管线、提示、压缩、循环、hooks、skills、memory、subagents、MCP（真实子进程）、app-server（JSON-RPC）、CLI（子进程）。
+- `python3.11 -m unittest discover -s tests -v`：146 个用例，离线、零网络，覆盖内核、配置、会话/线程、补丁、权限/沙箱、工具管线、提示、压缩、循环、hooks、skills、memory、subagents、MCP（真实子进程）、app-server（JSON-RPC）、CLI（子进程）以及安全回归（test_fixes.py）。
 - 每个任务包在 `.hermes/state/tdd/T1..T5/` 保留 RED（断言失败）与 GREEN（全部通过）的执行记录与源码快照，经 `green_contract_validator` schema v3 校验。
 - 独立评审：两名评审者（派生 + 证据审计）与验收/质量判定见 `.hermes/state/reviews/`。
 

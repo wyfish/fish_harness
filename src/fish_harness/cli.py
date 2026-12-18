@@ -59,11 +59,26 @@ def cmd_exec(args) -> int:
     return 0
 
 
+def make_approval_handler(input_fn=None):
+    """Ask the interactive user before an ``ask``-level action; default is deny."""
+    reader = input_fn or input
+
+    def _handler(request):
+        print(f"\n[approval required] {request.tool} {request.args}\n  reason: {request.reason}")
+        try:
+            answer = reader("Allow? [y/N] ")
+        except (EOFError, KeyboardInterrupt):
+            return False
+        return str(answer).strip().lower() in ("y", "yes")
+
+    return _handler
+
+
 def cmd_repl(args) -> int:
     config, cwd, home = _resolve(args)
     provider = make_provider(config)
     agent = FishAgent.create(cwd=cwd, config=config, home=home, provider=provider,
-                             approval_handler=lambda request: True)
+                             approval_handler=make_approval_handler())
     print(f"fish_harness {__version__} — /help for commands, /quit to exit")
     try:
         while True:

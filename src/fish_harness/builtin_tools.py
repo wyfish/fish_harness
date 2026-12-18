@@ -51,6 +51,13 @@ def edit_file(tc, args):
 
 
 def apply_patch_tool(tc, args):
+    from .patch import _parse
+    permissions = getattr(tc, "permissions", None)
+    if permissions is not None:
+        for op in _parse(args["patch"]):
+            verdict = permissions.check_path(op["path"], write=True)
+            if verdict.action != "allow":
+                raise PermissionError(verdict.reason or "patch path denied")
     result = apply_patch(pathlib.Path(tc.cwd), args["patch"])
     return json.dumps(result, ensure_ascii=False)
 

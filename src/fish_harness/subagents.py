@@ -97,6 +97,9 @@ class SubagentManager:
         allowed = spec.get("tools")
         names = self._filtered_names(role, allowed)
 
+        hooks = getattr(self.runtime, "hooks", None)
+        if hooks is not None:
+            hooks.run("subagent_start", {"goal": goal, "role": role, "depth": self.depth + 1})
         child_kernel = self.runtime.kernel.child(f"subagent:{role}")
         registry = ToolRegistry()
         for name in names:
@@ -124,16 +127,20 @@ class SubagentManager:
                          variables={"cwd": str(child.cwd), "model": model})
         thread = Thread(child_kernel, log=session, engine=loop, cwd=str(child.cwd))
         thread.start()
+        finished = False
         try:
             prompt = goal
             if spec.get("context"):
                 prompt += "\n\nContext:\n" + str(spec["context"])
             thread.submit(UserInput(prompt))
-            thread.wait_idle(timeout=float(child.config.get("subagent_timeout", 30)))
+            finished = thread.wait_idle(timeout=float(child.config.get("subagent_timeout", 30)))
         finally:
             thread.stop(timeout=3)
         summary = session.last_assistant_text()
-        result = SubagentResult(id=session.session_id, status="completed", summary=summary,
+        status = "completed" if finished else "timeout"
+        if hooks is not None:
+            hooks.run("subagent_stop", {"goal": goal, "role": role, "status": status})
+        result = SubagentResult(id=session.session_id, status=status, summary=summary,
                                 session_id=session.session_id)
         self._append_ledger({"id": result.id, "goal": goal, "role": role, "depth": self.depth + 1,
                              "parent_session_id": parent_id, "session_id": session.session_id,

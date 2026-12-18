@@ -156,8 +156,8 @@ class ToolPipeline:
         except Exception as exc:
             content, is_error = f"{type(exc).__name__}: {exc}", True
 
-        content = truncate(content, int(self.config.get("max_output_chars", 12000)))
         content = redact(content)
+        content = truncate(content, int(self.config.get("max_output_chars", 12000)))
         if self.kernel is not None:
             try:
                 post = self.kernel.waterfall("tools/post-execute", content, tool=call.name,

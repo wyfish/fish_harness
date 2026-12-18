@@ -9,6 +9,7 @@ import copy
 import json
 import os
 import pathlib
+import re
 from typing import Any
 
 DEFAULTS: dict[str, Any] = {
@@ -94,7 +95,7 @@ def load_config(project_root: str | os.PathLike = ".", profile: str | None = Non
         cfg = _deep_merge(cfg, _read_json(home_path / "bundles" / f"{bundle}.json"))
     cfg = _deep_merge(cfg, home_cfg)
 
-    if profile:
+    if profile and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", str(profile)):
         profile_cfg = _read_json(home_path / "profiles" / f"{profile}.json")
         cfg = _deep_merge(cfg, profile_cfg)
         cfg["profile"] = profile

@@ -1,0 +1,13 @@
+{
+  "candidate_fingerprint": "f0c9e483bf24b6ad6fe2f51263ab6772a44955206b8ff7ba698fef60063ccb66",
+  "exit_code": 0,
+  "command": [
+    "python3.11",
+    "-m",
+    "compileall",
+    "src",
+    "tests"
+  ],
+  "output_ref": "evidence/compile.raw",
+  "output_sha256": "bd1943cb9b30ae76fe692e52bbc161ca106d07620040d4e04ed1f614a81d63a4"
+}

@@ -60,6 +60,12 @@ class AgentLoop:
 
     # -- turn -------------------------------------------------------------
     def run_turn(self, thread, text: str):
+        if self.hooks is not None:
+            prompt_result = self.hooks.run("user_prompt_submit", {"text": text,
+                                                                  "session_id": thread.session_id})
+            if getattr(prompt_result, "blocked", False):
+                thread.emit_event("turn_aborted", reason="user_prompt_blocked")
+                return
         thread.emit_event("turn_started")
         thread.emit_event("user_message", text=text)
         steps = 0
@@ -68,6 +74,10 @@ class AgentLoop:
             steps += 1
             if steps > max_steps:
                 thread.emit_event("turn_aborted", reason="max_steps")
+                return
+            if thread.interrupted:
+                thread.clear_interrupt()
+                thread.emit_event("turn_aborted", reason="interrupt")
                 return
             for steer_text in thread.take_steering():
                 thread.emit_event("user_message", text=steer_text)
@@ -103,6 +113,10 @@ class AgentLoop:
                 thread.emit_event("tool_result", tool_call_id=outcome.tool_call_id,
                                   name=outcome.name, content=outcome.content,
                                   is_error=outcome.is_error)
+            if thread.interrupted:
+                thread.clear_interrupt()
+                thread.emit_event("turn_aborted", reason="interrupt")
+                return
 
     def build_messages(self, thread) -> list[dict]:
         history = thread.log.messages() if getattr(thread, "log", None) is not None else []

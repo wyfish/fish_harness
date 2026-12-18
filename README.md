@@ -30,7 +30,7 @@ cd ~/fish_harness
 ./fish app-server --provider echo --cwd .         # JSON-RPC over stdio
 ./fish sessions list
 ./fish skills list
-python3.11 -m unittest discover -s tests -v       # 132 tests
+python3.11 -m unittest discover -s tests -v       # 146 tests
 ```
 
 Install as a package (optional):
@@ -92,14 +92,15 @@ src/fish_harness/
   app_server.py           JSON-RPC app-server
   agent.py                runtime assembly + FishAgent facade
   cli.py                  `fish` CLI
-tests/                    unittest suite (132 tests, offline)
+tests/                    unittest suite (146 tests, offline)
 docs/                     RESEARCH.md, DESIGN.md, REVIEW.md
 ```
 
 ## Security defaults
 
 - Default permission mode is `workspace-write`; writes outside the workspace are denied.
-- `ask` decisions without an interactive approver are denied (fail-closed).
-- Sensitive paths (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, private keys) are always denied.
+- Hard guards run before the rule DSL and cannot be overridden by `allow` rules: sensitive paths (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, private keys, credentials), workspace escape, read-only mode, destructive shell patterns, and shell commands touching sensitive paths.
+- `ask` decisions without an interactive approver are denied (fail-closed); the REPL prompts `Allow? [y/N]`.
 - Shell commands run inside a macOS Seatbelt profile (writes restricted, network denied) when `sandbox-exec` is available; on other platforms the gap is reported explicitly.
-- Tool output is truncated and secrets are redacted before entering the conversation.
+- Secrets are redacted before truncation, so a secret split across the truncation boundary cannot leak.
+- MCP servers configured under `mcp_servers` are started and their tools registered at runtime creation; background subagents inject their summary back into the parent stream as `subagent_result` events.

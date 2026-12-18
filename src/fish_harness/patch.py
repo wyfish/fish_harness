@@ -86,18 +86,20 @@ def _find_block(lines: list[str], block: list[str], anchor: str, fuzzy: bool) ->
     start = 0
     if anchor:
         anchor_cmp = anchor.strip() if fuzzy else anchor.rstrip()
+        found = False
         for index, line in enumerate(lines):
             if (line.strip() if fuzzy else line.rstrip()) == anchor_cmp:
                 start = index
+                found = True
                 break
+        if not found:
+            return None  # explicit anchor must resolve; never fall back to whole-file search
     candidates = []
     for index in range(start, len(lines) - len(block) + 1):
         if all(compare(lines[index + offset], expected) for offset, expected in enumerate(block)):
             candidates.append(index)
     if candidates:
         return candidates[0] if len(candidates) == 1 else -1
-    if anchor and start == 0:
-        return None
     return None
 
 

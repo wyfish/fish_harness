@@ -42,6 +42,8 @@ class AppServer:
             if log is not None and log.events and log.events[-1] is event:
                 thread_id = tid
                 break
+        if thread_id is None:
+            return
         self._write({"jsonrpc": "2.0", "method": "thread/event",
                      "params": {"thread_id": thread_id,
                                 "event": event.to_dict() if event is not None else None}})

@@ -1,0 +1,16 @@
+{
+  "candidate_fingerprint": "f0c9e483bf24b6ad6fe2f51263ab6772a44955206b8ff7ba698fef60063ccb66",
+  "exit_code": 0,
+  "command": [
+    "python3.11",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests",
+    "-v"
+  ],
+  "output_ref": "evidence/automated-checks.raw",
+  "output_sha256": "1accfecfb92ca916f73582278225bb4c1cc991e51b55d3e75e1ff5aea35a0e0f",
+  "tests_line": "Ran 132 tests in 0.619s"
+}

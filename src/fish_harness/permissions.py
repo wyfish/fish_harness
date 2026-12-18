@@ -1,26 +1,33 @@
-"""Layered permission engine: modes + rule DSL + approval + guardian.
+"""Layered permission engine: hard guards + rule DSL + approval + guardian.
 
-Combines Claude Code's harness-enforced permission rules (deny > ask > allow),
-Codex's sandbox modes (read-only / workspace-write / danger-full-access) and
-an automatic fail-closed Guardian reviewer for ``approval_policy="auto"``.
+Hard guards (sensitive paths, workspace escape, read-only mode, destructive
+shell patterns, sensitive shell references) are evaluated FIRST and can never
+be overridden by allow rules. Rules then refine the soft baseline with
+``deny > ask > allow`` precedence; an automatic fail-closed Guardian handles
+``approval_policy="auto"``.
 """
 from __future__ import annotations
 
 import fnmatch
 import pathlib
+import re
 from dataclasses import dataclass
 
 MODES = ("read-only", "workspace-write", "danger-full-access")
 
 DENY_SHELL_PATTERNS = ("mkfs", "dd if=", "shutdown", "reboot", "> /dev/sd", "chmod -R 777 /")
-ASK_SHELL_PATTERNS = ("rm -rf", "rm -fr", "sudo ", "git push", "git reset --hard", "curl ", "wget ",
-                      "chmod 777", "npm publish", "pip install --user")
+ASK_SHELL_PREFIXES = ("sudo ", "git push", "git reset --hard", "curl ", "wget ",
+                      "chmod 777", "npm publish")
 
 SENSITIVE_WRITE_DIRS = (".ssh", ".aws", ".gnupg", ".config")
 SENSITIVE_READ_NAMES = ("id_rsa", "id_ed25519", "id_dsa", "authorized_keys", "credentials")
 SENSITIVE_READ_SUFFIXES = (".pem", ".key", ".p12")
+SENSITIVE_SHELL_MARKERS = (".ssh", ".aws", ".gnupg", "id_rsa", "id_ed25519", "id_dsa",
+                           ".pem", ".key", ".p12", "authorized_keys", "/etc/shadow",
+                           "/etc/sudoers")
 
 WRITE_TOOLS = {"write_file", "edit_file", "apply_patch"}
+_PATCH_PATH_RE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.MULTILINE)
 
 
 @dataclass
@@ -43,6 +50,38 @@ class ApprovalRequest:
     reason: str
 
 
+def shell_risk(command: str) -> tuple[list[str], list[str]]:
+    """Return (deny_patterns, ask_patterns) matched by a shell command string."""
+    c = " ".join(str(command or "").split())
+    deny: list[str] = []
+    ask: list[str] = []
+    for pattern in DENY_SHELL_PATTERNS:
+        if pattern in c:
+            deny.append(pattern.strip())
+    rm = re.search(r"\brm\b([^\n;&|]*)", c)
+    if rm:
+        args = rm.group(1)
+        recursive = bool(re.search(r"(^|\s)-[A-Za-z]*r", args) or "--recursive" in args)
+        force = bool(re.search(r"(^|\s)-[A-Za-z]*f", args) or "--force" in args)
+        if recursive and force:
+            ask.append("rm -rf")
+        elif recursive:
+            ask.append("rm -r")
+    for prefix in ASK_SHELL_PREFIXES:
+        if c.startswith(prefix) or f" {prefix}" in c:
+            ask.append(prefix.strip())
+    return deny, ask
+
+
+def shell_touches_sensitive(command: str) -> bool:
+    c = str(command or "").replace("\\", "/")
+    return any(marker in c for marker in SENSITIVE_SHELL_MARKERS)
+
+
+def patch_paths(patch_text: str) -> list[str]:
+    return [match.group(1).strip() for match in _PATCH_PATH_RE.finditer(str(patch_text or ""))]
+
+
 class Guardian:
     """Fail-closed rule-based auto reviewer (Codex Guardian analogue)."""
 
@@ -51,22 +90,18 @@ class Guardian:
 
     def review(self, tool: str, args: dict) -> Verdict:
         if tool == "shell":
-            command = str(args.get("command", "")).strip()
+            command = " ".join(str(args.get("command", "")).split())
             if not command:
                 return Verdict("deny", "guardian: empty command")
-            for pattern in DENY_SHELL_PATTERNS + ASK_SHELL_PATTERNS:
-                if pattern in command:
-                    return Verdict("deny", f"guardian: risky shell pattern '{pattern.strip()}'")
+            deny, ask = shell_risk(command)
+            if deny or ask:
+                return Verdict("deny", f"guardian: risky shell pattern '{(deny or ask)[0]}'")
             if command.startswith(self.SAFE_SHELL_PREFIXES) and "|" not in command and ";" not in command:
                 return Verdict("allow", "guardian: safe shell prefix")
             return Verdict("deny", "guardian: unrecognized shell command")
         if tool in {"read_file", "glob", "grep", "write_file", "edit_file", "apply_patch"}:
             return Verdict("allow", "guardian: known workspace tool")
         return Verdict("deny", f"guardian: unknown tool '{tool}'")
-
-
-class Permissions:
-    """Placeholder to keep module-level typing import simple."""
 
 
 class PermissionEngine:
@@ -87,16 +122,19 @@ class PermissionEngine:
             candidate = self.root / candidate
         return candidate.resolve()
 
-    def _sensitive(self, target: pathlib.Path, write: bool) -> Verdict | None:
+    def _inside(self, target: pathlib.Path) -> bool:
+        return target == self.root or self.root in target.parents
+
+    def _sensitive_check(self, target: pathlib.Path) -> Verdict | None:
         home = pathlib.Path.home().resolve()
         try:
             rel = target.relative_to(home)
         except ValueError:
             return None
         parts = rel.parts
-        if parts and parts[0] in SENSITIVE_WRITE_DIRS and (write or parts[0] in SENSITIVE_WRITE_DIRS):
+        if parts and parts[0] in SENSITIVE_WRITE_DIRS:
             return Verdict("deny", f"sensitive path: ~/{parts[0]}")
-        if not write and target.name in SENSITIVE_READ_NAMES or target.suffix in SENSITIVE_READ_SUFFIXES:
+        if target.name in SENSITIVE_READ_NAMES or target.suffix in SENSITIVE_READ_SUFFIXES:
             return Verdict("deny", f"sensitive file: {target.name}")
         return None
 
@@ -104,11 +142,10 @@ class PermissionEngine:
         if not path:
             return Verdict("allow")
         target = self._resolve(str(path))
-        sensitive = self._sensitive(target, write)
+        sensitive = self._sensitive_check(target)
         if sensitive:
             return sensitive
-        inside = target == self.root or self.root in target.parents
-        if write and self.mode != "danger-full-access" and not inside:
+        if write and self.mode != "danger-full-access" and not self._inside(target):
             return Verdict("deny", "path escapes workspace")
         return Verdict("allow")
 
@@ -133,40 +170,51 @@ class PermissionEngine:
     # -- decision ---------------------------------------------------------
     def decide(self, tool_name: str, args: dict, *, mutating: bool = False) -> Verdict:
         args = args or {}
+        hard = self._hard_guards(tool_name, args, mutating)
+        if hard is not None:
+            return hard
         rule_verdict = self._match_rules(tool_name, args)
-        if rule_verdict is not None:
-            verdict = rule_verdict
-        else:
-            verdict = self._baseline(tool_name, args, mutating)
+        verdict = rule_verdict if rule_verdict is not None else self._soft_baseline(tool_name, args)
         if verdict.action == "ask" and self.approval_policy == "auto":
             guardian = self.guardian.review(tool_name, args)
             return guardian if guardian.action == "deny" else Verdict("allow", "auto-approved by guardian")
         return verdict
 
-    def _baseline(self, tool: str, args: dict, mutating: bool) -> Verdict:
+    def _hard_guards(self, tool: str, args: dict, mutating: bool) -> Verdict | None:
+        writes = mutating or tool in WRITE_TOOLS
         if "path" in args:
-            path_verdict = self.check_path(str(args["path"]), write=mutating or tool in WRITE_TOOLS)
-            if path_verdict.action == "deny":
-                return path_verdict
-        if self.mode == "read-only":
-            if mutating or tool in WRITE_TOOLS or tool == "shell":
-                return Verdict("deny", "read-only mode forbids mutating tools and shell")
-            return Verdict("allow")
-        if self.mode == "danger-full-access":
-            return Verdict("allow")
-        # workspace-write
+            target = self._resolve(str(args["path"]))
+            sensitive = self._sensitive_check(target)
+            if sensitive:
+                return sensitive
+            if writes and self.mode != "danger-full-access" and not self._inside(target):
+                return Verdict("deny", "path escapes workspace")
         if tool == "shell":
             command = str(args.get("command", ""))
-            for pattern in DENY_SHELL_PATTERNS:
-                if pattern in command:
-                    return Verdict("deny", f"forbidden shell pattern: {pattern.strip()}")
-            for pattern in ASK_SHELL_PATTERNS:
-                if pattern in command:
-                    return Verdict("ask", f"shell command requires approval: {pattern.strip()}")
+            if shell_touches_sensitive(command):
+                return Verdict("deny", "shell command references a sensitive path")
+            deny, _ = shell_risk(command)
+            if deny:
+                return Verdict("deny", f"forbidden shell pattern: {deny[0]}")
+        if tool == "apply_patch":
+            for rel in patch_paths(args.get("patch", "")):
+                target = self._resolve(rel)
+                sensitive = self._sensitive_check(target)
+                if sensitive:
+                    return sensitive
+                if self.mode != "danger-full-access" and not self._inside(target):
+                    return Verdict("deny", "path escapes workspace")
+        if self.mode == "read-only" and (writes or tool == "shell"):
+            return Verdict("deny", "read-only mode forbids mutating tools and shell")
+        return None
+
+    def _soft_baseline(self, tool: str, args: dict) -> Verdict:
+        if self.mode == "danger-full-access":
             return Verdict("allow")
-        if mutating or tool in WRITE_TOOLS:
-            if "path" in args:
-                return self.check_path(str(args["path"]), write=True)
+        if tool == "shell":
+            _, ask = shell_risk(str(args.get("command", "")))
+            if ask:
+                return Verdict("ask", f"shell command requires approval: {ask[0]}")
         return Verdict("allow")
 
 

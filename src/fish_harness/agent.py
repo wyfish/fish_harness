@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import threading
 from pathlib import Path
 
 from .builtin_tools import register_builtin_tools
@@ -56,8 +57,19 @@ class FishRuntime:
         self.session_id = None
         self._provider = provider
         self.provider_factory = (lambda: provider) if provider is not None else (lambda: make_provider(self.config))
+        self.thread = None
         self._register_hook_middleware()
         self._register_extensions()
+        if self.config.get("mcp_servers"):
+            self.mcp.register_tools(self.registry)
+
+    def _notify_subagent(self, payload: dict) -> None:
+        thread = getattr(self, "thread", None)
+        if thread is not None:
+            try:
+                thread.emit_event("subagent_result", **payload)
+            except Exception:
+                pass
 
     # -- hooks around tool calls ------------------------------------------
     def _register_hook_middleware(self):
@@ -158,6 +170,19 @@ class FishRuntime:
                 background = bool(args.get("background"))
                 results = manager.delegate(tasks, parent_session_id=runtime.session_id, background=background)
                 if background:
+                    for handle in results:
+                        def _watch(h=handle, rt=runtime):
+                            try:
+                                res = h.result(timeout=3600)
+                            except Exception as exc:
+                                rt._notify_subagent({"status": "failed",
+                                                     "error": f"{type(exc).__name__}: {exc}"})
+                                return
+                            rt._notify_subagent({"subagent_id": res.id, "status": res.status,
+                                                 "summary": res.summary,
+                                                 "session_id": res.session_id})
+
+                        threading.Thread(target=_watch, name="fish-subagent-watch", daemon=True).start()
                     return json.dumps([{"status": "spawned"} for _ in results])
                 return json.dumps([{"id": r.id, "status": r.status, "summary": r.summary}
                                    for r in results], ensure_ascii=False)
@@ -201,7 +226,10 @@ class FishRuntime:
         loop = AgentLoop(self.kernel, provider or self.provider_factory(), self.pipeline,
                          self.tool_ctx, builder, config=self.config, hooks=self.hooks,
                          variables={"cwd": str(self.cwd), "model": model})
-        return Thread(self.kernel, log=session, engine=loop, cwd=str(self.cwd))
+        thread = Thread(self.kernel, log=session, engine=loop, cwd=str(self.cwd))
+        self.thread = thread
+        self.hooks.run("session_start", {"session_id": session.session_id, "cwd": str(self.cwd)})
+        return thread
 
 
 class FishAgent:

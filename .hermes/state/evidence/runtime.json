@@ -1,0 +1,17 @@
+{
+  "candidate_fingerprint": "f0c9e483bf24b6ad6fe2f51263ab6772a44955206b8ff7ba698fef60063ccb66",
+  "exit_code": 0,
+  "command": [
+    "./fish",
+    "run",
+    "runtime-probe",
+    "--provider",
+    "echo",
+    "--cwd",
+    "/Users/yuwang/fish_harness",
+    "--home",
+    "/Users/yuwang/.hermes/cache/scratch/fish-review-home"
+  ],
+  "output_ref": "evidence/runtime.raw",
+  "output_sha256": "d400463ae4fedbb7ceb1c48a11b0767c97748a0a16751adee1c480db02841804"
+}
