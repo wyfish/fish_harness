@@ -49,7 +49,13 @@ final class AppModel: ObservableObject {
     @Published var backendPort: Int?
     @Published var backendError: String?
     @Published var booting = true
-    @Published var selected: AppSection = .chat
+    @Published var selected: AppSection = .chat {
+        didSet {
+            if ProcessInfo.processInfo.environment["FISH_DESKTOP_DEBUG"] != nil {
+                FileHandle.standardError.write(Data("selected=\(selected.rawValue)\n".utf8))
+            }
+        }
+    }
 
     @Published var overview: Overview?
     @Published var doctor: DoctorInfo?
@@ -201,6 +207,10 @@ final class AppModel: ObservableObject {
         toast = text
     }
 
+    func select(_ section: AppSection) {
+        selected = section
+    }
+
     func refreshAll() async {
         do {
             overview = try await client.overview()
@@ -332,7 +342,22 @@ final class AppModel: ObservableObject {
 
 // MARK: - App entry + smoke mode
 
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        DispatchQueue.main.async {
+            NSApp.windows.first?.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
+}
+
 struct FishHarnessApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel()
 
     var body: some Scene {
@@ -346,6 +371,17 @@ struct FishHarnessApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("New Chat") { model.newChat() }
                     .keyboardShortcut("n", modifiers: .command)
+            }
+            CommandMenu("Go") {
+                Button("Chat") { model.select(.chat) }.keyboardShortcut("1", modifiers: .command)
+                Button("Overview") { model.select(.overview) }.keyboardShortcut("2", modifiers: .command)
+                Button("Sessions") { model.select(.sessions) }.keyboardShortcut("3", modifiers: .command)
+                Button("Agents") { model.select(.agents) }.keyboardShortcut("4", modifiers: .command)
+                Button("Workspaces") { model.select(.workspaces) }.keyboardShortcut("5", modifiers: .command)
+                Button("Cron") { model.select(.cron) }.keyboardShortcut("6", modifiers: .command)
+                Button("Skills") { model.select(.skills) }.keyboardShortcut("7", modifiers: .command)
+                Button("Plugins") { model.select(.plugins) }.keyboardShortcut("8", modifiers: .command)
+                Button("MCP") { model.select(.mcp) }.keyboardShortcut("9", modifiers: .command)
             }
             CommandMenu("Fish") {
                 Button("Refresh") { Task { await model.refreshAll() } }

@@ -161,21 +161,46 @@ struct SidebarView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            List(selection: $model.selected) {
-                ForEach(AppSection.allCases) { section in
-                    Label(section.title, systemImage: section.icon)
-                        .tag(section)
-                        .badge(count(for: section).map { "\($0)" } ?? "")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(AppSection.allCases) { section in
+                        Button {
+                            model.select(section)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: section.icon)
+                                    .frame(width: 18)
+                                Text(section.title)
+                                Spacer()
+                                if let value = count(for: section) {
+                                    Text("\(value)")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(model.selected == section ? Color.accentColor.opacity(0.28) : Color.clear)
+                            )
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(section.title)
+                    }
                 }
+                .padding(.horizontal, 6)
+                .padding(.top, 8)
             }
-            .listStyle(.sidebar)
             Divider()
             HStack(spacing: 8) {
                 Circle()
                     .fill(model.backendPort != nil ? Color.green : (model.backendError != nil ? Color.red : Color.orange))
                     .frame(width: 8, height: 8)
                 if let port = model.backendPort {
-                    Text("Backend :\(port)").font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: "Backend :\(port)").font(.caption).foregroundStyle(.secondary)
                 } else if model.backendError != nil {
                     Text("Backend failed").font(.caption).foregroundStyle(.red)
                 } else {
