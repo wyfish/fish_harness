@@ -1,41 +1,31 @@
 {
-  "plan_revision": "r2",
+  "plan_revision": "r3",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r2",
+  "spec_revision": "r3",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
   "acceptance_criteria": [
     {
-      "id": "AC-7",
-      "text": "配置、模型与 Profile：点路径 config get/set/unset + ${VAR} 展开；providers(custom:<name>/key_env/default_model/models/api_mode) 与 fallback_providers 链；profile 即独立 home（create/use/list/show/delete/current，flag>FISH_PROFILE>active_profile>default）且数据隔离。",
-      "source_ref": "用户请求:配置模型/各种配置/分区;.hermes/state/spec.md#r2(AC-7,AC-8)"
+      "id": "AC-13",
+      "text": "桌面后端 API v1：overview/chat/sessions/agents/workspaces/cron/skills/plugins/mcp/models/providers/profiles/config/gateway 全部 endpoint 可用并经 HTTP 测试。",
+      "source_ref": "用户请求:完整Desktop App功能;.hermes/state/spec.md#r3"
     },
     {
-      "id": "AC-8",
-      "text": "工作区/分区与 Agent：sqlite 工作区库（folders/最长前缀 resolve/partitions/active/archive）；AgentStore（SOUL 人格、model/provider/skills/toolsets/disabled_tools/permission_mode/workspace）且运行时 AgentSpec 生效。",
-      "source_ref": "用户请求:工作区/分区管理;智能体管理;创建Agent;.hermes/state/spec.md#r2(AC-9)"
+      "id": "AC-14",
+      "text": "原生 macOS app：SwiftUI 编译为 FishHarness.app（Info.plist/图标/内置后端资源），--smoke 通过；真实 GUI 启动后进程/窗口存活、后端自动拉起并被连接。",
+      "source_ref": "用户请求:不是网页,跑在Mac上的应用;.hermes/state/spec.md#r3"
     },
     {
-      "id": "AC-9",
-      "text": "对话管理：sqlite 会话索引（title/source/agent/workspace/parent/pinned/archived/message_count）+ 增量 sync；new/list/show/fork/rename/pin/archive/delete/search/stats 与 resume 恢复；搜索命中消息正文。",
-      "source_ref": "用户请求:新增对话;.hermes/state/spec.md#r2(AC-10)"
+      "id": "AC-15",
+      "text": "桌面完整功能界面：侧栏 Chat/Sessions/Agents/Workspaces/Cron/Skills/Plugins/MCP/Models/Profiles/Gateway/Overview/Config；聊天发送与回复、新建/切换会话、资源 CRUD 操作、NSOpenPanel 选目录、搜索、错误提示、菜单快捷键。",
+      "source_ref": "用户请求:完整Desktop App功能;.hermes/state/spec.md#r3"
     },
     {
-      "id": "AC-10",
-      "text": "IM 网关：Message/SessionSource/build_session_key；memory/filequeue/http-webhook 适配器；加盐哈希配对码（TTL/限速/清理）；白名单/allow_all/pairing 授权（白名单存在时陌生人静默）；同会话串行排队；delivery ledger；gateway CLI。",
-      "source_ref": "用户请求:接入IM;.hermes/state/spec.md#r2(AC-11)"
-    },
-    {
-      "id": "AC-11",
-      "text": "定时任务：cron 5 段（含闰年 5 年按天窗口）/interval/once 解析与 compute_next_run；jobs.json+executions 存储；tick 抢锁且先推进 next_run 再执行（至多一次）；script 与 agent prompt 模式；pause/resume/run_now/logs；cron CLI。",
-      "source_ref": "用户请求:定时任务;.hermes/state/spec.md#r2(AC-12)"
-    },
-    {
-      "id": "AC-12",
-      "text": "扩展与交付：技能库安装(local/zip/url/tap)+安全校验+lock/audit+update/uninstall；插件 manifest/register(ctx)/卸载回收/install CLI；MCP config 驱动 stdio+HTTP、include/exclude、trust 强制；desktop 控制台（textContent/token/非回环拒启）+ app-server 扩展；全部 CLI 接线；241 测试双发现全绿、TDD lineage 合法、文档一致、双评审+验收/质量+L3 验证。",
-      "source_ref": "用户请求:技能库/插件/MCP/桌面端/完整了解Hermes;.hermes/state/spec.md#r2(AC-13..AC-16)"
+      "id": "AC-16",
+      "text": "集成验证与交付：新增测试全绿且总数>=261；build_desktop_app.sh 可重复构建；README/HERMES_STUDY 更新 Desktop App；双独立评审+验收/质量+L3 终验绑定最终指纹。",
+      "source_ref": "用户请求:完整Delivery;.hermes/state/spec.md#r3"
     }
   ],
   "tasks": [
@@ -468,6 +458,83 @@
       "reviewer": "reviewer-1",
       "plan_revision": "r2",
       "status": "complete"
+    },
+    {
+      "id": "T18",
+      "type": "code",
+      "objective": "实现 Desktop 后端 API v1（desktop_api.py/desktop_backend.py + webui /api/v1 路由）与 HTTP 测试",
+      "scope": "src/fish_harness/desktop_api.py, src/fish_harness/desktop_backend.py, src/fish_harness/webui.py, src/fish_harness/cli.py",
+      "files": [
+        "src/fish_harness/desktop_api.py",
+        "src/fish_harness/desktop_backend.py",
+        "src/fish_harness/webui.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_desktop_api.py"
+      ],
+      "tdd": "required",
+      "done": "实现 Desktop 后端 API v1（desktop_api.py/desktop_backend.py + webui /api/v1 路由）与 HTTP 测试 实现并测试/验证通过",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T17"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r3",
+      "status": "pending"
+    },
+    {
+      "id": "T19",
+      "type": "code",
+      "objective": "实现原生 SwiftUI macOS app（desktop/*.swift）+ 构建脚本 + 图标 + bundle 测试/--smoke",
+      "scope": "desktop/FishHarnessApp.swift, desktop/Models.swift, desktop/Views.swift, desktop/Views2.swift, desktop/Info.plist, scripts/build_desktop_app.sh, scripts/make_icon.swift",
+      "files": [
+        "desktop/FishHarnessApp.swift",
+        "desktop/Models.swift",
+        "desktop/Views.swift",
+        "desktop/Views2.swift",
+        "desktop/Info.plist",
+        "scripts/build_desktop_app.sh",
+        "scripts/make_icon.swift"
+      ],
+      "checks": [
+        "tests/test_desktop_app.py"
+      ],
+      "tdd": "required",
+      "done": "实现原生 SwiftUI macOS app（desktop/*.swift）+ 构建脚本 + 图标 + bundle 测试/--smoke 实现并测试/验证通过",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T18"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r3",
+      "status": "pending"
+    },
+    {
+      "id": "T20",
+      "type": "code",
+      "objective": "桌面 App 集成验证、真实 GUI 启动验证、文档更新与收尾",
+      "scope": "README.md, docs/HERMES_STUDY.md, docs/DESIGN.md",
+      "files": [
+        "README.md",
+        "docs/HERMES_STUDY.md",
+        "docs/DESIGN.md"
+      ],
+      "checks": [
+        "tests/test_desktop_app.py"
+      ],
+      "tdd": "required",
+      "done": "桌面 App 集成验证、真实 GUI 启动验证、文档更新与收尾 实现并测试/验证通过",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T19"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r3",
+      "status": "pending"
     }
   ],
   "verification_scope": {
@@ -503,5 +570,5 @@
     },
     "cross_package_checks": []
   },
-  "next": "r2 complete: reviews + final verification"
+  "next": "r3: T18/T19/T20 complete -> independent reviews -> final verification"
 }

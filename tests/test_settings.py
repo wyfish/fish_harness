@@ -35,7 +35,8 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(settings.config_get(self.home, "providers.local.base_url"), "http://127.0.0.1:9/v1")
         self.assertEqual(settings.config_get(self.home, "providers.missing", "fallback"), "fallback")
         self.assertTrue(settings.unset_config_value(self.home, "providers.local.base_url"))
-        self.assertNotIn("base_url", settings.load_home_config(self.home)["providers"]["local"])
+        leftover = (settings.load_home_config(self.home).get("providers") or {}).get("local") or {}
+        self.assertNotIn("base_url", leftover)
         self.assertFalse(settings.unset_config_value(self.home, "nope.nothing"))
 
     def test_parse_value_types(self):

@@ -1,0 +1,28 @@
+{
+  "id": "T19",
+  "type": "code",
+  "objective": "实现原生 SwiftUI macOS app（desktop/*.swift）+ 构建脚本 + 图标 + bundle 测试/--smoke",
+  "scope": "desktop/FishHarnessApp.swift, desktop/Models.swift, desktop/Views.swift, desktop/Views2.swift, desktop/Info.plist, scripts/build_desktop_app.sh, scripts/make_icon.swift",
+  "files": [
+    "desktop/FishHarnessApp.swift",
+    "desktop/Models.swift",
+    "desktop/Views.swift",
+    "desktop/Views2.swift",
+    "desktop/Info.plist",
+    "scripts/build_desktop_app.sh",
+    "scripts/make_icon.swift"
+  ],
+  "checks": [
+    "tests/test_desktop_app.py"
+  ],
+  "tdd": "required",
+  "done": "实现原生 SwiftUI macOS app（desktop/*.swift）+ 构建脚本 + 图标 + bundle 测试/--smoke 实现并测试/验证通过",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T18"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r3",
+  "status": "complete"
+}

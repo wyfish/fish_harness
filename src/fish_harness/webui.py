@@ -191,11 +191,20 @@ class ConsoleServer:
                     return {}
                 return data if isinstance(data, dict) else {}
 
+            def _v1(self, method: str, path: str, query=None, body=None) -> None:
+                from . import desktop_api
+                status, payload = desktop_api.dispatch(console, method, path[len("/api/v1"):],
+                                                       query or {}, body or {})
+                self._json(status, payload)
+
             def do_GET(self):  # noqa: N802
                 path = urlsplit(self.path).path
                 query = parse_qs(urlsplit(self.path).query)
                 if not self._authorized():
                     self._json(401, {"error": "unauthorized"})
+                    return
+                if path.startswith("/api/v1/"):
+                    self._v1("GET", path, query)
                     return
                 include_archived = str((query.get("all") or ["0"])[0]).lower() in ("1", "true", "yes")
                 try:
@@ -253,6 +262,9 @@ class ConsoleServer:
                     return
                 path = urlsplit(self.path).path
                 payload = self._body()
+                if path.startswith("/api/v1/"):
+                    self._v1("POST", path, parse_qs(urlsplit(self.path).query), payload)
+                    return
                 try:
                     if path == "/api/chat":
                         self._json(200, console.chat(str(payload.get("text", "")),
@@ -284,6 +296,27 @@ class ConsoleServer:
                     self._json(404, {"error": "not found"})
                 except Exception as exc:
                     self._json(400, {"error": f"{type(exc).__name__}: {exc}"})
+
+            def do_PUT(self):  # noqa: N802
+                if not self._authorized():
+                    self._json(401, {"error": "unauthorized"})
+                    return
+                path = urlsplit(self.path).path
+                payload = self._body()
+                if path.startswith("/api/v1/"):
+                    self._v1("PUT", path, parse_qs(urlsplit(self.path).query), payload)
+                    return
+                self._json(404, {"error": "not found"})
+
+            def do_DELETE(self):  # noqa: N802
+                if not self._authorized():
+                    self._json(401, {"error": "unauthorized"})
+                    return
+                path = urlsplit(self.path).path
+                if path.startswith("/api/v1/"):
+                    self._v1("DELETE", path, parse_qs(urlsplit(self.path).query), {})
+                    return
+                self._json(404, {"error": "not found"})
 
         return Handler
 

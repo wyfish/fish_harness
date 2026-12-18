@@ -1,0 +1,24 @@
+{
+  "id": "T20",
+  "type": "code",
+  "objective": "桌面 App 集成验证、真实 GUI 启动验证、文档更新与收尾",
+  "scope": "README.md, docs/HERMES_STUDY.md, docs/DESIGN.md",
+  "files": [
+    "README.md",
+    "docs/HERMES_STUDY.md",
+    "docs/DESIGN.md"
+  ],
+  "checks": [
+    "tests/test_desktop_app.py"
+  ],
+  "tdd": "required",
+  "done": "桌面 App 集成验证、真实 GUI 启动验证、文档更新与收尾 实现并测试/验证通过",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T19"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r3",
+  "status": "complete"
+}

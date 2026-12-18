@@ -95,7 +95,17 @@ agent.close()
   project + user discovery, reversible unload, `plugin-data/<name>/` state.
 - MCP: `fish mcp list|add|test|rm|enable|disable` — config-driven stdio and HTTP servers,
   `tools.include/exclude`, failure isolation, `mcp__<server>__<tool>` naming with 64-char cap.
-- Desktop console: `fish desktop [--overview] [--host 127.0.0.1] [--port 8765] [--token T]` —
+- **Native macOS Desktop App** (`dist/FishHarness.app`, sources in `desktop/`, built by
+  `scripts/build_desktop_app.sh`): a real SwiftUI/AppKit application — not a web page — that embeds
+  the fish_harness Python backend in `Contents/Resources/fish_harness/src` and spawns it on a
+  loopback port at launch. Sidebar sections: Chat, Overview, Sessions, Agents, Workspaces, Cron,
+  Skills, Plugins, MCP, Models & Providers, Profiles, Gateway, Config. Supports NSOpenPanel folder
+  pickers, session search/pin/archive/fork/rename, agent editor (persona/toolsets/skills/workspace),
+  cron run/pause/resume + logs, skill install/update/uninstall/audit + taps, plugin manifests,
+  MCP add/test/toggle, provider/model config, profiles, gateway pairing approval, config editor +
+  doctor diagnostics, and menu shortcuts (⌘N new chat, ⌘T new session, ⌘R refresh). `--smoke` runs
+  a headless end-to-end check (backend launch + overview + chat). See "Desktop App" below.
+- Web console (optional): `fish desktop [--overview] [--host 127.0.0.1] [--port 8765] [--token «redacted-secret» —
   single-page HTML dashboard (titles rendered via textContent) plus JSON API and chat; non-loopback
   binding requires an explicit token (`X-Fish-Token` header or `?token=`); app-server gained
   `sessions/list`, `agents/list`, `workspaces/list`, `cron/list`, `skills/list`, `plugins/list`,
@@ -105,6 +115,25 @@ agent.close()
   codes are pruned; agent toolsets are validated; `--profile` works before or after the subcommand.
 
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
+
+## Desktop App (macOS)
+
+```
+bash scripts/build_desktop_app.sh     # builds dist/FishHarness.app (SwiftUI app + icon + embedded backend)
+open dist/FishHarness.app             # launch the native app (also works from Finder / Dock)
+./dist/FishHarness.app/Contents/MacOS/FishHarness --smoke   # headless end-to-end check
+```
+
+- Zero third-party dependencies: compiled with the system Swift toolchain (`xcrun swiftc`),
+  backend runs on system Python 3.11 (`/opt/homebrew/bin/python3.11`, override with `FISH_PYTHON`).
+- `Info.plist` sets `LSMinimumSystemVersion 13.0`, bundle id `com.fishharness.desktop`, version `0.2.0`.
+- Data lives in `~/.fish_harness` (override with `FISH_HARNESS_HOME`); workspace cwd defaults to
+  `~/fish_harness` (override with `FISH_DESKTOP_CWD`).
+- The app starts `python -m fish_harness.desktop_backend --home … --cwd … --port 0`, reads the
+  printed `FISH_CONSOLE_PORT=` line, then drives the REST API at `/api/v1/*`
+  (`src/fish_harness/desktop_api.py`). The backend child is terminated when the app quits.
+- `--smoke` launches the backend, calls `/api/v1/overview` and `/api/v1/chat`, and prints
+  `SMOKE_OK {json}` (provider `echo` in the default offline config).
 
 ## Layout
 
@@ -133,8 +162,14 @@ src/fish_harness/
   app_server.py           JSON-RPC app-server
   agent.py                runtime assembly + FishAgent facade
   cli.py                  `fish` CLI
-tests/                    unittest suite (241 tests, offline)
-docs/                     RESEARCH.md, DESIGN.md, REVIEW.md
+  desktop_api.py          /api/v1 REST router used by the desktop app
+  desktop_backend.py      desktop backend entry (prints FISH_CONSOLE_PORT=)
+  settings.py models.py profiles.py workspaces.py agents.py conversations.py
+  gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
+desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
+scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
+tests/                    unittest suite (264 tests, offline)
+docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 
 ## Security defaults

@@ -1,0 +1,618 @@
+"""Desktop backend API v1: full CRUD surface for the native macOS app.
+
+All endpoints live under ``/api/v1`` (served by webui.ConsoleServer) and return JSON.
+The effective home follows the active profile (flag/env not needed: desktop uses the
+active_profile pointer written by ``/profiles/<name>/use``).
+"""
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import sys
+from urllib.parse import unquote
+
+from . import __version__, models, profiles, settings
+from .agents import AgentStore
+from .config import load_config
+from .conversations import ConversationIndex
+from .im import Gateway, PairingStore
+from .mcp import McpManager
+from .pluginsys import PluginManager, load_manifest
+from .sandbox import sandbox_available
+from .scheduler import CronStore, Scheduler, parse_schedule
+from .skillhub import SkillHub
+from .workspaces import WorkspaceStore
+
+_PUT_AGENT_FIELDS = ("description", "model", "provider", "skills", "toolsets",
+                     "disabled_tools", "permission_mode", "workspace")
+
+
+def effective_home(console) -> tuple[pathlib.Path, str]:
+    try:
+        return profiles.resolve_home(console.home, None, os.environ)
+    except KeyError:
+        return pathlib.Path(console.home), "default"
+
+
+def effective_config(console, home: pathlib.Path) -> dict:
+    cfg = load_config(console.cwd, home=str(home), env=dict(os.environ))
+    for key in ("provider", "model"):
+        if console.config.get(key) and not settings.config_get(home, key):
+            cfg[key] = console.config[key]
+    return cfg
+
+
+def _bool(value, default=False) -> bool:
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    return str(value).lower() in ("1", "true", "yes", "on")
+
+
+def _run_turn(console, home: pathlib.Path, cfg: dict, text: str, session_id: str,
+              agent: str | None = None) -> str:
+    from .agent import FishRuntime
+    from .types import UserInput
+
+    runtime = FishRuntime(console.cwd, config=cfg, home=home, provider=None, agent=agent)
+    try:
+        session = runtime.sessions.open(session_id)
+        thread = runtime.create_thread(session=session)
+        thread.start()
+        try:
+            thread.submit(UserInput(text=text))
+            thread.wait_idle(timeout=120)
+            return thread.log.last_assistant_text()
+        finally:
+            thread.stop(timeout=3)
+    finally:
+        try:
+            runtime.mcp.close_all()
+        except Exception:
+            pass
+
+
+# ---------------------------------------------------------------------------
+def _sessions(console, home, query, method, segs, body):
+    index = ConversationIndex(home)
+    if method == "GET" and len(segs) == 1:
+        if _bool(_first(query, "all"), False):
+            return 200, index.list(include_archived=True, agent=_first(query, "agent"),
+                                   workspace_id=_first(query, "workspace"))
+        return 200, index.list(agent=_first(query, "agent"),
+                               workspace_id=_first(query, "workspace"))
+    if method == "POST" and len(segs) == 1:
+        row = index.create(source=body.get("source") or "desktop", agent=body.get("agent"),
+                           workspace_id=body.get("workspace_id"), title=body.get("title"),
+                           cwd=str(console.cwd), model=str(body.get("model") or "echo"))
+        return 201, row
+    if segs[1] == "search":
+        q = _first(query, "q")
+        if not q:
+            return 400, {"error": "q is required"}
+        return 200, index.search(q)
+    sid = segs[1]
+    if len(segs) == 2:
+        if method == "GET":
+            row = index.get(sid)
+            if row is None:
+                raise KeyError(f"unknown session: {sid}")
+            events = [event.to_dict() for event in index.sessions.open(sid).events]
+            return 200, {"session": row, "events": events}
+        if method == "DELETE":
+            if not index.delete(sid):
+                raise KeyError(f"unknown session: {sid}")
+            return 200, {"deleted": sid}
+    action = segs[2] if len(segs) > 2 else ""
+    if method == "POST" and action == "chat":
+        row = index.get(sid)
+        if row is None:
+            raise KeyError(f"unknown session: {sid}")
+        text = str(body.get("text", ""))
+        cfg = effective_config(console, home)
+        reply = _run_turn(console, home, cfg, text, sid, agent=row.get("agent"))
+        index.sync()
+        return 200, {"reply": reply, "session_id": sid}
+    if method == "POST" and action == "rename":
+        title = body.get("title")
+        if not title:
+            return 400, {"error": "title is required"}
+        if not index.rename(sid, str(title)):
+            raise KeyError(f"unknown session: {sid}")
+        return 200, {"ok": True}
+    if method == "POST" and action == "pin":
+        if not index.pin(sid, _bool(body.get("pinned"), True)):
+            raise KeyError(f"unknown session: {sid}")
+        return 200, {"ok": True}
+    if method == "POST" and action == "archive":
+        if not index.archive(sid, _bool(body.get("archived"), True)):
+            raise KeyError(f"unknown session: {sid}")
+        return 200, {"ok": True}
+    if method == "POST" and action == "fork":
+        if index.get(sid) is None:
+            raise KeyError(f"unknown session: {sid}")
+        return 200, index.fork(sid)
+    return None
+
+
+def _agents(console, home, query, method, segs, body):
+    store = AgentStore(home)
+    if method == "GET" and len(segs) == 1:
+        return 200, store.list()
+    if method == "POST" and len(segs) == 1:
+        name = body.get("name")
+        if not name:
+            return 400, {"error": "name is required"}
+        spec = store.create(
+            str(name), description=str(body.get("description", "")),
+            persona=str(body.get("persona", "") or ""), model=body.get("model"),
+            provider=body.get("provider"), skills=body.get("skills"),
+            toolsets=body.get("toolsets"), disabled_tools=body.get("disabled_tools"),
+            permission_mode=body.get("permission_mode"), workspace=body.get("workspace"))
+        return 201, spec
+    if len(segs) == 2 and segs[1] == "current":
+        current = store.current()
+        if current is None:
+            raise KeyError("no active agent")
+        return 200, current
+    if len(segs) == 2 and segs[1] == "clear-active":
+        if method == "POST":
+            store.clear_active()
+            return 200, {"ok": True}
+    name = segs[1]
+    if len(segs) == 2:
+        if method == "GET":
+            spec = store.get(name)
+            if spec is None:
+                raise KeyError(f"unknown agent: {name}")
+            return 200, {**spec, "persona": store.persona(name)}
+        if method == "PUT":
+            store.require(name)
+            updates = {}
+            for field in _PUT_AGENT_FIELDS:
+                if field in body and body[field] is not None:
+                    updates[field] = body[field]
+            if "persona" in body and body["persona"] is not None:
+                store.set_persona(name, str(body["persona"]))
+            spec = store.update(name, **updates)
+            return 200, {**spec, "persona": store.persona(name)}
+        if method == "DELETE":
+            try:
+                removed = store.delete(name)
+            except ValueError as exc:
+                return 409, {"error": str(exc)}
+            if not removed:
+                raise KeyError(f"unknown agent: {name}")
+            return 200, {"deleted": name}
+    action = segs[2] if len(segs) > 2 else ""
+    if method == "POST" and action == "use":
+        store.use(name)
+        return 200, {"ok": True, "current": name}
+    return None
+
+
+def _workspaces(console, home, query, method, segs, body):
+    store = WorkspaceStore(home)
+    if method == "GET" and len(segs) == 1:
+        return 200, store.list(include_archived=_bool(_first(query, "all"), False))
+    if method == "POST" and len(segs) == 1:
+        name = body.get("name")
+        if not name:
+            return 400, {"error": "name is required"}
+        ws = store.create(str(name), path=body.get("path") or str(console.cwd),
+                          description=str(body.get("description", "")))
+        return 201, ws
+    if len(segs) == 2 and segs[1] == "current":
+        ws = store.get_active()
+        if ws is None:
+            raise KeyError("no active workspace")
+        return 200, ws
+    if len(segs) == 2 and segs[1] == "resolve":
+        if method != "POST":
+            return None
+        path = body.get("path") or _first(query, "path")
+        ws = store.resolve_path(path or ".")
+        if ws is None:
+            raise KeyError("no workspace matches path")
+        return 200, ws
+    key = segs[1]
+    if len(segs) == 2:
+        if method == "GET":
+            return 200, store.require(key)
+        if method == "DELETE":
+            if not store.delete(key):
+                raise KeyError(f"unknown workspace: {key}")
+            return 200, {"deleted": key}
+    if len(segs) == 3 and method == "POST" and segs[2] == "use":
+        return 200, store.set_active(key)
+    if len(segs) == 3 and segs[2] == "folders":
+        if method == "POST":
+            path = body.get("path")
+            if not path:
+                return 400, {"error": "path is required"}
+            return 200, store.add_folder(key, path)
+        if method == "DELETE":
+            path = _first(query, "path")
+            if not path:
+                return 400, {"error": "path query is required"}
+            removed = store.remove_folder(key, path)
+            if not removed:
+                raise KeyError("folder not found")
+            return 200, {"removed": True}
+    return None
+
+
+def _cron(console, home, query, method, segs, body):
+    cfg = effective_config(console, home)
+    store = CronStore(home)
+    if method == "GET" and len(segs) == 1:
+        return 200, store.jobs()
+    if method == "POST" and len(segs) == 1:
+        schedule = body.get("schedule")
+        if not schedule:
+            return 400, {"error": "schedule is required"}
+        parsed = parse_schedule(schedule)
+        job = store.create(name=str(body.get("name") or ""), prompt=str(body.get("prompt") or ""),
+                           schedule=parsed, script=body.get("script"),
+                           workdir=body.get("workdir") or str(console.cwd),
+                           agent=body.get("agent"), model=body.get("model"),
+                           provider=body.get("provider"),
+                           deliver=str(body.get("deliver") or "local"),
+                           repeat_times=body.get("repeat"))
+        return 201, job
+    job_id = segs[1]
+    if len(segs) == 2 and method == "GET":
+        job = store.get(job_id)
+        if job is None:
+            raise KeyError(f"unknown job: {job_id}")
+        return 200, job
+    if len(segs) == 2 and method == "DELETE":
+        if not store.delete(job_id):
+            raise KeyError(f"unknown job: {job_id}")
+        return 200, {"deleted": job_id}
+    action = segs[2] if len(segs) > 2 else ""
+    sched = Scheduler(home, config=cfg)
+    if action == "pause":
+        job = sched.pause(job_id)
+        if job is None:
+            raise KeyError(f"unknown job: {job_id}")
+        return 200, job
+    if action == "resume":
+        job = sched.resume(job_id)
+        if job is None:
+            raise KeyError(f"unknown job: {job_id}")
+        return 200, job
+    if action == "run":
+        return 200, sched.run_now(job_id)
+    if action == "logs":
+        if store.get(job_id) is None:
+            raise KeyError(f"unknown job: {job_id}")
+        return 200, sched.logs(job_id, limit=int(_first(query, "limit", "20") or 20))
+    return None
+
+
+def _skills(console, home, query, method, segs, body):
+    hub = SkillHub(home, console.cwd)
+    if method == "GET" and len(segs) == 1:
+        q = _first(query, "query")
+        if q:
+            return 200, hub.search(q)
+        return 200, hub.library().list()
+    if len(segs) >= 2 and segs[1] == "audit" and method == "GET":
+        return 200, hub.audit()
+    if len(segs) >= 2 and segs[1] == "taps":
+        if method == "GET" and len(segs) == 2:
+            return 200, hub.tap_list()
+        if method == "POST" and len(segs) == 2:
+            name, location = body.get("name"), body.get("location")
+            if not name or not location:
+                return 400, {"error": "name and location are required"}
+            return 201, hub.tap_add(str(name), str(location))
+        if len(segs) == 3 and method == "DELETE":
+            if not hub.tap_remove(segs[2]):
+                raise KeyError(f"unknown tap: {segs[2]}")
+            return 200, {"removed": segs[2]}
+        if len(segs) == 4 and segs[3] == "install" and method == "POST":
+            if not body.get("skill"):
+                return 400, {"error": "skill is required"}
+            return 200, hub.install_from_tap(segs[2], str(body["skill"]),
+                                             force=_bool(body.get("force"), False))
+    if segs[1] == "install" and method == "POST":
+        source = body.get("source")
+        if not source:
+            return 400, {"error": "source is required"}
+        record = hub.install(str(source), name=body.get("name"),
+                             force=_bool(body.get("force"), False))
+        return 201, record
+    if segs[1] == "update" and method == "POST":
+        return 200, hub.update(body.get("name"))
+    if len(segs) == 2 and method == "DELETE":
+        if not hub.uninstall(segs[1]):
+            raise KeyError(f"unknown skill: {segs[1]}")
+        return 200, {"removed": segs[1]}
+    return None
+
+
+def _plugins(console, home, query, method, segs, body):
+    cfg = effective_config(console, home)
+    manager = PluginManager(home, cwd=str(console.cwd), config=cfg)
+    if method == "GET" and len(segs) == 1:
+        return 200, [{"name": name, "path": str(path), "enabled": manager.enabled(name)}
+                     for name, path in manager.discover().items()]
+    if segs[1] == "install" and method == "POST":
+        source = body.get("source")
+        if not source:
+            return 400, {"error": "source is required"}
+        return 201, manager.install(str(source), name=body.get("name"),
+                                    force=_bool(body.get("force"), False))
+    name = segs[1]
+    directories = manager.discover()
+    if len(segs) == 2:
+        if name not in directories:
+            raise KeyError(f"unknown plugin: {name}")
+        if method == "GET":
+            return 200, {"manifest": load_manifest(directories[name]), "enabled": manager.enabled(name),
+                         "path": str(directories[name])}
+        if method == "DELETE":
+            if not manager.remove(name):
+                raise KeyError(f"unknown plugin: {name}")
+            return 200, {"removed": name}
+    if len(segs) == 3 and method == "POST" and segs[2] in ("enable", "disable"):
+        if name not in directories:
+            raise KeyError(f"unknown plugin: {name}")
+        if segs[2] == "enable":
+            manager.enable(name)
+        else:
+            manager.disable(name)
+        return 200, {"enabled": manager.enabled(name)}
+    return None
+
+
+def _mcp(console, home, query, method, segs, body):
+    cfg = effective_config(console, home)
+    manager = McpManager(cfg, cwd=str(console.cwd))
+    data = settings.load_home_config(home)
+    servers = data.setdefault("mcp_servers", {})
+    if method == "GET" and len(segs) == 1:
+        return 200, {"servers": manager.list_servers()}
+    if method == "POST" and len(segs) == 1:
+        name = body.get("name")
+        if not name or not (body.get("command") or body.get("url")):
+            return 400, {"error": "name and command/url are required"}
+        entry = {"enabled": True}
+        if body.get("command"):
+            entry["command"] = body["command"]
+            entry["args"] = list(body.get("args") or [])
+        else:
+            entry["url"] = body["url"]
+        for key in ("env", "headers", "trust", "timeout"):
+            if body.get(key) is not None:
+                entry[key] = body[key]
+        servers[str(name)] = entry
+        settings.save_home_config(home, data)
+        return (201, {"name": name, "config": entry})
+    if len(segs) == 2 and method == "DELETE":
+        if servers.pop(segs[1], None) is None:
+            raise KeyError(f"unknown mcp server: {segs[1]}")
+        settings.save_home_config(home, data)
+        return 200, {"removed": segs[1]}
+    name = segs[1]
+    if len(segs) == 3 and method == "POST":
+        action = segs[2]
+        if action == "test":
+            return 200, manager.test_server(name)
+        if action in ("enable", "disable"):
+            if name not in servers:
+                raise KeyError(f"unknown mcp server: {name}")
+            servers[name]["enabled"] = action == "enable"
+            settings.save_home_config(home, data)
+            return 200, {"enabled": servers[name]["enabled"]}
+    return None
+
+
+def _models(console, home, query, method, segs, body):
+    if method == "GET" and len(segs) == 1:
+        cfg = effective_config(console, home)
+        return 200, {"model": cfg.get("model"), "provider": cfg.get("provider"),
+                     "list": models.list_models(cfg), "providers": sorted((cfg.get("providers") or {}))}
+    if method == "POST" and segs[1] == "set":
+        name = body.get("model")
+        if not name:
+            return 400, {"error": "model is required"}
+        models.set_default_model(home, str(name), body.get("provider"))
+        return 200, {"model": name, "provider": body.get("provider")}
+    return None
+
+
+def _providers(console, home, query, method, segs, body):
+    if method == "GET" and len(segs) == 1:
+        return 200, {"providers": settings.load_home_config(home).get("providers") or {}}
+    if method == "POST" and len(segs) == 1:
+        name = body.get("name")
+        if not name or not body.get("base_url"):
+            return 400, {"error": "name and base_url are required"}
+        entry = models.add_provider(home, str(name), base_url=str(body["base_url"]),
+                                    key_env=str(body.get("key_env") or ""),
+                                    default_model=str(body.get("default_model") or ""),
+                                    models=body.get("models"), api_mode=str(body.get("api_mode") or ""))
+        return 201, entry
+    if len(segs) == 2 and method == "DELETE":
+        try:
+            removed = models.remove_provider(home, segs[1], force=_bool(_first(query, "force"), False))
+        except ValueError as exc:
+            return 409, {"error": str(exc)}
+        if not removed:
+            raise KeyError(f"unknown provider: {segs[1]}")
+        return 200, {"removed": segs[1]}
+    return None
+
+
+def _profiles(console, home, query, method, segs, body):
+    manager = profiles.ProfileManager(console.home)
+    if method == "GET" and len(segs) == 1:
+        names = manager.list()
+        details = []
+        for name in names:
+            try:
+                details.append(manager.show(name))
+            except ValueError:
+                continue
+        return 200, {"profiles": names, "current": manager.current(), "details": details}
+    if method == "POST" and len(segs) == 1:
+        name = body.get("name")
+        if not name:
+            return 400, {"error": "name is required"}
+        path = manager.create(str(name), clone=_bool(body.get("clone"), False),
+                              clone_skills=_bool(body.get("clone_skills"), False))
+        return 201, {"name": name, "home": str(path)}
+    if len(segs) == 3 and segs[2] == "use" and method == "POST":
+        manager.use(segs[1])
+        return 200, {"current": manager.current()}
+    if len(segs) == 2 and method == "DELETE":
+        try:
+            removed = manager.delete(segs[1], force=_bool(_first(query, "force"), False))
+        except ValueError as exc:
+            return 409, {"error": str(exc)}
+        if not removed:
+            raise KeyError(f"unknown profile: {segs[1]}")
+        return 200, {"removed": segs[1]}
+    return None
+
+
+def _config(console, home, query, method, segs, body):
+    if method == "GET" and len(segs) == 1:
+        return 200, settings.load_home_config(home)
+    if method == "POST" and segs[1] == "set":
+        key = body.get("key")
+        if not key:
+            return 400, {"error": "key is required"}
+        settings.set_config_value(home, str(key), body.get("value"))
+        return 200, {"ok": True}
+    if method == "POST" and segs[1] == "unset":
+        key = body.get("key")
+        if not key:
+            return 400, {"error": "key is required"}
+        return 200, {"removed": settings.unset_config_value(home, str(key))}
+    return None
+
+
+def _gateway(console, home, query, method, segs, body):
+    cfg = effective_config(console, home)
+    if method == "GET" and len(segs) == 1:
+        gateway = Gateway(home, config=cfg, cwd=str(console.cwd))
+        return 200, gateway.status()
+    if method == "GET" and len(segs) == 2 and segs[1] == "routes":
+        return 200, Gateway(home, config=cfg, cwd=str(console.cwd)).routes()
+    if method == "GET" and len(segs) == 2 and segs[1] == "pairs":
+        store = PairingStore(home)
+        platform = _first(query, "platform") or "default"
+        return 200, {platform: store.list_pending(platform)}
+    if method == "POST" and len(segs) == 2 and segs[1] == "pair-approve":
+        platform, code = body.get("platform"), body.get("code")
+        if not platform or not code:
+            return 400, {"error": "platform and code are required"}
+        if not PairingStore(home).verify(str(platform), str(code), body.get("user_id")):
+            return 400, {"error": "pairing code rejected"}
+        return 200, {"approved": True}
+    return None
+
+
+def _doctor(console, home, query):
+    cfg = effective_config(console, home)
+    return {
+        "fish_harness": __version__, "python": sys.version.split()[0], "platform": sys.platform,
+        "sandbox": sandbox_available(), "home": str(home), "cwd": str(console.cwd),
+        "model": cfg.get("model"), "provider": cfg.get("provider"),
+        "permission_mode": cfg.get("permission_mode"), "approval_policy": cfg.get("approval_policy"),
+    }
+
+
+def _first(query: dict, key: str, default=None):
+    if not query:
+        return default
+    values = query.get(key)
+    if isinstance(values, list):
+        return values[0] if values else default
+    return values if values is not None else default
+
+
+def dispatch(console, method: str, path: str, query: dict | None, body: dict | None):
+    """Route ``/api/v1`` requests; returns (status_code, json_payload)."""
+    query = query or {}
+    body = body if isinstance(body, dict) else {}
+    parts = [unquote(segment) for segment in path.strip("/").split("/") if segment]
+    if not parts:
+        return 404, {"error": "not found"}
+    home, _profile = effective_home(console)
+    head = parts[0]
+    segs = parts
+    try:
+        if head in ("overview",):
+            if method != "GET":
+                return 405, {"error": "method not allowed"}
+            cfg = effective_config(console, home)
+            routes = 0
+            routes_path = home / "gateway" / "sessions.json"
+            if routes_path.is_file():
+                try:
+                    routes = len(json.loads(routes_path.read_text()).get("routes") or {})
+                except (OSError, ValueError):
+                    routes = 0
+            overview = {
+                "version": __version__, "home": str(home), "profile": _profile,
+                "cwd": str(console.cwd), "model": cfg.get("model"), "provider": cfg.get("provider"),
+                "sessions": len(ConversationIndex(home).list(include_archived=True)),
+                "agents": len(AgentStore(home).list()),
+                "workspaces": len(WorkspaceStore(home).list()),
+                "skills": len(SkillHub(home, console.cwd).library().list()),
+                "plugins": len(PluginManager(home, cwd=str(console.cwd), config=cfg).discover()),
+                "cron_jobs": len(CronStore(home).jobs()),
+                "mcp_servers": len(cfg.get("mcp_servers") or {}),
+                "gateway_routes": routes,
+            }
+            return 200, overview
+        if head == "doctor" and method == "GET":
+            return 200, _doctor(console, home, query)
+        if head == "chat" and method == "POST":
+            text = str(body.get("text", ""))
+            if not text:
+                return 400, {"error": "text is required"}
+            cfg = effective_config(console, home)
+            workspace = body.get("workspace")
+            workdir = pathlib.Path(console.cwd)
+            workspace_slug = None
+            if workspace:
+                ws = WorkspaceStore(home).get(str(workspace))
+                if ws is None:
+                    raise KeyError(f"unknown workspace: {workspace}")
+                workdir = pathlib.Path(ws["primary_path"])
+                workspace_slug = ws["slug"]
+            agent = body.get("agent") or None
+            index = ConversationIndex(home)
+            row = index.create(source="desktop", agent=agent, workspace_id=workspace_slug,
+                               title=text[:40], cwd=str(workdir),
+                               model=str(cfg.get("model", "echo")),
+                               provider=str(cfg.get("provider", "echo")))
+            reply = _run_turn(console, home, cfg, text, row["id"], agent=agent)
+            index.sync()
+            return 200, {"reply": reply, "session_id": row["id"]}
+        handler = {"sessions": _sessions, "agents": _agents, "workspaces": _workspaces,
+                   "cron": _cron, "skills": _skills, "plugins": _plugins, "mcp": _mcp,
+                   "models": _models, "providers": _providers, "profiles": _profiles,
+                   "config": _config, "gateway": _gateway}.get(head)
+        if handler is None:
+            return 404, {"error": "not found"}
+        result = handler(console, home, query, method, segs, body)
+        if result is None:
+            return 404, {"error": "not found"}
+        return result
+    except KeyError as exc:
+        return 404, {"error": str(exc).strip("'\"")}
+    except FileExistsError as exc:
+        return 409, {"error": str(exc)}
+    except ValueError as exc:
+        return 400, {"error": str(exc)}
+    except Exception as exc:  # pragma: no cover - defensive
+        return 500, {"error": f"{type(exc).__name__}: {exc}"}

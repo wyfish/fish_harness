@@ -75,3 +75,25 @@
 评审包上限为 6 条 material criteria；r2 的详细 AC-7..AC-16 在 plan.json 聚合为 6 条 material AC：
 AC-7=原 AC-7+AC-8（配置/模型/Profile）；AC-8=原 AC-9（工作区+Agent）；AC-9=原 AC-10（对话管理）；
 AC-10=原 AC-11（IM 网关）；AC-11=原 AC-12（定时任务）；AC-12=原 AC-13..AC-16（技能库/插件/MCP/控制台/交付验证）。
+
+
+---
+
+# Spec Revision r3 — 原生 macOS Desktop App
+
+## Objective (r3)
+交付真正的 macOS 原生桌面应用（SwiftUI + AppKit，编译为 `FishHarness.app`，可双击/从 Dock 启动），而非网页；后端由随 app 打包的 Python 后端（fish_harness）通过本机回环 HTTP JSON API 提供完整功能：对话/会话、Agent、工作区、定时任务、技能库、插件、MCP、模型/Provider、Profile、网关、配置/诊断。
+
+## Constraints (r3)
+- 应用为 Mach-O arm64 原生可执行文件，SwiftUI 界面，App Bundle 含 Info.plist/图标/内置后端资源；可离线运行（默认 echo provider，可切真实 provider）。
+- 后端仍零第三方依赖；旧 241 测试必须保持全绿。
+- 安全：后端只绑定 127.0.0.1；app 退出时终止子进程；不引入网络下载。
+
+## Acceptance Criteria (r3, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-13 | 桌面后端 API v1：overview/chat/sessions(CRUD+search+fork+pin+archive)/agents(CRUD+use+toolset/persona)/workspaces(CRUD+folders+resolve+use)/cron(CRUD+pause/resume/run/logs)/skills(install dir/zip+update+uninstall+audit+taps)/plugins(install+enable/disable+remove)/mcp(add/test/toggle/remove)/models+providers/profiles/config/gateway 全部可用并有 HTTP 测试。 |
+| AC-14 | 原生 app：`desktop/*.swift` 编译为 `dist/FishHarness.app`（Info.plist、图标、内置后端 src），`--smoke` 自检通过；GUI 启动后进程与窗口存活，自动拉起后端并连接；退出时清理子进程。 |
+| AC-15 | Desktop 完整功能界面：侧栏导航 Chat/Sessions/Agents/Workspaces/Cron/Skills/Plugins/MCP/Models/Profiles/Gateway/Overview/Config，聊天可发送并展示回复、可新建/切换会话；各资源可列表/创建/编辑/删除/操作；支持文件夹选择器（NSOpenPanel）、搜索、顶部状态与错误提示、菜单快捷键（新建对话/刷新）。 |
+| AC-16 | 集成验证与交付：新增 Python 测试（API + app bundle/smoke）全绿且总数 ≥261；`scripts/build_desktop_app.sh` 可重复构建；docs/HERMES_STUDY.md 与 README 增补 Desktop App 说明；双独立评审 + 验收/质量 + L3 final verification 绑定最终指纹。 |

@@ -1,0 +1,485 @@
+import SwiftUI
+import AppKit
+
+enum AppSection: String, CaseIterable, Identifiable {
+    case chat, overview, sessions, agents, workspaces, cron, skills, plugins, mcp, models, profiles, gateway, config
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .chat: return "Chat"
+        case .overview: return "Overview"
+        case .sessions: return "Sessions"
+        case .agents: return "Agents"
+        case .workspaces: return "Workspaces"
+        case .cron: return "Cron"
+        case .skills: return "Skills"
+        case .plugins: return "Plugins"
+        case .mcp: return "MCP"
+        case .models: return "Models"
+        case .profiles: return "Profiles"
+        case .gateway: return "Gateway"
+        case .config: return "Config"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .chat: return "bubble.left.and.bubble.right"
+        case .overview: return "square.grid.2x2"
+        case .sessions: return "clock.arrow.circlepath"
+        case .agents: return "person.2"
+        case .workspaces: return "folder"
+        case .cron: return "calendar.badge.clock"
+        case .skills: return "book"
+        case .plugins: return "puzzlepiece"
+        case .mcp: return "cable.connector"
+        case .models: return "cpu"
+        case .profiles: return "person.crop.circle"
+        case .gateway: return "antenna.radiowaves.left.and.right"
+        case .config: return "gearshape"
+        }
+    }
+}
+
+// MARK: - Backend / app state
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var backendPort: Int?
+    @Published var backendError: String?
+    @Published var booting = true
+    @Published var selected: AppSection = .chat
+
+    @Published var overview: Overview?
+    @Published var doctor: DoctorInfo?
+
+    @Published var sessions: [SessionRow] = []
+    @Published var sessionQuery = ""
+    @Published var searchHits: [SearchHit] = []
+    @Published var currentSessionId: String?
+    @Published var messages: [ChatMessage] = []
+    @Published var chatInput = ""
+    @Published var chatBusy = false
+    @Published var chatAgent = ""
+    @Published var chatWorkspace = ""
+
+    @Published var agents: [AgentSpec] = []
+    @Published var workspaces: [WorkspaceRow] = []
+    @Published var cronJobs: [CronJob] = []
+    @Published var cronLogs: [CronLog] = []
+    @Published var skills: [SkillEntry] = []
+    @Published var taps: [String: TapEntry] = [:]
+    @Published var skillsQuery = ""
+    @Published var plugins: [PluginRow] = []
+    @Published var pluginDetail: PluginDetail?
+    @Published var mcpServers: [McpServer] = []
+    @Published var modelsInfo: ModelsInfo?
+    @Published var providers: [String: ProviderEntry] = [:]
+    @Published var profilesInfo: ProfilesInfo?
+    @Published var gateway: GatewayStatus?
+    @Published var configValues: [String: JSONValue] = [:]
+
+    @Published var errorMessage: String?
+    @Published var toast: String?
+
+    let client = APIClient()
+    private var process: Process?
+    private var terminateObserver: NSObjectProtocol?
+
+    init() {
+        terminateObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.stopBackend()
+            }
+        }
+    }
+
+    deinit {
+        if let observer = terminateObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+
+    // MARK: backend lifecycle
+
+    private func pythonExecutable() -> String {
+        let env = ProcessInfo.processInfo.environment
+        if let explicit = env["FISH_PYTHON"], !explicit.isEmpty { return explicit }
+        let candidates = [
+            "/opt/homebrew/bin/python3.11",
+            "/opt/homebrew/opt/python@3.11/bin/python3.11",
+            "/usr/local/bin/python3.11",
+            "/opt/homebrew/bin/python3",
+            "/usr/local/bin/python3",
+        ]
+        for path in candidates where FileManager.default.isExecutableFile(atPath: path) {
+            return path
+        }
+        return "/usr/bin/python3"
+    }
+
+    private func resourcesPath() -> String {
+        Bundle.main.resourcePath ?? FileManager.default.currentDirectoryPath
+    }
+
+    private func startBackendSync() throws -> Int {
+        let env = ProcessInfo.processInfo.environment
+        let home = env["FISH_HARNESS_HOME"] ?? (NSHomeDirectory() + "/.fish_harness")
+        try? FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: true)
+        let defaultCwd = NSHomeDirectory() + "/fish_harness"
+        let cwd = env["FISH_DESKTOP_CWD"]
+            ?? (FileManager.default.fileExists(atPath: defaultCwd) ? defaultCwd : home)
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: pythonExecutable())
+        proc.arguments = ["-m", "fish_harness.desktop_backend", "--home", home, "--cwd", cwd, "--port", "0"]
+        var penv = env
+        let srcPath = resourcesPath() + "/fish_harness/src"
+        if FileManager.default.fileExists(atPath: srcPath) {
+            penv["PYTHONPATH"] = srcPath
+        }
+        penv["PYTHONDONTWRITEBYTECODE"] = "1"
+        if penv["FISH_HARNESS_HOME"] == nil { penv["FISH_HARNESS_HOME"] = home }
+        proc.environment = penv
+        let pipe = Pipe()
+        proc.standardOutput = pipe
+        proc.standardError = FileHandle.nullDevice
+        try proc.run()
+        self.process = proc
+        let handle = pipe.fileHandleForReading
+        var buffer = Data()
+        let deadline = Date().addingTimeInterval(30)
+        while Date() < deadline {
+            let chunk = handle.availableData
+            if chunk.isEmpty { break }
+            buffer.append(chunk)
+            if let text = String(data: buffer, encoding: .utf8) {
+                for line in text.split(separator: "\n") {
+                    if line.hasPrefix("FISH_CONSOLE_PORT=") {
+                        let value = line.replacingOccurrences(of: "FISH_CONSOLE_PORT=", with: "")
+                        if let port = Int(value.trimmingCharacters(in: .whitespaces)) {
+                            return port
+                        }
+                    }
+                }
+            }
+        }
+        throw APIError(message: "desktop backend did not report a port")
+    }
+
+    func stopBackend() {
+        if let proc = process, proc.isRunning {
+            proc.terminate()
+        }
+        process = nil
+    }
+
+    func boot() async {
+        if backendPort != nil { return }
+        booting = true
+        do {
+            let port = try startBackendSync()
+            client.setPort(port)
+            backendPort = port
+            await refreshAll()
+        } catch {
+            backendError = error.localizedDescription
+            errorMessage = error.localizedDescription
+        }
+        booting = false
+    }
+
+    // MARK: generic helpers
+
+    func fail(_ error: Error) {
+        errorMessage = error.localizedDescription
+    }
+
+    func flash(_ text: String) {
+        toast = text
+    }
+
+    func refreshAll() async {
+        do {
+            overview = try await client.overview()
+            doctor = try await client.doctor()
+            sessions = try await client.sessions(all: false)
+            agents = try await client.agents()
+            workspaces = try await client.workspaces()
+            cronJobs = try await client.cronJobs()
+            skills = try await client.skills(query: skillsQuery.isEmpty ? nil : skillsQuery)
+            taps = try await client.taps()
+            plugins = try await client.plugins()
+            mcpServers = try await client.mcpServers()
+            modelsInfo = try await client.models()
+            providers = try await client.providers()
+            profilesInfo = try await client.profiles()
+            gateway = try await client.gateway()
+            configValues = try await client.homeConfig()
+        } catch {
+            fail(error)
+        }
+    }
+
+    func refreshOverview() async {
+        do {
+            overview = try await client.overview()
+            doctor = try await client.doctor()
+        } catch { fail(error) }
+    }
+
+    // MARK: chat
+
+    func newChat() {
+        currentSessionId = nil
+        messages = []
+        chatInput = ""
+    }
+
+    func sendChat() async {
+        let text = chatInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !chatBusy else { return }
+        chatBusy = true
+        chatInput = ""
+        messages.append(ChatMessage(role: "user", text: text))
+        do {
+            let reply: ChatReply
+            if let sid = currentSessionId {
+                reply = try await client.chatInSession(sid, text: text)
+            } else {
+                reply = try await client.chat(text: text,
+                                              agent: chatAgent.isEmpty ? nil : chatAgent,
+                                              workspace: chatWorkspace.isEmpty ? nil : chatWorkspace)
+                if let sid = reply.session_id { currentSessionId = sid }
+            }
+            messages.append(ChatMessage(role: "assistant", text: reply.reply ?? ""))
+            await refreshAll()
+            if let current = overview { self.overview = current }
+        } catch {
+            messages.append(ChatMessage(role: "system", text: error.localizedDescription))
+            fail(error)
+        }
+        chatBusy = false
+    }
+
+    func openSession(_ id: String) async {
+        currentSessionId = id
+        do {
+            let detail = try await client.sessionDetail(id)
+            messages = detail.events.compactMap { event -> ChatMessage? in
+                switch event.type {
+                case "user_message":
+                    return ChatMessage(role: "user", text: event.data?["text"]?.stringValue ?? "")
+                case "assistant_message":
+                    let value = event.data?["text"]?.stringValue ?? ""
+                    return value.isEmpty ? nil : ChatMessage(role: "assistant", text: value)
+                case "compaction":
+                    return ChatMessage(role: "system", text: "[compacted]")
+                default:
+                    return nil
+                }
+            }
+        } catch { fail(error) }
+        selected = .chat
+    }
+
+    // MARK: sessions
+
+    func createNewSession() async {
+        do {
+            let row = try await client.createSession(title: nil)
+            await refreshAll()
+            await openSession(row.id)
+        } catch { fail(error) }
+    }
+
+    func forkCurrentSession(_ id: String) async {
+        do {
+            let row = try await client.forkSession(id)
+            await refreshAll()
+            await openSession(row.id)
+        } catch { fail(error) }
+    }
+
+    func pinSession(_ id: String, pinned: Bool) async {
+        do { try await client.pinSession(id, pinned: pinned); await refreshAll() } catch { fail(error) }
+    }
+
+    func archiveSession(_ id: String, archived: Bool) async {
+        do { try await client.archiveSession(id, archived: archived); await refreshAll() } catch { fail(error) }
+    }
+
+    func renameSession(_ id: String, title: String) async {
+        do { try await client.renameSession(id, title: title); await refreshAll() } catch { fail(error) }
+    }
+
+    func deleteSession(_ id: String) async {
+        do {
+            try await client.deleteSession(id)
+            if currentSessionId == id { newChat() }
+            await refreshAll()
+        } catch { fail(error) }
+    }
+
+    func runSearch() async {
+        let q = sessionQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { searchHits = []; return }
+        do { searchHits = try await client.searchSessions(q) } catch { fail(error) }
+    }
+}
+
+// MARK: - App entry + smoke mode
+
+struct FishHarnessApp: App {
+    @StateObject private var model = AppModel()
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .environmentObject(model)
+                .frame(minWidth: 1120, minHeight: 720)
+                .task { await model.boot() }
+        }
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("New Chat") { model.newChat() }
+                    .keyboardShortcut("n", modifiers: .command)
+            }
+            CommandMenu("Fish") {
+                Button("Refresh") { Task { await model.refreshAll() } }
+                    .keyboardShortcut("r", modifiers: .command)
+                Button("New Session") { Task { await model.createNewSession() } }
+                    .keyboardShortcut("t", modifiers: .command)
+                Divider()
+                Button("Open Data Folder") {
+                    NSWorkspace.shared.open(URL(fileURLWithPath: model.overview?.home ?? NSHomeDirectory()))
+                }
+                Button("Open Documentation") {
+                    let docs = NSHomeDirectory() + "/fish_harness/docs/HERMES_STUDY.md"
+                    if FileManager.default.fileExists(atPath: docs) {
+                        NSWorkspace.shared.open(URL(fileURLWithPath: docs))
+                    }
+                }
+            }
+        }
+    }
+}
+
+enum SmokeRunner {
+    static func run() -> Int32 {
+        let env = ProcessInfo.processInfo.environment
+        let home = env["FISH_HARNESS_HOME"] ?? (NSHomeDirectory() + "/.fish_harness")
+        try? FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: true)
+        let cwd = env["FISH_DESKTOP_CWD"] ?? NSHomeDirectory()
+        let resources = Bundle.main.resourcePath ?? FileManager.default.currentDirectoryPath
+        var python = "/usr/bin/python3"
+        for candidate in ["/opt/homebrew/bin/python3.11", "/opt/homebrew/opt/python@3.11/bin/python3.11",
+                          "/usr/local/bin/python3.11", "/opt/homebrew/bin/python3"] {
+            if FileManager.default.isExecutableFile(atPath: candidate) { python = candidate; break }
+        }
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: python)
+        proc.arguments = ["-m", "fish_harness.desktop_backend", "--home", home, "--cwd", cwd,
+                          "--port", "0", "--provider", "echo"]
+        var penv = env
+        let src = resources + "/fish_harness/src"
+        if FileManager.default.fileExists(atPath: src) { penv["PYTHONPATH"] = src }
+        penv["PYTHONDONTWRITEBYTECODE"] = "1"
+        proc.environment = penv
+        let pipe = Pipe()
+        proc.standardOutput = pipe
+        proc.standardError = FileHandle.nullDevice
+        do { try proc.run() } catch {
+            print("SMOKE_FAIL launch: \(error)")
+            return 1
+        }
+        defer { if proc.isRunning { proc.terminate() } }
+
+        let handle = pipe.fileHandleForReading
+        var buffer = Data()
+        var port: Int?
+        let deadline = Date().addingTimeInterval(30)
+        while Date() < deadline && port == nil {
+            let chunk = handle.availableData
+            if chunk.isEmpty { break }
+            buffer.append(chunk)
+            if let text = String(data: buffer, encoding: .utf8) {
+                for line in text.split(separator: "\n") where line.hasPrefix("FISH_CONSOLE_PORT=") {
+                    port = Int(line.replacingOccurrences(of: "FISH_CONSOLE_PORT=", with: "")
+                        .trimmingCharacters(in: .whitespaces))
+                }
+            }
+        }
+        guard let readyPort = port else {
+            print("SMOKE_FAIL backend did not start")
+            return 1
+        }
+        let base = "http://127.0.0.1:\(readyPort)/api/v1"
+        guard let overviewData = syncRequest(url: base + "/overview", method: "GET", body: nil),
+              let overview = try? JSONSerialization.jsonObject(with: overviewData) as? [String: Any]
+        else {
+            print("SMOKE_FAIL overview")
+            return 1
+        }
+        let chatBody = try? JSONSerialization.data(withJSONObject: ["text": "smoke"], options: [])
+        guard let chatData = syncRequest(url: base + "/chat", method: "POST", body: chatBody),
+              let chat = try? JSONSerialization.jsonObject(with: chatData) as? [String: Any]
+        else {
+            print("SMOKE_FAIL chat")
+            return 1
+        }
+        let result: [String: Any] = [
+            "ok": true,
+            "version": overview["version"] ?? "",
+            "provider": overview["provider"] ?? "",
+            "home": overview["home"] ?? "",
+            "chat": chat["reply"] ?? "",
+            "session_id": chat["session_id"] ?? "",
+        ]
+        if let data = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]),
+           let text = String(data: data, encoding: .utf8) {
+            print("SMOKE_OK " + text)
+        } else {
+            print("SMOKE_OK")
+        }
+        return 0
+    }
+
+    private static func syncRequest(url: String, method: String, body: Data?) -> Data? {
+        guard let target = URL(string: url) else { return nil }
+        var request = URLRequest(url: target)
+        request.httpMethod = method
+        if let body = body {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        let semaphore = DispatchSemaphore(value: 0)
+        var output: Data?
+        let task = URLSession.shared.dataTask(with: request) { data, response, error in
+            if let error = error {
+                FileHandle.standardError.write(Data("smoke request error: \(error)\n".utf8))
+            }
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                output = nil
+            } else {
+                output = data
+            }
+            semaphore.signal()
+        }
+        task.resume()
+        _ = semaphore.wait(timeout: .now() + 60)
+        return output
+    }
+}
+
+@main
+enum Launcher {
+    static func main() {
+        if CommandLine.arguments.contains("--smoke") {
+            exit(SmokeRunner.run())
+        }
+        FishHarnessApp.main()
+    }
+}

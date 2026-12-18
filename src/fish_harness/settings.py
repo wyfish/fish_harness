@@ -74,13 +74,20 @@ def dotted_unset(data: dict, path: str) -> bool:
     parts = [p for p in str(path).split(".") if p]
     if not parts:
         return False
+    stack: list[tuple[dict, str]] = []
     node: Any = data
     for part in parts[:-1]:
         if not isinstance(node, dict) or part not in node:
             return False
+        stack.append((node, part))
         node = node[part]
     if isinstance(node, dict) and parts[-1] in node:
         del node[parts[-1]]
+        for parent, key in reversed(stack):
+            if isinstance(parent.get(key), dict) and not parent[key]:
+                del parent[key]
+            else:
+                break
         return True
     return False
 

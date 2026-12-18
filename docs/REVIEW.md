@@ -92,3 +92,11 @@
 - 证据链修复：T17 以冻结测试集重新录制合法 RED→GREEN 对（RED 用修复前 src，GREEN 用修复后 src，测试文件全程未变：RED 241/226 通过/15 断言失败/0 error → GREEN 241/241）；T10 以与 RED 完全一致的 24 文件快照（182 用例）补录 GREEN，内部 lineage=True；T7/T8 恢复原始 red+green 包（后续 bootstrap 改动由 T16/T17 当前快照覆盖，属已记录非阻塞漂移）。
 - 同时修复非阻塞项：控制台页面 JS 在 token 模式下自动附带 `X-Fish-Token`；`cron list` 人类输出含 schedule_display；`DESIGN` 计数更新为 241；版本号 0.2.0；空断言替换为 approve=False 拒绝路径断言。
 - 验证：`lane_contract_validator.tdd_valid(state, "standard", "exit", candidate_root=root)` = True；`tdd.json` 指向 T17（RED/GREEN 合法）。最终评审绑定与门禁产物见 `.hermes/state/`。
+
+
+## r3 — 原生 macOS Desktop App（T18–T20）
+
+- 交付：`desktop/` SwiftUI 应用源码 + `scripts/build_desktop_app.sh` 构建 `dist/FishHarness.app`（内嵌后端源码、AppIcon、Info.plist、ad-hoc 签名）；`desktop_api.py` `/api/v1/*` REST；`--smoke` 无头端到端自检。
+- 本机实测：构建退出码 0；`--smoke` 输出 `SMOKE_OK {"chat":"echo: smoke","ok":true,"provider":"echo","version":"0.2.0",...}`；`open dist/FishHarness.app` 后进程存活、CGWindowList 可见窗口 `Fish Harness` 1120×772、子进程 `desktop_backend` 监听回环端口且 `/api/v1/overview` 返回 0.2.0、`POST /api/v1/chat` 返回 `echo: …`。
+- 测试：`tests/test_desktop_app.py`（bundle 结构/可重复构建/`--smoke`）RED 3 失败 → GREEN 264/264；`tdd.json` 指向 T19 包。
+- 工具链注意：本机仅有 CommandLineTools（缺少 SwiftUI 宏插件），视图状态未用 `@State`，改用 `ObservableObject + @Published + @StateObject`。

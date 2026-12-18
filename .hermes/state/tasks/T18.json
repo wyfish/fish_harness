@@ -1,0 +1,25 @@
+{
+  "id": "T18",
+  "type": "code",
+  "objective": "实现 Desktop 后端 API v1（desktop_api.py/desktop_backend.py + webui /api/v1 路由）与 HTTP 测试",
+  "scope": "src/fish_harness/desktop_api.py, src/fish_harness/desktop_backend.py, src/fish_harness/webui.py, src/fish_harness/cli.py",
+  "files": [
+    "src/fish_harness/desktop_api.py",
+    "src/fish_harness/desktop_backend.py",
+    "src/fish_harness/webui.py",
+    "src/fish_harness/cli.py"
+  ],
+  "checks": [
+    "tests/test_desktop_api.py"
+  ],
+  "tdd": "required",
+  "done": "实现 Desktop 后端 API v1（desktop_api.py/desktop_backend.py + webui /api/v1 路由）与 HTTP 测试 实现并测试/验证通过",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T17"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r3",
+  "status": "complete"
+}

@@ -440,6 +440,11 @@ def runtime_cron_jobs(home):
     return CronStore(home).jobs()
 
 
+def cmd_desktop_backend(args) -> int:
+    from . import desktop_backend
+    return desktop_backend.serve(args)
+
+
 def cmd_desktop(args) -> int:
     from .webui import ConsoleServer
     config, cwd, home = _resolve(args)
@@ -1091,6 +1096,13 @@ def build_parser() -> argparse.ArgumentParser:
     skills_p.add_argument("--name", dest="install_name", default=None)
     common(skills_p)
     skills_p.set_defaults(func=cmd_skills)
+
+    db_p = sub.add_parser("desktop-backend", help="headless JSON API backend for the native desktop app")
+    db_p.add_argument("--host", default="127.0.0.1")
+    db_p.add_argument("--port", type=int, default=0)
+    db_p.add_argument("--token", default=None)
+    common(db_p)
+    db_p.set_defaults(func=cmd_desktop_backend)
 
     desktop_p = sub.add_parser("desktop", help="local HTTP console (dashboard + chat)")
     desktop_p.add_argument("--host", default="127.0.0.1")

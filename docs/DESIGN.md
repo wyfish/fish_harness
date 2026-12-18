@@ -230,6 +230,14 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 ### 控制台
 `ConsoleServer`：GET `/` 单页 HTML（概览/会话/聊天，无外部资源）；GET `/api/{overview,sessions,agents,workspaces,cron,skills,plugins,mcp,gateway}`；POST `/api/chat`（复用 ConversationIndex + FishRuntime，source=desktop）、`/api/sessions`、`/api/agents`、`/api/workspaces`（201）。app-server 增加对应只读方法，与 console 共用管理器。
 
+### 原生 macOS Desktop App（r3）
+
+- 形态：`desktop/` 下的 SwiftUI + AppKit 源码（`FishHarnessApp.swift` 应用入口/AppModel/后端生命周期/`--smoke`；`Models.swift` Codable 模型与 `JSONValue`；`APIClient.swift` async/await REST 客户端；`Views.swift` Overview/Chat/Sessions/Agents；`Views2.swift` Workspaces/Cron/Skills/Plugins/MCP/Models/Profiles/Gateway/Config），由 `scripts/build_desktop_app.sh` 编译为 `dist/FishHarness.app`（Info.plist：`com.fishharness.desktop`、`LSMinimumSystemVersion 13.0`、`0.2.0`；`AppIcon.icns` 由 `desktop/tools/make_icon.swift` 生成；`Contents/Resources/fish_harness/src` 内嵌后端源码并 `codesign --sign -` 临时签名）。
+- 后端连接：AppModel 启动时定位 Python（`FISH_PYTHON` 或 `/opt/homebrew/bin/python3.11` 等候选），以 `PYTHONPATH=<resources>/fish_harness/src` 运行 `-m fish_harness.desktop_backend --home … --cwd … --port 0`，从 stdout 读取 `FISH_CONSOLE_PORT=<port>` 后把 `APIClient.baseURL` 指向 `http://127.0.0.1:<port>/api/v1`；默认 home `~/.fish_harness`（`FISH_HARNESS_HOME`），cwd 默认 `~/fish_harness`（`FISH_DESKTOP_CWD`）。`NSApplication.willTerminateNotification` 时终止子进程。
+- API v1：`desktop_api.py` 提供 `/overview`、`/doctor`、`/chat`、`/sessions`（列表/搜索/新建/详情/rename/pin/archive/fork/delete/chat）、`/agents`（CRUD/use/clear-active）、`/workspaces`（CRUD/use/folders/resolve）、`/cron`（CRUD/pause/resume/run/logs）、`/skills`（列表/搜索/install/update/uninstall/audit/taps/tap install）、`/plugins`（列表/详情/install/enable/disable/remove）、`/mcp`（列表/add/enable/disable/test/remove）、`/models`+`/models/set`、`/providers`、`/profiles`（CRUD/use）、`/gateway`+`/gateway/pair-approve`、`/config`+`set/unset`。状态码约定：创建 201、冲突 409、未找到 404、越界/非法 400。审批/拒绝等错误以 `{"error": "..."}` 返回。
+- 状态管理：因命令行工具链（仅 CLT）缺少 SwiftUI 宏插件，视图状态统一采用 `ObservableObject` + `@StateObject`/`@Published`（未用 `@State` 宏），`@EnvironmentObject` 共享 `AppModel`；`--smoke` 不初始化 GUI，直接跑后端 + overview + chat 并输出 `SMOKE_OK {json}`。
+- 界面：NavigationSplitView 侧栏（Backend 状态灯 + 刷新）+ 13 个功能页；所有写操作后调用 `refreshAll()` 更新概览计数与列表；错误统一顶部 ErrorBanner，操作反馈用 alert。
+
 ## v0.2 安全考虑
 
 - 外部来源（zip/目录/URL/插件）统一经过路径穿越、符号链接、条目数/大小上限、私钥/敏感文件名扫描；失败即拒绝，不留半成品目录（暂存目录 finally 清理）。
@@ -243,7 +251,7 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 进程内插件、无每插件虚拟环境、无真实 IM SDK（HTTP/文件/内存适配器可插拔），换取零依赖与可离线测试。
 - cron 用逐分钟匹配（最多 366 天），简单可靠；更高频需求可换位运算。
 - 搜索为 LIKE 匹配；数据量增长后可加 FTS5。
-- 控制台是单一 HTML + JSON API，无 Electron 壳；需要时可在其上接入桌面应用或 WebSocket。
+- 控制台是单一 HTML + JSON API，无 Electron 壳；原生桌面端为 SwiftUI `FishHarness.app`（见上），两者共用同一 `/api` 语义与桌面后端；后续可增加托盘、多主题、自动更新与代码签名/公证。
 
 
 ## v0.2 评审修复（T17）

@@ -1,0 +1,293 @@
+import Foundation
+
+struct APIError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+final class APIClient {
+    var baseURL: URL?
+    private let session: URLSession
+
+    init() {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 180
+        config.timeoutIntervalForResource = 300
+        self.session = URLSession(configuration: config)
+    }
+
+    func setPort(_ port: Int) {
+        baseURL = URL(string: "http://127.0.0.1:\(port)/api/v1")
+    }
+
+    static func enc(_ value: String) -> String {
+        value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? value
+    }
+
+    private func makeRequest(_ method: String, _ path: String, body: [String: Any]?) throws -> URLRequest {
+        guard let base = baseURL, let url = URL(string: base.absoluteString + path) else {
+            throw APIError(message: "backend not ready")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        if let body = body {
+            request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        return request
+    }
+
+    private func perform(_ request: URLRequest) async throws -> Data {
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw APIError(message: "invalid response")
+        }
+        if !(200..<300).contains(http.statusCode) {
+            var message = "HTTP \(http.statusCode)"
+            if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let err = obj["error"] as? String {
+                message = err
+            }
+            throw APIError(message: message)
+        }
+        return data
+    }
+
+    func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            throw APIError(message: "decode error: \(error)")
+        }
+    }
+
+    func get<T: Decodable>(_ path: String, as type: T.Type = T.self) async throws -> T {
+        let request = try makeRequest("GET", path, body: nil)
+        return try decode(type, from: try await perform(request))
+    }
+
+    func send<T: Decodable>(_ method: String, _ path: String, body: [String: Any]? = nil,
+                            as type: T.Type = T.self) async throws -> T {
+        let request = try makeRequest(method, path, body: body)
+        return try decode(type, from: try await perform(request))
+    }
+
+    func anyJSON(_ method: String, _ path: String, body: [String: Any]? = nil) async throws -> Any {
+        let request = try makeRequest(method, path, body: body)
+        let data = try await perform(request)
+        return (try? JSONSerialization.jsonObject(with: data)) ?? [:]
+    }
+
+    // MARK: - High level endpoints
+
+    func overview() async throws -> Overview { try await get("/overview") }
+    func doctor() async throws -> DoctorInfo { try await get("/doctor") }
+    func chat(text: String, agent: String? = nil, workspace: String? = nil) async throws -> ChatReply {
+        var body: [String: Any] = ["text": text]
+        if let agent = agent, !agent.isEmpty { body["agent"] = agent }
+        if let workspace = workspace, !workspace.isEmpty { body["workspace"] = workspace }
+        return try await send("POST", "/chat", body: body, as: ChatReply.self)
+    }
+    func chatInSession(_ id: String, text: String) async throws -> ChatReply {
+        try await send("POST", "/sessions/\(APIClient.enc(id))/chat", body: ["text": text], as: ChatReply.self)
+    }
+
+    func sessions(all: Bool = false) async throws -> [SessionRow] {
+        try await get("/sessions" + (all ? "?all=1" : ""))
+    }
+    func searchSessions(_ q: String) async throws -> [SearchHit] {
+        try await get("/sessions/search?q=" + APIClient.enc(q))
+    }
+    func createSession(title: String?) async throws -> SessionRow {
+        var body: [String: Any] = [:]
+        if let title = title, !title.isEmpty { body["title"] = title }
+        return try await send("POST", "/sessions", body: body, as: SessionRow.self)
+    }
+    func sessionDetail(_ id: String) async throws -> SessionDetail {
+        try await get("/sessions/\(APIClient.enc(id))")
+    }
+    func renameSession(_ id: String, title: String) async throws {
+        _ = try await send("POST", "/sessions/\(APIClient.enc(id))/rename",
+                           body: ["title": title], as: OkResponse.self)
+    }
+    func pinSession(_ id: String, pinned: Bool) async throws {
+        _ = try await send("POST", "/sessions/\(APIClient.enc(id))/pin",
+                           body: ["pinned": pinned], as: OkResponse.self)
+    }
+    func archiveSession(_ id: String, archived: Bool) async throws {
+        _ = try await send("POST", "/sessions/\(APIClient.enc(id))/archive",
+                           body: ["archived": archived], as: OkResponse.self)
+    }
+    func forkSession(_ id: String) async throws -> SessionRow {
+        try await send("POST", "/sessions/\(APIClient.enc(id))/fork", body: [:], as: SessionRow.self)
+    }
+    func deleteSession(_ id: String) async throws {
+        _ = try await send("DELETE", "/sessions/\(APIClient.enc(id))", as: OkResponse.self)
+    }
+
+    func agents() async throws -> [AgentSpec] { try await get("/agents") }
+    func agent(_ name: String) async throws -> AgentSpec {
+        try await get("/agents/\(APIClient.enc(name))")
+    }
+    func createAgent(_ body: [String: Any]) async throws -> AgentSpec {
+        try await send("POST", "/agents", body: body, as: AgentSpec.self)
+    }
+    func updateAgent(_ name: String, _ body: [String: Any]) async throws -> AgentSpec {
+        try await send("PUT", "/agents/\(APIClient.enc(name))", body: body, as: AgentSpec.self)
+    }
+    func deleteAgent(_ name: String) async throws {
+        _ = try await send("DELETE", "/agents/\(APIClient.enc(name))", as: OkResponse.self)
+    }
+    func useAgent(_ name: String) async throws {
+        _ = try await send("POST", "/agents/\(APIClient.enc(name))/use", body: [:], as: OkResponse.self)
+    }
+    func clearActiveAgent() async throws {
+        _ = try await send("POST", "/agents/clear-active", body: [:], as: OkResponse.self)
+    }
+
+    func workspaces() async throws -> [WorkspaceRow] { try await get("/workspaces") }
+    func createWorkspace(name: String, path: String, description: String) async throws -> WorkspaceRow {
+        try await send("POST", "/workspaces",
+                       body: ["name": name, "path": path, "description": description],
+                       as: WorkspaceRow.self)
+    }
+    func deleteWorkspace(_ key: String) async throws {
+        _ = try await send("DELETE", "/workspaces/\(APIClient.enc(key))", as: OkResponse.self)
+    }
+    func useWorkspace(_ key: String) async throws {
+        _ = try await send("POST", "/workspaces/\(APIClient.enc(key))/use", body: [:], as: OkResponse.self)
+    }
+    func addFolder(_ key: String, path: String) async throws {
+        _ = try await send("POST", "/workspaces/\(APIClient.enc(key))/folders",
+                           body: ["path": path], as: OkResponse.self)
+    }
+    func removeFolder(_ key: String, path: String) async throws {
+        let encoded = APIClient.enc(path)
+        _ = try await send("DELETE", "/workspaces/\(APIClient.enc(key))/folders?path=\(encoded)",
+                           as: OkResponse.self)
+    }
+    func resolveWorkspace(path: String) async throws -> WorkspaceRow {
+        try await send("POST", "/workspaces/resolve", body: ["path": path], as: WorkspaceRow.self)
+    }
+
+    func cronJobs() async throws -> [CronJob] { try await get("/cron") }
+    func createCron(_ body: [String: Any]) async throws -> CronJob {
+        try await send("POST", "/cron", body: body, as: CronJob.self)
+    }
+    func deleteCron(_ id: String) async throws {
+        _ = try await send("DELETE", "/cron/\(APIClient.enc(id))", as: OkResponse.self)
+    }
+    func cronAction(_ id: String, _ action: String) async throws -> OkResponse {
+        try await send("POST", "/cron/\(APIClient.enc(id))/\(action)", body: [:], as: OkResponse.self)
+    }
+    func cronLogs(_ id: String) async throws -> [CronLog] {
+        try await get("/cron/\(APIClient.enc(id))/logs")
+    }
+
+    func skills(query: String? = nil) async throws -> [SkillEntry] {
+        if let query = query, !query.isEmpty {
+            return try await get("/skills?query=" + APIClient.enc(query))
+        }
+        return try await get("/skills")
+    }
+    func installSkill(source: String, force: Bool = false) async throws -> OkResponse {
+        try await send("POST", "/skills/install", body: ["source": source, "force": force],
+                       as: OkResponse.self)
+    }
+    func updateSkill(_ name: String?) async throws {
+        var body: [String: Any] = [:]
+        if let name = name, !name.isEmpty { body["name"] = name }
+        _ = try await send("POST", "/skills/update", body: body, as: EmptyResponse.self)
+    }
+    func uninstallSkill(_ name: String) async throws {
+        _ = try await send("DELETE", "/skills/\(APIClient.enc(name))", as: OkResponse.self)
+    }
+    func auditSkills() async throws -> AuditReport { try await get("/skills/audit") }
+    func taps() async throws -> [String: TapEntry] { try await get("/skills/taps") }
+    func addTap(name: String, location: String) async throws {
+        _ = try await send("POST", "/skills/taps", body: ["name": name, "location": location],
+                           as: OkResponse.self)
+    }
+    func removeTap(_ name: String) async throws {
+        _ = try await send("DELETE", "/skills/taps/\(APIClient.enc(name))", as: OkResponse.self)
+    }
+    func installFromTap(tap: String, skill: String) async throws {
+        _ = try await send("POST", "/skills/taps/\(APIClient.enc(tap))/install",
+                           body: ["skill": skill], as: OkResponse.self)
+    }
+
+    func plugins() async throws -> [PluginRow] { try await get("/plugins") }
+    func pluginDetail(_ name: String) async throws -> PluginDetail {
+        try await get("/plugins/\(APIClient.enc(name))")
+    }
+    func installPlugin(source: String) async throws {
+        _ = try await send("POST", "/plugins/install", body: ["source": source], as: OkResponse.self)
+    }
+    func pluginAction(_ name: String, _ action: String) async throws {
+        _ = try await send("POST", "/plugins/\(APIClient.enc(name))/\(action)", body: [:], as: OkResponse.self)
+    }
+    func removePlugin(_ name: String) async throws {
+        _ = try await send("DELETE", "/plugins/\(APIClient.enc(name))", as: OkResponse.self)
+    }
+
+    func mcpServers() async throws -> [McpServer] {
+        let response: McpListResponse = try await get("/mcp")
+        return response.servers
+    }
+    func addMcp(_ body: [String: Any]) async throws {
+        _ = try await send("POST", "/mcp", body: body, as: OkResponse.self)
+    }
+    func mcpAction(_ name: String, _ action: String) async throws -> McpTestResult {
+        try await send("POST", "/mcp/\(APIClient.enc(name))/\(action)", body: [:], as: McpTestResult.self)
+    }
+    func removeMcp(_ name: String) async throws {
+        _ = try await send("DELETE", "/mcp/\(APIClient.enc(name))", as: OkResponse.self)
+    }
+
+    func models() async throws -> ModelsInfo { try await get("/models") }
+    func setModel(_ model: String, provider: String) async throws {
+        _ = try await send("POST", "/models/set", body: ["model": model, "provider": provider],
+                           as: OkResponse.self)
+    }
+    func providers() async throws -> [String: ProviderEntry] {
+        let response: ProvidersResponse = try await get("/providers")
+        return response.providers
+    }
+    func addProvider(_ body: [String: Any]) async throws {
+        _ = try await send("POST", "/providers", body: body, as: OkResponse.self)
+    }
+    func removeProvider(_ name: String, force: Bool) async throws {
+        _ = try await send("DELETE", "/providers/\(APIClient.enc(name))?force=\(force ? 1 : 0)",
+                           as: OkResponse.self)
+    }
+
+    func profiles() async throws -> ProfilesInfo { try await get("/profiles") }
+    func createProfile(_ name: String, clone: Bool) async throws {
+        _ = try await send("POST", "/profiles", body: ["name": name, "clone": clone],
+                           as: OkResponse.self)
+    }
+    func useProfile(_ name: String) async throws {
+        _ = try await send("POST", "/profiles/\(APIClient.enc(name))/use", body: [:], as: OkResponse.self)
+    }
+    func deleteProfile(_ name: String, force: Bool) async throws {
+        _ = try await send("DELETE", "/profiles/\(APIClient.enc(name))?force=\(force ? 1 : 0)",
+                           as: OkResponse.self)
+    }
+
+    func homeConfig() async throws -> [String: JSONValue] {
+        try await get("/config")
+    }
+    func setConfig(key: String, value: Any) async throws {
+        _ = try await send("POST", "/config/set", body: ["key": key, "value": value],
+                           as: OkResponse.self)
+    }
+    func unsetConfig(key: String) async throws {
+        _ = try await send("POST", "/config/unset", body: ["key": key], as: OkResponse.self)
+    }
+
+    func gateway() async throws -> GatewayStatus { try await get("/gateway") }
+    func pairApprove(platform: String, code: String) async throws {
+        _ = try await send("POST", "/gateway/pair-approve",
+                           body: ["platform": platform, "code": code], as: OkResponse.self)
+    }
+}

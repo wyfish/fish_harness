@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Build dist/FishHarness.app — a self-contained native macOS SwiftUI app bundle
+# embedding the fish_harness Python backend in Contents/Resources.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+APP="$ROOT/dist/FishHarness.app"
+BUILD="$ROOT/build/desktop"
+SDK_PATH="$(xcrun --show-sdk-path)"
+ARCH="$(uname -m)"
+TARGET="${ARCH}-apple-macos13.0"
+
+rm -rf "$APP"
+mkdir -p "$BUILD/icon.iconset" "$APP/Contents/MacOS" "$APP/Contents/Resources"
+
+echo "[1/4] icon" >&2
+swiftc -O -o "$BUILD/make_icon" "$ROOT/desktop/tools/make_icon.swift" -framework AppKit
+"$BUILD/make_icon" "$BUILD/icon.iconset" >&2
+iconutil -c icns "$BUILD/icon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
+
+echo "[2/4] compile SwiftUI app" >&2
+swiftc -O -swift-version 5 -target "$TARGET" -sdk "$SDK_PATH" -parse-as-library \
+  -framework SwiftUI -framework AppKit -framework Foundation \
+  -o "$APP/Contents/MacOS/FishHarness" \
+  "$ROOT/desktop/Models.swift" \
+  "$ROOT/desktop/APIClient.swift" \
+  "$ROOT/desktop/FishHarnessApp.swift" \
+  "$ROOT/desktop/Views.swift" \
+  "$ROOT/desktop/Views2.swift"
+
+echo "[3/4] bundle metadata + embedded backend" >&2
+cp "$ROOT/desktop/Info.plist" "$APP/Contents/Info.plist"
+mkdir -p "$APP/Contents/Resources/fish_harness/src"
+rsync -a --delete --exclude '__pycache__' --exclude '*.pyc' \
+  "$ROOT/src/fish_harness" "$APP/Contents/Resources/fish_harness/src/"
+
+echo "[4/4] ad-hoc sign" >&2
+codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
+
+echo "built $APP" >&2
+echo "$APP"

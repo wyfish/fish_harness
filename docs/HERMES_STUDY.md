@@ -36,12 +36,12 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 | skills 分层与外部安装 | `skillhub.py` + `skills.py` + `fish skills …` | 扫描支持 category 子目录；install 支持本地目录/zip/URL SKILL.md/tap 引用；路径穿越、符号链接、数量/大小上限、私钥/敏感文件扫描；`.hub/lock.json`（source/hash/files）支撑 update/uninstall/audit；taps 索引（本地/HTTP）搜索与安装 |
 | plugins manifest + ctx + 卸载 | `pluginsys.py` + `fish plugins …` | plugin.json/plugin.yaml（内置简易 YAML 子集解析）；用户/项目目录发现（项目覆盖用户）；enabled 白名单/disabled；ctx.register_tool/hook/command/skill/on_unload；失败回滚；逆序卸载回收；plugin-data 与代码分离；install（目录/zip 安全解包）/remove/enable/disable |
 | MCP config 与工具命名 | `mcp.py` 扩展 + `fish mcp …` | config mcp_servers 驱动；stdio + HTTP(JSON/SSE 响应) 客户端；include/exclude fnmatch；enabled；失败隔离到 `errors`；`sanitize_tool_name`（清洗 + 64 截断 hash8）；`test_server`；toolset `mcp-<server>` |
-| Desktop（Electron + serve） | `webui.py` + `fish desktop` | 零依赖本地 HTTP 控制台：单页 HTML（概览/会话/聊天）+ JSON API（overview/sessions/agents/workspaces/cron/skills/plugins/mcp/gateway）+ POST 创建资源/聊天；app-server 增加只读资源方法 |
+| Desktop（Electron + serve） | `desktop/` SwiftUI app + `desktop_api.py` + `desktop_backend.py` | 原生 macOS 应用 `FishHarness.app`（SwiftUI/AppKit，非网页）：侧栏 Chat/Sessions/Agents/Workspaces/Cron/Skills/Plugins/MCP/Models/Profiles/Gateway/Overview/Config；启动时拉起随包内嵌的 Python 后端（`-m fish_harness.desktop_backend --port 0`，读取 `FISH_CONSOLE_PORT=`），经回环 `/api/v1/*` REST 操作全部资源；`--smoke` 无头端到端自检；`fish desktop` 网页控制台保留为可选 |
 
 ## 3. 有意保留的差异
 
 1. **运行时零依赖**：Hermes 用 PyYAML/SQLite FTS5/croniter/平台 SDK；fish_harness 全标准库，无真实 IM SDK（适配器可插拔，内置离线/HTTP 适配器），cron 解析自实现，搜索用 LIKE 而非 FTS5。
-2. **桌面形态**：Hermes 是 Electron + WebSocket JSON-RPC；fish_harness 是本地 HTTP 单页控制台 + stdio app-server，核心资源 API 对齐但无原生窗口/主题/托盘。
+2. **桌面形态**：Hermes 是 Electron + WebSocket JSON-RPC；fish_harness 是原生 SwiftUI/AppKit 应用（`dist/FishHarness.app`）+ 内嵌 Python 后端通过回环 HTTP JSON API 通信，另有 `fish desktop` 网页控制台与 stdio app-server 作为可选前端；桌面壳当前未实现系统托盘、多主题与 Electron 式插件区域贡献。
 3. **插件隔离**：Hermes 支持 host 进程隔离与 pip 依赖管理；fish_harness 进程内加载、要求插件只用标准库，换来极简部署。
 4. **Agent 定义**：Hermes 以 profile + SOUL + 配置组合表达角色；fish_harness 增加显式 AgentStore（可多 agent 共用同一 home，并可绑定工作区/工具集/技能子集），profile 与 agent 正交。
 5. **技能安装来源**：fish_harness 支持本地目录/zip/URL SKILL.md/tap（Hermes 支持更多在线 hub 适配器）；安全扫描覆盖路径/链接/大小/私钥，但非完整 AST 审计。
