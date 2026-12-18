@@ -79,6 +79,7 @@ struct SidebarNavRow: View {
         }
         .buttonStyle(.plain)
         .help(sidebarTitle(section))
+        .accessibilityLabel(sidebarTitle(section))
     }
 }
 
@@ -317,6 +318,7 @@ struct SidebarView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("设置")
                 HStack(spacing: 8) {
                     Circle()
                         .fill(model.backendPort != nil ? Color.green : (model.backendError != nil ? Color.red : Color.orange))
@@ -541,6 +543,7 @@ struct StatusBarView: View {
                 Label("设置", systemImage: "gearshape")
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("设置")
         }
         .font(.caption2)
         .foregroundStyle(.secondary)
@@ -620,6 +623,7 @@ struct ChatView: View {
             }
             .buttonStyle(.borderless)
             .help("新建对话")
+            .accessibilityLabel("新建对话")
 
             Menu {
                 Button("当前目录") { model.chatWorkspace = "" }
@@ -655,6 +659,7 @@ struct ChatView: View {
                 }
                 .buttonStyle(.borderless)
                 .help("使用分阶段引擎压缩当前会话上下文")
+                .accessibilityLabel("压缩")
             }
             Button {
                 state.showRightPanel.toggle()
@@ -663,6 +668,7 @@ struct ChatView: View {
             }
             .buttonStyle(.borderless)
             .help(state.showRightPanel ? "隐藏右侧栏" : "显示右侧栏")
+            .accessibilityLabel(state.showRightPanel ? "隐藏右侧栏" : "显示右侧栏")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -740,6 +746,7 @@ struct ChatView: View {
             }
             .buttonStyle(.borderless)
             .help("添加文件或链接")
+            .accessibilityLabel("添加文件或链接")
 
             TextField("给 Fish 发消息…", text: $model.chatInput, axis: .vertical)
                 .lineLimit(1...6)
@@ -782,6 +789,7 @@ struct ChatView: View {
             .buttonStyle(.plain)
             .disabled(model.chatBusy || model.chatInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .help("与 Fish 对话")
+            .accessibilityLabel("发送消息")
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
@@ -814,6 +822,7 @@ struct ChatView: View {
             .background(Capsule().fill(Color.accentColor.opacity(0.12)))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("模型 · \(model.chatProvider.isEmpty ? "默认" : model.chatProvider):\(model.chatModel.isEmpty ? "默认" : model.chatModel)")
         .popover(isPresented: $state.showModelPicker, arrowEdge: .bottom) {
             ModelPickerPopover(isPresented: $state.showModelPicker)
                 .environmentObject(model)
@@ -1052,6 +1061,7 @@ struct RightOverviewPanel: View {
                 }
                 .buttonStyle(.borderless)
                 .help("隐藏右侧栏")
+                .accessibilityLabel("隐藏右侧栏")
             }
             .padding(12)
             Divider()
