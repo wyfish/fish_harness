@@ -187,3 +187,9 @@
 - 后端：connections.py（106 应用目录/本地账户 0600 凭据/多账户别名/重命名断开；11 消息平台目录/字段/状态/启用/清除/配对）；PairingStore 扩展；desktop_api 路由；敏感字段不回显。
 - 桌面：ConnectionsViews.swift 双 tab（应用/消息平台）、应用目录分类筛选/查看全部/连接 sheet、消息平台列表/状态筛选/配置 sheet/配对审批；连接页入口 wrapper。
 - 测试：test_r17_connections_apps_messaging.py 8 项；RED（r16 源）6 失败 0 错误 → GREEN 396/396；TDD valid；桌面重建 + AX 实测应用与消息平台页。
+
+## r18 — 微信（Weixin）扫码连接与 iLink 文本收发（T50–T51）
+
+- 后端：weixin.py（QR 登录、WeixinAdapter 文本 poll/send/context_token）、MessagingStore weixin/wecom 平台与 QR 保存启用、desktop_api QR 路由。
+- 桌面：微信扫码登录区、CoreImage 二维码、状态轮询、关闭取消；企微目录。
+- 测试：test_r18_wechat_connection.py 5 项（本地 mock iLink）；RED 5 失败 0 错误 → GREEN 401/401；TDD valid；真实 iLink QR 获取/轮询实测；App 实测显示二维码与等待扫码。

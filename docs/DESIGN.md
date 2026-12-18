@@ -394,3 +394,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - desktop_api `/connections/apps*` 与 `/connections/messaging*` 路由；敏感字段不回显。
 - 桌面新增 ConnectionsViews.swift：连接页 `应用`/`消息平台` 双 tab、Apps 目录/分类/搜索/筛选/已连接/推荐/查看全部/连接 sheet、Messaging 列表/搜索/状态筛选/已设置未设置/平台配置 sheet/配对管理；HermesPages 的 ConnectionsView 改为入口 wrapper。
 - 测试：tests/test_r17_connections_apps_messaging.py 8 项；全量 396；桌面重建 + AX 实测。
+
+## v0.17 微信连接：扫码登录与 iLink 文本收发（r18）
+
+- 新增 `weixin.py`：iLink QR start/status、WeixinAdapter（getupdates / sendmessage / context_token / sync buf 0600）；`MessagingStore` 微信平台字段、`start_weixin_qr`/`poll_weixin_qr` 自动保存与启用、Weixin 账号文件 0600；desktop_api QR 路由；企业微信目录。
+- 桌面 ConnectionsViews：微信 sheet `微信扫码登录`（CoreImage QRCodeView、刷新、浏览器打开、状态轮询、关闭取消）；Models/APIClient QR 类型与方法；build 链接 CoreImage。
+- 测试：test_r18_wechat_connection.py 5 项 + mock iLink 服务器；全量 401；真实 iLink 二维码端点与 App 显示实测。

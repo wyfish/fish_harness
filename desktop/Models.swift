@@ -270,6 +270,20 @@ struct MessagingPlatformsResponse: Codable {
     var platforms: [MessagingPlatform]
 }
 
+struct WeixinQRStart: Codable {
+    var qrcode: String
+    var url: String
+    var base_url: String
+}
+
+struct WeixinQRStatus: Codable {
+    var state: String
+    var platform: MessagingPlatform?
+    var base_url: String?
+    var error: String?
+    var redirect: Bool?
+}
+
 struct AgentSection: Codable, Identifiable, Hashable {
     var id: String
     var name: String

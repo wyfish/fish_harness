@@ -335,3 +335,17 @@ Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal
 | AC-68 | 应用连接后端：内置 Hermes 分类目录（9 类 106 应用：Google/工作与效率/设计与内容/财务/客户与增长/数据与分析/工程/旅行与健身/参考，含 aliases/no_sign_in/中文描述/凭据标签）；`ConnectionStore` 本地账户（多账户、默认别名唯一化，如 Gmail / Gmail 2）、token 凭据写入 `connections/app_credentials.json`（0600）且 API 永不回显；连接/重命名/断开/持久化；无登录应用（如 AWS Knowledge）免凭据添加；未知应用 404、缺令牌 400。 |
 | AC-69 | 消息平台后端：11 个平台目录（Telegram/Discord/Slack/Matrix/Signal/Mattermost/WhatsApp/BlueBubbles/Email/SMS/Webhook），字段含 key/label/help/required/advanced/secret；配置存 `connections/messaging_credentials.json`（0600）与 `connections/messaging.json`；状态 not_configured/disabled/connected 随必填字段与 enabled 转换；敏感字段永不回显、非敏感字段可回显；clear_env 清除；PairingStore 扩展 request_id/user_name/approve_user/list_approved，支持待批准列表、批准、撤销；保存/启用/清除/配对 API 可用。 |
 | AC-70 | 桌面端 Connections 复刻 Hermes：页头 `连接 / Fish 可以为你使用的应用和工具。`、`添加 MCP 服务器`、`模型与提供商`；`应用 / 消息平台` 双 tab；Apps 目录含搜索 `搜索连接`、类别/状态筛选、`已连接`（应用账户 + MCP + 模型提供商）、`推荐连接`、分类分区（预览数、`查看全部 N 个`、详情返回、`已在上方列出`、空状态 `没有匹配的连接`/`清除全部`）、应用行 CTA 连接/管理/添加、应用连接 sheet（账户列表、连接/添加、token 隐藏输入、`+ 添加其他账户`、重命名、断开确认 `断开 X？`/`在你重新连接之前…`）；Messaging tab 含搜索 `搜索消息平台…`、状态筛选、`已设置`/`未设置` 分区、状态徽章（已连接/需要设置/已禁用）与等待配对徽章、平台 sheet（描述/指引/`获取你的凭据`/`启用 X`/必填/可选/高级字段/已保存/清除/配对请求批准/已批准用户撤销/保存）；新增 tests/test_r17_connections_apps_messaging.py（8）全过；全量 396 通过；桌面重建 + AX 实测；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r18 — 微信（Weixin）连接：扫码登录 + iLink 文本收发
+
+## Background
+用户最需要连接微信。Hermes 通过腾讯 iLink Bot API 提供 personal Weixin（官方 weixin 插件）：`get_bot_qrcode`/`get_qrcode_status` 扫码登录，`getupdates` 长轮询入站，`sendmessage` 回复并回显 context_token。已参考 Hermes weixin 插件 README/adapter 协议、环境变量与官方 iLink 端点。
+
+## Acceptance Criteria (r18, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-71 | 消息平台新增 `weixin`（微信（Weixin），排第一）与 `wecom`（企业微信（WeCom））：weixin 字段 WEIXIN_ACCOUNT_ID/WEIXIN_TOKEN（必填，token secret）/WEIXIN_BASE_URL/WEIXIN_DM_POLICY/WEIXIN_ALLOWED_USERS/WEIXIN_HOME_CHANNEL/WEIXIN_ALLOW_ALL_USERS/WEIXIN_GROUP_POLICY；wecom 字段 WECOM_BOT_ID/WECOM_SECRET（必填 secret）/WECOM_ALLOWED_USERS/WebSocket/回调高级字段；凭据 0600、不回显。`weixin.py` 实现 iLink QR start/status（wait/scanned/scaned_but_redirect/expired/confirmed，含 token 保存）与 WeixinAdapter（poll getupdates + sync buf 0600 + context_token 0600；send sendmessage 回显 context_token；空文本/错误 ret 返回失败）；`MessagingStore.start_weixin_qr`/`poll_weixin_qr` 确认后自动保存 WEIXIN_* 并启用、写 `home/weixin/accounts/<id>.json`（0600）。API `POST /connections/messaging/weixin/qr/start|status`（status 不回显 token）。 |
+| AC-72 | 桌面端微信平台 sheet 新增 `微信扫码登录` 区：`获取二维码`/`刷新二维码`、CoreImage `QRCodeView` 渲染二维码、显示 liteapp URL 与 `在浏览器中打开二维码`、状态文案 `等待微信扫码…`/`已扫码，请在微信中确认…`/`二维码已过期，请刷新`/`已连接微信`；轮询 1.2s，确认后更新平台状态/刷新面板/提示；关闭 sheet 取消轮询。新增 tests/test_r18_wechat_connection.py（5：平台字段、QR 流程与 0600 凭据、适配器 poll/send/context token、API QR/掩码、UI/CoreImage 构建）；全量 401 通过；真实 iLink `get_bot_qrcode` 实测可获取二维码且 App 显示等待扫码；TDD/证据/文档/提交。 |

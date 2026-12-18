@@ -20,7 +20,7 @@ iconutil -c icns "$BUILD/icon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
 
 echo "[2/4] compile SwiftUI app" >&2
 swiftc -O -swift-version 5 -target "$TARGET" -sdk "$SDK_PATH" -parse-as-library \
-  -framework SwiftUI -framework AppKit -framework Foundation \
+  -framework SwiftUI -framework AppKit -framework Foundation -framework CoreImage \
   -o "$APP/Contents/MacOS/FishHarness" \
   "$ROOT/desktop/Models.swift" \
   "$ROOT/desktop/APIClient.swift" \

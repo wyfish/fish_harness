@@ -144,3 +144,10 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 - 参考 Hermes `app/capabilities/connectors/redesign/connections-view.tsx`、`connections-directory.tsx`、`connections-copy-intl.ts`、`taxonomy.ts`；`app/messaging/index.tsx`、`portal-list.tsx`、`portal-view.tsx`、`sheets.tsx`、`platform-copy.ts`；平台插件 `dashboard_env_vars`/`required_env` 与 i18n zh。
 - 应用：连接页 `应用` tab，9 类 106 应用（来自 Hermes taxonomy），目录/搜索/类别状态筛选/已连接/推荐连接/分类分区与查看全部/应用 sheet 多账户/连接管理/断开确认；Fish 以本地 token 凭据账户落地（无 Hermes 云端 OAuth 托管）。
 - 消息平台：`消息平台` tab，11 平台（Telegram/Discord/Slack/Matrix/Signal/Mattermost/WhatsApp/BlueBubbles/Email/SMS/Webhook），字段分组（必填/可选/高级/已保存/清除）、启用状态与状态徽章、配对请求批准/已批准撤销；配置 0600 存储；Fish 网关适配器保持 memory/filequeue/webhook，其余平台配置已就绪待适配器。
+
+## 15. r18 微信连接（Weixin / WeCom）
+
+- 参考 Hermes 官方 weixin 插件协议：iLink Bot API `get_bot_qrcode`、`get_qrcode_status`（wait/scaned/scaned_but_redirect/expired/confirmed）、`getupdates`、`sendmessage`、`context_token` 回显、sync 游标；环境变量 `WEIXIN_ACCOUNT_ID/TOKEN/BASE_URL/DM_POLICY/ALLOWED_USERS/HOME_CHANNEL/ALLOW_ALL_USERS/GROUP_POLICY`。
+- 官方说明：扫码登录连接 iLink 机器人身份（...@im.bot），普通微信群通常无法邀请；私聊最稳定；媒体走加密 CDN（Fish 暂仅文本）。
+- 企业微信（WeCom）目录含 AI Bot `WECOM_BOT_ID/SECRET`、允许用户、WebSocket、默认会话与自建应用回调高级字段。
+- Fish 桌面端在平台 sheet 提供原生 CoreImage 二维码展示与扫码状态轮询；真实 iLink 获取二维码与等待状态已实测。

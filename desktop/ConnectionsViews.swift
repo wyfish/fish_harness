@@ -1,5 +1,7 @@
 import SwiftUI
 import AppKit
+import CoreImage
+import CoreImage.CIFilterBuiltins
 
 // MARK: - Connector brand marks & state
 
@@ -105,6 +107,41 @@ enum ConnectorStatus {
         case "startup_failed": return "bad"
         default: return "muted"
         }
+    }
+}
+
+struct QRCodeView: View {
+    let text: String
+
+    var body: some View {
+        if let image = QRCodeView.makeImage(text) {
+            Image(nsImage: image)
+                .interpolation(.none)
+                .resizable()
+                .frame(width: 196, height: 196)
+                .padding(8)
+                .background(Color.white)
+                .cornerRadius(8)
+        } else {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color.white)
+                .frame(width: 212, height: 212)
+                .overlay(Text("无法生成二维码").font(FishFont.meta).foregroundStyle(.secondary))
+        }
+    }
+
+    static func makeImage(_ text: String) -> NSImage? {
+        guard !text.isEmpty else { return nil }
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)) else {
+            return nil
+        }
+        let rep = NSCIImageRep(ciImage: output)
+        let image = NSImage(size: rep.size)
+        image.addRepresentation(rep)
+        return image
     }
 }
 
@@ -1019,6 +1056,12 @@ final class PlatformSheetState: ObservableObject {
     @Published var showAdvanced = false
     @Published var busy = false
     @Published var error: String?
+    @Published var qrPayload = ""
+    @Published var qrCode = ""
+    @Published var qrBaseUrl = ""
+    @Published var qrState = ""
+    @Published var qrBusy = false
+    var qrTask: Task<Void, Never>?
 
     init(platform: MessagingPlatform) {
         self.platform = platform
@@ -1084,6 +1127,7 @@ struct MessagingPlatformSheet: View {
                         .font(FishFont.meta)
                         .help("获取你的凭据")
                     }
+                    if state.platform.id == "weixin" { weixinQRSection }
                     Toggle("启用 \(state.platform.name)", isOn: $state.enabled)
                         .help("启用 \(state.platform.name)")
                     Text("保存后由网关加载；如需重启网关以应用更改，请前往网关页面。")
@@ -1134,6 +1178,114 @@ struct MessagingPlatformSheet: View {
             .padding(.horizontal, 22).padding(.vertical, 12)
         }
         .frame(minWidth: 640, idealWidth: 640, maxWidth: 640, minHeight: 520, idealHeight: 720)
+        .onDisappear { state.qrTask?.cancel() }
+    }
+
+    private var qrStatusText: String {
+        switch state.qrState {
+        case "waiting": return "等待微信扫码…"
+        case "scanned": return "已扫码，请在微信中确认…"
+        case "expired": return "二维码已过期，请刷新"
+        case "confirmed": return "已连接微信"
+        case "error": return state.error ?? "微信登录失败"
+        default: return "请使用微信扫描二维码"
+        }
+    }
+
+    private var weixinQRSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("微信扫码登录").font(FishFont.section)
+            Text("使用微信扫描二维码并确认，Fish 会自动保存凭据并启用微信。扫码登录连接的是腾讯 iLink 机器人身份，私聊最稳定。")
+                .font(FishFont.meta).foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                Button(state.qrPayload.isEmpty ? "获取二维码" : "刷新二维码") {
+                    Task { await startWeixinQR() }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(state.qrBusy)
+                .help(state.qrPayload.isEmpty ? "获取二维码" : "刷新二维码")
+                if state.qrBusy {
+                    Text("正在获取二维码…").font(FishFont.meta).foregroundStyle(.secondary)
+                }
+            }
+            if !state.qrPayload.isEmpty {
+                HStack(alignment: .top, spacing: 14) {
+                    QRCodeView(text: state.qrPayload)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(qrStatusText).font(FishFont.ui).fontWeight(.medium)
+                        Text(state.qrPayload).font(FishFont.meta).foregroundStyle(.secondary)
+                            .textSelection(.enabled).lineLimit(4)
+                        if let link = URL(string: state.qrPayload) {
+                            Button("在浏览器中打开二维码") { NSWorkspace.shared.open(link) }
+                                .font(FishFont.meta)
+                                .help("在浏览器中打开二维码")
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(.quaternary))
+    }
+
+    private func startWeixinQR() async {
+        state.qrTask?.cancel()
+        state.qrBusy = true
+        state.error = nil
+        do {
+            let start = try await model.client.startWeixinQR()
+            state.qrCode = start.qrcode
+            state.qrPayload = start.url
+            state.qrBaseUrl = start.base_url
+            state.qrState = "waiting"
+            state.qrBusy = false
+            startWeixinPolling()
+        } catch {
+            state.qrBusy = false
+            state.qrState = "error"
+            state.error = "\(error)"
+        }
+    }
+
+    private func startWeixinPolling() {
+        state.qrTask?.cancel()
+        state.qrTask = Task { @MainActor in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                if Task.isCancelled { break }
+                let qrcode = state.qrCode
+                if qrcode.isEmpty { break }
+                do {
+                    let result = try await model.client.pollWeixinQR(qrcode: qrcode, baseUrl: state.qrBaseUrl)
+                    state.qrState = result.state
+                    if result.state == "scanned", let base = result.base_url, !base.isEmpty,
+                       result.redirect == true {
+                        state.qrBaseUrl = base
+                    }
+                    if result.state == "confirmed", let updated = result.platform {
+                        state.platform = updated
+                        state.enabled = updated.enabled
+                        state.qrPayload = ""
+                        state.qrCode = ""
+                        state.error = nil
+                        onChanged(updated)
+                        await model.refreshAll()
+                        model.flash("已连接微信")
+                        break
+                    }
+                    if result.state == "expired" || result.state == "error" {
+                        if let error = result.error, !error.isEmpty { state.error = error }
+                        break
+                    }
+                } catch {
+                    state.error = "\(error)"
+                    state.qrState = "error"
+                    break
+                }
+            }
+        }
     }
 
     private func fieldGroup(_ title: String, fields: [MessagingField]) -> some View {

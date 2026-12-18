@@ -238,6 +238,52 @@ def _field(key: str, label: str, prompt: str, help_text: str = "", *, required: 
 
 MESSAGING_PLATFORMS: list[dict] = [
     {
+        "id": "weixin", "name": "微信（Weixin）", "description": "通过微信扫码连接个人微信（腾讯 iLink Bot API）。",
+        "intro": "点击「获取二维码」并用微信扫码确认。Fish 通过腾讯 iLink Bot API 连接，登录后自动保存凭据并启用微信；私聊最稳定，普通微信群通常无法邀请 iLink 机器人。",
+        "docs_url": "https://github.com/NousResearch/hermes-official-plugins/tree/main/weixin",
+        "fields": [
+            _field("WEIXIN_ACCOUNT_ID", "微信账号 ID", "扫码登录后自动填入",
+                   "通过微信扫码登录 iLink Bot API 获取；也可手动填写已有账号 ID。", required=True),
+            _field("WEIXIN_TOKEN", "微信令牌", "粘贴 WEIXIN_TOKEN",
+                   "通过微信扫码登录获取的 iLink 认证令牌。", required=True, secret=True),
+            _field("WEIXIN_BASE_URL", "iLink API 地址", "https://ilinkai.weixin.qq.com",
+                   "一般保持默认；企业代理或测试环境可覆盖。"),
+            _field("WEIXIN_DM_POLICY", "私信策略", "pairing",
+                   "open（开放）、allowlist（仅白名单）、pairing（配对批准，默认）、disabled（禁用）。"),
+            _field("WEIXIN_ALLOWED_USERS", "允许的微信用户 ID", "逗号分隔的用户 ID",
+                   "留空时按私信策略（默认配对）处理。"),
+            _field("WEIXIN_HOME_CHANNEL", "默认会话 ID", "微信聊天 ID",
+                   "cron 与通知默认投递的微信会话。", advanced=True),
+            _field("WEIXIN_ALLOW_ALL_USERS", "允许所有微信用户", "true / false",
+                   "设为 true 可跳过白名单与配对。", advanced=True),
+            _field("WEIXIN_GROUP_POLICY", "群消息策略", "open / allowlist / disabled",
+                   "默认 disabled；iLink 机器人通常无法加入普通微信群。", advanced=True),
+        ],
+    },
+    {
+        "id": "wecom", "name": "企业微信（WeCom）", "description": "通过企业微信 AI Bot 或自建应用回调与 Fish 对话。",
+        "intro": "在企业微信管理控制台创建 AI Bot，复制 Bot ID 与密钥；或按自建应用回调模式填写 Corp ID、Secret 与 Agent ID。",
+        "docs_url": "https://github.com/NousResearch/hermes-labs-plugins/tree/main/wecom",
+        "fields": [
+            _field("WECOM_BOT_ID", "AI Bot ID", "企业微信 AI Bot ID",
+                   "来自企业微信管理控制台的 AI Bot ID。", required=True),
+            _field("WECOM_SECRET", "AI Bot 密钥", "企业微信 AI Bot 密钥",
+                   "来自企业微信管理控制台的 AI Bot 密钥。", required=True, secret=True),
+            _field("WECOM_ALLOWED_USERS", "允许的企业微信用户 ID", "逗号分隔的用户 ID",
+                   "留空时按配对策略处理。"),
+            _field("WECOM_WEBSOCKET_URL", "WebSocket 地址", "wss://openws.work.weixin.qq.com",
+                   "一般保持默认；私有部署可覆盖。", advanced=True),
+            _field("WECOM_HOME_CHANNEL", "默认会话 ID", "企业微信聊天 ID",
+                   "cron 与通知默认投递的会话。", advanced=True),
+            _field("WECOM_CALLBACK_CORP_ID", "回调 Corp ID", "企业 Corp ID",
+                   "自建应用回调模式使用。", advanced=True),
+            _field("WECOM_CALLBACK_CORP_SECRET", "回调 Corp Secret", "自建应用企业密钥",
+                   "自建应用回调模式使用。", advanced=True, secret=True),
+            _field("WECOM_CALLBACK_AGENT_ID", "回调 Agent ID", "自建应用 Agent ID",
+                   "自建应用回调模式使用。", advanced=True),
+        ],
+    },
+    {
         "id": "telegram", "name": "Telegram", "description": "通过 Telegram 机器人与 Fish 对话。",
         "intro": "在 Telegram 中找到 @BotFather，发送 /newbot，然后复制它返回的机器人令牌。",
         "docs_url": "https://core.telegram.org/bots#botfather",
@@ -510,6 +556,29 @@ class MessagingStore:
         platforms[platform_id] = entry
         self._save_state(state)
         return self.platform(platform_id)
+
+    def start_weixin_qr(self, bot_type: str = "3", base_url: str | None = None) -> dict:
+        from . import weixin
+        return weixin.qr_start(bot_type=bot_type, base_url=base_url)
+
+    def poll_weixin_qr(self, qrcode: str, base_url: str | None = None) -> dict:
+        from . import weixin
+        result = weixin.qr_status(qrcode, base_url=base_url)
+        if result.get("state") != "confirmed":
+            return result
+        try:
+            saved = self.update_platform(
+                "weixin",
+                env={"WEIXIN_ACCOUNT_ID": result["account_id"],
+                     "WEIXIN_TOKEN": result["token"],
+                     "WEIXIN_BASE_URL": result.get("base_url") or weixin.ILINK_BASE_URL},
+                enabled=True)
+        except Exception as exc:  # keep QR status shape on storage failures
+            return {"state": "error", "error": f"{type(exc).__name__}: {exc}"}
+        weixin.save_account(self.home, account_id=result["account_id"], token=result["token"],
+                            base_url=result.get("base_url") or weixin.ILINK_BASE_URL,
+                            user_id=result.get("user_id") or "")
+        return {"state": "confirmed", "platform": saved}
 
     def approve_pairing(self, platform_id: str, user_id: str) -> dict:
         _platform_meta(platform_id)

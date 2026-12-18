@@ -465,6 +465,21 @@ the fish Desktop shell was restructured to follow the same information architect
 - **API**：`GET /api/v1/connections/apps`、`POST /connections/apps/{slug}/connect|disconnect`、`POST /connections/apps/{slug}/accounts/{id}/rename`；`GET /connections/messaging`、`PUT /connections/messaging/{id}`、`POST /connections/messaging/{id}/pairing/approve|revoke`。
 - 测试：`tests/test_r17_connections_apps_messaging.py`（8），全量 396 通过；桌面重建并 AX 实测连接页应用/消息平台 tab、目录分区与配置。
 
+### 微信连接：扫码登录与 iLink 文本收发（r18）
+
+参考 Hermes 官方 weixin 插件的腾讯 iLink Bot API 协议，消息平台新增 **微信（Weixin）**（排第一）与 **企业微信（WeCom）**：
+
+- **微信扫码登录**：
+  - 后端新增 `src/fish_harness/weixin.py`：实现 iLink `get_bot_qrcode` / `get_qrcode_status`（wait / scaned / scaned_but_redirect / expired / confirmed）、`getupdates` 长轮询入站、`sendmessage` 文本回复并回显 `context_token`；同步游标与 context token 以 0600 保存。
+  - `MessagingStore.start_weixin_qr()` / `poll_weixin_qr()`：扫码确认后自动保存 `WEIXIN_ACCOUNT_ID` / `WEIXIN_TOKEN`（secret，不回显）/ `WEIXIN_BASE_URL` 并启用平台，写入 `home/weixin/accounts/<id>.json`（0600）。
+  - API：`POST /api/v1/connections/messaging/weixin/qr/start`、`POST /api/v1/connections/messaging/weixin/qr/status`（响应不回显 token）。
+  - 桌面端微信平台 sheet 新增 `微信扫码登录` 区：`获取二维码`/`刷新二维码`、CoreImage 生成二维码（`QRCodeView`）、显示 liteapp URL 与 `在浏览器中打开二维码`、状态文案 `等待微信扫码…` / `已扫码，请在微信中确认…` / `二维码已过期，请刷新` / `已连接微信`；轮询 1.2 秒，关闭 sheet 自动取消。
+  - 字段：`WEIXIN_ACCOUNT_ID`、`WEIXIN_TOKEN`（必填/secret）、`WEIXIN_BASE_URL`、`WEIXIN_DM_POLICY`、`WEIXIN_ALLOWED_USERS`、`WEIXIN_HOME_CHANNEL`、`WEIXIN_ALLOW_ALL_USERS`、`WEIXIN_GROUP_POLICY`。
+  - `WeixinAdapter`：`poll()` 解析入站文本/引用/语音转写并持久化 `context_token`；`send()` 携带 `context_token` 文本回复；空文本或 iLink 错误返回失败。媒体上传/下载暂不在 Fish 实现范围。
+- **企业微信（WeCom）**：平台目录新增 AI Bot 字段 `WECOM_BOT_ID`、`WECOM_SECRET`、允许用户、WebSocket 地址、默认会话、自建应用回调高级字段（Corp ID/Secret/Agent ID）。
+- **实测**：真实调用腾讯 `https://ilinkai.weixin.qq.com/ilink/bot/get_bot_qrcode` 成功获取二维码并进入 `waiting` 轮询；App 的微信 sheet 实测显示二维码图片与 liteapp URL。
+- **测试**：`tests/test_r18_wechat_connection.py`（5：平台字段、QR 流程与 0600 凭据、适配器 poll/send/context token、QR API 与掩码、UI/CoreImage 构建），使用本地 mock iLink HTTP 服务；全量 401 通过；MCP/gateway/连接/微信定向 23 项通过。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -527,7 +542,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (396 tests, offline)
+tests/                    unittest suite (401 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

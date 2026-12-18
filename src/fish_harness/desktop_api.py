@@ -823,6 +823,17 @@ def _connections(console, home, query, method, segs, body):
                 segs[2], enabled=body.get("enabled") if "enabled" in body else None,
                 env=body.get("env") if isinstance(body.get("env"), dict) else None,
                 clear_env=body.get("clear_env") if isinstance(body.get("clear_env"), list) else None)
+        if len(segs) == 5 and segs[3] == "qr" and method == "POST":
+            if segs[2] != "weixin":
+                return None
+            if segs[4] == "start":
+                return 200, store.start_weixin_qr(bot_type=str(body.get("bot_type") or "3"),
+                                                  base_url=body.get("base_url"))
+            if segs[4] == "status":
+                qrcode = str(body.get("qrcode") or "")
+                if not qrcode:
+                    return 400, {"error": "qrcode is required"}
+                return 200, store.poll_weixin_qr(qrcode, base_url=body.get("base_url"))
         if len(segs) == 5 and segs[3] == "pairing" and method == "POST":
             user_id = str(body.get("user_id") or "")
             if segs[4] == "approve":

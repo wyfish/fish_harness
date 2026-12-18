@@ -1,0 +1,29 @@
+{
+  "id": "T50",
+  "type": "code",
+  "objective": "微信（Weixin）连接：iLink 扫码登录、WeixinAdapter 文本收发、QR API 与桌面二维码登录 UI；企业微信（WeCom）平台目录。",
+  "scope": "src/fish_harness/weixin.py, src/fish_harness/connections.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/ConnectionsViews.swift, scripts/build_desktop_app.sh, tests/test_r18_wechat_connection.py",
+  "files": [
+    "src/fish_harness/weixin.py",
+    "src/fish_harness/connections.py",
+    "src/fish_harness/desktop_api.py",
+    "desktop/Models.swift",
+    "desktop/APIClient.swift",
+    "desktop/ConnectionsViews.swift",
+    "scripts/build_desktop_app.sh",
+    "tests/test_r18_wechat_connection.py"
+  ],
+  "checks": [
+    "tests/test_r18_wechat_connection.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T48"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r18",
+  "status": "complete"
+}

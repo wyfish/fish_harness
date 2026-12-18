@@ -1,0 +1,25 @@
+{
+  "id": "T51",
+  "type": "code",
+  "objective": "r18 文档、TDD/证据/提交与真实微信二维码验证。",
+  "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+  "files": [
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/HERMES_STUDY.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r18_wechat_connection.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T50"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r18",
+  "status": "complete"
+}

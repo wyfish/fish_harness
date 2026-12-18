@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r17",
+  "plan_revision": "r18",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r17",
+  "spec_revision": "r18",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -204,7 +204,9 @@
     "AC-67",
     "AC-68",
     "AC-69",
-    "AC-70"
+    "AC-70",
+    "AC-71",
+    "AC-72"
   ],
   "tasks": [
     {
@@ -1478,6 +1480,56 @@
         "T48"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T50",
+      "type": "code",
+      "objective": "微信（Weixin）连接：iLink 扫码登录、WeixinAdapter 文本收发、QR API 与桌面二维码登录 UI；企业微信（WeCom）平台目录。",
+      "scope": "src/fish_harness/weixin.py, src/fish_harness/connections.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/ConnectionsViews.swift, scripts/build_desktop_app.sh, tests/test_r18_wechat_connection.py",
+      "files": [
+        "src/fish_harness/weixin.py",
+        "src/fish_harness/connections.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/ConnectionsViews.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r18_wechat_connection.py"
+      ],
+      "checks": [
+        "tests/test_r18_wechat_connection.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T48"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T51",
+      "type": "code",
+      "objective": "r18 文档、TDD/证据/提交与真实微信二维码验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r18_wechat_connection.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T50"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -1513,7 +1565,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r17 complete; candidate frozen after evidence",
+  "next": "r18 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

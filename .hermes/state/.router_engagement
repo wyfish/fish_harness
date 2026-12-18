@@ -1,1 +1,1 @@
-{"nonce": "f7cc26629d5d67ccf91fbe30cb64bb86", "route": "full", "task": "fish_harness r17: replicate Hermes desktop Connections apps and messaging platforms", "created_at": "1797636516", "consumed": true, "sig": "675bdf56d6c87c472b7e9aba314ad9f0", "consumed_at": "1797636517"}
+{"nonce": "ad030b5a2656a3a7fa1c86c6844d6cf8", "route": "full", "task": "fish_harness r18: WeChat messaging platform connection (weixin/wecom) and verify MCP/messaging tests", "created_at": "1797637774", "consumed": true, "sig": "f6370ba3ee40f5833d55723d3e277855", "consumed_at": "1797637775"}

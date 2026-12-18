@@ -207,6 +207,14 @@ final class APIClient {
         try await send("PUT", "/connections/messaging/\(APIClient.enc(id))", body: body,
                        as: MessagingPlatform.self)
     }
+    func startWeixinQR() async throws -> WeixinQRStart {
+        try await send("POST", "/connections/messaging/weixin/qr/start", body: [:], as: WeixinQRStart.self)
+    }
+    func pollWeixinQR(qrcode: String, baseUrl: String) async throws -> WeixinQRStatus {
+        var body: [String: Any] = ["qrcode": qrcode]
+        if !baseUrl.isEmpty { body["base_url"] = baseUrl }
+        return try await send("POST", "/connections/messaging/weixin/qr/status", body: body, as: WeixinQRStatus.self)
+    }
     func approveMessagingPairing(_ id: String, userId: String) async throws -> MessagingPlatform {
         try await send("POST", "/connections/messaging/\(APIClient.enc(id))/pairing/approve",
                        body: ["user_id": userId], as: MessagingPlatform.self)
