@@ -1,1 +1,1 @@
-{"nonce": "688d244f04e09e02125d1c8d6d43ee20", "route": "full", "task": "fish_harness r9: Chinese UI localization for the macOS Desktop app (all pages, menus, controls, messages) + localization", "created_at": "1797598033", "consumed": true, "sig": "51a1ad1bee85ae9e7202317775c9e8c6", "consumed_at": "1797598049"}
+{"nonce": "719e956762d09e24627ac55f0465ec5b", "route": "full", "task": "fish_harness r10 Hermes-style desktop shell and chat UI", "created_at": "1797598633", "consumed": true, "sig": "6700aa45ad43e3dbcc61ca0bbe36a883", "consumed_at": "1797598634"}

@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r9: Chinese UI localization for the macOS Desktop app (all pages, menus, controls, messages) + localization regression test",
-  "task_hash": "95596ff21b49",
+  "task": "fish_harness r10 Hermes-style desktop shell and chat UI",
+  "task_hash": "7b69b888d13f",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-18T12:47:29.573206+00:00",
+  "recorded_at": "2026-12-18T12:57:14.901955+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "688d244f04e09e02",
-  "sig": "eca55d20f3f77f6d911c77500c0828b6fd263798bdfbf948338797819061559e"
+  "router_engagement": "719e956762d09e24",
+  "sig": "a247da6e880a733dc5db87fcfe61ec4a4ae02de145575d03f862024ca41bc256"
 }

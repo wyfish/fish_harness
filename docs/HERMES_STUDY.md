@@ -85,3 +85,14 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 ## 8. 中文界面（r9）
 
 - 参考 Hermes Desktop 的设置页信息架构，并将 fish_harness 桌面端全部 UI 文案、配置 schema 标签/描述、提示与校验消息中文化（侧栏、菜单、Models/Providers/Config/Chat 等），保留技术标识（api_mode/base_url/key_env/模型 ID 等）；Info.plist 声明 zh_CN 开发区域。
+
+## 9. Hermes Desktop 前端结构与 fish 对应（r10）
+
+| Hermes Desktop 实际界面（AX 观察） | fish Desktop 落地（ShellViews.swift） |
+|---|---|
+| 侧栏品牌 Hermes Agent + 搜索；导航 对话/智能体/连接/资源库/例行任务/收件箱；底部 设置 | 品牌 Fish Harness Agent + 搜索；主导航 对话/智能体/连接(MCP)/资源库(技能)/例行任务/收件箱(会话)；底部 设置 + 后端状态 |
+| 侧栏“对话”分区：新建对话 + 工作区 combo + 会话列表 | 对话分区：＋新建对话、工作区菜单、最近会话列表（当前高亮） |
+| 对话顶部会话标签/面板切换；底部卡片 composer：附件、输入框、模型 chip 弹出模型选择器（搜索模型、所有提供商筛选、按提供商分组模型+推理标记）、更多、发送 | 顶栏会话/工作区/智能体/压缩/右侧栏；卡片 composer：附件文件选择、multiline 输入、模型 chip→ModelPickerPopover（搜索模型/所有提供商/分组+推理徽标/自定义模型/设为全局默认）、推理 chip、更多、圆形发送 |
+| 右侧 Overview 面板（项目/Routines/项目文件） | RightOverviewPanel（项目+模型/上下文、当前会话、例行任务、项目快捷） |
+| 底部状态栏（工作区/RAM/审批/版本） | StatusBarView（工作区/审批策略/权限模式/模型/版本/设置） |
+| 设置首页：标题+说明+搜索设置+横幅“这些设置适用于所有智能体”+分组卡片（模型/外观/计算机/帮助） | SettingsHomeView：标题+说明+搜索设置+横幅（知道了/前往智能体）+三组卡片：你的模型、智能体与工作区、数据与工作区 |

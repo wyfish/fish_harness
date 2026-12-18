@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r9",
+  "plan_revision": "r10",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r9",
+  "spec_revision": "r10",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -166,6 +166,21 @@
       "id": "AC-44",
       "text": "本地化回归测试+全量343通过+文档/TDD/证据/提交+桌面重建与AX中文验证。",
       "source_ref": "用户请求:中文界面;.hermes/state/spec.md#r9"
+    },
+    {
+      "id": "AC-45",
+      "text": "Hermes 风格 Sidebar/SettingsHome/全局状态栏/AppSection.settings。",
+      "source_ref": "用户请求:打开Hermes桌面端参考其前端实现当前桌面端;.hermes/state/spec.md#r10"
+    },
+    {
+      "id": "AC-46",
+      "text": "Hermes 风格 Chat 页：工具条、空状态、卡片 composer、模型选择 popover、推理菜单、右侧概览面板。",
+      "source_ref": "用户请求:以Hermes前端为参考;.hermes/state/spec.md#r10"
+    },
+    {
+      "id": "AC-47",
+      "text": "功能保留、中文界面、tests/test_r10_shell.py + 全量通过、文档/TDD/证据/提交、桌面重建与 AX 验证。",
+      "source_ref": "用户请求:实现当前桌面端;.hermes/state/spec.md#r10"
     }
   ],
   "tasks": [
@@ -1020,6 +1035,57 @@
       "reviewer": "reviewer-1",
       "plan_revision": "r9",
       "status": "pending"
+    },
+    {
+      "id": "T33",
+      "type": "code",
+      "objective": "实现 r10：新增 desktop/ShellViews.swift（Sidebar/SettingsHome/ChatView/ModelPickerPopover/RightOverviewPanel/StatusBar），移除旧壳与 Chat 定义，AppSection.settings，build 脚本纳入新文件，tests/test_r10_shell.py。",
+      "scope": "desktop/ShellViews.swift, desktop/Views.swift, desktop/FishHarnessApp.swift, scripts/build_desktop_app.sh, tests/test_r10_shell.py",
+      "files": [
+        "desktop/ShellViews.swift",
+        "desktop/Views.swift",
+        "desktop/FishHarnessApp.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r10_shell.py"
+      ],
+      "checks": [
+        "tests/test_r10_shell.py"
+      ],
+      "tdd": "required",
+      "done": "r10 Hermes 风格壳与对话体验完成并通过测试/构建",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T32"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r10",
+      "status": "pending"
+    },
+    {
+      "id": "T34",
+      "type": "code",
+      "objective": "更新 r10 文档、桌面重建启动与 AX 验证、TDD/证据/提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r10_shell.py"
+      ],
+      "tdd": "required",
+      "done": "r10 文档/验证/证据/提交完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T33"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r10",
+      "status": "pending"
     }
   ],
   "verification_scope": {
@@ -1055,5 +1121,5 @@
     },
     "cross_package_checks": []
   },
-  "next": "r9: T31/T32 complete -> TDD packets -> evidence -> commit"
+  "next": "r10: T33/T34 complete -> TDD packets -> evidence -> commit -> AX verify"
 }

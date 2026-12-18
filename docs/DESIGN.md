@@ -336,3 +336,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 推理强度显示中文标签（默认/关闭/最低/低/中/高/最高），发送 API 仍使用原始 effort token；provider auth_type/trust 等徽标映射中文（OAuth 设备码/聚合器/完全信任等）；cron 状态映射中文。
 - 后端 `configschema.py` 五组 28 项 schema 的 title/description/field label/description 全部中文；`Info.plist` 增加 `CFBundleDevelopmentRegion=zh_CN` 与 `CFBundleLocalizations=[zh_CN]`，版权字符串中文化。
 - 回归测试 `tests/test_r9_localization.py`：侧栏与关键页面中文、禁用旧英文 UI 短语清单、Config schema 全部 label/description 含 CJK、技术 token 保留。
+
+## v0.9 参考 Hermes Desktop 的壳与对话前端（r10）
+
+- 实际运行 Hermes Desktop（Electron zh-CN）并用 AX 树核对其布局：左侧品牌头+搜索+主导航（对话/智能体/连接/资源库/例行任务/收件箱）+对话列表+底部设置；对话底部卡片 composer（附件/输入/模型 chip popup/听写/更多/发送）；右侧 Overview 面板；底部状态栏；设置首页分组卡片。
+- fish 新增 `desktop/ShellViews.swift`：ContentView（NavigationSplitView + 非主页面返回设置条 + 全局 StatusBarView）、SidebarView（ShellSidebarState：品牌头/搜索过滤/主/会话列表/底部设置与后端状态）、SettingsHomeView（SettingsHomeState：搜索/横幅/三组卡片）、ChatView（ChatShellState：顶栏工具条、hero 空状态+建议提示、消息区 maxWidth 820、卡片 composer、模型 chip popover、推理 chip、更多菜单、圆形发送、附件 NSOpenPanel）、ModelPickerPopover（ModelPickerState：搜索模型/所有提供商筛选/按提供商分组模型行含推理徽标与上下文/自定义模型/设为全局默认）、RightOverviewPanel（可隐藏）、StatusBarView。
+- Views.swift 移除旧 ContentView/SidebarView/ChatView 定义（保留 Overview/Sessions/Agents 等页面与 MessageBubble）；FishHarnessApp 新增 `AppSection.settings`（独立 case 行）与前往菜单快捷键；build_desktop_app.sh 编译 ShellViews.swift。
+- 功能兼容：会话打开/新建/压缩、模型与推理持久化（setChatModel/setChatReasoningEffort/updateSessionSettings）、工作区/智能体选择、客户端全局默认模型设置。

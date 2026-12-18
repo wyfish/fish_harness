@@ -3,6 +3,7 @@ import AppKit
 
 enum AppSection: String, CaseIterable, Identifiable {
     case chat, overview, sessions, agents, workspaces, cron, skills, plugins, mcp, models, profiles, gateway, config
+    case settings
     var id: String { rawValue }
 
     var title: String {
@@ -20,6 +21,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .profiles: return "配置档案"
         case .gateway: return "网关"
         case .config: return "配置"
+        case .settings: return "设置"
         }
     }
 
@@ -38,6 +40,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .profiles: return "person.crop.circle"
         case .gateway: return "antenna.radiowaves.left.and.right"
         case .config: return "gearshape"
+        case .settings: return "gearshape"
         }
     }
 }
@@ -486,6 +489,7 @@ struct FishHarnessApp: App {
                 Button("技能") { model.select(.skills) }.keyboardShortcut("7", modifiers: .command)
                 Button("插件") { model.select(.plugins) }.keyboardShortcut("8", modifiers: .command)
                 Button("MCP") { model.select(.mcp) }.keyboardShortcut("9", modifiers: .command)
+                Button("设置") { model.select(.settings) }.keyboardShortcut(",", modifiers: .command)
             }
             CommandMenu("应用") {
                 Button("刷新") { Task { await model.refreshAll() } }

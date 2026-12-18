@@ -140,3 +140,9 @@
 
 - 全量本地化 desktop/{FishHarnessApp,Views,Views2,Models,APIClient}.swift 用户可见文案；Info.plist 声明 zh_CN；configschema.py 五组 28 字段标签/描述中文化。
 - 新增 tests/test_r9_localization.py（5 项，含旧英文 UI 短语禁用清单与 schema CJK 检查），总计 343；RED（r8 实现）→ GREEN 343/343；桌面重建通过。
+
+## r10 — Hermes 风格桌面壳与对话前端（T33–T34）
+
+- 新增 desktop/ShellViews.swift（ContentView/SidebarView/SettingsHomeView/ChatView/ModelPickerPopover/RightOverviewPanel/StatusBarView + 四个 StateObject 状态类），删除 Views.swift 旧壳与旧 ChatView；AppSection 新增 settings；build 脚本编译新文件。
+- 实测 Hermes Desktop AX 结构后对齐：侧栏主导航、会话分区、设置首页分组卡片与横幅、Chat 卡片 composer + 模型选择 popover（搜索模型/所有提供商/分组模型/推理徽标/自定义模型）、右侧概览、底部状态栏。
+- 测试：新增 tests/test_r10_shell.py（5），总计 348；RED（r9 实现）→ GREEN 348/348；桌面重建通过。

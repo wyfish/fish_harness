@@ -203,3 +203,19 @@ r6 导入仅复制 Hermes config.yaml 中每个 provider 显式声明的 models�
 | AC-42 | Sidebar/CommandMenu/所有页面标题与控件（按钮、标签、占位符、GroupBox、Picker、Toggle、菜单、alert、help、徽标、toast、客户端错误）均为中文；技术标识（api_mode/base_url/key_env/URL/MCP/模型 ID/cron 表达式）保留。 |
 | AC-43 | Config schema（GET /config/schema）五组 28 项 title/description/label 全部中文；Info.plist 声明 CFBundleDevelopmentRegion=zh_CN 与 zh_CN 本地化。 |
 | AC-44 | 回归测试 tests/test_r9_localization.py 覆盖中文侧栏/页面/旧英文短语禁用/schema CJK/技术 token 保留；总计 343 测试全通过；文档、TDD、证据、提交；重建并启动桌面 app，AX 实测中文界面。 |
+
+
+---
+
+# Spec Revision r10 — 参考 Hermes Desktop 前端的桌面壳与对话体验
+
+## Background
+实际打开并操作 Hermes Desktop 应用（Electron, zh-CN）观察其渲染结构：左侧窄边栏（品牌 Hermes Agent + 搜索 + 对话/智能体/连接/资源库/例行任务/收件箱 + 底部设置）；对话区顶部会话标签、底部卡片式 composer（附件、输入框、模型 chip 弹出模型选择器：搜索模型/提供商筛选/按提供商分组的模型列表与推理标记、听写、更多、发送）；右侧 Overview 面板（项目、Routine、项目文件）；底部状态栏（工作区/系统资源/审批/版本）。设置首页为全页分组卡片（账户与数据/模型/外观与提醒/你的计算机/帮助与高级，含搜索设置与横幅）。
+
+## Acceptance Criteria (r10, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-45 | 桌面壳重构为 Hermes 风格：SidebarView 品牌头+搜索+主导航（对话/智能体/连接/资源库/例行任务/收件箱）+对话分区（新建对话、工作区选择、最近会话）+底部设置与后端状态；全局底部状态栏（工作区/审批/模型/版本/设置）；新增 AppSection.settings 与 SettingsHomeView 全页分组卡片（搜索设置、横幅、返回设置）。 |
+| AC-46 | 对话页重构：顶部会话与工作区/智能体/压缩/右侧栏工具条；空状态 hero 与建议提示词；消息区居中最大宽度；卡片式 composer（附件选择、multiline 输入、模型 chip、推理 chip、更多菜单、圆形发送）；ModelPickerPopover（搜索模型、所有提供商筛选、按提供商分组模型+推理标记+当前✓、自定义模型输入）；推理强度菜单；右侧 Overview 面板可隐藏。 |
+| AC-47 | 保持既有功能（压缩、会话设置持久化、模型/推理切换、工作区/智能体、新建/打开会话）与中文界面（无旧英文 UI 短语）；新增 tests/test_r10_shell.py 与全量测试通过；文档/TDD/证据/提交；重建并启动桌面 app，AX 实测新壳/设置首页/模型选择器。 |

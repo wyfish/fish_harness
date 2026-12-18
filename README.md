@@ -319,6 +319,35 @@ API Key, MCP, URL) stay as-is. `Info.plist` declares `CFBundleDevelopmentRegion`
 `zh_CN`. Localization is guarded by `tests/test_r9_localization.py`.
 - Tests: `tests/test_r9_localization.py` (5) — total 343.
 
+### Hermes-Desktop-referenced shell & chat frontend (r10)
+
+After inspecting the running Hermes Desktop app (AX layout of its Electron frontend),
+the fish Desktop shell was restructured to follow the same information architecture:
+
+- **Sidebar** (`ShellViews.swift`): brand header (`Fish Harness Agent`) with search
+  toggle, primary nav `对话 / 智能体 / 连接 / 资源库 / 例行任务 / 收件箱` (mapped to
+  Chat / Agents / MCP / Skills / Cron / Sessions), a `对话` section with
+  `＋新建对话`, workspace menu and recent session rows, plus bottom `设置` row
+  and backend status/refresh.
+- **Settings Home** (`AppSection.settings`): full-page grouped cards mirroring
+  Hermes Settings — `你的模型`（模型与提供商 / 配置）, `智能体与工作区`（智能体 /
+  技能 / 插件 / MCP 服务 / 网关 / 定时任务）, `数据与工作区`（配置档案 / 工作区 /
+  会话与历史 / 概览）; search field `搜索设置`, dismissible "这些设置适用于所有智能体"
+  banner with "前往智能体"; non-primary pages show a `返回设置` back bar.
+- **Chat**: compact top bar (session menu, new chat, workspace menu, agent menu,
+  compact, right-panel toggle); hero empty state ("有什么可以帮你的？" + suggestion
+  chips); centered message column; card-style composer with attachment picker,
+  multiline `给 Fish 发消息…` input, **model chip** (`模型 · provider: model`) opening
+  `ModelPickerPopover` (search `搜索模型`, `所有提供商` filter, provider-grouped model
+  rows with `推理` badge / context / checkmark, custom model id, set global default),
+  **reasoning chip** (`推理 · 默认/关闭/最低/低/中/高/最高`), more-options menu and
+  circular send button.
+- **Right Overview panel** (toggleable): 项目/模型/上下文窗口, 当前会话, 例行任务,
+  项目 shortcuts. **Global status bar**: workspace, approval policy/permission
+  mode, active model, version, settings button.
+- Build script now compiles `desktop/ShellViews.swift`; tests:
+  `tests/test_r10_shell.py` (5) — total 348.
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -381,7 +410,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (343 tests, offline)
+tests/                    unittest suite (348 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 
