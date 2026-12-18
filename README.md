@@ -422,6 +422,17 @@ the fish Desktop shell was restructured to follow the same information architect
     未完成 turn（仅 user_message）重启后继续、AppServer `thread/resume` 跨 runtime 恢复会话并完成第二轮。
 - 新增 `tests/test_r14_context_recovery.py`（6），全量 378 测试通过。
 
+### 长上下文 Cursor 类机制验证（r15）
+
+针对长上下文是否触发 Fish 中映射的 Cursor 类处理机制做了端到端验证（临时 home + 真实 ToolPipeline/AgentLoop/File artifact）：
+
+- **大工具输出落盘**：`read_file big.log` 输出 > `artifact_threshold_chars=1000`，写入 `artifacts/adhoc/call-art.txt`（6261 字节），模型可见内容为 head + `[output saved to <path> (6261 chars); use read_file to inspect]` 指针；小输出保持 inline；随后通过 `read_file` 读取 artifact 路径可恢复完整内容。
+- **长上下文触发压缩**：预置含大工具输出指针、非落盘工具输出与长历史的会话（context_window=1000、threshold=0.2），新回合自动触发 staged compaction：`716 → 364 tokens`（-49.2%），`pruned_tool_results=1`，`summarized_messages=12`，`forgotten_seqs=12`，summary+tail 3 条；摘要 prompt 中旧工具输出变为 `[pruned read_file output: …; saved: <artifact path>; head: …]`；摘要 provider 失败时确定性 fallback 摘要也包含 artifact 绝对路径与 `big.log`；压缩后下一次模型请求与会话投影 `[compaction summary] + tail` 均携带该路径；原 JSONL 仍保留 pointer 事件。
+- **修复**：旧裁剪桩会丢失 `[output saved to ...]` artifact 路径；且 `collect_paths` 无法识别绝对路径。已修复裁剪桩保留 `saved:` 路径，并支持绝对路径/`~/` 路径提取，确保“摘要引用历史文件可回查”。
+- **repo map**：系统 prompt 包含 `# Repository map`（`mod.py`/`alpha`）；压缩边界 `RuntimePromptBuilder.rebuild` 重读磁盘，压缩后 prompt 出现新增符号 `gamma`。
+- 说明：Fish 的 Cursor 类实现是“大输出落盘+指针+路径感知摘要裁剪+符号地图”，并非 Cursor 全量上下文引擎；`session_search` 仍是显式工具调用而非自动触发；没有单独的按文件签名压缩开关。
+- 新增 `tests/test_r15_cursor_long_context.py`（3），全量 381 测试通过。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -484,7 +495,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (378 tests, offline)
+tests/                    unittest suite (381 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

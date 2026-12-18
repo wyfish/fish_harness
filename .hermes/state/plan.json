@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r14",
+  "plan_revision": "r15",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r14",
+  "spec_revision": "r15",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -195,7 +195,10 @@
     "AC-58",
     "AC-59",
     "AC-60",
-    "AC-61"
+    "AC-61",
+    "AC-62",
+    "AC-63",
+    "AC-64"
   ],
   "tasks": [
     {
@@ -1321,6 +1324,50 @@
         "T42"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T44",
+      "type": "code",
+      "objective": "验证长上下文 Cursor 类机制并修复裁剪桩 artifact 路径保留与绝对路径识别。",
+      "scope": "src/fish_harness/context.py, tests/test_r15_cursor_long_context.py",
+      "files": [
+        "src/fish_harness/context.py",
+        "tests/test_r15_cursor_long_context.py"
+      ],
+      "checks": [
+        "tests/test_r15_cursor_long_context.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T42"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T45",
+      "type": "code",
+      "objective": "r15 文档、TDD/证据/提交。",
+      "scope": "README.md, docs/HERMES_STUDY.md, docs/DESIGN.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/HERMES_STUDY.md",
+        "docs/DESIGN.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r15_cursor_long_context.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T44"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -1356,7 +1403,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r14 complete; candidate frozen after evidence",
+  "next": "r15 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

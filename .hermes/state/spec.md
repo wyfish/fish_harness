@@ -290,3 +290,18 @@ Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal
 | AC-59 | 崩溃恢复：SessionStore.open 容忍截断尾部与损坏行，保留 `.jsonl.corrupt` 备份并原子重写有效事件；全损坏文件不重写；恢复后可继续 append（seq 单调）且 ConversationIndex 能索引恢复后的会话。 |
 | AC-60 | 上下文管理端到端：自动压缩触发一次并持久化 compaction 事件（summary+tail+forgotten_seqs，tokens_after < tokens_before）；进程重启后新线程从磁盘恢复 summary 与 tail，模型输入含 summary、当前任务与后续请求；手动 `/sessions/{id}/compact` 后 `/context` 报告含 policy/last_compaction/tokens/ratio；重启后会话设置（model/provider/reasoning_effort）保留且可继续 chat；fork 复制 compaction 历史与设置。 |
 | AC-61 | 会话恢复端到端：截断 JSONL 恢复后在新线程继续执行并持久化回复；未完成 turn（仅 user_message）重启后可继续；AppServer thread/resume 在新 runtime 恢复会话并完成第二轮；新增 tests/test_r14_context_recovery.py（6）并通过；全量 378 测试通过；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r15 — 长上下文触发 Cursor 类上下文处理机制验证
+
+## Background
+测试长上下文/大工具输出是否触发 Fish 中映射的 Cursor 类机制：大输出落盘 artifact+指针、长上下文压缩时旧工具输出裁剪并保留 artifact 路径可回查、滚动摘要引用历史文件、repo map 符号签名上下文并在压缩边界重建。验证发现旧工具输出的裁剪桩会丢掉 `[output saved to ...]` artifact 路径，且 `collect_paths` 不识别绝对路径，导致确定性摘要无法引用 artifact 文件；已修复。
+
+## Acceptance Criteria (r15, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-62 | 大工具输出（> artifact_threshold_chars=1000）落盘到 artifacts/<call>.txt，模型可见内容为 head + `[output saved to …; use read_file to inspect]` 指针；小输出保持 inline；通过 `read_file` 读取 artifact 路径可恢复完整内容（含 line 0/line 119）。 |
+| AC-63 | 长上下文触发 staged 自动压缩：compaction 事件 engine=staged、tokens_after < tokens_before、pruned_tool_results > 0、forgotten_seqs 非空、tail 保留当前请求；摘要 prompt 中旧工具输出变为 `[pruned read_file output …; saved: <artifact path>; head: …]`，包含 artifact 绝对路径与 big.log；summary provider 失败时确定性 fallback 摘要也包含 artifact 绝对路径；压缩后模型请求与恢复会话投影（[compaction summary] + tail）包含该路径；原 JSONL 仍保留 pointer 事件。 |
+| AC-64 | repo_map（# Repository map，mod.py/alpha）出现在系统 prompt；压缩边界重建后包含磁盘新增的 gamma 符号；新增 tests/test_r15_cursor_long_context.py（3）全过；全量 381 测试通过；文档/TDD/证据/提交。 |

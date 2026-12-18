@@ -1,1 +1,1 @@
-{"nonce": "1319d29af8d093fca090e75e0c7becce", "route": "full", "task": "fish_harness r14: verify and test session context management and recovery", "created_at": "1797622738", "consumed": true, "sig": "0ec6c6c288a31c76e7d5f0c1fff1cda6", "consumed_at": "1797622740"}
+{"nonce": "43649d8e9d1bb9b3617398035265eadf", "route": "full", "task": "fish_harness r15: test Cursor-like long-context mechanisms", "created_at": "1797634325", "consumed": true, "sig": "d73d8b335adc4eb21df07b223cbe40ac", "consumed_at": "1797634326"}

@@ -58,7 +58,7 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 |---|---|---|
 | Codex | 90%/95% 双阈值、多触发点、压缩后重建初始上下文（AGENTS.md 从磁盘重读）、按 token 预算保留最近用户消息 | `resolve_context_window` + `effective_context_window`；`RuntimePromptBuilder.rebuild` 在压缩边界重读 AGENTS/FISH、技能索引、memory、git status；`context_warning_thresholds` |
 | Claude Code | /compact focus 与 Compact Instructions；压缩后重载 CLAUDE.md/auto memory/skill 描述/git/plan/最近文件；thrashing 报错停止 | `/compact [focus]`、`compact_instructions`、`fish compact --instructions`、desktop Compact 按钮；`memory_refresh_on_compact`；`compaction_min_reduction` → `compaction_thrashed` |
-| Cursor | 大工具输出落盘为文件+指针；摘要引用历史文件可回查；文件签名压缩；动态上下文发现 | `spill_tool_outputs` 落盘到 `artifacts/<session>/<call>.txt` + head 指针；`session_search` 可回查完整 JSONL；`repo_map` 仅给签名地图 |
+| Cursor | 大工具输出落盘为文件+指针；摘要引用历史文件可回查；文件签名压缩；动态上下文发现 | `spill_tool_outputs` 落盘到 `artifacts/<session>/<call>.txt` + head 指针；裁剪桩保留 `saved: <artifact>` 路径且 `collect_paths` 识别绝对路径，摘要可引用 artifact 回查；`session_search` 可回查 JSONL；`repo_map` 签名地图并在压缩边界重建；无独立按文件签名压缩开关 |
 | Cline | 90% 有效输入触发 + 手动压缩 + 可配有效窗口；Focus Chain todo 跨压缩保留 | `compact_force_tail_ratio` 手动压缩；`effective_context_window`；`goal` 工具 + GoalStore 持久任务清单 |
 | Aider | tree-sitter 符号地图 + 图排序 + `--map-tokens` 预算 | `repomap.build_repo_map`（stdlib ast 版：import 入度排序 + 预算截断）+ `fish map` + `repo_map_tokens` 提示段 |
 | OpenHands | head/tail/中间压缩、condensation 事件记录 forgotten ids、溢出请求触发压缩、可插拔 pipeline | compaction 事件 `forgotten_seqs` + `Message.seq` 审计；provider 溢出自动强制压缩重试(`context_overflow_recovery`)；`ContextPolicy`/`staged_compact` 可扩展 |

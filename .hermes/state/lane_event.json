@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r14: verify and test session context management and recovery",
-  "task_hash": "bb201f78e88e",
+  "task": "fish_harness r15: test Cursor-like long-context mechanisms",
+  "task_hash": "5d5dbf514057",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-18T19:39:00.012538+00:00",
+  "recorded_at": "2026-12-18T22:52:06.336586+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "1319d29af8d093fc",
-  "sig": "9699648560af3ef48e4e02c0d4261de6a3dc788c45d37daaa3f37619cf43e749"
+  "router_engagement": "43649d8e9d1bb9b3",
+  "sig": "4111d4cf30a1a62731a5ce59f616c65e904b7847cfc1df53c709e647e8c330c8"
 }

@@ -374,3 +374,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 验证：自动压缩、手动 compact、context_report、重启后 summary+tail 重建、会话设置保留、fork 历史复制、AppServer thread/resume 跨 runtime。
 - 修复：SessionStore.open 容错截断/损坏 JSONL（保留 .jsonl.corrupt、原子重写有效事件、全损坏不重写），恢复后 seq 继续单调，ConversationIndex 可重新索引。
 - 测试：tests/test_r14_context_recovery.py 6 项；全量 378。
+
+## v0.14 长上下文 Cursor 类机制验证（r15）
+
+- 实测大输出落盘+指针+read_file 回查；长上下文自动 staged compaction 触发旧输出裁剪（716→364 tokens，pruned=1）；摘要 prompt/fallback 摘要保留 artifact 绝对路径；压缩后模型请求与投影携带路径；repo map 在压缩边界重建。
+- 修复：`prune_tool_outputs` 裁剪桩保留 `saved:` artifact 路径；`collect_paths` 识别绝对路径/`~/` 路径。
+- 测试：tests/test_r15_cursor_long_context.py 3 项；全量 381。

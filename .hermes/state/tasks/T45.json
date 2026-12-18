@@ -1,0 +1,25 @@
+{
+  "id": "T45",
+  "type": "code",
+  "objective": "r15 文档、TDD/证据/提交。",
+  "scope": "README.md, docs/HERMES_STUDY.md, docs/DESIGN.md, docs/REVIEW.md",
+  "files": [
+    "README.md",
+    "docs/HERMES_STUDY.md",
+    "docs/DESIGN.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r15_cursor_long_context.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T44"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r15",
+  "status": "complete"
+}

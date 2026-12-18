@@ -12,14 +12,14 @@ model set to echo-model
 provider added: local
 provider removed: local
 hello
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmp_ntbpptf/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmp1es00lsj/profiles/work
 active profile: work
 paused
 scheduled
 my-skill
 tap-skill
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpljg6tosx/profiles/work
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpzevrgl4i/profiles/q
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpzpvqf4ck/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpnjesyfxj/profiles/q
 active profile: q
 cli-ws
 test_cli_agent_commands (test_agents.AgentStoreTests.test_cli_agent_commands) ... cannot delete the active agent; switch or clear first
@@ -268,6 +268,9 @@ test_desktop_api_compact_context_report_and_resume_after_restart (test_r14_conte
 test_incomplete_turn_is_resumable_without_duplicate_processing (test_r14_context_recovery.ContextRecoveryTests.test_incomplete_turn_is_resumable_without_duplicate_processing) ... ok
 test_torn_tail_and_corrupt_middle_are_recovered_with_backup (test_r14_context_recovery.ContextRecoveryTests.test_torn_tail_and_corrupt_middle_are_recovered_with_backup) ... ok
 test_truncated_session_resumes_in_new_thread_and_persists_reply (test_r14_context_recovery.ContextRecoveryTests.test_truncated_session_resumes_in_new_thread_and_persists_reply) ... ok
+test_long_context_triggers_compaction_pruning_artifact_reference_and_fallback_summary (test_r15_cursor_long_context.CursorLikeLongContextTests.test_long_context_triggers_compaction_pruning_artifact_reference_and_fallback_summary) ... ok
+test_repo_map_signature_context_present_and_rebuilt_at_compaction_boundary (test_r15_cursor_long_context.CursorLikeLongContextTests.test_repo_map_signature_context_present_and_rebuilt_at_compaction_boundary) ... ok
+test_tool_output_artifact_spill_threshold_pointer_and_model_readback (test_r15_cursor_long_context.CursorLikeLongContextTests.test_tool_output_artifact_spill_threshold_pointer_and_model_readback) ... ok
 test_large_tool_output_spills_to_artifact_with_pointer (test_r5_context.ArtifactSpillTests.test_large_tool_output_spills_to_artifact_with_pointer) ... ok
 test_post_session_compact_and_get_context (test_r5_context.DesktopCompactApiTests.test_post_session_compact_and_get_context) ... ok
 test_git_status_snapshot_repo_and_non_repo (test_r5_context.GitStatusTests.test_git_status_snapshot_repo_and_non_repo) ... ok
@@ -296,7 +299,7 @@ test_bundled_catalog_providers_and_models (test_r6_desktop_config.HermesCatalogT
 test_import_hermes_cli_json (test_r6_desktop_config.HermesImportTests.test_import_hermes_cli_json) ... ok
 test_import_hermes_config_providers_model_and_keys (test_r6_desktop_config.HermesImportTests.test_import_hermes_config_providers_model_and_keys) ... ok
 test_dotenv_keys_resolve_and_set (test_r6_desktop_config.ProviderKeyAndResolverTests.test_dotenv_keys_resolve_and_set) ... ok
-test_test_provider_offline_and_local_http (test_r6_desktop_config.ProviderKeyAndResolverTests.test_test_provider_offline_and_local_http) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 60976)>
+test_test_provider_offline_and_local_http (test_r6_desktop_config.ProviderKeyAndResolverTests.test_test_provider_offline_and_local_http) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 64340)>
   function, args, kwargs = self._cleanups.pop()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -306,21 +309,21 @@ test_bulk_add_models_skips_duplicates (test_r7_models.ModelCrudApiTests.test_bul
 test_missing_provider_or_model_errors (test_r7_models.ModelCrudApiTests.test_missing_provider_or_model_errors) ... ok
 test_models_endpoint_metadata (test_r7_models.ModelCrudApiTests.test_models_endpoint_metadata) ... ok
 test_set_model_adds_missing_model_to_provider (test_r7_models.ModelCrudApiTests.test_set_model_adds_missing_model_to_provider) ... ok
-test_fetch_provider_models_and_sync_endpoint (test_r7_models.ModelImportMergeTests.test_fetch_provider_models_and_sync_endpoint) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 60994)>
+test_fetch_provider_models_and_sync_endpoint (test_r7_models.ModelImportMergeTests.test_fetch_provider_models_and_sync_endpoint) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 64359)>
   function, args, kwargs = self._cleanups.pop()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
 test_import_merges_catalog_models_for_known_provider (test_r7_models.ModelImportMergeTests.test_import_merges_catalog_models_for_known_provider) ... ok
 test_reasoning_effort_and_model_in_payload (test_r8_chat_model.ProviderReasoningPayloadTests.test_reasoning_effort_and_model_in_payload) ... ok
-/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 60999)>
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 64365)>
   return self.run(*args, **kwds)
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 test_chat_uses_session_model_and_reasoning (test_r8_chat_model.SessionModelApiTests.test_chat_uses_session_model_and_reasoning) ... ok
-/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:107: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 61002)>
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:107: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 64368)>
   for index, test in enumerate(self):
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 test_session_settings_endpoint_validation_and_roundtrip (test_r8_chat_model.SessionModelApiTests.test_session_settings_endpoint_validation_and_roundtrip) ... ok
-/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 61011)>
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 64377)>
   return self.run(*args, **kwds)
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 test_create_accepts_reasoning_effort (test_r8_chat_model.SessionSettingsStorageTests.test_create_accepts_reasoning_effort) ... ok
@@ -426,10 +429,10 @@ plugin not found: ../../cli-outside
 ok
 test_delete_traversal_blocked_in_stores (test_v02_fixes.FixTests.test_delete_traversal_blocked_in_stores) ... ok
 test_gateway_help_and_unscoped_group_key (test_v02_fixes.FixTests.test_gateway_help_and_unscoped_group_key) ... ok
-test_mcp_trust_deny_and_prompt (test_v02_fixes.FixTests.test_mcp_trust_deny_and_prompt) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=10 encoding='UTF-8'>
+test_mcp_trust_deny_and_prompt (test_v02_fixes.FixTests.test_mcp_trust_deny_and_prompt) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=11 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=12 encoding='UTF-8'>
+/Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=13 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -449,6 +452,6 @@ test_create_list_get_and_resolve_longest_prefix (test_workspaces.WorkspaceTests.
 test_partitions_active_archive_delete (test_workspaces.WorkspaceTests.test_partitions_active_archive_delete) ... ok
 
 ----------------------------------------------------------------------
-Ran 378 tests in 43.964s
+Ran 381 tests in 43.640s
 
 OK

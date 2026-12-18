@@ -169,3 +169,9 @@
 - 独立黑盒实测：自动压缩 1056→69 tokens（-93.5%），summary+tail 持久化，重启后 provider 请求含 summary/当前任务/后续请求；桌面 API 手动压缩 + /context 报告 + 重启后续聊 + fork 设置/历史恢复；AppServer thread/resume 跨 runtime。
 - 修复：SessionStore.open 容错截断/损坏 JSONL（备份 .jsonl.corrupt、原子重写有效事件、全损坏不重写）。
 - 测试：test_r14_context_recovery.py 6 项；RED（r13 源）2 失败 0 错误 → GREEN 378/378；TDD valid。
+
+## r15 — 长上下文 Cursor 类机制验证（T44–T45）
+
+- 实测：artifact spill（6261B，head+pointer）、长上下文 staged compaction（716→364 tokens，-49.2%，pruned=1，forgotten=12，tail=3）、摘要 prompt 与 fallback 摘要包含 artifact 绝对路径、模型请求/投影携带路径、repo map 压缩边界重建新增 gamma。
+- 修复：裁剪桩保留 artifact 路径；collect_paths 识别绝对路径。
+- 测试：test_r15_cursor_long_context.py 3 项；RED（r14 源）1 失败 0 错误 → GREEN 381/381；TDD valid。

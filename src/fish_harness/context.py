@@ -23,7 +23,7 @@ from .types import Message
 
 SUMMARY_PREFIX = "[compaction summary]"
 
-_PATH_SLASH_RE = re.compile(r"(?<![\w/.:-])(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+(?:\.[A-Za-z0-9]{1,8})?")
+_PATH_SLASH_RE = re.compile(r"(?<![\w/.:-])(?:~?/)?(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+(?:\.[A-Za-z0-9]{1,8})?")
 _FILE_EXT_RE = re.compile(r"(?<![\w/.-])[A-Za-z0-9_-]+\.(?:py|md|json|toml|ya?ml|swift|sh|txt|ts|tsx|js|sql|cfg|ini)")
 
 
@@ -231,6 +231,10 @@ def prune_tool_outputs(messages, min_chars: int = 400, keep_recent: int = 2):
             name = message.name or "tool"
             head = message.content[:160].strip().replace("\n", " ")
             stub = f"[pruned {name} output: {len(message.content)} chars; head: {head}]"
+            saved = re.search(r"\[output saved to ([^\s]+)", message.content)
+            if saved:
+                stub = (f"[pruned {name} output: {len(message.content)} chars; "
+                        f"saved: {saved.group(1)}; head: {head}]")
             out.append(replace(message, content=stub))
             pruned += 1
         else:
