@@ -464,8 +464,35 @@ def _mcp(console, home, query, method, segs, body):
 def _models(console, home, query, method, segs, body):
     if method == "GET" and len(segs) == 1:
         cfg = effective_config(console, home)
+        from .context import resolve_context_window
+        from . import hermes_catalog
+
+        models_by_provider: dict = {}
+        for name, spec in (cfg.get("providers") or {}).items():
+            if not isinstance(spec, dict):
+                continue
+            ids: list[str] = []
+            raw_models = spec.get("models")
+            if isinstance(raw_models, dict):
+                ids = [str(item) for item in raw_models.keys()]
+            elif isinstance(raw_models, list):
+                ids = [str(item) for item in raw_models]
+            for key in ("default_model", "model"):
+                if spec.get(key) and str(spec[key]) not in ids:
+                    ids.append(str(spec[key]))
+            catalog_provider = hermes_catalog.get_provider(name) or {}
+            enriched = []
+            for mid in ids:
+                meta = (catalog_provider.get("models") or {}).get(mid) or {}
+                enriched.append({"id": mid, "name": meta.get("name") or mid,
+                                 "context": int(meta.get("context") or 0),
+                                 "output": int(meta.get("output") or 0),
+                                 "reasoning": bool(meta.get("reasoning"))})
+            models_by_provider[name] = enriched
         return 200, {"model": cfg.get("model"), "provider": cfg.get("provider"),
-                     "list": models.list_models(cfg), "providers": sorted((cfg.get("providers") or {}))}
+                     "list": models.list_models(cfg), "providers": sorted((cfg.get("providers") or {})),
+                     "active_context_window": resolve_context_window(cfg),
+                     "models_by_provider": models_by_provider}
     if method == "POST" and segs[1] == "set":
         name = body.get("model")
         if not name:
@@ -475,18 +502,79 @@ def _models(console, home, query, method, segs, body):
     return None
 
 
+def _enrich_provider(home, name: str, entry: dict, cfg: dict) -> dict:
+    from . import hermes_catalog
+
+    enriched = dict(entry)
+    base = str(entry.get("base_url") or entry.get("api") or "")
+    if base:
+        enriched["base_url"] = base
+    catalog = hermes_catalog.get_provider(name) or {}
+    enriched["key_status"] = models.provider_key_status(home, name, cfg)
+    transport = str(entry.get("api_mode") or entry.get("transport") or catalog.get("transport")
+                    or "chat_completions")
+    if transport == "openai_chat":
+        transport = "chat_completions"
+    enriched["transport"] = transport
+    enriched["doc"] = catalog.get("doc") or ""
+    raw_models = entry.get("models")
+    if isinstance(raw_models, dict):
+        models_list = [str(item) for item in raw_models.keys()]
+    elif isinstance(raw_models, list):
+        models_list = [str(item) for item in raw_models]
+    else:
+        models_list = []
+    enriched["models"] = models_list
+    enriched["models_count"] = len(models_list)
+    return enriched
+
+
 def _providers(console, home, query, method, segs, body):
+    cfg = effective_config(console, home)
     if method == "GET" and len(segs) == 1:
-        return 200, {"providers": settings.load_home_config(home).get("providers") or {}}
+        raw = settings.load_home_config(home).get("providers") or {}
+        enriched = {name: _enrich_provider(home, name, entry, cfg)
+                    for name, entry in raw.items() if isinstance(entry, dict)}
+        return 200, {"providers": enriched, "active": {"provider": cfg.get("provider"),
+                                                       "model": cfg.get("model")},
+                     "api_modes": ["chat_completions", "codex_responses", "anthropic_messages"]}
     if method == "POST" and len(segs) == 1:
-        name = body.get("name")
-        if not name or not body.get("base_url"):
+        name = str(body.get("name") or "").strip()
+        base_url = str(body.get("base_url") or body.get("api") or "").strip()
+        if not name or not base_url:
             return 400, {"error": "name and base_url are required"}
-        entry = models.add_provider(home, str(name), base_url=str(body["base_url"]),
-                                    key_env=str(body.get("key_env") or ""),
+        key_env = str(body.get("key_env") or "").strip()
+        api_key = str(body.get("api_key") or "").strip()
+        if api_key and not key_env:
+            key_env = "".join(ch if ch.isalnum() else "_" for ch in name.upper()) + "_API_KEY"
+        entry = models.add_provider(home, name, base_url=base_url, key_env=key_env,
                                     default_model=str(body.get("default_model") or ""),
                                     models=body.get("models"), api_mode=str(body.get("api_mode") or ""))
-        return 201, entry
+        if api_key and key_env:
+            settings.set_dotenv_value(home, key_env, api_key)
+        return 201, _enrich_provider(home, name, entry, cfg)
+    if len(segs) == 2 and method == "PUT":
+        fields = {key: body.get(key) for key in ("base_url", "api", "key_env", "default_model",
+                                                 "model", "api_mode", "name") if body.get(key) not in (None, "")}
+        if "models" in body and body["models"] is not None:
+            fields["models"] = body["models"]
+        entry = models.update_provider(home, segs[1], fields)
+        return 200, {"entry": _enrich_provider(home, segs[1], entry, cfg)}
+    if len(segs) == 3 and segs[2] == "key" and method == "POST":
+        raw_providers = settings.load_home_config(home).get("providers") or {}
+        if segs[1] not in raw_providers:
+            raise KeyError(f"unknown provider: {segs[1]}")
+        key_env = str(raw_providers[segs[1]].get("key_env") or "").strip()
+        if not key_env:
+            return 400, {"error": "provider has no key_env configured"}
+        value = str(body.get("value") or "").strip()
+        if not value:
+            return 400, {"error": "value is required"}
+        settings.set_dotenv_value(home, key_env, value)
+        return 200, {"provider": segs[1], "key_env": key_env, "set": True}
+    if len(segs) == 3 and segs[2] == "test" and method == "POST":
+        result = models.test_provider(home, segs[1], cfg)
+        return 200, result
     if len(segs) == 2 and method == "DELETE":
         try:
             removed = models.remove_provider(home, segs[1], force=_bool(_first(query, "force"), False))
@@ -496,6 +584,31 @@ def _providers(console, home, query, method, segs, body):
             raise KeyError(f"unknown provider: {segs[1]}")
         return 200, {"removed": segs[1]}
     return None
+
+
+def _catalog(console, home, query, method, segs, body):
+    if method != "GET":
+        return None
+    from . import hermes_catalog
+
+    limit_raw = _first(query, "limit")
+    try:
+        limit = int(limit_raw) if limit_raw else 50
+    except ValueError:
+        limit = 50
+    result = hermes_catalog.search_catalog(_first(query, "query") or _first(query, "q") or "",
+                                           provider=_first(query, "provider"), limit=limit)
+    return 200, result
+
+
+def _import(console, home, query, method, segs, body):
+    if method != "POST" or len(segs) != 2 or segs[1] != "hermes":
+        return None
+    from .hermes_import import import_hermes
+
+    source = body.get("source") or None
+    summary = import_hermes(source, home, copy_keys=_bool(body.get("copy_keys"), True))
+    return 200, summary
 
 
 def _profiles(console, home, query, method, segs, body):
@@ -533,6 +646,12 @@ def _profiles(console, home, query, method, segs, body):
 def _config(console, home, query, method, segs, body):
     if method == "GET" and len(segs) == 1:
         return 200, settings.load_home_config(home)
+    if method == "GET" and len(segs) == 2 and segs[1] == "schema":
+        from .configschema import build_config_schema
+
+        raw = settings.load_home_config(home)
+        effective = load_config(console.cwd, home=str(home), env=dict(os.environ))
+        return 200, build_config_schema(raw, effective)
     if method == "POST" and segs[1] == "set":
         key = body.get("key")
         if not key:
@@ -650,7 +769,8 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
         handler = {"sessions": _sessions, "context": _context, "agents": _agents, "workspaces": _workspaces,
                    "cron": _cron, "skills": _skills, "plugins": _plugins, "mcp": _mcp,
                    "models": _models, "providers": _providers, "profiles": _profiles,
-                   "config": _config, "gateway": _gateway}.get(head)
+                   "config": _config, "gateway": _gateway, "catalog": _catalog,
+                   "import": _import}.get(head)
         if handler is None:
             return 404, {"error": "not found"}
         result = handler(console, home, query, method, segs, body)

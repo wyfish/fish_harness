@@ -804,139 +804,459 @@ struct MCPView: View {
 final class ModelsViewState: ObservableObject {
     @Published var selectedModel: String = ""
     @Published var selectedProvider: String = ""
+    @Published var editingName: String? = nil
     @Published var pName: String = ""
     @Published var pBase: String = ""
     @Published var pKeyEnv: String = ""
     @Published var pDefaultModel: String = ""
+    @Published var pApiMode: String = "chat_completions"
+    @Published var pModels: String = ""
+    @Published var pApiKey: String = ""
+    @Published var keyDrafts: [String: String] = [:]
+    @Published var testResults: [String: ProviderTestResult] = [:]
+    @Published var testing: String? = nil
+    @Published var catalogQuery: String = ""
+    @Published var catalog: CatalogResponse? = nil
+    @Published var loadingCatalog: Bool = false
+    @Published var importing: Bool = false
+    @Published var importSummary: ImportSummary? = nil
 }
+
 struct ModelsView: View {
-@StateObject private var state = ModelsViewState()
-    private var selectedModel: String {
-        get { state.selectedModel }
-        nonmutating set { state.selectedModel = newValue }
-    }
-    private var selectedProvider: String {
-        get { state.selectedProvider }
-        nonmutating set { state.selectedProvider = newValue }
-    }
-    private var pName: String {
-        get { state.pName }
-        nonmutating set { state.pName = newValue }
-    }
-    private var pBase: String {
-        get { state.pBase }
-        nonmutating set { state.pBase = newValue }
-    }
-    private var pKeyEnv: String {
-        get { state.pKeyEnv }
-        nonmutating set { state.pKeyEnv = newValue }
-    }
-    private var pDefaultModel: String {
-        get { state.pDefaultModel }
-        nonmutating set { state.pDefaultModel = newValue }
-    }
+    @StateObject private var state = ModelsViewState()
     @EnvironmentObject var model: AppModel
+
+    private var providerNames: [String] {
+        var names = ["mock", "echo", "openai"]
+        for key in model.providers.keys.sorted() where !names.contains(key) {
+            names.append(key)
+        }
+        return names
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("Models & Providers", subtitle: "default model, fallback-ready providers and API keys via env") {
-                Button("Refresh") { Task { await model.refreshAll() } }
+            PageHeader("Models & Providers", subtitle: "当前模型、提供商连接、API Key 与 Hermes 目录") {
+                HStack {
+                    Button {
+                        Task { await importFromHermes() }
+                    } label: {
+                        Label(state.importing ? "Importing…" : "Import from Hermes", systemImage: "square.and.arrow.down")
+                    }
+                    .disabled(state.importing)
+                    Button("Refresh") { Task { await model.refreshAll(); await loadCatalog() } }
+                }
             }
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    GroupBox("Current model") {
-                        VStack(alignment: .leading, spacing: 10) {
-                            KeyValueRow(key: "Model", value: model.modelsInfo?.model ?? "—")
-                            KeyValueRow(key: "Provider", value: model.modelsInfo?.provider ?? "—")
-                            HStack {
-                                Picker("Model", selection: $state.selectedModel) {
-                                    ForEach(model.modelsInfo?.list ?? [], id: \.self) { Text($0).tag($0) }
-                                    Text("echo").tag("echo")
-                                }
-                                .frame(maxWidth: 300)
-                                Button("Use") { selectedModel = model.modelsInfo?.model ?? "echo" }
-                            }
-                            HStack {
-                                Text("Provider:").foregroundStyle(.secondary)
-                                TextField("mock / echo / custom:<name>", text: $state.selectedProvider)
-                                    .textFieldStyle(.roundedBorder).frame(width: 220)
-                                Button("Apply") {
-                                    Task {
-                                        do {
-                                            try await model.client.setModel(selectedModel.isEmpty ? (model.modelsInfo?.model ?? "echo") : selectedModel,
-                                                                            provider: selectedProvider.isEmpty ? (model.modelsInfo?.provider ?? "echo") : selectedProvider)
-                                            await model.refreshAll()
-                                            model.flash("Model updated")
-                                        } catch { model.fail(error) }
-                                    }
-                                }
-                                .buttonStyle(.borderedProminent)
-                            }
-                        }
-                        .padding(6)
-                    }
-                    GroupBox("Providers") {
-                        VStack(alignment: .leading, spacing: 8) {
-                            if model.providers.isEmpty {
-                                Text("No custom providers configured.").foregroundStyle(.secondary)
-                            }
-                            ForEach(Array(model.providers.keys.sorted()), id: \.self) { key in
-                                let entry = model.providers[key]
-                                HStack(alignment: .top) {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(key).fontWeight(.medium)
-                                        Text("base_url: \(entry?.base_url ?? "—")")
-                                            .font(.caption).foregroundStyle(.secondary)
-                                        Text("key_env: \(entry?.key_env ?? "—") · default_model: \(entry?.default_model ?? "—")")
-                                            .font(.caption2).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Button("Remove", role: .destructive) {
-                                        Task {
-                                            do { try await model.client.removeProvider(key, force: true); await model.refreshAll() }
-                                            catch { model.fail(error) }
-                                        }
-                                    }
-                                }
-                                Divider()
-                            }
-                            Text("Add provider").font(.caption).foregroundStyle(.secondary)
-                            HStack {
-                                TextField("name", text: $state.pName).textFieldStyle(.roundedBorder)
-                                TextField("base_url", text: $state.pBase).textFieldStyle(.roundedBorder)
-                            }
-                            HStack {
-                                TextField("key_env (env var name)", text: $state.pKeyEnv).textFieldStyle(.roundedBorder)
-                                TextField("default_model", text: $state.pDefaultModel).textFieldStyle(.roundedBorder)
-                                Button("Add") {
-                                    Task {
-                                        do {
-                                            try await model.client.addProvider([
-                                                "name": pName, "base_url": pBase,
-                                                "key_env": pKeyEnv, "default_model": pDefaultModel,
-                                            ])
-                                            pName = ""; pBase = ""; pKeyEnv = ""; pDefaultModel = ""
-                                            await model.refreshAll()
-                                        } catch { model.fail(error) }
-                                    }
-                                }
-                                .disabled(pName.isEmpty || pBase.isEmpty)
-                            }
-                        }
-                        .padding(6)
-                    }
+                    if let summary = state.importSummary { importBanner(summary) }
+                    activeModelCard
+                    providersCard
+                    providerFormCard
+                    catalogCard
                 }
                 .padding(16)
+                .frame(maxWidth: 1000, alignment: .leading)
             }
         }
+        .task { await loadCatalog() }
         .onAppear {
-            selectedModel = model.modelsInfo?.model ?? "echo"
-            selectedProvider = model.modelsInfo?.provider ?? "echo"
+            if state.selectedModel.isEmpty { state.selectedModel = model.modelsInfo?.model ?? "echo" }
+            if state.selectedProvider.isEmpty { state.selectedProvider = model.modelsInfo?.provider ?? "echo" }
         }
         .onChange(of: model.modelsInfo?.model) { value in
-            if let value = value, selectedModel.isEmpty { selectedModel = value }
+            if let value = value, state.selectedModel.isEmpty { state.selectedModel = value }
         }
+        .onChange(of: model.modelsInfo?.provider) { value in
+            if let value = value, state.selectedProvider.isEmpty { state.selectedProvider = value }
+        }
+    }
+
+    // MARK: cards
+
+    private func importBanner(_ summary: ImportSummary) -> some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Text("Hermes import completed").fontWeight(.medium)
+                    Spacer()
+                    Button("Dismiss") { state.importSummary = nil }.font(.caption)
+                }
+                Text("Providers: \((summary.providers_imported ?? []).joined(separator: ", "))")
+                    .font(.caption).textSelection(.enabled)
+                if let active = summary.active_model {
+                    Text("Active model: \(active.model ?? "—") @ \(active.provider ?? "—") · fallbacks \(summary.fallback_count ?? 0)")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Text("Keys imported: \((summary.keys_imported ?? []).joined(separator: ", "))" +
+                     ((summary.keys_existing ?? []).isEmpty ? "" : " · already present: \((summary.keys_existing ?? []).joined(separator: ", "))"))
+                    .font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
+            }
+            .padding(4)
+        }
+    }
+
+    private var activeModelCard: some View {
+        GroupBox("Active model") {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 24) {
+                    KeyValueRow(key: "Model", value: model.modelsInfo?.model ?? "—")
+                    KeyValueRow(key: "Provider", value: model.modelsInfo?.provider ?? "—")
+                    if let window = model.modelsInfo?.active_context_window {
+                        KeyValueRow(key: "Context window", value: "\(window) tokens")
+                    }
+                }
+                HStack {
+                    Text("Model").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
+                    TextField("model id", text: $state.selectedModel).textFieldStyle(.roundedBorder)
+                    Menu("Suggestions") {
+                        ForEach(model.modelsInfo?.list ?? [], id: \.self) { item in
+                            Button(item) { state.selectedModel = item }
+                        }
+                    }
+                    .frame(width: 110)
+                }
+                HStack {
+                    Text("Provider").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
+                    TextField("mock / echo / openai / provider", text: $state.selectedProvider).textFieldStyle(.roundedBorder)
+                    Menu("Choose") {
+                        ForEach(providerNames, id: \.self) { item in
+                            Button(item) { state.selectedProvider = item }
+                        }
+                    }
+                    .frame(width: 90)
+                    Button("Use model") { Task { await applyModel() } }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(state.selectedModel.trimmingCharacters(in: .whitespaces).isEmpty || state.selectedProvider.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .padding(6)
+        }
+    }
+
+    private var providersCard: some View {
+        GroupBox("Configured providers (\(model.providers.count))") {
+            VStack(alignment: .leading, spacing: 10) {
+                if model.providers.isEmpty {
+                    Text("还没有自定义 provider。可以在下方表单添加，或从 Hermes 目录一键填充/导入。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(model.providers.keys.sorted(), id: \.self) { key in
+                    providerRow(key)
+                    if key != model.providers.keys.sorted().last { Divider() }
+                }
+            }
+            .padding(6)
+        }
+    }
+
+    @ViewBuilder
+    private func providerRow(_ key: String) -> some View {
+        let entry = model.providers[key]
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top) {
+                Image(systemName: "bolt.horizontal.circle").foregroundStyle(.blue)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(key).fontWeight(.semibold)
+                        if let name = entry?.name, name != key { Text(name).foregroundStyle(.secondary) }
+                        Badge(text: entry?.transport ?? entry?.api_mode ?? "chat_completions", color: .blue)
+                    }
+                    Text(entry?.base_url ?? entry?.api ?? "—")
+                        .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    Text("default: \(entry?.default_model ?? "—") · \(entry?.models_count ?? (entry?.models?.count ?? 0)) models · env \(entry?.key_env ?? "—")")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+                Spacer()
+                keyBadge(entry?.key_status)
+            }
+            HStack(spacing: 8) {
+                if let keyEnv = entry?.key_env, !keyEnv.isEmpty {
+                    SecureField("API key for \(keyEnv)", text: Binding(
+                        get: { state.keyDrafts[key] ?? "" },
+                        set: { state.keyDrafts[key] = $0 }))
+                        .textFieldStyle(.roundedBorder).frame(width: 220)
+                    Button("Save key") { Task { await saveKey(key) } }
+                        .disabled((state.keyDrafts[key] ?? "").isEmpty)
+                }
+                Button("Test") { Task { await test(key) } }.disabled(state.testing == key)
+                if state.testing == key { ProgressView().controlSize(.small) }
+                Button("Edit") { loadForm(key) }
+                Button("Remove", role: .destructive) { Task { await remove(key) } }
+            }
+            if let result = state.testResults[key] {
+                Text(resultSummary(result))
+                    .font(.caption)
+                    .foregroundStyle(result.ok == true ? .green : .red)
+                    .textSelection(.enabled)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func keyBadge(_ status: KeyStatus?) -> some View {
+        if status?.configured == true {
+            Badge(text: "key set · \(status?.source ?? "")", color: .green)
+        } else if let env = status?.key_env, !env.isEmpty {
+            Badge(text: "key missing", color: .orange)
+        } else {
+            Badge(text: "no key env", color: .gray)
+        }
+    }
+
+    private var providerFormCard: some View {
+        GroupBox(state.editingName == nil ? "Add provider" : "Edit provider: \(state.editingName ?? "")") {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    TextField("name (provider id)", text: $state.pName)
+                        .textFieldStyle(.roundedBorder).disabled(state.editingName != nil)
+                    TextField("base_url (e.g. https://api.deepseek.com/v1)", text: $state.pBase)
+                        .textFieldStyle(.roundedBorder)
+                }
+                HStack {
+                    TextField("key_env (e.g. DEEPSEEK_API_KEY)", text: $state.pKeyEnv).textFieldStyle(.roundedBorder)
+                    Picker("API mode", selection: $state.pApiMode) {
+                        Text("chat_completions").tag("chat_completions")
+                        Text("codex_responses").tag("codex_responses")
+                        Text("anthropic_messages").tag("anthropic_messages")
+                    }.frame(width: 300)
+                }
+                HStack {
+                    TextField("default_model", text: $state.pDefaultModel).textFieldStyle(.roundedBorder)
+                    TextField("models (comma separated)", text: $state.pModels).textFieldStyle(.roundedBorder)
+                }
+                if state.editingName == nil {
+                    SecureField("API key (optional; saved to home .env, never shown again)", text: $state.pApiKey)
+                        .textFieldStyle(.roundedBorder)
+                }
+                HStack {
+                    Button(state.editingName == nil ? "Add provider" : "Save changes") { Task { await saveProvider() } }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(state.pName.trimmingCharacters(in: .whitespaces).isEmpty || state.pBase.trimmingCharacters(in: .whitespaces).isEmpty)
+                    if state.editingName != nil {
+                        Button("Cancel") { resetForm() }
+                    }
+                    Text("fish 目前只用 OpenAI chat_completions 调用；其它 api_mode 会保存并显示，但暂不切换传输实现。")
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            .padding(6)
+        }
+    }
+
+    private var catalogCard: some View {
+        GroupBox("Hermes provider & model catalog") {
+            VStack(alignment: .leading, spacing: 8) {
+                if let counts = state.catalog?.counts {
+                    Text("Bundled from Hermes models.dev cache + overlays: \(counts["providers"] ?? 0) providers · \(counts["models"] ?? 0) models")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                HStack {
+                    TextField("Search providers or models (deepseek, claude, gpt-4o…)", text: $state.catalogQuery)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit { Task { await loadCatalog() } }
+                    Button("Search") { Task { await loadCatalog() } }
+                    if !state.catalogQuery.isEmpty {
+                        Button("Clear") {
+                            state.catalogQuery = ""
+                            Task { await loadCatalog() }
+                        }
+                    }
+                }
+                if state.loadingCatalog { ProgressView().controlSize(.small) }
+                if let catalog = state.catalog {
+                    if !catalog.providers.isEmpty {
+                        Text("Providers (\(catalog.providers.count))").font(.caption).foregroundStyle(.secondary)
+                        ForEach(Array(catalog.providers.prefix(12))) { provider in
+                            HStack(alignment: .top) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(provider.name).fontWeight(.medium)
+                                        Text(provider.id).font(.caption).foregroundStyle(.secondary)
+                                        if provider.is_aggregator == true { Badge(text: "aggregator", color: .purple) }
+                                        if provider.auth_type != "api_key" {
+                                            Badge(text: provider.auth_type ?? "", color: .gray)
+                                        }
+                                    }
+                                    Text("\(provider.api ?? "—") · \(provider.models_count ?? 0) models · env \((provider.env ?? []).joined(separator: ", "))")
+                                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                    if let preview = provider.models_preview, !preview.isEmpty {
+                                        Text(preview.joined(separator: ", "))
+                                            .font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                                    }
+                                }
+                                Spacer()
+                                Button(model.providers[provider.id] == nil ? "Use in form" : "Edit") {
+                                    useCatalogProvider(provider)
+                                }
+                            }
+                            Divider()
+                        }
+                    }
+                    if !catalog.models.isEmpty {
+                        Text("Models (\(catalog.models.count))").font(.caption).foregroundStyle(.secondary)
+                        ForEach(Array(catalog.models.prefix(15))) { item in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(item.id).font(.system(.caption, design: .monospaced))
+                                    Text("\(item.provider ?? "") · ctx \(item.context ?? 0) · out \(item.output ?? 0)")
+                                        .font(.caption2).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("Use model") {
+                                    guard let provider = item.provider else { return }
+                                    state.selectedModel = item.id
+                                    state.selectedProvider = provider
+                                    Task { await applyModel() }
+                                }
+                                .disabled(item.provider == nil || model.providers[item.provider ?? ""] == nil)
+                            }
+                        }
+                    }
+                    if catalog.providers.isEmpty && catalog.models.isEmpty {
+                        Text("No catalog matches.").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(6)
+        }
+    }
+
+    // MARK: actions
+
+    private func applyModel() async {
+        do {
+            try await model.client.setModel(state.selectedModel.trimmingCharacters(in: .whitespaces),
+                                            provider: state.selectedProvider.trimmingCharacters(in: .whitespaces))
+            await model.refreshAll()
+            model.flash("Active model updated")
+        } catch { model.fail(error) }
+    }
+
+    private func loadCatalog() async {
+        state.loadingCatalog = true
+        defer { state.loadingCatalog = false }
+        do {
+            state.catalog = try await model.client.catalog(query: state.catalogQuery.trimmingCharacters(in: .whitespaces), limit: 40)
+        } catch { model.fail(error) }
+    }
+
+    private func test(_ name: String) async {
+        state.testing = name
+        defer { state.testing = nil }
+        do { state.testResults[name] = try await model.client.testProvider(name) }
+        catch { model.fail(error) }
+    }
+
+    private func saveKey(_ name: String) async {
+        let value = (state.keyDrafts[name] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        do {
+            try await model.client.setProviderKey(name, value: value)
+            state.keyDrafts[name] = ""
+            await model.refreshAll()
+            model.flash("API key saved to home .env")
+        } catch { model.fail(error) }
+    }
+
+    private func remove(_ name: String) async {
+        do {
+            try await model.client.removeProvider(name, force: true)
+            await model.refreshAll()
+            model.flash("Removed provider \(name)")
+        } catch { model.fail(error) }
+    }
+
+    private func loadForm(_ name: String) {
+        let entry = model.providers[name]
+        state.editingName = name
+        state.pName = name
+        state.pBase = entry?.base_url ?? entry?.api ?? ""
+        state.pKeyEnv = entry?.key_env ?? ""
+        state.pDefaultModel = entry?.default_model ?? ""
+        state.pApiMode = entry?.api_mode ?? entry?.transport ?? "chat_completions"
+        state.pModels = (entry?.models ?? []).joined(separator: ", ")
+        state.pApiKey = ""
+    }
+
+    private func resetForm() {
+        state.editingName = nil
+        state.pName = ""
+        state.pBase = ""
+        state.pKeyEnv = ""
+        state.pDefaultModel = ""
+        state.pApiMode = "chat_completions"
+        state.pModels = ""
+        state.pApiKey = ""
+    }
+
+    private func saveProvider() async {
+        let modelsList = state.pModels.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        var body: [String: Any] = [
+            "name": state.pName.trimmingCharacters(in: .whitespaces),
+            "base_url": state.pBase.trimmingCharacters(in: .whitespaces),
+            "key_env": state.pKeyEnv.trimmingCharacters(in: .whitespaces),
+            "default_model": state.pDefaultModel.trimmingCharacters(in: .whitespaces),
+            "api_mode": state.pApiMode,
+            "models": modelsList,
+        ]
+        do {
+            if let editing = state.editingName {
+                try await model.client.updateProvider(editing, body: body)
+                model.flash("Provider \(editing) updated")
+            } else {
+                if !state.pApiKey.trimmingCharacters(in: .whitespaces).isEmpty {
+                    body["api_key"] = state.pApiKey.trimmingCharacters(in: .whitespaces)
+                }
+                try await model.client.addProvider(body)
+                model.flash("Provider \(body["name"] ?? "") added")
+            }
+            resetForm()
+            await model.refreshAll()
+        } catch { model.fail(error) }
+    }
+
+    private func useCatalogProvider(_ provider: CatalogProvider) {
+        if model.providers[provider.id] != nil {
+            loadForm(provider.id)
+            return
+        }
+        let preview = provider.models_preview ?? []
+        state.editingName = nil
+        state.pName = provider.id
+        state.pBase = provider.api ?? ""
+        state.pKeyEnv = (provider.env ?? []).first ?? ""
+        state.pDefaultModel = preview.first ?? ""
+        state.pModels = preview.joined(separator: ", ")
+        state.pApiMode = "chat_completions"
+        state.pApiKey = ""
+        model.flash("Filled provider form from catalog — review and click Add provider")
+    }
+
+    private func importFromHermes() async {
+        state.importing = true
+        defer { state.importing = false }
+        do {
+            let summary = try await model.client.importHermes()
+            state.importSummary = summary
+            await model.refreshAll()
+            if let active = summary.active_model {
+                if let value = active.model, !value.isEmpty { state.selectedModel = value }
+                if let value = active.provider, !value.isEmpty { state.selectedProvider = value }
+            }
+            model.flash("Imported \(summary.providers_count ?? 0) providers from Hermes")
+        } catch { model.fail(error) }
+    }
+
+    private func resultSummary(_ result: ProviderTestResult) -> String {
+        if result.builtin == true { return "Builtin provider (no network check needed)" }
+        if result.ok == true {
+            let tools = (result.models ?? []).prefix(6).joined(separator: ", ")
+            return "Connection OK (HTTP \(result.status ?? 200)) · models: \(tools)"
+        }
+        return "Connection failed: \(result.error ?? "unknown error")"
     }
 }
 
@@ -1108,99 +1428,282 @@ struct GatewayView: View {
 // MARK: - Config
 
 final class ConfigViewState: ObservableObject {
+    @Published var search: String = ""
+    @Published var schema: ConfigSchemaResponse? = nil
+    @Published var drafts: [String: String] = [:]
+    @Published var loading: Bool = false
+    @Published var showRaw: Bool = false
     @Published var key: String = ""
     @Published var value: String = ""
     @Published var doctorOutput: String = ""
 }
+
+struct ConfigFieldRow: View {
+    let field: ConfigField
+    @Binding var draft: String
+    let onSave: () -> Void
+    let onReset: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Text(field.label).fontWeight(.medium)
+                if field.modified == true { Badge(text: "modified", color: .orange) }
+                Spacer()
+                Text(field.key).font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
+            }
+            if let description = field.description, !description.isEmpty {
+                Text(description).font(.caption).foregroundStyle(.secondary)
+            }
+            switch field.type {
+            case "bool":
+                Toggle(isOn: Binding(get: { draft == "true" }, set: { newValue in
+                    draft = newValue ? "true" : "false"
+                    onSave()
+                })) {
+                    Text(draft == "true" ? "Enabled" : "Disabled").font(.caption)
+                }
+                .toggleStyle(.switch)
+            case "select":
+                HStack {
+                    Picker("", selection: $draft) {
+                        ForEach(field.options ?? [], id: \.self) { option in
+                            Text(option).tag(option)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(maxWidth: 300)
+                    Button("Apply") { onSave() }
+                        .disabled(draft == (field.value?.display ?? ""))
+                }
+            case "textarea":
+                VStack(alignment: .leading, spacing: 4) {
+                    TextEditor(text: $draft)
+                        .font(.system(.caption, design: .monospaced))
+                        .frame(minHeight: 70, maxHeight: 120)
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.25)))
+                    Button("Save") { onSave() }
+                        .disabled(draft == (field.value?.display ?? ""))
+                }
+            default:
+                HStack {
+                    TextField(field.type == "number" ? "number" : "value", text: $draft)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(maxWidth: 320)
+                    Button("Save") { onSave() }
+                        .disabled(draft == (field.value?.display ?? ""))
+                }
+            }
+            if field.modified == true {
+                Button("Reset to default") { onReset() }
+                    .font(.caption).foregroundStyle(.secondary).buttonStyle(.plain)
+            }
+        }
+        .padding(.vertical, 3)
+    }
+}
+
 struct ConfigView: View {
-@StateObject private var state = ConfigViewState()
-    private var key: String {
-        get { state.key }
-        nonmutating set { state.key = newValue }
-    }
-    private var value: String {
-        get { state.value }
-        nonmutating set { state.value = newValue }
-    }
-    private var doctorOutput: String {
-        get { state.doctorOutput }
-        nonmutating set { state.doctorOutput = newValue }
-    }
+    @StateObject private var state = ConfigViewState()
     @EnvironmentObject var model: AppModel
+
+    private var filteredGroups: [ConfigGroup] {
+        guard let groups = state.schema?.groups else { return [] }
+        let needle = state.search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if needle.isEmpty { return groups }
+        return groups.compactMap { group in
+            let fields = group.fields.filter { field in
+                field.key.lowercased().contains(needle)
+                    || field.label.lowercased().contains(needle)
+                    || (field.description ?? "").lowercased().contains(needle)
+            }
+            if fields.isEmpty { return nil }
+            return ConfigGroup(id: group.id, title: group.title, description: group.description, fields: fields)
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("Config", subtitle: "home config.json, dotted keys and diagnostics") {
-                Button("Refresh") { Task { await model.refreshAll() } }
+            PageHeader("Config", subtitle: "分组配置、搜索与类型化编辑（参考 Hermes Desktop Settings）") {
+                HStack {
+                    Button("Run doctor") { Task { await runDoctor() } }
+                    Button("Refresh") {
+                        Task { await loadSchema(); await model.refreshAll() }
+                    }
+                }
             }
             Divider()
-            HSplitView {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Search settings (context, compact, memory, permission…)", text: $state.search)
+                        .textFieldStyle(.roundedBorder)
+                    if !state.search.isEmpty {
+                        Button("Clear") { state.search = "" }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            TextField("key (dotted)", text: $state.key).textFieldStyle(.roundedBorder)
-                            TextField("value (JSON or text)", text: $state.value).textFieldStyle(.roundedBorder)
-                            Button("Set") {
-                                Task {
-                                    do {
-                                        try await model.client.setConfig(key: key, value: parseConfigValue(value))
-                                        key = ""; value = ""
-                                        await model.refreshAll()
-                                    } catch { model.fail(error) }
-                                }
-                            }
-                            .disabled(key.isEmpty)
+                    VStack(alignment: .leading, spacing: 14) {
+                        if state.loading { ProgressView("Loading config schema…").padding(.vertical, 6) }
+                        if filteredGroups.isEmpty && !state.loading {
+                            Text("No matching settings.").font(.caption).foregroundStyle(.secondary)
                         }
-                        ForEach(Array(model.configValues.keys.sorted()), id: \.self) { item in
-                            HStack(alignment: .top) {
-                                Text(item).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).frame(width: 180, alignment: .leading)
-                                Text(model.configValues[item]?.display ?? "")
-                                    .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-                                Spacer()
-                                Button("Delete", role: .destructive) {
-                                    Task {
-                                        do { try await model.client.unsetConfig(key: item); await model.refreshAll() }
-                                        catch { model.fail(error) }
+                        ForEach(filteredGroups) { group in
+                            GroupBox {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    ForEach(group.fields) { field in
+                                        ConfigFieldRow(
+                                            field: field,
+                                            draft: draftBinding(field.key),
+                                            onSave: { Task { await saveField(field) } },
+                                            onReset: { Task { await resetField(field) } })
+                                        if field.key != group.fields.last?.key { Divider() }
                                     }
                                 }
-                                .font(.caption)
+                                .padding(6)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(group.title).font(.headline)
+                                    if let description = group.description, !description.isEmpty {
+                                        Text(description).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
                             }
-                            Divider()
+                        }
+                        GroupBox("Advanced: raw config & diagnostics") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Toggle("Show raw config editor", isOn: $state.showRaw)
+                                if state.showRaw {
+                                    HStack {
+                                        TextField("key (dotted)", text: $state.key).textFieldStyle(.roundedBorder)
+                                        TextField("value (JSON or text)", text: $state.value).textFieldStyle(.roundedBorder)
+                                        Button("Set") { Task { await setRaw() } }.disabled(state.key.isEmpty)
+                                    }
+                                    ForEach(Array(model.configValues.keys.sorted()), id: \.self) { item in
+                                        HStack(alignment: .top) {
+                                            Text(item)
+                                                .font(.system(.caption, design: .monospaced))
+                                                .foregroundStyle(.secondary)
+                                                .frame(width: 220, alignment: .leading)
+                                            Text(model.configValues[item]?.display ?? "")
+                                                .font(.system(.caption, design: .monospaced))
+                                                .textSelection(.enabled)
+                                            Spacer()
+                                            Button("Delete", role: .destructive) {
+                                                Task {
+                                                    do {
+                                                        try await model.client.unsetConfig(key: item)
+                                                        await loadSchema()
+                                                        await model.refreshAll()
+                                                    } catch { model.fail(error) }
+                                                }
+                                            }
+                                            .font(.caption)
+                                        }
+                                        Divider()
+                                    }
+                                }
+                                Divider()
+                                if state.doctorOutput.isEmpty {
+                                    Text("Click “Run doctor” to refresh diagnostics.").font(.caption).foregroundStyle(.secondary)
+                                } else {
+                                    Text(state.doctorOutput)
+                                        .font(.system(.caption, design: .monospaced))
+                                        .textSelection(.enabled)
+                                }
+                            }
+                            .padding(6)
                         }
                     }
                     .padding(16)
+                    .frame(maxWidth: 1000, alignment: .leading)
                 }
-                .frame(minWidth: 420, maxWidth: .infinity)
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Diagnostics").font(.headline)
-                    Text(doctorOutput.isEmpty ? "Click “Run doctor” to refresh diagnostics." : doctorOutput)
-                        .font(.system(.caption, design: .monospaced))
-                        .textSelection(.enabled)
-                    Button("Run doctor") {
-                        Task {
-                            do {
-                                let info = try await model.client.doctor()
-                                doctorOutput = """
-                                fish_harness: \(info.fish_harness ?? "—")
-                                python: \(info.python ?? "—")
-                                platform: \(info.platform ?? "—")
-                                sandbox: \((info.sandbox ?? false) ? "available" : "unavailable")
-                                home: \(info.home ?? "—")
-                                cwd: \(info.cwd ?? "—")
-                                model: \(info.model ?? "—") @ \(info.provider ?? "—")
-                                permission_mode: \(info.permission_mode ?? "—")
-                                approval_policy: \(info.approval_policy ?? "—")
-                                """
-                            } catch { model.fail(error) }
-                        }
-                    }
-                    Spacer()
-                }
-                .padding(16)
-                .frame(minWidth: 300, idealWidth: 340)
             }
         }
+        .task { await loadSchema() }
+    }
+
+    private func draftBinding(_ key: String) -> Binding<String> {
+        Binding(get: { state.drafts[key] ?? "" }, set: { state.drafts[key] = $0 })
+    }
+
+    private func loadSchema() async {
+        state.loading = true
+        defer { state.loading = false }
+        do {
+            let schema = try await model.client.configSchema()
+            state.schema = schema
+            var drafts: [String: String] = [:]
+            for group in schema.groups {
+                for field in group.fields {
+                    drafts[field.key] = field.value?.display ?? ""
+                }
+            }
+            state.drafts = drafts
+        } catch { model.fail(error) }
+    }
+
+    private func saveField(_ field: ConfigField) async {
+        let draft = (state.drafts[field.key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let value: Any
+        if field.type == "bool" {
+            value = (draft == "true")
+        } else if field.type == "number" {
+            if let intValue = Int(draft) {
+                value = intValue
+            } else if let doubleValue = Double(draft) {
+                value = doubleValue
+            } else {
+                model.fail(APIError(message: "Invalid number for \(field.label)"))
+                return
+            }
+        } else {
+            value = state.drafts[field.key] ?? ""
+        }
+        do {
+            try await model.client.setConfig(key: field.key, value: value)
+            await loadSchema()
+            await model.refreshAll()
+            model.flash("Saved \(field.label)")
+        } catch { model.fail(error) }
+    }
+
+    private func resetField(_ field: ConfigField) async {
+        do {
+            try await model.client.unsetConfig(key: field.key)
+            await loadSchema()
+            await model.refreshAll()
+            model.flash("Reset \(field.label) to default")
+        } catch { model.fail(error) }
+    }
+
+    private func setRaw() async {
+        do {
+            try await model.client.setConfig(key: state.key, value: parseConfigValue(state.value))
+            state.key = ""
+            state.value = ""
+            await loadSchema()
+            await model.refreshAll()
+        } catch { model.fail(error) }
+    }
+
+    private func runDoctor() async {
+        do {
+            let info = try await model.client.doctor()
+            state.doctorOutput = """
+            fish_harness: \(info.fish_harness ?? "—")
+            python: \(info.python ?? "—")
+            platform: \(info.platform ?? "—")
+            sandbox: \((info.sandbox ?? false) ? "available" : "unavailable")
+            home: \(info.home ?? "—")
+            cwd: \(info.cwd ?? "—")
+            model: \(info.model ?? "—") @ \(info.provider ?? "—")
+            permission_mode: \(info.permission_mode ?? "—")
+            approval_policy: \(info.approval_policy ?? "—")
+            """
+        } catch { model.fail(error) }
     }
 
     private func parseConfigValue(_ text: String) -> Any {

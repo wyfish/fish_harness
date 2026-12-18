@@ -481,6 +481,47 @@ def cmd_skills(args) -> int:
     return 2
 
 
+def cmd_import_hermes(args) -> int:
+    from .hermes_import import import_hermes
+
+    config, cwd, home = _resolve(args)
+    try:
+        summary = import_hermes(getattr(args, "source", None) or None, home,
+                                copy_keys=not getattr(args, "no_keys", False))
+    except (FileNotFoundError, ValueError, OSError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    if getattr(args, "json", False):
+        print(json.dumps(summary, ensure_ascii=False))
+    else:
+        print(f"imported {summary['providers_count']} providers: "
+              + ", ".join(summary["providers_imported"]))
+        print(f"active model: {summary['active_model'].get('model')} @ "
+              f"{summary['active_model'].get('provider')}; fallbacks: {summary['fallback_count']}")
+        print("keys imported: " + (", ".join(summary["keys_imported"]) or "(none)"))
+        if summary["keys_existing"]:
+            print("keys already present: " + ", ".join(summary["keys_existing"]))
+    return 0
+
+
+def cmd_catalog(args) -> int:
+    from . import hermes_catalog
+
+    query = getattr(args, "query", "") or ""
+    result = hermes_catalog.search_catalog(query, provider=getattr(args, "provider", None),
+                                           limit=int(getattr(args, "limit", 30) or 30))
+    if getattr(args, "json", False):
+        print(json.dumps(result, ensure_ascii=False))
+    else:
+        for provider in result["providers"]:
+            print(f"{provider['id']}: {provider['name']} ({provider['models_count']} models, "
+                  f"{provider['transport']}) {provider['api']}")
+        for model in result["models"][:20]:
+            ctx = model.get("context") or 0
+            print(f"  {model['provider']}/{model['id']}  ctx={ctx}")
+    return 0
+
+
 def cmd_compact(args) -> int:
     from .conversations import ConversationIndex
 
@@ -1453,6 +1494,20 @@ def build_parser() -> argparse.ArgumentParser:
     provider_p.add_argument("--force", action="store_true")
     common(provider_p)
     provider_p.set_defaults(func=cmd_provider)
+
+    import_p = sub.add_parser("import-hermes", help="import Hermes providers/model config and referenced API keys")
+    import_p.add_argument("--from", dest="source", default=None, help="Hermes home (default ~/.hermes)")
+    import_p.add_argument("--no-keys", action="store_true")
+    import_p.add_argument("--json", action="store_true")
+    common(import_p)
+    import_p.set_defaults(func=cmd_import_hermes)
+
+    catalog_p = sub.add_parser("catalog", help="search the bundled Hermes provider/model catalog")
+    catalog_p.add_argument("query", nargs="?", default="")
+    catalog_p.add_argument("--limit", type=int, default=30)
+    catalog_p.add_argument("--json", action="store_true")
+    common(catalog_p)
+    catalog_p.set_defaults(func=cmd_catalog)
 
     compact_p = sub.add_parser("compact", help="manually compact a session context (staged)")
     compact_p.add_argument("--session", required=True)

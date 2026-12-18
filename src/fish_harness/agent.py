@@ -108,6 +108,7 @@ class FishRuntime:
         self.config = config if config is not None else load_config(self.cwd, home=home, env=os.environ)
         self.home = Path(home) if home is not None else Path(self.config.get("home") or fish_home())
         self.home.mkdir(parents=True, exist_ok=True)
+        self.config.setdefault("home", str(self.home))
         self.config.setdefault("spill_tool_outputs", True)
         self.config.setdefault("artifact_threshold_chars", 8000)
         self.config.setdefault("artifact_head_chars", 1500)

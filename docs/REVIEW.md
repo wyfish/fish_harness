@@ -114,3 +114,12 @@
 - 新增/更新：`context.py`（resolve_context_window、min_reduction、forgotten_seqs、半量重试）、`repomap.py`、`goals.py`、`prompt.py`（git_status_snapshot）、`types.py`（Message.seq、Compact.force）、`session.py`（seq 投影）、`tools.py`（artifact spill）、`loop.py`（warnings、compact_instructions、thrash guard、溢出恢复、prompt rebuild）、`agent.py`（RuntimePromptBuilder、goal 工具、artifact 目录、context_report 扩展）、`config.py` DEFAULTS、`cli.py`（compact/map/REPL focus）、`desktop_api.py`（compact/context）、Swift（Compact 按钮 + API + OkResponse 字段）。
 - 测试：新增 `tests/test_r5_context.py`（19），总计 315；RED（r4 实现）仅断言失败，GREEN 315/315；桌面 app 由 test_desktop_app 重新编译通过。
 - 说明：`max_input_chars` 等既有上限保持可配；artifact spill 仅在 FishRuntime 或显式 config 开启时生效，直接 ToolPipeline 行为不变。
+
+## r6 — Hermes Desktop 配置体验 + Provider/Model 目录与配置导入（T25–T26）
+
+- 目录：`scripts/build_hermes_catalog.py` → `src/fish_harness/data/hermes_catalog.json.gz`（338 providers / 10248 models，184KB gz）；`hermes_catalog.py` 搜索/查询；`/api/v1/catalog`、`fish catalog`。
+- 导入：`hermes_import.import_hermes`（PyYAML + mini-YAML 回退）、`fish import-hermes`、`POST /api/v1/import/hermes`；写 providers/model/fallback 与 home/.env(0600)，摘要仅 key 名、幂等。
+- Key/Provider：`settings` dotenv 助手；`models.resolve_provider` 合并 .env；`provider_key_status`、`test_provider`、`update_provider`、dict/comma models；API `/providers` 富化、`/{name}/key`、`/{name}/test`、PUT 编辑。
+- Config schema：`configschema.py` 五组 28 字段类型化 schema + effective；`GET /config/schema`；`GET /config` 保持原始兼容。
+- 桌面：SwiftUI ModelsView（Active model 卡片、Provider 卡片带 key 状态/Test/Edit/Remove、Add/Edit 表单、Hermes 目录搜索/一键填充/Use model、Import from Hermes 横幅）与 ConfigView（搜索 + 分组类型化表单 + 单项 Reset + Raw/doctor）重构；构建通过。
+- 测试：新增 `tests/test_r6_desktop_config.py`（11），总计 326；RED（r5 实现）仅断言失败 → GREEN 326/326。

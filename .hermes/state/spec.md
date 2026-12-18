@@ -139,3 +139,22 @@ AC-10=原 AC-11（IM 网关）；AC-11=原 AC-12（定时任务）；AC-12=原 A
 | AC-24 | 压缩韧性：手动 `fish compact --session --instructions` 与 REPL `/compact [focus]`、desktop `POST /sessions/{id}/compact`；`compact_instructions` 自动并入；thrash guard（`compaction_min_reduction` 收益不足发 `compaction_thrashed` 并停止本 turn 再压）；摘要 provider 异常先半量输入重试一次再回退 digest；provider 语境外溢错误触发强制压缩并重试一次；compaction 事件含 `forgotten_seqs`/`reduction`/`thrashed`，`Message.seq` 投影与 tail 保留。 |
 | AC-25 | 大输出落盘：`spill_tool_outputs`+`artifact_threshold_chars`+`artifact_head_chars` 时超阈值成功工具输出写入 `artifacts/<session>/<call>.txt`，返回内容为 head+指针（含路径与字符数），不破坏既有 max_output_chars 截断语义（默认未开启的 ToolPipeline 直接调用保持兼容）。 |
 | AC-26 | 交付：新增 `tests/test_r5_context.py` 全绿且既有 296 测试保持通过；README/DESIGN/HERMES_STUDY/REVIEW 更新；T21→T23 TDD 记录、证据刷新生效；桌面 app 重建（Swift Compact 按钮）并运行。 |
+
+
+---
+
+# Spec Revision r6 — Desktop 配置体验升级（参考 Hermes Desktop）+ Hermes 提供商/模型目录与配置导入
+
+## Objective (r6)
+参考 Hermes Desktop 的 Settings/Models/Providers/Keys/Config 页面体验，重构 fish_harness 桌面端 Models & Providers、Config 等配置页面；并导入 Hermes 支持的 provider/model 目录（models.dev 快照 + HERMES_OVERLAYS）以及用户 Hermes 配置中的 provider/model/api_mode 配置与 API key（写入 fish home .env，不泄露密钥）。
+
+## Acceptance Criteria (r6, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-27 | Hermes 目录导入：`scripts/build_hermes_catalog.py` 从 Hermes models_dev_cache + overlays 生成 gzip 目录；`hermes_catalog.py` 提供 load/search/list providers/models（含 context/output/transport/auth/env/api/doc）；`GET /api/v1/catalog?query=&provider=` 可检索。 |
+| AC-28 | Hermes 配置导入：`hermes_import.py` + `fish import-hermes --from DIR --json` + `POST /api/v1/import/hermes` 读取 Hermes config.yaml（含 dict 形式 models、api/transport/default_model/model）与 `.env` 指定键，写入 fish providers、model/provider 映射、fish home/.env（0600），返回不含密钥值的摘要；可幂等重复执行。 |
+| AC-29 | Provider/Key 可用性：fish 解析 provider key 时合并 `<home>/.env`；`GET /providers` 附 `key_status`(set/missing/source)、目录元数据；`POST /providers/{name}/key` 写 .env；`POST /providers/{name}/test` 测试 base_url/模型可达（离线安全返回 ok/error）；`POST/PUT providers` 支持编辑（含 api_mode/models 列表或 dict）。 |
+| AC-30 | Config Schema：`GET /config/schema` 返回分组 schema（group/key/label/description/type/default/value/options）+ raw values + effective（解析后的 context_window 等）；原 `GET /config` 仍返回原始 dict（兼容既有测试/客户端）。 |
+| AC-31 | Desktop UI（SwiftUI）：Models & Providers 页重做（当前模型选择+Dashboard 卡片；Providers 列表带 key 状态/transport/base_url/default_model/模型数；Edit/Test/Remove/Add；Key 保存 SecureField；Import from Hermes 按钮；Hermes 目录搜索浏览/一键填充）；Config 页重做为分类+搜索+类型化表单（Toggle/TextField/Number/Picker/Textarea + 每项重置 + Raw 高级编辑）；Profiles/Gateway 保持可用并补 key 状态等必要信息；桌面构建通过。 |
+| AC-32 | 交付：新增 tests/test_r6_desktop_config.py 全绿且既有 315 测试保持通过；文档（README/DESIGN/HERMES_STUDY/REVIEW）更新；TDD 记录/证据/提交；重建并启动桌面 app；真实执行 `fish import-hermes` 将用户 Hermes providers/model/keys 导入本机 ~/.fish_harness。 |

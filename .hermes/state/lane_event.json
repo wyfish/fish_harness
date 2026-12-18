@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r5 (P0/P1): boundary context rebuild (fresh AGENTS/skills/memory/git status/repo map), /compact focus + compact instructions, thrash guard, overflow recovery retry, forgotten seq audit, large tool-output artifacts, persistent goal ledger, model context window catalog + effective cap + warnings, budgeted repo map, desktop compact/context",
-  "task_hash": "fcb3d8608081",
+  "task": "fish_harness r6: Hermes Desktop-referenced config UX (Models/Providers/Keys/Config schema pages) + import Hermes provider/model catalog and user Hermes provider config/env keys",
+  "task_hash": "74835df94ed3",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-18T11:50:33.960852+00:00",
+  "recorded_at": "2026-12-18T11:58:33.300812+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "5fe9671584f8346a",
-  "sig": "a5a4908757315da5a5964bb17ad465c1da29263e746a6ac93368ea06c6b5e509"
+  "router_engagement": "906475dba883294c",
+  "sig": "7a78bc9fc3419d0df2c90b26d957d8201126aa8b916ad99fb2f09992c51f07c3"
 }

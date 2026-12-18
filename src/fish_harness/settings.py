@@ -130,3 +130,90 @@ def expand_env(value: Any, env=None) -> Any:
 
 def clone_config(data: dict) -> dict:
     return copy.deepcopy(data)
+
+# ---------------------------------------------------------------------------
+# home .env helpers (provider API keys; never echoed by APIs)
+# ---------------------------------------------------------------------------
+
+_DOTENV_KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def dotenv_path(home) -> pathlib.Path:
+    return pathlib.Path(home) / ".env"
+
+
+def parse_dotenv(path) -> dict:
+    path = pathlib.Path(path)
+    values: dict = {}
+    if not path.is_file():
+        return values
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return values
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        if key.startswith("export "):
+            key = key[len("export "):].strip()
+        if not _DOTENV_KEY_RE.match(key):
+            continue
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+            value = value[1:-1]
+        values[key] = value
+    return values
+
+
+def load_dotenv(home) -> dict:
+    if not home:
+        return {}
+    return parse_dotenv(dotenv_path(home))
+
+
+def set_dotenv_value(home, key: str, value: str) -> pathlib.Path:
+    key = str(key or "").strip()
+    if not _DOTENV_KEY_RE.match(key):
+        raise ValueError(f"invalid env key name: {key!r}")
+    path = dotenv_path(home)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines: list[str] = []
+    if path.is_file():
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            lines = []
+    out: list[str] = []
+    replaced = False
+    for raw in lines:
+        stripped = raw.strip()
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            existing_key = stripped.split("=", 1)[0].strip()
+            if existing_key.startswith("export "):
+                existing_key = existing_key[len("export "):].strip()
+            if existing_key == key:
+                out.append(f"{key}={value}")
+                replaced = True
+                continue
+        out.append(raw)
+    if not replaced:
+        out.append(f"{key}={value}")
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text("\n".join(out).rstrip("\n") + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return path
+
+
+def env_with_dotenv(home, env: dict | None = None) -> dict:
+    base = dict(os.environ if env is None else env)
+    merged = load_dotenv(home) if home else {}
+    merged.update(base)
+    return merged

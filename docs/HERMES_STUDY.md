@@ -62,3 +62,14 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 | Cline | 90% 有效输入触发 + 手动压缩 + 可配有效窗口；Focus Chain todo 跨压缩保留 | `compact_force_tail_ratio` 手动压缩；`effective_context_window`；`goal` 工具 + GoalStore 持久任务清单 |
 | Aider | tree-sitter 符号地图 + 图排序 + `--map-tokens` 预算 | `repomap.build_repo_map`（stdlib ast 版：import 入度排序 + 预算截断）+ `fish map` + `repo_map_tokens` 提示段 |
 | OpenHands | head/tail/中间压缩、condensation 事件记录 forgotten ids、溢出请求触发压缩、可插拔 pipeline | compaction 事件 `forgotten_seqs` + `Message.seq` 审计；provider 溢出自动强制压缩重试(`context_overflow_recovery`)；`ContextPolicy`/`staged_compact` 可扩展 |
+
+## 5. Hermes Desktop 设置页与 Provider/Model 目录导入（r6）
+
+| Hermes Desktop 设置能力 | fish_harness 落地 |
+|---|---|
+| Settings 首页分组 + 搜索 + 类型化配置项（模型/Providers/Keys/Config 子页） | `configschema.py` 五组 28 个字段 + `/config/schema`；SwiftUI ConfigView 搜索/分组/Toggle/Picker/TextEditor/TextField + 单项 Reset + Raw 高级编辑 |
+| Models 统一页（默认模型、provider 连接、fallback、模型选择） | ModelsView Active model 卡片 + 模型建议菜单 + Effective context window；`/models` 增加 models_by_provider |
+| Providers 页（按 provider 分组、key 状态、自定义 endpoint 编辑/测试/删除） | Provider 卡片（transport/base_url/default/模型数/key 状态徽标）+ Add/Edit 表单 + Test（GET /models）+ Remove；`PUT /providers/{name}`、`POST /providers/{name}/key` |
+| Keys/凭证页（只显示存在状态，密钥写 .env） | `settings` dotenv 助手 + `provider_key_status` + SecureField 保存到 home/.env（0600，不回显） |
+| 内置模型/供应商目录（models.dev 快照 + overlays） | 生成并打包 `data/hermes_catalog.json.gz`（338 providers / 10248 models）+ `/catalog` 搜索 + 表单/模型一键使用 |
+| 用户配置迁移（providers/model/keys） | `fish import-hermes` / `POST /import/hermes`：解析 Hermes config.yaml，写 fish providers/model/fallback，并仅复制被引用 key 名对应值到 fish .env（摘要不含密钥） |

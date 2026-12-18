@@ -12,14 +12,14 @@ model set to echo-model
 provider added: local
 provider removed: local
 hello
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpr29ym0_d/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpo57vgjcp/profiles/work
 active profile: work
 paused
 scheduled
 my-skill
 tap-skill
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpr9z8wvtj/profiles/work
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpjgvzkgen/profiles/q
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpxygb5938/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmppk0d44rb/profiles/q
 active profile: q
 cli-ws
 test_cli_agent_commands (test_agents.AgentStoreTests.test_cli_agent_commands) ... cannot delete the active agent; switch or clear first
@@ -84,7 +84,7 @@ test_cron_create_run_logs_pause_resume (test_desktop_api.DesktopApiTests.test_cr
 test_cron_prompt_mode_invalid_schedule_and_400 (test_desktop_api.DesktopApiTests.test_cron_prompt_mode_invalid_schedule_and_400) ... ok
 test_errors_404_and_400 (test_desktop_api.DesktopApiTests.test_errors_404_and_400) ... ok
 test_gateway_status_and_pair_approve (test_desktop_api.DesktopApiTests.test_gateway_status_and_pair_approve) ... ok
-test_mcp_add_test_toggle_remove (test_desktop_api.DesktopApiTests.test_mcp_add_test_toggle_remove) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=14 encoding='UTF-8'>
+test_mcp_add_test_toggle_remove (test_desktop_api.DesktopApiTests.test_mcp_add_test_toggle_remove) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=13 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -161,19 +161,19 @@ test_provider_error_produces_error_event (test_loop.LoopTests.test_provider_erro
 test_provider_sees_system_prompt_and_tools (test_loop.LoopTests.test_provider_sees_system_prompt_and_tools) ... ok
 test_steering_is_injected_before_next_step (test_loop.LoopTests.test_steering_is_injected_before_next_step) ... ok
 test_stop_hook_blocks_completion (test_loop.LoopTests.test_stop_hook_blocks_completion) ... ok
-test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
+test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
+test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_cli_mcp_commands (test_mcp_manager.McpManagerTests.test_cli_mcp_commands) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='UTF-8'>
+test_cli_mcp_commands (test_mcp_manager.McpManagerTests.test_cli_mcp_commands) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_config_driven_enabled_and_filters (test_mcp_manager.McpManagerTests.test_config_driven_enabled_and_filters) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='UTF-8'>
+test_config_driven_enabled_and_filters (test_mcp_manager.McpManagerTests.test_config_driven_enabled_and_filters) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -252,6 +252,20 @@ test_compaction_boundary_rebuilds_prompt_from_disk (test_r5_context.RuntimePromp
 test_message_seq_roundtrip_and_forgotten_seqs (test_r5_context.SeqAuditTests.test_message_seq_roundtrip_and_forgotten_seqs) ... ok
 test_policy_from_config_uses_resolver_and_min_reduction (test_r5_context.WindowResolutionTests.test_policy_from_config_uses_resolver_and_min_reduction) ... ok
 test_resolve_context_window_catalog_override_cap_and_unknown (test_r5_context.WindowResolutionTests.test_resolve_context_window_catalog_override_cap_and_unknown) ... ok
+test_catalog_endpoint (test_r6_desktop_config.DesktopConfigApiTests.test_catalog_endpoint) ... ok
+test_config_schema_endpoint_and_raw_config_compat (test_r6_desktop_config.DesktopConfigApiTests.test_config_schema_endpoint_and_raw_config_compat) ... ok
+test_import_endpoint_provider_key_status_and_key_save (test_r6_desktop_config.DesktopConfigApiTests.test_import_endpoint_provider_key_status_and_key_save) ... ok
+test_models_endpoint_reports_context_window (test_r6_desktop_config.DesktopConfigApiTests.test_models_endpoint_reports_context_window) ... ok
+test_provider_add_accepts_comma_models_and_api_mode (test_r6_desktop_config.DesktopConfigApiTests.test_provider_add_accepts_comma_models_and_api_mode) ... ok
+test_bundled_catalog_providers_and_models (test_r6_desktop_config.HermesCatalogTests.test_bundled_catalog_providers_and_models) ... ok
+test_import_hermes_cli_json (test_r6_desktop_config.HermesImportTests.test_import_hermes_cli_json) ... ok
+test_import_hermes_config_providers_model_and_keys (test_r6_desktop_config.HermesImportTests.test_import_hermes_config_providers_model_and_keys) ... ok
+test_dotenv_keys_resolve_and_set (test_r6_desktop_config.ProviderKeyAndResolverTests.test_dotenv_keys_resolve_and_set) ... ok
+test_test_provider_offline_and_local_http (test_r6_desktop_config.ProviderKeyAndResolverTests.test_test_provider_offline_and_local_http) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 52727)>
+  function, args, kwargs = self._cleanups.pop()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_update_provider_accepts_dict_models (test_r6_desktop_config.ProviderKeyAndResolverTests.test_update_provider_accepts_dict_models) ... ok
 test_compute_next_run (test_scheduler.ScheduleTests.test_compute_next_run) ... ok
 test_parse_schedule_kinds (test_scheduler.ScheduleTests.test_parse_schedule_kinds) ... ok
 test_cli_cron_commands (test_scheduler.SchedulerTests.test_cli_cron_commands) ... ok
@@ -348,10 +362,10 @@ plugin not found: ../../cli-outside
 ok
 test_delete_traversal_blocked_in_stores (test_v02_fixes.FixTests.test_delete_traversal_blocked_in_stores) ... ok
 test_gateway_help_and_unscoped_group_key (test_v02_fixes.FixTests.test_gateway_help_and_unscoped_group_key) ... ok
-test_mcp_trust_deny_and_prompt (test_v02_fixes.FixTests.test_mcp_trust_deny_and_prompt) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
+test_mcp_trust_deny_and_prompt (test_v02_fixes.FixTests.test_mcp_trust_deny_and_prompt) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=10 encoding='UTF-8'>
+/Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -371,6 +385,6 @@ test_create_list_get_and_resolve_longest_prefix (test_workspaces.WorkspaceTests.
 test_partitions_active_archive_delete (test_workspaces.WorkspaceTests.test_partitions_active_archive_delete) ... ok
 
 ----------------------------------------------------------------------
-Ran 315 tests in 27.022s
+Ran 326 tests in 32.644s
 
 OK

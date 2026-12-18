@@ -256,9 +256,32 @@ final class APIClient {
     func addProvider(_ body: [String: Any]) async throws {
         _ = try await send("POST", "/providers", body: body, as: OkResponse.self)
     }
+    func updateProvider(_ name: String, body: [String: Any]) async throws {
+        _ = try await send("PUT", "/providers/\(APIClient.enc(name))", body: body, as: OkResponse.self)
+    }
+    func setProviderKey(_ name: String, value: String) async throws {
+        _ = try await send("POST", "/providers/\(APIClient.enc(name))/key",
+                           body: ["value": value], as: OkResponse.self)
+    }
+    func testProvider(_ name: String) async throws -> ProviderTestResult {
+        try await send("POST", "/providers/\(APIClient.enc(name))/test", body: [:],
+                       as: ProviderTestResult.self)
+    }
     func removeProvider(_ name: String, force: Bool) async throws {
         _ = try await send("DELETE", "/providers/\(APIClient.enc(name))?force=\(force ? 1 : 0)",
                            as: OkResponse.self)
+    }
+    func catalog(query: String = "", provider: String = "", limit: Int = 40) async throws -> CatalogResponse {
+        var parts: [String] = []
+        if !query.isEmpty { parts.append("query=" + APIClient.enc(query)) }
+        if !provider.isEmpty { parts.append("provider=" + APIClient.enc(provider)) }
+        parts.append("limit=\(limit)")
+        return try await get("/catalog?" + parts.joined(separator: "&"))
+    }
+    func importHermes(source: String? = nil, copyKeys: Bool = true) async throws -> ImportSummary {
+        var body: [String: Any] = ["copy_keys": copyKeys]
+        if let source = source, !source.isEmpty { body["source"] = source }
+        return try await send("POST", "/import/hermes", body: body, as: ImportSummary.self)
     }
 
     func profiles() async throws -> ProfilesInfo { try await get("/profiles") }
@@ -276,6 +299,9 @@ final class APIClient {
 
     func homeConfig() async throws -> [String: JSONValue] {
         try await get("/config")
+    }
+    func configSchema() async throws -> ConfigSchemaResponse {
+        try await get("/config/schema")
     }
     func setConfig(key: String, value: Any) async throws {
         _ = try await send("POST", "/config/set", body: ["key": key, "value": value],

@@ -31,8 +31,8 @@ def _key_from(spec: dict, env: dict) -> str:
 
 def resolve_provider(config: dict, env: dict | None = None) -> ProviderSpec:
     """Resolve the configured provider into a concrete spec (fail-closed on unknowns)."""
-    environ = os.environ if env is None else env
     config = config or {}
+    environ = settings.env_with_dotenv(config.get("home"), env)
     provider = str(config.get("provider") or "mock")
     model = config.get("model") or ""
     providers = config.get("providers") or {}
@@ -56,6 +56,8 @@ def resolve_provider(config: dict, env: dict | None = None) -> ProviderSpec:
     if not isinstance(spec, dict):
         raise ValueError(f"unknown provider: {provider}")
     base = str(spec.get("base_url") or spec.get("api") or "")
+    if not base and spec.get("transport") == "bedrock_converse":
+        raise ValueError(f"provider '{name}' uses bedrock_converse (not supported by fish chat_completions)")
     if not base:
         raise ValueError(f"provider '{name}' has no base_url")
     chosen_model = str(model or spec.get("default_model") or spec.get("model") or "")
@@ -119,7 +121,10 @@ def list_models(config: dict, env: dict | None = None) -> list[str]:
     for name, spec in (config.get("providers") or {}).items():
         if not isinstance(spec, dict):
             continue
-        for item in spec.get("models") or []:
+        raw_models = spec.get("models")
+        if isinstance(raw_models, dict):
+            raw_models = list(raw_models.keys())
+        for item in raw_models or []:
             models.add(str(item))
         for key in ("default_model", "model"):
             if spec.get(key):
@@ -156,11 +161,100 @@ def add_provider(home, name: str, *, base_url: str = "", key_env: str = "", mode
     if default_model:
         entry["default_model"] = default_model
     if models is not None:
-        entry["models"] = list(models)
+        if isinstance(models, dict):
+            models = list(models.keys())
+        elif isinstance(models, str):
+            models = [item.strip() for item in models.split(",") if item.strip()]
+        entry["models"] = [str(item) for item in models]
     if api_mode:
         entry["api_mode"] = api_mode
+    if base_url:
+        entry.pop("api", None)
     settings.save_home_config(home, data)
     return entry
+
+
+def update_provider(home, name: str, fields: dict) -> dict:
+    data = settings.load_home_config(home)
+    providers = data.get("providers") or {}
+    if name not in providers:
+        raise KeyError(f"unknown provider: {name}")
+    entry = providers[name]
+    for source, target in (("base_url", "base_url"), ("api", "base_url"), ("key_env", "key_env"),
+                           ("default_model", "default_model"), ("model", "model"),
+                           ("api_mode", "api_mode"), ("name", "name")):
+        if fields.get(source) not in (None, ""):
+            entry[target] = str(fields[source])
+    if "models" in fields and fields["models"] is not None:
+        models = fields["models"]
+        if isinstance(models, str):
+            models = [item.strip() for item in models.split(",") if item.strip()]
+        elif isinstance(models, dict):
+            models = list(models.keys())
+        entry["models"] = [str(item) for item in models]
+    settings.save_home_config(home, data)
+    return entry
+
+
+def provider_key_status(home, name: str, config: dict | None = None,
+                        env: dict | None = None) -> dict:
+    """Report whether a provider's key env var is available (never returns the value)."""
+    cfg = config or settings.load_home_config(home)
+    providers = cfg.get("providers") or {}
+    spec = providers.get(name) or {}
+    key_env = str(spec.get("key_env") or spec.get("api_key_env") or "")
+    base_env = dict(os.environ if env is None else env)
+    dotenv = settings.load_dotenv(home)
+    if spec.get("api_key"):
+        return {"key_env": key_env, "configured": True, "source": "config"}
+    if key_env and base_env.get(key_env):
+        return {"key_env": key_env, "configured": True, "source": "env"}
+    if key_env and dotenv.get(key_env):
+        return {"key_env": key_env, "configured": True, "source": "dotenv"}
+    return {"key_env": key_env, "configured": False, "source": "missing"}
+
+
+def test_provider(home, name: str, config: dict | None = None, timeout: float = 5.0) -> dict:
+    """Probe a provider's /models endpoint; returns ok/status/models/error (offline-safe)."""
+    import json as _json
+    import urllib.error
+    import urllib.request
+
+    cfg = dict(config or settings.load_home_config(home))
+    cfg.setdefault("home", str(home))
+    if name in ("mock", "echo"):
+        return {"ok": True, "provider": name, "status": 200, "models": [], "builtin": True}
+    providers = cfg.get("providers") or {}
+    if name not in providers:
+        raise KeyError(f"unknown provider: {name}")
+    active = f"custom:{name}" if name in providers else name
+    spec = resolve_provider({**cfg, "provider": active, "model": ""}, env=None)
+    url = spec.base_url.rstrip("/") + "/models"
+    headers = {"Accept": "application/json"}
+    if spec.api_key:
+        headers["Authorization"] = f"Bearer {spec.api_key}"
+    request = urllib.request.Request(url, headers=headers, method="GET")
+    result = {"ok": False, "provider": name, "url": url, "status": None, "models": [], "error": ""}
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            result["status"] = response.status
+            raw = response.read().decode("utf-8", errors="replace")
+        try:
+            payload = _json.loads(raw)
+        except ValueError:
+            payload = {}
+        items = payload.get("data") if isinstance(payload, dict) else None
+        if isinstance(items, list):
+            result["models"] = [str(item.get("id")) for item in items if isinstance(item, dict) and item.get("id")][:50]
+        result["ok"] = 200 <= int(result["status"] or 0) < 300
+        if not result["ok"]:
+            result["error"] = f"HTTP {result['status']}"
+    except urllib.error.HTTPError as exc:
+        result["status"] = exc.code
+        result["error"] = f"HTTP {exc.code}: {exc.reason}"
+    except Exception as exc:  # network/offline failures are reported, never raised
+        result["error"] = f"{type(exc).__name__}: {exc}"
+    return result
 
 
 def remove_provider(home, name: str, force: bool = False) -> bool:

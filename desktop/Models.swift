@@ -277,19 +277,122 @@ struct ModelsInfo: Codable {
     var provider: String?
     var list: [String]?
     var providers: [String]?
+    var active_context_window: Int?
+}
+
+struct KeyStatus: Codable, Hashable {
+    var key_env: String?
+    var configured: Bool?
+    var source: String?
 }
 
 struct ProviderEntry: Codable, Hashable {
     var base_url: String?
+    var api: String?
     var key_env: String?
     var default_model: String?
     var models: [String]?
     var api_mode: String?
     var name: String?
+    var key_status: KeyStatus?
+    var transport: String?
+    var doc: String?
+    var models_count: Int?
+}
+
+struct ActiveRef: Codable, Hashable {
+    var provider: String?
+    var model: String?
 }
 
 struct ProvidersResponse: Codable {
     var providers: [String: ProviderEntry]
+    var active: ActiveRef?
+    var api_modes: [String]?
+}
+
+struct CatalogProvider: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var api: String?
+    var doc: String?
+    var env: [String]?
+    var transport: String?
+    var auth_type: String?
+    var is_aggregator: Bool?
+    var models_count: Int?
+    var models_preview: [String]?
+}
+
+struct CatalogModel: Codable, Identifiable, Hashable {
+    var id: String
+    var provider: String?
+    var name: String?
+    var context: Int?
+    var output: Int?
+    var reasoning: Bool?
+    var tool_call: Bool?
+    var compositeId: String { (provider ?? "") + "/" + id }
+}
+
+struct CatalogResponse: Codable {
+    var providers: [CatalogProvider]
+    var models: [CatalogModel]
+    var counts: [String: Int]?
+    var query: String?
+    var provider: String?
+}
+
+struct ProviderTestResult: Codable, Hashable {
+    var ok: Bool?
+    var provider: String?
+    var status: Int?
+    var models: [String]?
+    var error: String?
+    var url: String?
+    var builtin: Bool?
+}
+
+struct ImportSummary: Codable {
+    var providers_imported: [String]?
+    var providers_count: Int?
+    var active_model: ActiveRef?
+    var fallback_count: Int?
+    var keys_imported: [String]?
+    var keys_existing: [String]?
+    var hermes_config: String?
+    var fish_home: String?
+    var catalog_counts: [String: Int]?
+}
+
+struct ConfigField: Codable, Identifiable {
+    var key: String
+    var label: String
+    var description: String?
+    var type: String
+    var defaultValue: JSONValue?
+    var value: JSONValue?
+    var modified: Bool?
+    var options: [String]?
+    var group: String?
+    enum CodingKeys: String, CodingKey {
+        case key, label, description, type, value, modified, options, group
+        case defaultValue = "default"
+    }
+    var id: String { key }
+}
+
+struct ConfigGroup: Codable, Identifiable {
+    var id: String
+    var title: String
+    var description: String?
+    var fields: [ConfigField]
+}
+
+struct ConfigSchemaResponse: Codable {
+    var groups: [ConfigGroup]
+    var values: [String: JSONValue]?
+    var effective: [String: JSONValue]?
 }
 
 struct ProfileDetail: Codable, Identifiable {
