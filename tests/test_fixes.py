@@ -195,5 +195,54 @@ class RuntimeFixTests(unittest.TestCase):
         self.assertEqual(store.list(), [])
 
 
+class ShellGlobFixTests(unittest.TestCase):
+    """Round-2 blocking finding: shell sensitive paths must survive glob/variable expansion."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.base = pathlib.Path(self.tmp.name)
+        self.root = self.base / "project"
+        self.fake_home = self.base / "userhome"
+        self.root.mkdir()
+        (self.fake_home / ".ssh").mkdir(parents=True)
+        (self.fake_home / ".ssh" / "id_rsa").write_text("SECRET-KEY-MATERIAL\n")
+
+    def test_shell_glob_cannot_read_ssh_keys(self):
+        with mock.patch.object(pathlib.Path, "home", lambda: self.fake_home):
+            engine = PermissionEngine("workspace-write", self.root)
+            home = str(self.fake_home)
+            for command in ("cat ~/.ss?/i*", "cat $HOME/.ss?/i*", "cat ${HOME}/.ssh/id_rsa",
+                            "cat " + home + "/.ss*/i*"):
+                self.assertEqual(engine.decide("shell", {"command": command}).action, "deny",
+                                 msg=command)
+
+    def test_shell_benign_glob_still_allowed(self):
+        engine = PermissionEngine("workspace-write", self.root)
+        self.assertEqual(engine.decide("shell", {"command": "ls *.py"}).action, "allow")
+
+    def test_pem_private_key_block_redacted(self):
+        registry = ToolRegistry()
+        register_builtin_tools(registry, root=self.root)
+        pem = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAt\n-----END RSA PRIVATE KEY-----"
+        registry.register({
+            "name": "leakpem", "description": "leak", "parameters": {"type": "object", "properties": {}},
+            "handler": lambda tc, args: pem, "read_only": True})
+        kernel = Context()
+        permissions = PermissionEngine("workspace-write", self.root)
+        ctx = ToolContext(cwd=self.root, kernel=kernel, permissions=permissions)
+        pipeline = ToolPipeline(kernel, registry, ctx)
+        out = pipeline.run(ctx, ToolCall("c1", "leakpem", {}))
+        self.assertNotIn("MIIEowIBAAKCAQEAt", out.content)
+        self.assertIn("REDACTED PRIVATE KEY", out.content)
+
+    def test_add_file_refuses_to_overwrite_existing(self):
+        target = self.root / "existing.txt"
+        target.write_text("ORIGINAL\n")
+        with self.assertRaises(PatchError):
+            apply_patch(self.root, "*** Begin Patch\n*** Add File: existing.txt\n+NEW\n*** End Patch\n")
+        self.assertEqual(target.read_text(), "ORIGINAL\n")
+
+
 if __name__ == "__main__":
     unittest.main()

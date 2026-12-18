@@ -87,16 +87,16 @@
 ## 7. 工具系统（`tools.py` / `builtin_tools.py` / `patch.py`）
 
 - **注册表**：`Tool(name, description, parameters(JSON Schema), handler, toolset, read_only, requires_approval)`；`schemas(toolsets, denied)` 供模型与过滤。
-- **管线**：参数必填校验 → `tools/pre-execute` waterfall（可改写/raise `ToolDenied` 拒绝对话）→ 权限判定 → 审批 → 执行（异常转错误结果）→ 截断（`max_output_chars`，头 2/3+尾 1/3+省略标记）→ 密钥脱敏（`sk-*`、`gh*_`、`AKIA*`、`api_key/token/secret/password=...`）→ `tools/post-execute` waterfall → `ToolOutcome`。
+- **管线**：参数必填校验 → `tools/pre-execute` waterfall（可改写/raise `ToolDenied` 拒绝对话）→ 权限判定 → 审批 → 执行（异常转错误结果）→ 密钥脱敏（`sk-*`、`gh*_`、`AKIA*`、`api_key/token/secret/password=...`）→ 截断（`max_output_chars`，头 2/3+尾 1/3+省略标记）→ `tools/post-execute` waterfall → `ToolOutcome`。
 - **轮次调度**：`run_round` 对 `read_only` 工具用线程池并发，副作用工具保持串行；结果顺序与调用顺序一致（parallel/exclusive 屏障的轻量实现）。
 - **内置工具**：`read_file`（行号）、`write_file`、`edit_file`（唯一匹配）、`apply_patch`、`shell`（经沙箱包装）、`glob`、`grep`。
-- **`apply_patch`**：Codex 风格信封 `*** Begin Patch` / `*** Add File` / `*** Update File` / `*** Delete File`；`@@ 锚点` 定位 + 上下文/增删行；先精确匹配（忽略行尾空白），失败后 strip 级模糊匹配；多重匹配或找不到即 `PatchError`（fail-closed）；路径逃逸拒绝。
+- **`apply_patch`**：Codex 风格信封 `*** Begin Patch` / `*** Add File` / `*** Update File` / `*** Delete File`；`@@ 锚点` 定位 + 上下文/增删行；先精确匹配（忽略行尾空白），失败后 strip 级模糊匹配；显式 `@@` 锚点必须命中；多重匹配或找不到即 `PatchError`（fail-closed）；路径逃逸拒绝；`Add File` 目标已存在时拒绝覆盖。
 - **agent 级工具**：`memory`、`skills_list`、`skill_view`、`skill_manage`、`delegate_task`（按角色与深度过滤）。
 
 ## 8. 安全（`permissions.py` / `sandbox.py`）
 
 - **三档模式**：`read-only`（仅只读工具；禁写与 shell）、`workspace-write`（默认；写限于工作区，危险 shell 需审批）、`danger-full-access`。
-- **硬守卫（不可被规则覆盖）**：敏感路径（`~/.ssh ~/.aws ~/.gnupg ~/.config` 读与写、`id_rsa/id_ed25519/authorized_keys/credentials/*.pem/*.key/*.p12`）、工作区外写、`read-only` 模式下的写与 shell、破坏性 shell 模式（`mkfs/dd if=/shutdown/reboot/...`）、引用敏感路径的 shell 命令、`apply_patch` 目标路径（逐条解析校验）。硬守卫先于规则执行，`allow` 规则无法取消。
+- **硬守卫（不可被规则覆盖）**：敏感路径（`~/.ssh ~/.aws ~/.gnupg ~/.config` 读与写、`id_rsa/id_ed25519/authorized_keys/credentials/*.pem/*.key/*.p12`）、工作区外写、`read-only` 模式下的写与 shell、破坏性 shell 模式（`mkfs/dd if=/shutdown/reboot/...`）、引用敏感路径的 shell 命令、`apply_patch` 目标路径（逐条解析校验）。shell 命令的敏感路径检测会展开 `~`/`$HOME`/`${HOME}` 并做 glob 展开与模式探测（`cat ~/.ss?/i*` 亦被拒绝）。硬守卫先于规则执行，`allow` 规则无法取消。
 - **规则 DSL**：`{"action": allow|ask|deny, "tool": glob, "pattern": glob/前缀}`；优先级 `deny > ask > allow`，同类按声明顺序首匹配；规则只能在硬守卫放行之上细化软基线。
 - **默认 shell 策略**：正则识别 `rm` 的分裂/组合标志（`rm -rf`、`rm -r -f`、`rm --recursive --force`）；`sudo/git push/git reset --hard/curl/wget/chmod 777/npm publish` → ask；其余 allow。
 - **路径守卫**：真实路径解析后必须位于工作区内（写）；`~/.ssh ~/.aws ~/.gnupg ~/.config` 写与 `id_rsa/id_ed25519/*.pem/*.key` 读一律 deny（即使 danger-full-access）。
@@ -104,7 +104,7 @@
 - **Guardian**：`approval_policy="auto"` 时对 `ask` 做规则自动评审，危险模式与未知工具一律 deny（fail-closed）。
 - **OS 沙箱**：macOS 用 `/usr/bin/sandbox-exec` + Seatbelt profile：`(deny default)`、`(allow process-exec*)`、`(allow file-read*)`、仅声明目录 `file-write*`、默认无网络（`allow_network` 才放行）；非 macOS 返回 `enforced=False` 并在输出中显式提示「仅策略门」。
 - **hook 拦截**：事件矩阵全部触发：`session_start`（创建线程时）、`user_prompt_submit`（轮次开始时，可阻断）、`pre_tool_use` / `post_tool_use`（kernel waterfall，可拒绝或改写参数）、`pre_compact`、`stop`、`subagent_start` / `subagent_stop`。命令 hook 退出码 2 或 `{"decision":"block"}` 阻断。
-- **输出清洗顺序**：先脱敏再截断，避免密钥被截断边界切成两段而绕过脱敏。
+- **输出清洗顺序**：先脱敏（含 `sk-*`、`gh*_`、`AKIA*`、`key=value` 与 PEM 私钥块 `-----BEGIN ... PRIVATE KEY-----`）再截断，避免密钥被截断边界切成两段而绕过脱敏。
 
 ## 9. 扩展能力
 
@@ -162,7 +162,7 @@
 
 ## 14. 测试策略
 
-- `python3.11 -m unittest discover -s tests -v`：146 个用例，离线、零网络，覆盖内核、配置、会话/线程、补丁、权限/沙箱、工具管线、提示、压缩、循环、hooks、skills、memory、subagents、MCP（真实子进程）、app-server（JSON-RPC）、CLI（子进程）以及安全回归（test_fixes.py）。
+- `python3.11 -m unittest discover -s tests -v`：150 个用例，离线、零网络，覆盖内核、配置、会话/线程、补丁、权限/沙箱、工具管线、提示、压缩、循环、hooks、skills、memory、subagents、MCP（真实子进程）、app-server（JSON-RPC）、CLI（子进程）以及安全回归（test_fixes.py）。
 - 每个任务包在 `.hermes/state/tdd/T1..T5/` 保留 RED（断言失败）与 GREEN（全部通过）的执行记录与源码快照，经 `green_contract_validator` schema v3 校验。
 - 独立评审：两名评审者（派生 + 证据审计）与验收/质量判定见 `.hermes/state/reviews/`。
 

@@ -9,8 +9,11 @@ be overridden by allow rules. Rules then refine the soft baseline with
 from __future__ import annotations
 
 import fnmatch
+import glob as globlib
+import os
 import pathlib
 import re
+import shlex
 from dataclasses import dataclass
 
 MODES = ("read-only", "workspace-write", "danger-full-access")
@@ -73,9 +76,75 @@ def shell_risk(command: str) -> tuple[list[str], list[str]]:
     return deny, ask
 
 
-def shell_touches_sensitive(command: str) -> bool:
-    c = str(command or "").replace("\\", "/")
-    return any(marker in c for marker in SENSITIVE_SHELL_MARKERS)
+def is_sensitive_path(target: pathlib.Path, home: pathlib.Path | None = None) -> bool:
+    """True when a resolved path touches a sensitive directory or secret file."""
+    home = (home or pathlib.Path.home()).resolve()
+    try:
+        resolved = target.resolve()
+    except OSError:
+        resolved = target
+    try:
+        rel = resolved.relative_to(home)
+    except ValueError:
+        return resolved.name in SENSITIVE_READ_NAMES or resolved.suffix in SENSITIVE_READ_SUFFIXES
+    parts = rel.parts
+    if parts and parts[0] in SENSITIVE_WRITE_DIRS:
+        return True
+    return resolved.name in SENSITIVE_READ_NAMES or resolved.suffix in SENSITIVE_READ_SUFFIXES
+
+
+def _expand_home_token(token: str, home: pathlib.Path) -> str:
+    token = token.replace("${HOME}", str(home)).replace("$HOME", str(home))
+    if token == "~" or token.startswith("~/"):
+        token = str(home) + token[1:]
+    return token
+
+
+def shell_touches_sensitive(command: str, home: pathlib.Path | None = None,
+                            cwd: pathlib.Path | None = None) -> bool:
+    """Resolve shell path tokens (with ~/$HOME and glob expansion) before judging."""
+    home = (home or pathlib.Path.home()).resolve()
+    raw = str(command or "")
+    if any(marker in raw.replace("\\", "/") for marker in SENSITIVE_SHELL_MARKERS):
+        return True
+    try:
+        tokens = shlex.split(raw)
+    except ValueError:
+        tokens = raw.split()
+    candidates = []
+    for token in tokens:
+        for part in re.split(r"[=:,]", token):
+            if part and not part.startswith("-"):
+                candidates.append(_expand_home_token(part, home))
+    for candidate in candidates:
+        expanded = os.path.expanduser(candidate)
+        has_glob = any(ch in expanded for ch in "*?[")
+        if has_glob:
+            try:
+                matches = globlib.glob(expanded, recursive=True)
+            except (OSError, re.error):
+                matches = []
+            for match in matches:
+                if is_sensitive_path(pathlib.Path(match), home):
+                    return True
+            # Pattern-level check: even without a filesystem match, deny patterns
+            # that would select a sensitive directory or secret file.
+            probes = []
+            for name in SENSITIVE_WRITE_DIRS:
+                probes.append(str(home / name))
+                for fname in SENSITIVE_READ_NAMES:
+                    probes.append(str(home / name / fname))
+            for fname in SENSITIVE_READ_NAMES:
+                probes.append(str(home / fname))
+            if any(fnmatch.fnmatch(probe, expanded) for probe in probes):
+                return True
+        else:
+            target = pathlib.Path(expanded)
+            if not target.is_absolute():
+                target = pathlib.Path(cwd or ".") / target
+            if is_sensitive_path(target, home):
+                return True
+    return False
 
 
 def patch_paths(patch_text: str) -> list[str]:
@@ -126,17 +195,9 @@ class PermissionEngine:
         return target == self.root or self.root in target.parents
 
     def _sensitive_check(self, target: pathlib.Path) -> Verdict | None:
-        home = pathlib.Path.home().resolve()
-        try:
-            rel = target.relative_to(home)
-        except ValueError:
+        if not is_sensitive_path(target):
             return None
-        parts = rel.parts
-        if parts and parts[0] in SENSITIVE_WRITE_DIRS:
-            return Verdict("deny", f"sensitive path: ~/{parts[0]}")
-        if target.name in SENSITIVE_READ_NAMES or target.suffix in SENSITIVE_READ_SUFFIXES:
-            return Verdict("deny", f"sensitive file: {target.name}")
-        return None
+        return Verdict("deny", f"sensitive path: {target}")
 
     def check_path(self, path: str, write: bool = False) -> Verdict:
         if not path:
@@ -191,7 +252,7 @@ class PermissionEngine:
                 return Verdict("deny", "path escapes workspace")
         if tool == "shell":
             command = str(args.get("command", ""))
-            if shell_touches_sensitive(command):
+            if shell_touches_sensitive(command, cwd=self.root):
                 return Verdict("deny", "shell command references a sensitive path")
             deny, _ = shell_risk(command)
             if deny:

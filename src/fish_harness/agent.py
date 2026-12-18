@@ -63,11 +63,11 @@ class FishRuntime:
         if self.config.get("mcp_servers"):
             self.mcp.register_tools(self.registry)
 
-    def _notify_subagent(self, payload: dict) -> None:
-        thread = getattr(self, "thread", None)
-        if thread is not None:
+    def _notify_subagent(self, payload: dict, thread=None) -> None:
+        target = thread if thread is not None else getattr(self, "thread", None)
+        if target is not None:
             try:
-                thread.emit_event("subagent_result", **payload)
+                target.emit_event("subagent_result", **payload)
             except Exception:
                 pass
 
@@ -170,17 +170,19 @@ class FishRuntime:
                 background = bool(args.get("background"))
                 results = manager.delegate(tasks, parent_session_id=runtime.session_id, background=background)
                 if background:
+                    parent_thread = getattr(tc, "thread", None) or getattr(runtime, "thread", None)
                     for handle in results:
-                        def _watch(h=handle, rt=runtime):
+                        def _watch(h=handle, rt=runtime, parent=parent_thread):
                             try:
                                 res = h.result(timeout=3600)
                             except Exception as exc:
                                 rt._notify_subagent({"status": "failed",
-                                                     "error": f"{type(exc).__name__}: {exc}"})
+                                                     "error": f"{type(exc).__name__}: {exc}"},
+                                                    thread=parent)
                                 return
                             rt._notify_subagent({"subagent_id": res.id, "status": res.status,
                                                  "summary": res.summary,
-                                                 "session_id": res.session_id})
+                                                 "session_id": res.session_id}, thread=parent)
 
                         threading.Thread(target=_watch, name="fish-subagent-watch", daemon=True).start()
                     return json.dumps([{"status": "spawned"} for _ in results])
@@ -203,7 +205,8 @@ class FishRuntime:
         new.registry = registry
         new.depth = depth
         new.tool_ctx = ToolContext(cwd=self.cwd, kernel=kernel, permissions=self.permissions,
-                                   config=self.config, approve=self.tool_ctx.approve)
+                                   config=self.config, approve=self.tool_ctx.approve,
+                                   thread=self.tool_ctx.thread)
         new.pipeline = ToolPipeline(kernel, registry, new.tool_ctx)
         new._register_extensions(allowed=tool_names)
         return new
@@ -228,6 +231,7 @@ class FishRuntime:
                          variables={"cwd": str(self.cwd), "model": model})
         thread = Thread(self.kernel, log=session, engine=loop, cwd=str(self.cwd))
         self.thread = thread
+        self.tool_ctx.thread = thread
         self.hooks.run("session_start", {"session_id": session.session_id, "cwd": str(self.cwd)})
         return thread
 

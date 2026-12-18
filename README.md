@@ -14,7 +14,7 @@ A plugin-kernel agent harness platform in pure Python (stdlib only, Python ≥3.
 | Sessions | Append-only JSONL logs as single truth, message projection, resume, fork, replay |
 | Protocol | `Thread.submit(Op)` / `next_event()` decoupled engine; CLI, JSONL `exec` and JSON-RPC `app-server` share one event stream |
 | Loop | Condition-driven turn/step, steering, hooks, auto-compaction, provider error isolation |
-| Tools | Segmented pipeline (pre-execute → permission → approval → execute → truncate → redact → post-execute), concurrent read-only round, Codex-style `apply_patch` with anchors + fuzzy matching |
+| Tools | Segmented pipeline (pre-execute → permission → approval → execute → redact → truncate → post-execute), concurrent read-only round, Codex-style `apply_patch` with anchors + fuzzy matching |
 | Safety | `read-only` / `workspace-write` / `danger-full-access`, rule DSL `deny>ask>allow`, path + sensitive-path guard, approval gate, fail-closed Guardian, macOS Seatbelt sandbox |
 | Extensions | Hooks (command + in-process), skills (`SKILL.md`, progressive disclosure, `skill_manage`), bounded memory (frozen snapshot), compaction, subagents (isolation, role filters, depth limit, background), MCP stdio client |
 | Config | Layered profiles/bundles (`~/.fish_harness`, project `.fish_harness`), env overrides, OpenAI-compatible provider plus deterministic offline `mock`/`echo` providers |
@@ -30,7 +30,7 @@ cd ~/fish_harness
 ./fish app-server --provider echo --cwd .         # JSON-RPC over stdio
 ./fish sessions list
 ./fish skills list
-python3.11 -m unittest discover -s tests -v       # 146 tests
+python3.11 -m unittest discover -s tests -v       # 150 tests
 ```
 
 Install as a package (optional):
@@ -92,7 +92,7 @@ src/fish_harness/
   app_server.py           JSON-RPC app-server
   agent.py                runtime assembly + FishAgent facade
   cli.py                  `fish` CLI
-tests/                    unittest suite (146 tests, offline)
+tests/                    unittest suite (150 tests, offline)
 docs/                     RESEARCH.md, DESIGN.md, REVIEW.md
 ```
 

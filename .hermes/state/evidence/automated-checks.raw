@@ -1,3 +1,9 @@
+
+[approval required] shell {'command': 'rm -rf x'}
+  reason: ask
+
+[approval required] shell {'command': 'rm -rf x'}
+  reason: ask
 test_initialize_thread_submit_wait_flow (test_app_server.AppServerTests.test_initialize_thread_submit_wait_flow) ... ok
 test_threads_list_and_resume (test_app_server.AppServerTests.test_threads_list_and_resume) ... ok
 test_unknown_method_returns_error (test_app_server.AppServerTests.test_unknown_method_returns_error) ... ok
@@ -23,6 +29,23 @@ test_fish_home_env_override (test_config.ConfigTests.test_fish_home_env_override
 test_home_and_project_merge_order (test_config.ConfigTests.test_home_and_project_merge_order) ... ok
 test_invalid_json_is_ignored_with_warning (test_config.ConfigTests.test_invalid_json_is_ignored_with_warning) ... ok
 test_profile_overrides_home_but_not_project (test_config.ConfigTests.test_profile_overrides_home_but_not_project) ... ok
+test_background_delegate_injects_result_into_parent (test_fixes.RuntimeFixTests.test_background_delegate_injects_result_into_parent) ... ok
+test_mcp_servers_are_wired_into_runtime (test_fixes.RuntimeFixTests.test_mcp_servers_are_wired_into_runtime) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:147: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='UTF-8'>
+  client.close()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_patch_missing_anchor_raises (test_fixes.RuntimeFixTests.test_patch_missing_anchor_raises) ... ok
+test_profile_name_traversal_is_ignored (test_fixes.RuntimeFixTests.test_profile_name_traversal_is_ignored) ... ok
+test_redaction_happens_before_truncation (test_fixes.RuntimeFixTests.test_redaction_happens_before_truncation) ... ok
+test_repl_approval_handler_is_interactive (test_fixes.RuntimeFixTests.test_repl_approval_handler_is_interactive) ... ok
+test_session_ids_with_traversal_are_rejected (test_fixes.RuntimeFixTests.test_session_ids_with_traversal_are_rejected) ... ok
+test_session_start_and_user_prompt_hooks_fire (test_fixes.RuntimeFixTests.test_session_start_and_user_prompt_hooks_fire) ... ok
+test_subagent_hooks_fire (test_fixes.RuntimeFixTests.test_subagent_hooks_fire) ... ok
+test_allow_rule_cannot_override_read_only_mode (test_fixes.SecurityFixTests.test_allow_rule_cannot_override_read_only_mode) ... ok
+test_allow_rule_cannot_override_sensitive_path (test_fixes.SecurityFixTests.test_allow_rule_cannot_override_sensitive_path) ... ok
+test_apply_patch_cannot_write_sensitive_path_inside_home_workspace (test_fixes.SecurityFixTests.test_apply_patch_cannot_write_sensitive_path_inside_home_workspace) ... ok
+test_rm_split_flags_are_detected (test_fixes.SecurityFixTests.test_rm_split_flags_are_detected) ... ok
+test_shell_sensitive_paths_are_denied (test_fixes.SecurityFixTests.test_shell_sensitive_paths_are_denied) ... ok
 test_command_hook_blocks_with_decision_json (test_hooks.HookTests.test_command_hook_blocks_with_decision_json) ... ok
 test_exit_code_two_blocks (test_hooks.HookTests.test_exit_code_two_blocks) ... ok
 test_hook_context_is_collected (test_hooks.HookTests.test_hook_context_is_collected) ... ok
@@ -49,14 +72,11 @@ test_provider_error_produces_error_event (test_loop.LoopTests.test_provider_erro
 test_provider_sees_system_prompt_and_tools (test_loop.LoopTests.test_provider_sees_system_prompt_and_tools) ... ok
 test_steering_is_injected_before_next_step (test_loop.LoopTests.test_steering_is_injected_before_next_step) ... ok
 test_stop_hook_blocks_completion (test_loop.LoopTests.test_stop_hook_blocks_completion) ... ok
-test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='utf-8'>
+test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:147: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='utf-8'>
-  client.close()
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-ok
+test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... ok
 test_add_and_snapshot_frozen_view (test_memory.MemoryTests.test_add_and_snapshot_frozen_view) ... ok
 test_batch_can_remove_and_add_within_budget (test_memory.MemoryTests.test_batch_can_remove_and_add_within_budget) ... ok
 test_budget_overflow_is_atomic (test_memory.MemoryTests.test_budget_overflow_is_atomic) ... ok
@@ -138,6 +158,6 @@ test_secret_redaction (test_tools.ToolTests.test_secret_redaction) ... ok
 test_unknown_tool_is_error (test_tools.ToolTests.test_unknown_tool_is_error) ... ok
 
 ----------------------------------------------------------------------
-Ran 132 tests in 0.619s
+Ran 146 tests in 0.731s
 
 OK

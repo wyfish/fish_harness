@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from .permissions import ApprovalGate, Verdict
 
 SECRET_PATTERNS = (
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"),
+     "[REDACTED PRIVATE KEY]"),
     (re.compile(r"sk-[A-Za-z0-9_\-]{12,}"), "sk-REDACTED"),
     (re.compile(r"gh[pousr]_[A-Za-z0-9]{16,}"), "gh-REDACTED"),
     (re.compile(r"AKIA[0-9A-Z]{12,}"), "AKIA-REDACTED"),

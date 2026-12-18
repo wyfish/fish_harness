@@ -110,6 +110,8 @@ def apply_patch(root: str | Path, patch_text: str) -> dict:
     for op in ops:
         target = _safe_path(root_path, op["path"])
         if op["kind"] == "add":
+            if target.exists():
+                raise PatchError(f"Add File target already exists: {op['path']}")
             target.parent.mkdir(parents=True, exist_ok=True)
             text = "\n".join(op["lines"])
             target.write_text(text + ("\n" if text else ""))
