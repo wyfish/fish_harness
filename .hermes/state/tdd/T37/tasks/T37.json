@@ -1,0 +1,25 @@
+{
+  "id": "T37",
+  "type": "code",
+  "objective": "composer + 菜单（文件和照片/链接/文件夹）、附件 chips、发送引用与 AppModel 状态。",
+  "scope": "desktop/Models.swift, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, tests/test_r12_hermes_parity.py",
+  "files": [
+    "desktop/Models.swift",
+    "desktop/FishHarnessApp.swift",
+    "desktop/ShellViews.swift",
+    "tests/test_r12_hermes_parity.py"
+  ],
+  "checks": [
+    "tests/test_r12_hermes_parity.py"
+  ],
+  "tdd": "required",
+  "done": "",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T34"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r12",
+  "status": "planned"
+}

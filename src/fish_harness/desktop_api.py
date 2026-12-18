@@ -9,7 +9,9 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import re
 import sys
+from datetime import datetime, timezone
 from urllib.parse import unquote
 
 from . import __version__, models, profiles, settings
@@ -790,6 +792,128 @@ def _gateway(console, home, query, method, segs, body):
     return None
 
 
+_IMAGE_EXTS = {"png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "heic", "heif", "tif", "tiff"}
+_LIBRARY_SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", ".hermes",
+                      ".idea", ".vscode", "dist", ".mypy_cache", ".pytest_cache"}
+
+
+def _iso_mtime(path: pathlib.Path) -> str:
+    try:
+        return datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat()
+    except OSError:
+        return ""
+
+
+def _library(console, home, query, method, segs, body):
+    """Workspace artifact library (images/files) plus links found in session logs."""
+    if method != "GET":
+        return 405, {"error": "method not allowed"}
+    root = pathlib.Path(console.cwd)
+    requested = _first(query, "path")
+    if requested:
+        candidate = pathlib.Path(str(requested)).expanduser()
+        if candidate.is_dir():
+            root = candidate
+    images: list[dict] = []
+    files: list[dict] = []
+    budget = 2000
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in _LIBRARY_SKIP_DIRS and not d.startswith(".git"))
+        rel_dir = os.path.relpath(dirpath, root)
+        depth = 0 if rel_dir == "." else rel_dir.count(os.sep) + 1
+        if depth > 4:
+            dirnames[:] = []
+            continue
+        for name in sorted(filenames):
+            if name.startswith("."):
+                continue
+            full = pathlib.Path(dirpath) / name
+            try:
+                size = full.stat().st_size
+            except OSError:
+                continue
+            try:
+                rel = str(full.relative_to(root))
+            except ValueError:
+                rel = name
+            ext = full.suffix.lower().lstrip(".")
+            kind = "image" if ext in _IMAGE_EXTS else "file"
+            item = {
+                "id": rel, "kind": kind, "label": name, "value": rel, "path": str(full),
+                "dir": "" if rel_dir == "." else rel_dir, "size": size,
+                "modified": _iso_mtime(full), "ext": ext,
+            }
+            files.append(item)
+            if kind == "image":
+                images.append(item)
+            budget -= 1
+            if budget <= 0:
+                break
+        if budget <= 0:
+            break
+    images.sort(key=lambda item: item.get("modified") or "", reverse=True)
+    files.sort(key=lambda item: item.get("modified") or "", reverse=True)
+
+    links: list[dict] = []
+    seen: set[str] = set()
+    titles: dict[str, str] = {}
+    try:
+        for row in ConversationIndex(home).list(include_archived=True):
+            titles[str(row.get("id") or "")] = str(row.get("title") or "")
+    except Exception:
+        titles = {}
+    sessions_dir = home / "sessions"
+    url_re = re.compile(r"https?://[^\s\"'<>)\]}]+")
+    if sessions_dir.is_dir():
+        logs = sorted(sessions_dir.glob("*.jsonl"), key=lambda item: item.stat().st_mtime, reverse=True)[:30]
+        for log in logs:
+            try:
+                raw = log.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            for match in url_re.findall(raw):
+                url = match.rstrip(".,;:)")
+                if not url or url in seen:
+                    continue
+                seen.add(url)
+                links.append({
+                    "id": url, "kind": "link", "label": url, "value": url,
+                    "path": None, "dir": "", "size": 0,
+                    "modified": _iso_mtime(log), "ext": "",
+                    "sessionTitle": titles.get(log.stem, ""),
+                })
+                if len(links) >= 120:
+                    break
+            if len(links) >= 120:
+                break
+    return 200, {"root": str(root), "images": images[:400], "files": files[:800], "links": links}
+
+
+def _inbox(console, home, query, method, segs, body):
+    """Cron run results delivered to the inbox (Fish equivalent of Hermes Inbox)."""
+    if method != "GET":
+        return 405, {"error": "method not allowed"}
+    items: list[dict] = []
+    for job in CronStore(home).jobs():
+        last_run = job.get("last_run_at") or ""
+        status = job.get("last_status") or ""
+        if not last_run and not status:
+            continue
+        normalized = status or job.get("state") or "scheduled"
+        items.append({
+            "id": str(job.get("id") or ""),
+            "title": job.get("name") or job.get("id") or "",
+            "status": normalized,
+            "state": job.get("state") or "",
+            "schedule": job.get("schedule_display") or "",
+            "last_run_at": last_run,
+            "last_error": job.get("last_error") or "",
+            "unread": normalized == "error",
+        })
+    items.sort(key=lambda item: item.get("last_run_at") or "", reverse=True)
+    return 200, {"items": items, "unread": sum(1 for item in items if item.get("unread"))}
+
+
 def _doctor(console, home, query):
     cfg = effective_config(console, home)
     return {
@@ -876,7 +1000,7 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
                    "cron": _cron, "skills": _skills, "plugins": _plugins, "mcp": _mcp,
                    "models": _models, "providers": _providers, "profiles": _profiles,
                    "config": _config, "gateway": _gateway, "catalog": _catalog,
-                   "import": _import}.get(head)
+                   "import": _import, "library": _library, "inbox": _inbox}.get(head)
         if handler is None:
             return 404, {"error": "not found"}
         result = handler(console, home, query, method, segs, body)

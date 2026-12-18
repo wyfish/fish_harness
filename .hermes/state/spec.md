@@ -234,3 +234,28 @@ r6 导入仅复制 Hermes config.yaml 中每个 provider 显式声明的 models�
 | AC-48 | 集中定义 FishFont 排版尺度：body/ui 14、meta 12、metaBold 12 semibold、composer 15、compact 13、section 14 semibold、display 30、mono 12；全部 desktop Swift 视图移除 `.caption/.caption2/.callout/.headline/.title2/.title3` 与 9/10pt 文本字号，改用 FishFont 或对应显式字号。 |
 | AC-49 | 关键阅读面达到 Hermes 同级：侧栏导航/设置行/描述 14、会话列表标题 14 与时间 12、composer 输入 15、模型/推理 chip 13、消息气泡 14、设置/页面标题 30、分组标题 14 semibold、品牌标题 20、状态栏与 meta 12。 |
 | AC-50 | 新增 tests/test_r11_typography.py 覆盖 token 定义与关键视图字号；全量测试通过；文档/TDD/证据/提交；重建并启动桌面 app，AX 实测窗口正常渲染新字号。 |
+
+---
+
+# Spec Revision r12 — Hermes Desktop 逐页面功能对齐与 composer “+” 附件菜单
+
+## Background
+用户指出 Hermes 桌面端 composer 的 “+” 按钮可添加文件和照片、链接地址、文件夹；fish 仅有回形针路径插入。并要求严格打开 Hermes Desktop 逐页面、逐功能复刻到 Fish 桌面端。实际打开 Hermes Desktop（zh-CN）并用 AX 逐页读取：
+- 侧栏主导航：对话、智能体、连接、Hermes Market、资源库、例行任务、收件箱；底部设置。
+- 智能体：页头说明 + 搜索 + 添加分区/从文件导入智能体…/创建智能体；卡列表（名称 + 此设备）；AI 账户与密钥说明 + Open in Settings。
+- 连接：已连接应用 + 推荐应用分类卡（Google/工程/工作与效率/设计与内容/财务/客户与增长/模型提供商）。
+- Hermes Market：插件/技能 两个 tab（带计数）、搜索插件、更新筛选、筛选条件/排序、从 Git 安装、配置下拉、plugin 卡（描述/来源/版本/开关）。
+- 资源库：全部/图片/文件/链接；图片卡（文件名/来源对话/时间）+ 文件表（名称/路径/对话/时间）。
+- 例行任务：页头说明 + 新建例行任务；已计划/已暂停/已结束分组卡（名称、周期、状态、来源）。
+- 收件箱：cron 运行结果收件列表 + 刷新 + 搜索/空状态。
+- 设置首页：分组卡片 + 搜索设置 + 横幅。
+Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal-composer.test.tsx`）：简单模式 “文件和照片”“链接” + 粘贴提示；高级模式增加 “文件夹”；选择照片为 image 附件、其他文件为 `@file:` 引用；链接对话框插入 URL。
+
+## Acceptance Criteria (r12, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-51 | fish composer 的 “+” 按钮（替换回形针）打开菜单：文件和照片…（NSOpenPanel 多选，图片按 image、其他按 file 加入附件）、链接…（sheet 输入 URL 校验 http/https）、文件夹…（NSOpenPanel 目录多选）；附件以可移除 chip 显示在输入框上方；发送时把 `@image:`/`@file:`/`@folder:`/`@link:` 引用与正文一起发送并清空附件；新对话清空附件。 |
+| AC-52 | 侧栏主导航对齐 Hermes：对话/智能体/连接/Hermes 市场/资源库/例行任务/收件箱；新增 ConnectionsView（已连接 MCP/模型提供商 + 推荐连接 + 管理的入口）、MarketView（插件/技能 tab + 搜索 + 从 Git 安装 + 启用开关 + 技能安装/更新/卸载）、LibraryView（全部/图片/文件/链接 tab + 搜索 + 图片卡/文件表 + 在访达中显示）、InboxView（例行任务结果收件 + 刷新 + 未读错误徽标 + 打开例行任务）。新增后端 `/api/v1/library`（工作区图片/文件扫描 + 会话日志链接提取）与 `/api/v1/inbox`（Cron 运行结果）。 |
+| AC-53 | AgentsView 对齐 Hermes 智能体页：页头说明“此设备和已连接机器上的所有智能体。打开一个即可查看和修改其设置。”、搜索智能体、创建智能体、从文件导入智能体…（读取 .md/.json 人设并创建）、条目显示 “此设备”、AI 账户与密钥卡（打开模型与提供商设置）；CronView 页头改为 例行任务 + Hermes 说明并按 已计划/已暂停/已结束 分组展示。 |
+| AC-54 | 新增 tests/test_r12_hermes_parity.py 覆盖 composer 附件/链接/文件夹、导航与新页面、library/inbox API、智能体/例行任务页对齐、构建脚本含 HermesPages.swift；全量测试通过；文档、TDD、证据、提交；重建并启动桌面 app，AX 实测新导航、资源库/收件箱/连接/Hermes 市场页面、+ 菜单及附件 chip。 |

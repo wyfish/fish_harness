@@ -367,6 +367,9 @@ final class APIClient {
         return try await get(path)
     }
 
+    func library() async throws -> LibraryResponse { try await get("/library") }
+    func inbox() async throws -> InboxResponse { try await get("/inbox") }
+
     func gateway() async throws -> GatewayStatus { try await get("/gateway") }
     func pairApprove(platform: String, code: String) async throws {
         _ = try await send("POST", "/gateway/pair-approve",

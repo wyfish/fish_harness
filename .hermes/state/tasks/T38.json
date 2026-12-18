@@ -1,0 +1,30 @@
+{
+  "id": "T38",
+  "type": "code",
+  "objective": "导航与新页面 Connections/Market/Library/Inbox，library/inbox 后端端点，AgentsView/CronView 对齐。",
+  "scope": "src/fish_harness/desktop_api.py, desktop/HermesPages.swift, desktop/Views.swift, desktop/Views2.swift, desktop/ShellViews.swift, desktop/FishHarnessApp.swift, desktop/APIClient.swift, scripts/build_desktop_app.sh, tests/test_r12_hermes_parity.py",
+  "files": [
+    "src/fish_harness/desktop_api.py",
+    "desktop/HermesPages.swift",
+    "desktop/Views.swift",
+    "desktop/Views2.swift",
+    "desktop/ShellViews.swift",
+    "desktop/FishHarnessApp.swift",
+    "desktop/APIClient.swift",
+    "scripts/build_desktop_app.sh",
+    "tests/test_r12_hermes_parity.py"
+  ],
+  "checks": [
+    "tests/test_r12_hermes_parity.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T37"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r12",
+  "status": "complete"
+}

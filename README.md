@@ -368,6 +368,28 @@ the fish Desktop shell was restructured to follow the same information architect
 与 9/10pt 文本样式已从 `desktop/*.swift` 全部移除；`tests/test_r11_typography.py`（5）
 校验令牌与关键视图字号，总测试数 353。
 
+### Hermes Desktop 逐页面对齐与 composer “+” 菜单（r12）
+
+实际打开 Hermes Desktop 并用 AX 逐页核对后，Fish 桌面端补齐：
+
+- **Composer “+” 菜单**：`文件和照片…`（NSOpenPanel 多选；图片为 image、其他为 file 附件）、
+  `链接…`（sheet 输入 http/https URL，校验后加入）、`文件夹…`（目录多选）；附件以可移除 chip
+  显示在输入框上方；发送时按 `@image:/@file:/@folder:/@link:` 引用随正文发送并清空；新对话清空附件。
+- **侧栏主导航对齐 Hermes**：`对话 / 智能体 / 连接 / Hermes 市场 / 资源库 / 例行任务 / 收件箱` + 底部设置。
+- **连接**（ConnectionsView）：已连接的 MCP 服务与模型提供商卡片（状态/密钥/模型数/管理入口）、
+  推荐连接（MCP、模型提供商、网关、工作区）与 AI 账户与密钥说明。
+- **Hermes 市场**（MarketView）：`插件 / 技能` 两个 tab（计数）、`搜索插件与技能`、`从 Git 安装`、
+  插件卡（启用开关/路径）、技能卡（更新/卸载/来源徽标）、打开完整管理页。
+- **资源库**（LibraryView）：`全部 / 图片 / 文件 / 链接` tab + 搜索；图片网格、文件表（名称/路径/大小/操作）、
+  链接列表（来源对话/复制/打开）；`在访达中显示`。后端新增 `GET /api/v1/library`：扫描工作区图片/文件
+  （深度≤4，跳过 .git/node_modules 等）并从最近会话日志提取 http(s) 链接。
+- **收件箱**（InboxView）：例行任务运行结果（成功/失败/已暂停状态、未读错误徽标、错误摘要、搜索、刷新、
+  打开例行任务）；后端新增 `GET /api/v1/inbox` 汇总 Cron 运行结果。
+- **智能体**：Hermes 文案页头、`搜索智能体`、`创建智能体`、`从文件导入智能体…`（读取 md/json 人设创建）、
+  条目显示 `此设备`、底部 `AI 账户与密钥` 卡片。
+- **例行任务**：页头改为 `例行任务` 与 Hermes 说明；按 `已计划 / 已暂停 / 已结束` 分组展示。
+- 测试：新增 `tests/test_r12_hermes_parity.py`（11），总测试数 364。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -430,7 +452,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (353 tests, offline)
+tests/                    unittest suite (364 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

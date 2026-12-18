@@ -151,3 +151,9 @@
 
 - 对照 Hermes Tokens 定义 FishFont（display/section/body/ui/compact/meta/metaBold/composer/mono），desktop 四个 Swift 文件替换全部 macOS 默认小字号（caption/caption2/callout/headline/title2/title3/body、9/10pt），关键阅读面：侧栏/设置行/描述 14、会话标题 14/时间 12、composer 输入 15、chip 13、消息气泡 14、页面/设置标题 30、品牌 20、状态栏 12。
 - 测试 tests/test_r11_typography.py 5 项；RED（r10 源）5 失败 → GREEN 353/353；TDD valid；桌面重建、重启与 AX 实测通过。
+
+## r12 — Hermes 逐页面对齐 + composer “+” 附件菜单（T37–T39）
+
+- Composer + 菜单三选项、附件 chips、链接 sheet、引用发送；导航新增连接/Hermes 市场/资源库/收件箱；新增 ConnectionsView/MarketView/LibraryView/InboxView；后端 library/inbox 端点；AgentsView/CronView 对齐 Hermes 文案与分组。
+- 测试 test_r12_hermes_parity.py 11 项；RED（r11 源）11 失败 → GREEN 364/364；TDD valid；桌面重建 + AX 验证新导航/页面/+ 菜单。
+- 说明：Hermes 云账户/账单/云机器/Market 远端目录等依赖 Hermes 云端的页面未伪造；Fish 用本地等价能力（MCP/提供商/插件/技能/本地工作区文件/本地 Cron 结果）映射，并在连接与市场页提供进入完整设置页的入口。

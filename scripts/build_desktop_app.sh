@@ -27,7 +27,8 @@ swiftc -O -swift-version 5 -target "$TARGET" -sdk "$SDK_PATH" -parse-as-library 
   "$ROOT/desktop/FishHarnessApp.swift" \
   "$ROOT/desktop/Views.swift" \
   "$ROOT/desktop/Views2.swift" \
-  "$ROOT/desktop/ShellViews.swift"
+  "$ROOT/desktop/ShellViews.swift" \
+  "$ROOT/desktop/HermesPages.swift"
 
 echo "[3/4] bundle metadata + embedded backend" >&2
 cp "$ROOT/desktop/Info.plist" "$APP/Contents/Info.plist"

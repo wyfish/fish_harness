@@ -350,3 +350,13 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 新增 `FishFont`（Models.swift）：display 30 semibold、title 20 semibold、section 14 semibold、body 14、ui 14、compact 13、meta 12、metaBold 12 semibold、composer 15、mono 12。
 - ShellViews/Views/Views2 全部移除 macOS 默认短文样式（caption/caption2/callout/headline/title2/title3/body）与 9–10pt 文本字号：侧栏导航/设置行/描述 14、会话标题 14/时间 12、composer 输入 15、模型与推理 chip 13、消息气泡 14、设置与页面标题 30、分组标题 14 semibold、品牌 20、状态栏/meta 12、模型 ID mono 12。
 - tests/test_r11_typography.py 5 项校验 token、关键视图字号与无旧小字号残留；总计 353 测试。
+
+## v0.11 Hermes Desktop 逐页面对齐 + composer “+” 附件（r12）
+
+- Composer “+” 菜单（ShellViews）：文件和照片/链接/文件夹；ComposerAttachment(kind,label,value) chips 可移除；链接 sheet 校验 http/https；AppModel.composedText 生成 @image/@file/@folder/@link 引用随消息发送；ChatShellState 管理 sheet。
+- 新页面 HermesPages.swift：ConnectionsView（MCP+模型提供商+推荐连接+AI 账户卡）、MarketView（插件/技能 tab、搜索、Git 安装、启用开关、更新/卸载）、LibraryView（全部/图片/文件/链接、搜索、图片网格、文件表、链接列表、访达显示）、InboxView（例行任务结果、未读错误、搜索、打开例行任务）。
+- 后端 desktop_api：`_library`（工作区文件/图片扫描 + 会话日志链接提取）、`_inbox`（Cron 运行结果与 unread 错误数），dispatch 注册 library/inbox。
+- 导航：AppSection + connections/market/library/inbox；primarySidebarSections 与 Hermes 一致；设置首页补充新页面入口。
+- 智能体页：Hermes 页头说明、搜索、创建智能体、从文件导入智能体（md/json 人设）、此设备标签、AI 账户与密钥卡。
+- 例行任务页：Hermes 标题/说明、已计划/已暂停/已结束分组、新建例行任务。
+- 测试：test_r12_hermes_parity.py 11 项 + 全量 364。

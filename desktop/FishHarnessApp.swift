@@ -3,6 +3,7 @@ import AppKit
 
 enum AppSection: String, CaseIterable, Identifiable {
     case chat, overview, sessions, agents, workspaces, cron, skills, plugins, mcp, models, profiles, gateway, config
+    case connections, market, library, inbox
     case settings
     var id: String { rawValue }
 
@@ -21,6 +22,10 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .profiles: return "配置档案"
         case .gateway: return "网关"
         case .config: return "配置"
+        case .connections: return "连接"
+        case .market: return "Hermes 市场"
+        case .library: return "资源库"
+        case .inbox: return "收件箱"
         case .settings: return "设置"
         }
     }
@@ -40,6 +45,10 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .profiles: return "person.crop.circle"
         case .gateway: return "antenna.radiowaves.left.and.right"
         case .config: return "gearshape"
+        case .connections: return "link"
+        case .market: return "storefront"
+        case .library: return "photo.on.rectangle.angled"
+        case .inbox: return "tray"
         case .settings: return "gearshape"
         }
     }
@@ -75,6 +84,7 @@ final class AppModel: ObservableObject {
     @Published var chatModel = ""
     @Published var chatProvider = ""
     @Published var chatReasoningEffort = ""
+    @Published var chatAttachments: [ComposerAttachment] = []
 
     @Published var agents: [AgentSpec] = []
     @Published var workspaces: [WorkspaceRow] = []
@@ -91,6 +101,8 @@ final class AppModel: ObservableObject {
     @Published var profilesInfo: ProfilesInfo?
     @Published var gateway: GatewayStatus?
     @Published var configValues: [String: JSONValue] = [:]
+    @Published var library: LibraryResponse?
+    @Published var inbox: InboxResponse?
 
     @Published var errorMessage: String?
     @Published var toast: String?
@@ -236,6 +248,8 @@ final class AppModel: ObservableObject {
             profilesInfo = try await client.profiles()
             gateway = try await client.gateway()
             configValues = try await client.homeConfig()
+            library = try? await client.library()
+            inbox = try? await client.inbox()
         } catch {
             fail(error)
         }
@@ -254,6 +268,7 @@ final class AppModel: ObservableObject {
         currentSessionId = nil
         messages = []
         chatInput = ""
+        chatAttachments = []
         chatModel = modelsInfo?.model ?? overview?.model ?? ""
         chatProvider = normalizeProvider(modelsInfo?.provider ?? overview?.provider)
         chatReasoningEffort = ""
@@ -331,21 +346,35 @@ final class AppModel: ObservableObject {
         } catch { fail(error) }
     }
 
+    func composedText(_ text: String) -> String {
+        let refs = chatAttachments.map { attachment -> String in
+            switch attachment.kind {
+            case "image": return "@image:\(attachment.value)"
+            case "folder": return "@folder:\(attachment.value)"
+            case "link": return "@link:\(attachment.value)"
+            default: return "@file:\(attachment.value)"
+            }
+        }
+        return (refs + [text]).joined(separator: "\n")
+    }
+
     func sendChat() async {
         let text = chatInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !chatBusy else { return }
+        guard (!text.isEmpty || !chatAttachments.isEmpty), !chatBusy else { return }
+        let outgoing = composedText(text)
         chatBusy = true
         chatInput = ""
-        messages.append(ChatMessage(role: "user", text: text))
+        chatAttachments = []
+        messages.append(ChatMessage(role: "user", text: outgoing))
         do {
             let reply: ChatReply
             if let sid = currentSessionId {
-                reply = try await client.chatInSession(sid, text: text,
+                reply = try await client.chatInSession(sid, text: outgoing,
                                                        model: chatModel.isEmpty ? nil : chatModel,
                                                        provider: chatProvider.isEmpty ? nil : chatProvider,
                                                        reasoningEffort: chatReasoningEffort)
             } else {
-                reply = try await client.chat(text: text,
+                reply = try await client.chat(text: outgoing,
                                               agent: chatAgent.isEmpty ? nil : chatAgent,
                                               workspace: chatWorkspace.isEmpty ? nil : chatWorkspace,
                                               model: chatModel.isEmpty ? nil : chatModel,

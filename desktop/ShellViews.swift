@@ -16,6 +16,8 @@ final class SettingsHomeState: ObservableObject {
 final class ChatShellState: ObservableObject {
     @Published var showModelPicker = false
     @Published var showRightPanel = true
+    @Published var showLinkSheet = false
+    @Published var linkInput = ""
 }
 
 final class ModelPickerState: ObservableObject {
@@ -25,24 +27,26 @@ final class ModelPickerState: ObservableObject {
 }
 
 
-let primarySidebarSections: [AppSection] = [.chat, .agents, .mcp, .skills, .cron, .sessions]
+let primarySidebarSections: [AppSection] = [.chat, .agents, .connections, .market, .library, .cron, .inbox]
 
 func sidebarTitle(_ section: AppSection) -> String {
     switch section {
-    case .mcp: return "连接"
-    case .skills: return "资源库"
+    case .connections: return "连接"
+    case .market: return "Hermes 市场"
+    case .library: return "资源库"
     case .cron: return "例行任务"
-    case .sessions: return "收件箱"
+    case .inbox: return "收件箱"
     default: return section.title
     }
 }
 
 func sidebarIcon(_ section: AppSection) -> String {
     switch section {
-    case .mcp: return "link"
-    case .skills: return "books.vertical"
+    case .connections: return "link"
+    case .market: return "storefront"
+    case .library: return "photo.on.rectangle.angled"
     case .cron: return "clock"
-    case .sessions: return "tray"
+    case .inbox: return "tray"
     default: return section.icon
     }
 }
@@ -155,6 +159,10 @@ struct ContentView: View {
         case .profiles: ProfilesView()
         case .gateway: GatewayView()
         case .config: ConfigView()
+        case .connections: ConnectionsView()
+        case .market: MarketView()
+        case .library: LibraryView()
+        case .inbox: InboxView()
         case .settings: SettingsHomeView()
         }
     }
@@ -175,6 +183,10 @@ struct SidebarView: View {
         case .plugins: return ov.plugins
         case .mcp: return ov.mcp_servers
         case .gateway: return ov.gateway_routes
+        case .connections: return model.mcpServers.count
+        case .market: return (ov.plugins ?? 0) + (ov.skills ?? 0)
+        case .library: return model.library.map { $0.images.count + $0.files.count }
+        case .inbox: return model.inbox?.items.count
         default: return nil
         }
     }
@@ -384,6 +396,10 @@ let settingsHomeGroups: [SettingsNavGroupModel] = [
         title: "智能体与工作区",
         desc: "智能体、技能、插件、MCP 服务、网关与定时任务。",
         rows: [
+            SettingsNavRowModel(section: .connections, title: "连接",
+                                desc: "已连接的 MCP 服务、模型提供商与可用应用工具。"),
+            SettingsNavRowModel(section: .market, title: "Hermes 市场",
+                                desc: "插件与技能的发现、安装、启用与更新。"),
             SettingsNavRowModel(section: .agents, title: "智能体",
                                 desc: "人设、模型、工具集、技能与工作区。"),
             SettingsNavRowModel(section: .skills, title: "技能",
@@ -402,6 +418,10 @@ let settingsHomeGroups: [SettingsNavGroupModel] = [
         title: "数据与工作区",
         desc: "配置档案、工作区、会话历史与运行概览。",
         rows: [
+            SettingsNavRowModel(section: .library, title: "资源库",
+                                desc: "工作区图片、文件与会话中出现的链接。"),
+            SettingsNavRowModel(section: .inbox, title: "收件箱",
+                                desc: "例行任务运行结果与通知。"),
             SettingsNavRowModel(section: .profiles, title: "配置档案",
                                 desc: "隔离的 fish 数据目录（配置、会话、技能、插件、定时任务）。"),
             SettingsNavRowModel(section: .workspaces, title: "工作区",
@@ -596,6 +616,7 @@ struct ChatView: View {
                 }
             }
         }
+        .sheet(isPresented: $state.showLinkSheet) { linkSheet }
     }
 
     private var topBar: some View {
@@ -741,13 +762,27 @@ struct ChatView: View {
     }
 
     private var composer: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            Button {
-                attachFile()
-            } label: {
-                Image(systemName: "paperclip").font(.system(size: 14))
+        VStack(alignment: .leading, spacing: 8) {
+            if !model.chatAttachments.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(model.chatAttachments) { attachment in
+                            attachmentChip(attachment)
+                        }
+                    }
+                }
             }
-            .buttonStyle(.borderless)
+            HStack(alignment: .bottom, spacing: 8) {
+            Menu {
+                Button("文件和照片…") { pickFilesOrPhotos() }
+                Button("链接…") { attachLink() }
+                Button("文件夹…") { pickFolder() }
+            } label: {
+                Image(systemName: "plus").font(.system(size: 16, weight: .medium))
+                    .frame(width: 26, height: 26)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
             .help("添加文件或链接")
             .accessibilityLabel("添加文件或链接")
 
@@ -790,9 +825,10 @@ struct ChatView: View {
                 }
             }
             .buttonStyle(.plain)
-            .disabled(model.chatBusy || model.chatInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(model.chatBusy || (model.chatInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && model.chatAttachments.isEmpty))
             .help("与 Fish 对话")
             .accessibilityLabel("发送消息")
+            }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
@@ -807,6 +843,73 @@ struct ChatView: View {
         .padding(.horizontal, 22)
         .padding(.bottom, 12)
         .padding(.top, 6)
+    }
+
+    private func attachmentChip(_ attachment: ComposerAttachment) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: attachmentIcon(attachment.kind)).font(FishFont.meta)
+            Text(attachment.label).font(FishFont.compact).lineLimit(1)
+            Button {
+                model.chatAttachments.removeAll { $0.id == attachment.id }
+            } label: {
+                Image(systemName: "xmark").font(.system(size: 9, weight: .semibold))
+            }
+            .buttonStyle(.plain)
+            .help("移除附件")
+            .accessibilityLabel("移除附件")
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(Color.secondary.opacity(0.14)))
+    }
+
+    private func attachmentIcon(_ kind: String) -> String {
+        switch kind {
+        case "image": return "photo"
+        case "folder": return "folder"
+        case "link": return "link"
+        default: return "doc"
+        }
+    }
+
+    private var linkSheet: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("添加链接地址").font(FishFont.section)
+            TextField("链接地址（https://…）", text: $state.linkInput)
+                .textFieldStyle(.roundedBorder)
+                .font(FishFont.ui)
+                .onSubmit { addLink() }
+            HStack {
+                Text("将以 @link: 引用加入当前消息").font(FishFont.meta).foregroundStyle(.secondary)
+                Spacer()
+                Button("取消") {
+                    state.showLinkSheet = false
+                    state.linkInput = ""
+                }
+                Button("添加") { addLink() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!validLink(state.linkInput))
+            }
+        }
+        .padding(18)
+        .frame(width: 440)
+    }
+
+    private func validLink(_ raw: String) -> Bool {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard value.hasPrefix("http://") || value.hasPrefix("https://") else { return false }
+        return URL(string: value) != nil
+    }
+
+    private func addLink() {
+        let value = state.linkInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard validLink(value) else {
+            model.flash("请输入 http:// 或 https:// 开头的链接")
+            return
+        }
+        addAttachment(kind: "link", label: value, value: value)
+        state.linkInput = ""
+        state.showLinkSheet = false
     }
 
     private var modelChip: some View {
@@ -858,15 +961,46 @@ struct ChatView: View {
         .fixedSize()
     }
 
-    private func attachFile() {
+    private func addAttachment(kind: String, label: String, value: String) {
+        if model.chatAttachments.contains(where: { $0.kind == kind && $0.value == value }) { return }
+        model.chatAttachments.append(ComposerAttachment(kind: kind, label: label, value: value))
+    }
+
+    private func isImagePath(_ url: URL) -> Bool {
+        let imageExts: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "heic", "heif", "tif", "tiff"]
+        return imageExts.contains(url.pathExtension.lowercased())
+    }
+
+    private func pickFilesOrPhotos() {
         let panel = NSOpenPanel()
-        panel.title = "添加文件或链接"
+        panel.title = "选择文件和照片"
+        panel.prompt = "添加"
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
-        panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let url = panel.url {
-            let addition = " @" + url.path
-            model.chatInput += model.chatInput.isEmpty ? addition.trimmingCharacters(in: .whitespaces) : addition
+        panel.allowsMultipleSelection = true
+        if panel.runModal() == .OK {
+            for url in panel.urls {
+                let kind = isImagePath(url) ? "image" : "file"
+                addAttachment(kind: kind, label: url.lastPathComponent, value: url.path)
+            }
+        }
+    }
+
+    private func attachLink() {
+        state.showLinkSheet = true
+    }
+
+    private func pickFolder() {
+        let panel = NSOpenPanel()
+        panel.title = "选择文件夹"
+        panel.prompt = "添加文件夹"
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        if panel.runModal() == .OK {
+            for url in panel.urls {
+                addAttachment(kind: "folder", label: url.lastPathComponent, value: url.path)
+            }
         }
     }
 }

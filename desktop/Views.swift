@@ -358,6 +358,7 @@ final class AgentsViewState: ObservableObject {
     @Published var toolsets: Set<String> = ["file", "shell", "skills", "memory", "agent"]
     @Published var disabledTools: String = ""
     @Published var selectedSkills: Set<String> = []
+    @Published var search: String = ""
 }
 struct AgentsView: View {
 @StateObject private var state = AgentsViewState()
@@ -413,16 +414,43 @@ struct AgentsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("智能体", subtitle: "人设、模型、工具集、技能与工作区") {
-                Button("新建") { startNew() }
+            PageHeader("智能体", subtitle: "此设备和已连接机器上的所有智能体。打开一个即可查看和修改其设置。") {
+                HStack(spacing: 8) {
+                    Button("从文件导入智能体…") { Task { await importAgent() } }
+                    Button("创建智能体") { startNew() }
+                        .buttonStyle(.borderedProminent)
+                }
             }
+            Divider()
+            HStack(spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("搜索智能体", text: $state.search)
+                        .textFieldStyle(.plain).font(FishFont.ui)
+                }
+                .padding(7)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))
+                .frame(width: 280)
+                Text("共 \(model.agents.count) 个智能体").font(FishFont.meta).foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
             Divider()
             HSplitView {
                 List(selection: $state.selectedName) {
-                    ForEach(model.agents) { agent in
+                    ForEach(model.agents.filter { agent in
+                        let needle = state.search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                        return needle.isEmpty || agent.name.lowercased().contains(needle)
+                            || (agent.description ?? "").lowercased().contains(needle)
+                    }) { agent in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(agent.name).fontWeight(.medium)
+                            HStack(spacing: 6) {
+                                Text(agent.name).fontWeight(.medium)
+                                if model.overview?.agents != nil { Text("").font(FishFont.meta) }
+                            }
                             Text(agent.description ?? "").font(FishFont.ui).foregroundStyle(.secondary).lineLimit(1)
+                            Text("此设备").font(FishFont.meta).foregroundStyle(.tertiary)
                         }
                         .tag(agent.name)
                     }
@@ -496,7 +524,47 @@ struct AgentsView: View {
                 }
                 .frame(minWidth: 420, maxWidth: .infinity, alignment: .leading)
             }
+            Divider()
+            HStack(spacing: 10) {
+                Image(systemName: "cpu").foregroundStyle(Color.accentColor)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("AI 账户与密钥").font(FishFont.ui).fontWeight(.medium)
+                    Text("由所有智能体共享，在设置中统一管理。").font(FishFont.meta).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("打开模型与提供商设置") { model.select(.models) }
+                    .font(FishFont.meta)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
         }
+    }
+
+    private func importAgent() async {
+        let panel = NSOpenPanel()
+        panel.title = "从文件导入智能体"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let content = try String(contentsOf: url, encoding: .utf8)
+            var raw = url.deletingPathExtension().lastPathComponent.lowercased()
+            let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789-_")
+            raw = String(raw.map { allowed.contains($0) ? $0 : "-" })
+            if raw.isEmpty { raw = "imported-agent" }
+            let body: [String: Any] = [
+                "name": raw, "description": "从文件导入：\(url.lastPathComponent)", "persona": content,
+            ]
+            let created = try await model.client.createAgent(body)
+            await model.refreshAll()
+            state.isNew = false
+            state.name = created.name
+            state.description = created.description ?? ""
+            state.persona = content
+            state.selectedName = created.name
+            model.flash("已导入智能体 \(created.name)")
+        } catch { model.fail(error) }
     }
 
     private func startNew() {

@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r11",
+  "plan_revision": "r12",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r11",
+  "spec_revision": "r12",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -184,7 +184,11 @@
     },
     "AC-48",
     "AC-49",
-    "AC-50"
+    "AC-50",
+    "AC-51",
+    "AC-52",
+    "AC-53",
+    "AC-54"
   ],
   "tasks": [
     {
@@ -1138,6 +1142,83 @@
       ],
       "reviewer": "reviewer-1",
       "status": "complete"
+    },
+    {
+      "id": "T37",
+      "type": "code",
+      "objective": "composer + 菜单（文件和照片/链接/文件夹）、附件 chips、发送引用与 AppModel 状态。",
+      "scope": "desktop/Models.swift, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, tests/test_r12_hermes_parity.py",
+      "files": [
+        "desktop/Models.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ShellViews.swift",
+        "tests/test_r12_hermes_parity.py"
+      ],
+      "checks": [
+        "tests/test_r12_hermes_parity.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T34"
+      ],
+      "reviewer": "reviewer-1",
+      "status": "complete"
+    },
+    {
+      "id": "T38",
+      "type": "code",
+      "objective": "导航与新页面 Connections/Market/Library/Inbox，library/inbox 后端端点，AgentsView/CronView 对齐。",
+      "scope": "src/fish_harness/desktop_api.py, desktop/HermesPages.swift, desktop/Views.swift, desktop/Views2.swift, desktop/ShellViews.swift, desktop/FishHarnessApp.swift, desktop/APIClient.swift, scripts/build_desktop_app.sh, tests/test_r12_hermes_parity.py",
+      "files": [
+        "src/fish_harness/desktop_api.py",
+        "desktop/HermesPages.swift",
+        "desktop/Views.swift",
+        "desktop/Views2.swift",
+        "desktop/ShellViews.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/APIClient.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r12_hermes_parity.py"
+      ],
+      "checks": [
+        "tests/test_r12_hermes_parity.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T37"
+      ],
+      "reviewer": "reviewer-1",
+      "status": "complete"
+    },
+    {
+      "id": "T39",
+      "type": "code",
+      "objective": "r12 文档、TDD/证据/提交、桌面重建启动与 AX 验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r12_hermes_parity.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T38"
+      ],
+      "reviewer": "reviewer-1",
+      "status": "complete"
     }
   ],
   "verification_scope": {
@@ -1173,7 +1254,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r11 complete; candidate frozen after evidence",
+  "next": "r12 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

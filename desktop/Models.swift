@@ -496,6 +496,49 @@ struct ChatMessage: Identifiable, Equatable {
     var text: String
 }
 
+struct ComposerAttachment: Identifiable, Equatable {
+    let id = UUID()
+    var kind: String // image | file | folder | link
+    var label: String
+    var value: String
+}
+
+struct LibraryItem: Codable, Identifiable, Hashable {
+    var id: String
+    var kind: String?
+    var label: String
+    var value: String
+    var path: String?
+    var dir: String?
+    var size: Int?
+    var modified: String?
+    var ext: String?
+    var sessionTitle: String?
+}
+
+struct LibraryResponse: Codable {
+    var root: String?
+    var images: [LibraryItem]
+    var files: [LibraryItem]
+    var links: [LibraryItem]
+}
+
+struct InboxItem: Codable, Identifiable, Hashable {
+    var id: String
+    var title: String?
+    var status: String?
+    var state: String?
+    var schedule: String?
+    var last_run_at: String?
+    var last_error: String?
+    var unread: Bool?
+}
+
+struct InboxResponse: Codable {
+    var items: [InboxItem]
+    var unread: Int?
+}
+
 enum ToolsetCatalog {
     static let toolsets: [(id: String, title: String)] = [
         ("file", "文件（读/写/编辑/补丁/glob/grep）"),

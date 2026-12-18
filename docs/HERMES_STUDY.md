@@ -111,3 +111,16 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 | `--portal-type-composer-size` | 0.9375rem = 15px | composer 输入 | `composer` 15 |
 | `--portal-type-compact-size` | 0.8125rem = 13px | composer 子行/胶囊 | `compact` 13 |
 | `--portal-type-keycap-size` | 0.6875rem = 11px | 键帽 | 推理徽标 11 |
+
+## 11. Hermes Desktop 逐页面对齐清单（r12）
+
+| Hermes Desktop 页面 | AX/源码核对要点 | Fish 落地 |
+|---|---|---|
+| 对话 | 卡片 composer；“+”菜单：文件和照片/链接（高级模式加文件夹）；图片为 image 附件、其他为 @file 引用；链接对话框；粘贴提示 | composer + 菜单（文件和照片…/链接…/文件夹…）、附件 chips、@image/@file/@folder/@link 引用、链接 sheet |
+| 智能体 | 页头说明 + 搜索 + 添加分区/从文件导入智能体…/创建智能体；列表名称+此设备；AI 账户与密钥 + 设置入口 | AgentsView 增加 Hermes 说明、搜索、创建智能体、从文件导入、此设备、AI 账户与密钥卡 |
+| 连接 | 已连接 + 推荐应用分类 + 模型提供商 + 账户密钥说明 | ConnectionsView：MCP/提供商已连接卡 + 推荐连接 + AI 账户与密钥 |
+| Hermes Market | 插件/技能 tab（计数）、搜索插件、从 Git 安装、筛选/排序、插件卡开关 | MarketView：插件/技能 tab、搜索插件与技能、从 Git 安装、插件开关、技能更新/卸载、完整管理入口 |
+| 资源库 | 全部/图片/文件/链接；图片卡（文件名/来源/时间）；文件表（名称/路径/对话/时间） | LibraryView + GET /api/v1/library（工作区图片/文件扫描 + 会话链接提取）；访达显示/复制/打开 |
+| 例行任务 | 说明 + 新建例行任务；已计划/已暂停/已结束分组 | CronView 改为例行任务页头、三组分组、新建例行任务 |
+| 收件箱 | 例行任务结果列表、刷新、未读、打开 | InboxView + GET /api/v1/inbox；错误未读徽标、搜索、打开例行任务 |
+| 设置首页 | 搜索 + 横幅 + 分组卡片 | 既有 SettingsHomeView，新增连接/Hermes 市场/资源库/收件箱入口 |

@@ -241,24 +241,46 @@ struct CronView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("定时任务", subtitle: "定时运行的智能体提示词与脚本") {
+            PageHeader("例行任务", subtitle: "让智能体在你选定的时间自动完成工作，并把结果发给你。") {
                 Button("刷新") { Task { await model.refreshAll() } }
             }
             Divider()
             HSplitView {
-                List(selection: $state.selected) {
-                    ForEach(model.cronJobs) { job in
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack {
-                                Text(job.name ?? job.id).fontWeight(.medium)
-                                Spacer()
-                                Text(job.state ?? "").font(FishFont.meta)
-                                    .foregroundStyle(job.state == "scheduled" ? .green : .secondary)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(groupedJobs, id: \.0) { group in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 6) {
+                                    Text(group.0).font(FishFont.meta).fontWeight(.semibold).foregroundStyle(.secondary)
+                                    Text("\(group.1.count)").font(FishFont.meta).foregroundStyle(.secondary)
+                                }
+                                if group.1.isEmpty {
+                                    Text("暂无").font(FishFont.meta).foregroundStyle(.tertiary)
+                                }
+                                ForEach(group.1) { job in
+                                    Button {
+                                        state.selected = job.id
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            HStack {
+                                                Text(job.name ?? job.id).font(FishFont.ui).fontWeight(.medium)
+                                                Spacer()
+                                                Badge(text: cronStateLabel(job.state),
+                                                      color: job.state == "paused" ? .orange : (job.state == "finished" || job.state == "completed" ? .secondary : .green))
+                                            }
+                                            Text(job.schedule_display ?? "").font(FishFont.meta).foregroundStyle(.secondary)
+                                        }
+                                        .padding(8)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(RoundedRectangle(cornerRadius: 7)
+                                            .fill(state.selected == job.id ? Color.accentColor.opacity(0.16) : Color(nsColor: .controlBackgroundColor)))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
                             }
-                            Text(job.schedule_display ?? "").font(FishFont.meta).foregroundStyle(.secondary)
                         }
-                        .tag(job.id)
                     }
+                    .padding(12)
                 }
                 .frame(minWidth: 220, idealWidth: 250)
                 .onChange(of: selected) { id in
@@ -329,7 +351,7 @@ struct CronView: View {
                             Text("选择一个任务，或在下方新建。").foregroundStyle(.secondary)
                         }
                         Divider()
-                        Text("新建定时任务").font(FishFont.section)
+                        Text("新建例行任务").font(FishFont.section)
                         TextField("名称", text: $state.name).textFieldStyle(.roundedBorder)
                         HStack {
                             TextField("调度表达式（如 every 30m、in 2h、*/5 * * * *）", text: $state.schedule)
@@ -372,6 +394,13 @@ struct CronView: View {
                 }
             }
         }
+    }
+
+    private var groupedJobs: [(String, [CronJob])] {
+        let planned = model.cronJobs.filter { !["paused", "finished", "completed", "ended"].contains($0.state ?? "") }
+        let paused = model.cronJobs.filter { ($0.state ?? "") == "paused" }
+        let finished = model.cronJobs.filter { ["finished", "completed", "ended"].contains($0.state ?? "") }
+        return [("已计划", planned), ("已暂停", paused), ("已结束", finished)]
     }
 
     private func loadLogs(_ id: String) {
