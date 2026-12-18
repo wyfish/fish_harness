@@ -219,3 +219,18 @@ r6 导入仅复制 Hermes config.yaml 中每个 provider 显式声明的 models�
 | AC-45 | 桌面壳重构为 Hermes 风格：SidebarView 品牌头+搜索+主导航（对话/智能体/连接/资源库/例行任务/收件箱）+对话分区（新建对话、工作区选择、最近会话）+底部设置与后端状态；全局底部状态栏（工作区/审批/模型/版本/设置）；新增 AppSection.settings 与 SettingsHomeView 全页分组卡片（搜索设置、横幅、返回设置）。 |
 | AC-46 | 对话页重构：顶部会话与工作区/智能体/压缩/右侧栏工具条；空状态 hero 与建议提示词；消息区居中最大宽度；卡片式 composer（附件选择、multiline 输入、模型 chip、推理 chip、更多菜单、圆形发送）；ModelPickerPopover（搜索模型、所有提供商筛选、按提供商分组模型+推理标记+当前✓、自定义模型输入）；推理强度菜单；右侧 Overview 面板可隐藏。 |
 | AC-47 | 保持既有功能（压缩、会话设置持久化、模型/推理切换、工作区/智能体、新建/打开会话）与中文界面（无旧英文 UI 短语）；新增 tests/test_r10_shell.py 与全量测试通过；文档/TDD/证据/提交；重建并启动桌面 app，AX 实测新壳/设置首页/模型选择器。 |
+
+---
+
+# Spec Revision r11 — 桌面端字体大小对齐 Hermes Desktop
+
+## Background
+用户反馈 fish 桌面端字体偏小。核对 Hermes Desktop 前端设计令牌 `src/app/redesign/tokens/type.css`：UI/正文/设置行标签 14px（0.875rem）、设置描述 14px、meta/caption/chip 12px（0.75rem）、composer 输入 15px（0.9375rem）、compact 13px、section 标题 14px semibold、页面标题 display-xl 40px（fish 采用 30px 以适配窗口宽度）。fish 旧实现大量使用 macOS `.caption`/`.caption2`（约 10pt）与 13pt 显式字号。
+
+## Acceptance Criteria (r11, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-48 | 集中定义 FishFont 排版尺度：body/ui 14、meta 12、metaBold 12 semibold、composer 15、compact 13、section 14 semibold、display 30、mono 12；全部 desktop Swift 视图移除 `.caption/.caption2/.callout/.headline/.title2/.title3` 与 9/10pt 文本字号，改用 FishFont 或对应显式字号。 |
+| AC-49 | 关键阅读面达到 Hermes 同级：侧栏导航/设置行/描述 14、会话列表标题 14 与时间 12、composer 输入 15、模型/推理 chip 13、消息气泡 14、设置/页面标题 30、分组标题 14 semibold、品牌标题 20、状态栏与 meta 12。 |
+| AC-50 | 新增 tests/test_r11_typography.py 覆盖 token 定义与关键视图字号；全量测试通过；文档/TDD/证据/提交；重建并启动桌面 app，AX 实测窗口正常渲染新字号。 |

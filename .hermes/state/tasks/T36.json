@@ -1,0 +1,25 @@
+{
+  "id": "T36",
+  "type": "code",
+  "objective": "r11 文档、桌面重建启动与 AX 字号验证、TDD/证据/提交。",
+  "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+  "files": [
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/HERMES_STUDY.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r11_typography.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T35"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r11",
+  "status": "complete"
+}

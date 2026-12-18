@@ -146,3 +146,8 @@
 - 新增 desktop/ShellViews.swift（ContentView/SidebarView/SettingsHomeView/ChatView/ModelPickerPopover/RightOverviewPanel/StatusBarView + 四个 StateObject 状态类），删除 Views.swift 旧壳与旧 ChatView；AppSection 新增 settings；build 脚本编译新文件。
 - 实测 Hermes Desktop AX 结构后对齐：侧栏主导航、会话分区、设置首页分组卡片与横幅、Chat 卡片 composer + 模型选择 popover（搜索模型/所有提供商/分组模型/推理徽标/自定义模型）、右侧概览、底部状态栏。
 - 测试：新增 tests/test_r10_shell.py（5），总计 348；RED（r9 实现）→ GREEN 348/348；桌面重建通过。
+
+## r11 — 桌面字体尺度对齐 Hermes（T35–T36）
+
+- 对照 Hermes Tokens 定义 FishFont（display/section/body/ui/compact/meta/metaBold/composer/mono），desktop 四个 Swift 文件替换全部 macOS 默认小字号（caption/caption2/callout/headline/title2/title3/body、9/10pt），关键阅读面：侧栏/设置行/描述 14、会话标题 14/时间 12、composer 输入 15、chip 13、消息气泡 14、页面/设置标题 30、品牌 20、状态栏 12。
+- 测试 tests/test_r11_typography.py 5 项；RED（r10 源）5 失败 → GREEN 353/353；TDD valid；桌面重建、重启与 AX 实测通过。

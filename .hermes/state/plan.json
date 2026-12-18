@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r10",
+  "plan_revision": "r11",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r10",
+  "spec_revision": "r11",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -181,7 +181,10 @@
       "id": "AC-47",
       "text": "功能保留、中文界面、tests/test_r10_shell.py + 全量通过、文档/TDD/证据/提交、桌面重建与 AX 验证。",
       "source_ref": "用户请求:实现当前桌面端;.hermes/state/spec.md#r10"
-    }
+    },
+    "AC-48",
+    "AC-49",
+    "AC-50"
   ],
   "tasks": [
     {
@@ -1086,6 +1089,55 @@
       "reviewer": "reviewer-1",
       "plan_revision": "r10",
       "status": "pending"
+    },
+    {
+      "id": "T35",
+      "type": "code",
+      "objective": "引入 FishFont 排版尺度（对齐 Hermes Desktop CSS tokens：body/ui 14、meta 12、composer 15、section 14 semibold、display 30），替换全部旧小字号并新增 tests/test_r11_typography.py。",
+      "scope": "desktop/Models.swift, desktop/ShellViews.swift, desktop/Views.swift, desktop/Views2.swift, tests/test_r11_typography.py",
+      "files": [
+        "desktop/Models.swift",
+        "desktop/ShellViews.swift",
+        "desktop/Views.swift",
+        "desktop/Views2.swift",
+        "tests/test_r11_typography.py"
+      ],
+      "checks": [
+        "tests/test_r11_typography.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T34"
+      ],
+      "reviewer": "reviewer-1",
+      "status": "complete"
+    },
+    {
+      "id": "T36",
+      "type": "code",
+      "objective": "r11 文档、桌面重建启动与 AX 字号验证、TDD/证据/提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r11_typography.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T35"
+      ],
+      "reviewer": "reviewer-1",
+      "status": "complete"
     }
   ],
   "verification_scope": {
@@ -1121,5 +1173,14 @@
     },
     "cross_package_checks": []
   },
-  "next": "r10: T33/T34 complete -> TDD packets -> evidence -> commit -> AX verify"
+  "next": "r11 complete; candidate frozen after evidence",
+  "revisions": {
+    "r11": {
+      "tasks": [
+        "T35",
+        "T36"
+      ],
+      "status": "in_progress"
+    }
+  }
 }

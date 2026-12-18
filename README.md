@@ -348,6 +348,26 @@ the fish Desktop shell was restructured to follow the same information architect
 - Build script now compiles `desktop/ShellViews.swift`; tests:
   `tests/test_r10_shell.py` (5) — total 348.
 
+### 排版尺度对齐 Hermes Desktop（r11）
+
+桌面端字体整体放大到 Hermes Desktop 的设计令牌（`src/app/redesign/tokens/type.css`）：
+
+| 角色 | Hermes token | fish `FishFont` |
+|---|---|---|
+| 页面/设置标题 | display-xl（fish 窗口适配 30pt） | `display = 30 semibold` |
+| 分组/区块标题 | section 14px semibold | `section = 14 semibold` |
+| 正文/UI/侧栏行/设置行与描述 | body/ui 14px | `body = 14` / `ui = 14` |
+| 消息气泡 | body 14px | `FishFont.body` |
+| composer 输入框 | composer 15px | `composer = 15` |
+| 模型/推理 chip | compact 13px | `compact = 13` |
+| 时间/计数/meta/状态栏 | meta/caption 12px | `meta = 12` / `metaBold = 12 semibold` |
+| 代码/模型 ID | mono 12px | `mono = 12 monospaced` |
+| 侧栏品牌 | display-sm（fish 20pt） | `20 semibold` |
+
+旧的 macOS 默认 `.caption`/`.caption2`（约 10pt）、`.callout`、`.headline`、`.title2/3`
+与 9/10pt 文本样式已从 `desktop/*.swift` 全部移除；`tests/test_r11_typography.py`（5）
+校验令牌与关键视图字号，总测试数 353。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -410,7 +430,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (348 tests, offline)
+tests/                    unittest suite (353 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

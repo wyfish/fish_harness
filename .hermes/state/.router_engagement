@@ -1,1 +1,1 @@
-{"nonce": "719e956762d09e24627ac55f0465ec5b", "route": "full", "task": "fish_harness r10 Hermes-style desktop shell and chat UI", "created_at": "1797598633", "consumed": true, "sig": "6700aa45ad43e3dbcc61ca0bbe36a883", "consumed_at": "1797598634"}
+{"nonce": "2b0f2b3ec657d2658e9e46838f70a669", "route": "full", "task": "fish_harness r11: desktop font sizes match Hermes Desktop", "created_at": "1797599499", "consumed": true, "sig": "297899341aa94af8af1f6b8fa082e7ec", "consumed_at": "1797599501"}

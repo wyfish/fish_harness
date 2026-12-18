@@ -57,14 +57,14 @@ struct SidebarNavRow: View {
         Button(action: action) {
             HStack(spacing: 9) {
                 Image(systemName: sidebarIcon(section))
-                    .font(.system(size: 13))
+                    .font(FishFont.ui)
                     .frame(width: 18)
                 Text(sidebarTitle(section))
-                    .font(.system(size: 13))
+                    .font(FishFont.ui)
                 Spacer()
                 if let count = count, count > 0 {
                     Text("\(count)")
-                        .font(.caption2)
+                        .font(FishFont.meta)
                         .foregroundStyle(.secondary)
                 }
             }
@@ -100,7 +100,7 @@ struct ContentView: View {
                                 model.selected = .settings
                             } label: {
                                 Label("返回设置", systemImage: "chevron.left")
-                                    .font(.caption)
+                                    .font(FishFont.ui)
                             }
                             .buttonStyle(.plain)
                             .foregroundStyle(.secondary)
@@ -197,18 +197,18 @@ struct SidebarView: View {
             HStack(spacing: 8) {
                 ZStack {
                     Circle().fill(Color.accentColor.opacity(0.16)).frame(width: 28, height: 28)
-                    Image(systemName: "fish.fill").font(.system(size: 13)).foregroundStyle(Color.accentColor)
+                    Image(systemName: "fish.fill").font(FishFont.ui).foregroundStyle(Color.accentColor)
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Fish Harness").font(.system(size: 13, weight: .semibold))
-                    Text("Agent").font(.caption2).foregroundStyle(.secondary)
+                    Text("Fish Harness").font(.system(size: 20, weight: .semibold))
+                    Text("Agent").font(FishFont.meta).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button {
                     state.showSearch.toggle()
                     if !state.showSearch { state.query = "" }
                 } label: {
-                    Image(systemName: "magnifyingglass").font(.system(size: 13))
+                    Image(systemName: "magnifyingglass").font(FishFont.ui)
                 }
                 .buttonStyle(.borderless)
                 .help("搜索")
@@ -219,10 +219,10 @@ struct SidebarView: View {
 
             if state.showSearch {
                 HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").font(.caption).foregroundStyle(.secondary)
+                    Image(systemName: "magnifyingglass").font(FishFont.ui).foregroundStyle(.secondary)
                     TextField("搜索设置与页面", text: $state.query)
                         .textFieldStyle(.plain)
-                        .font(.caption)
+                        .font(FishFont.ui)
                 }
                 .padding(7)
                 .background(RoundedRectangle(cornerRadius: 7).fill(Color.secondary.opacity(0.12)))
@@ -240,12 +240,12 @@ struct SidebarView: View {
                     }
                     Divider().padding(.vertical, 8)
                     HStack {
-                        Text("对话").font(.caption).fontWeight(.semibold).foregroundStyle(.secondary)
+                        Text("对话").font(FishFont.ui).fontWeight(.semibold).foregroundStyle(.secondary)
                         Spacer()
                         Button {
                             Task { await model.createNewSession() }
                         } label: {
-                            Image(systemName: "plus").font(.caption)
+                            Image(systemName: "plus").font(FishFont.ui)
                         }
                         .buttonStyle(.borderless)
                         .help("新建对话")
@@ -258,11 +258,11 @@ struct SidebarView: View {
                         }
                     } label: {
                         HStack(spacing: 6) {
-                            Image(systemName: "folder").font(.caption2)
+                            Image(systemName: "folder").font(FishFont.meta)
                             Text(model.chatWorkspace.isEmpty ? "当前目录" : model.chatWorkspace)
-                                .font(.caption).lineLimit(1)
+                                .font(FishFont.ui).lineLimit(1)
                             Spacer()
-                            Image(systemName: "chevron.up.chevron.down").font(.caption2)
+                            Image(systemName: "chevron.up.chevron.down").font(FishFont.meta)
                         }
                         .foregroundStyle(.secondary)
                     }
@@ -275,11 +275,11 @@ struct SidebarView: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(session.title ?? "未命名对话")
-                                    .font(.caption)
+                                    .font(FishFont.ui)
                                     .lineLimit(1)
                                 if let updated = session.updated_at, !updated.isEmpty {
                                     Text(String(updated.replacingOccurrences(of: "T", with: " ").prefix(16)))
-                                        .font(.caption2)
+                                        .font(FishFont.meta)
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -304,8 +304,8 @@ struct SidebarView: View {
                     model.selected = .settings
                 } label: {
                     HStack(spacing: 9) {
-                        Image(systemName: "gearshape").font(.system(size: 13))
-                        Text("设置").font(.system(size: 13))
+                        Image(systemName: "gearshape").font(FishFont.ui)
+                        Text("设置").font(FishFont.ui)
                         Spacer()
                     }
                     .padding(.horizontal, 9)
@@ -324,17 +324,17 @@ struct SidebarView: View {
                         .fill(model.backendPort != nil ? Color.green : (model.backendError != nil ? Color.red : Color.orange))
                         .frame(width: 8, height: 8)
                     if let port = model.backendPort {
-                        Text(verbatim: "后端 :\(port)").font(.caption2).foregroundStyle(.secondary)
+                        Text(verbatim: "后端 :\(port)").font(FishFont.meta).foregroundStyle(.secondary)
                     } else if model.backendError != nil {
-                        Text("后端启动失败").font(.caption2).foregroundStyle(.red)
+                        Text("后端启动失败").font(FishFont.meta).foregroundStyle(.red)
                     } else {
-                        Text("启动中…").font(.caption2).foregroundStyle(.secondary)
+                        Text("启动中…").font(FishFont.meta).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Button {
                         Task { await model.refreshAll() }
                     } label: {
-                        Image(systemName: "arrow.clockwise").font(.caption)
+                        Image(systemName: "arrow.clockwise").font(FishFont.ui)
                     }
                     .buttonStyle(.borderless)
                     .help("刷新")
@@ -429,9 +429,9 @@ struct SettingsHomeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("设置").font(.title2).bold()
+                Text("设置").font(FishFont.display)
                 Text("Fish Harness 如何为你服务，适用于所有智能体。单个智能体的设置位于该智能体页面。")
-                    .font(.caption)
+                    .font(FishFont.ui)
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 24)
@@ -443,7 +443,7 @@ struct SettingsHomeView: View {
                 TextField("搜索设置", text: $state.query)
                     .textFieldStyle(.plain)
                 if !state.query.isEmpty {
-                    Button("清除") { state.query = "" }.font(.caption).buttonStyle(.plain)
+                    Button("清除") { state.query = "" }.font(FishFont.ui).buttonStyle(.plain)
                 }
             }
             .padding(9)
@@ -458,14 +458,14 @@ struct SettingsHomeView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("这些设置适用于所有智能体").fontWeight(.medium)
                                 Text("每个智能体也有自己的设置：AI 模型、指令、工具，以及何时先询问你。请在该智能体页面中更改。")
-                                    .font(.caption)
+                                    .font(FishFont.ui)
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
                             Button("知道了") { state.showBanner = false }
-                                .font(.caption)
+                                .font(FishFont.ui)
                             Button("前往智能体") { model.select(.agents) }
-                                .font(.caption)
+                                .font(FishFont.ui)
                                 .buttonStyle(.borderedProminent)
                         }
                         .padding(12)
@@ -473,8 +473,8 @@ struct SettingsHomeView: View {
                     }
                     ForEach(filteredGroups) { group in
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(group.title).font(.headline)
-                            Text(group.desc).font(.caption).foregroundStyle(.secondary)
+                            Text(group.title).font(FishFont.section)
+                            Text(group.desc).font(FishFont.ui).foregroundStyle(.secondary)
                             VStack(spacing: 0) {
                                 ForEach(group.rows) { row in
                                     Button {
@@ -482,16 +482,16 @@ struct SettingsHomeView: View {
                                     } label: {
                                         HStack(alignment: .center, spacing: 10) {
                                             Image(systemName: row.section.icon)
-                                                .font(.system(size: 13))
+                                                .font(FishFont.ui)
                                                 .foregroundStyle(.secondary)
                                                 .frame(width: 20)
                                             VStack(alignment: .leading, spacing: 2) {
-                                                Text(row.title).fontWeight(.medium)
-                                                Text(row.desc).font(.caption).foregroundStyle(.secondary)
+                                                Text(row.title).font(FishFont.ui).fontWeight(.medium)
+                                                Text(row.desc).font(FishFont.ui).foregroundStyle(.secondary)
                                             }
                                             Spacer()
                                             Image(systemName: "chevron.right")
-                                                .font(.caption2)
+                                                .font(FishFont.meta)
                                                 .foregroundStyle(.tertiary)
                                         }
                                         .padding(.horizontal, 12)
@@ -505,7 +505,7 @@ struct SettingsHomeView: View {
                         }
                     }
                     if filteredGroups.isEmpty {
-                        Text("没有匹配的设置项。").font(.caption).foregroundStyle(.secondary)
+                        Text("没有匹配的设置项。").font(FishFont.ui).foregroundStyle(.secondary)
                     }
                 }
                 .padding(24)
@@ -545,7 +545,7 @@ struct StatusBarView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("设置")
         }
-        .font(.caption2)
+        .font(FishFont.meta)
         .foregroundStyle(.secondary)
         .padding(.horizontal, 12)
         .padding(.vertical, 5)
@@ -609,9 +609,9 @@ struct ChatView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "bubble.left")
                     Text(currentTitle).fontWeight(.medium).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
+                    Image(systemName: "chevron.down").font(FishFont.meta).foregroundStyle(.secondary)
                 }
-                .font(.system(size: 13))
+                .font(FishFont.ui)
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
@@ -632,7 +632,7 @@ struct ChatView: View {
                 }
             } label: {
                 Label("工作区：\(workspaceLabel)", systemImage: "folder")
-                    .font(.caption)
+                    .font(FishFont.ui)
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
@@ -644,7 +644,7 @@ struct ChatView: View {
                 }
             } label: {
                 Label("智能体：\(agentLabel)", systemImage: "person")
-                    .font(.caption)
+                    .font(FishFont.ui)
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
@@ -655,7 +655,7 @@ struct ChatView: View {
                 Button {
                     Task { await model.compactCurrentSession() }
                 } label: {
-                    Label("压缩", systemImage: "arrow.down.to.line").font(.caption)
+                    Label("压缩", systemImage: "arrow.down.to.line").font(FishFont.ui)
                 }
                 .buttonStyle(.borderless)
                 .help("使用分阶段引擎压缩当前会话上下文")
@@ -664,7 +664,7 @@ struct ChatView: View {
             Button {
                 state.showRightPanel.toggle()
             } label: {
-                Image(systemName: "sidebar.right").font(.system(size: 13))
+                Image(systemName: "sidebar.right").font(FishFont.ui)
             }
             .buttonStyle(.borderless)
             .help(state.showRightPanel ? "隐藏右侧栏" : "显示右侧栏")
@@ -687,9 +687,9 @@ struct ChatView: View {
                                     .foregroundStyle(Color.accentColor)
                             }
                             Text("有什么可以帮你的？")
-                                .font(.title3).bold()
+                                .font(FishFont.title).bold()
                             Text("给 Fish 发消息，让它阅读代码、运行命令或整理工作区。")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(FishFont.ui).foregroundStyle(.secondary)
                             VStack(spacing: 8) {
                                 suggestion("解释这个代码库的整体结构")
                                 suggestion("检查当前 git 状态并总结改动")
@@ -706,7 +706,7 @@ struct ChatView: View {
                     if model.chatBusy {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
-                            Text("思考中…").font(.caption).foregroundStyle(.secondary)
+                            Text("思考中…").font(FishFont.ui).foregroundStyle(.secondary)
                         }
                         .padding(.leading, 4)
                     }
@@ -729,7 +729,7 @@ struct ChatView: View {
             model.chatInput = text
         } label: {
             Text(text)
-                .font(.caption)
+                .font(FishFont.ui)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.10)))
@@ -751,7 +751,7 @@ struct ChatView: View {
             TextField("给 Fish 发消息…", text: $model.chatInput, axis: .vertical)
                 .lineLimit(1...6)
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
+                .font(FishFont.composer)
                 .onSubmit { Task { await model.sendChat() } }
 
             modelChip
@@ -780,7 +780,7 @@ struct ChatView: View {
                     ProgressView().controlSize(.small)
                 } else {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(FishFont.section)
                         .frame(width: 28, height: 28)
                         .background(Circle().fill(Color.accentColor))
                         .foregroundStyle(Color.white)
@@ -811,12 +811,12 @@ struct ChatView: View {
             state.showModelPicker.toggle()
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "cpu").font(.caption2)
+                Image(systemName: "cpu").font(FishFont.meta)
                 Text("模型 · \(model.chatProvider.isEmpty ? "默认" : model.chatProvider):\(model.chatModel.isEmpty ? "默认" : model.chatModel)")
                     .lineLimit(1)
-                Image(systemName: "chevron.up").font(.system(size: 8))
+                Image(systemName: "chevron.up").font(.system(size: 10))
             }
-            .font(.caption)
+            .font(FishFont.compact)
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
             .background(Capsule().fill(Color.accentColor.opacity(0.12)))
@@ -843,10 +843,10 @@ struct ChatView: View {
             }
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "brain").font(.caption2)
+                Image(systemName: "brain").font(FishFont.meta)
                 Text("推理 · \(model.reasoningDisplayLabel(model.chatReasoningEffort))").lineLimit(1)
             }
-            .font(.caption)
+            .font(FishFont.compact)
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
             .background(Capsule().fill(Color.secondary.opacity(0.12)))
@@ -907,14 +907,14 @@ struct ModelPickerPopover: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("选择模型").font(.headline)
+            Text("选择模型").font(FishFont.section)
             HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").font(.caption).foregroundStyle(.secondary)
+                Image(systemName: "magnifyingglass").font(FishFont.ui).foregroundStyle(.secondary)
                 TextField("搜索模型", text: $state.query)
                     .textFieldStyle(.plain)
-                    .font(.caption)
+                    .font(FishFont.ui)
                 if !state.query.isEmpty {
-                    Button("清除") { state.query = "" }.font(.caption2).buttonStyle(.plain)
+                    Button("清除") { state.query = "" }.font(FishFont.meta).buttonStyle(.plain)
                 }
             }
             .padding(8)
@@ -931,7 +931,7 @@ struct ModelPickerPopover: View {
                 .frame(maxWidth: 200)
                 Spacer()
                 Text("筛选：\(matchCount) 个模型")
-                    .font(.caption2)
+                    .font(FishFont.meta)
                     .foregroundStyle(.secondary)
             }
 
@@ -941,7 +941,7 @@ struct ModelPickerPopover: View {
                         let options = filteredOptions(provider: provider)
                         if !options.isEmpty {
                             Text(provider)
-                                .font(.caption)
+                                .font(FishFont.ui)
                                 .fontWeight(.semibold)
                                 .foregroundStyle(.secondary)
                                 .padding(.top, 6)
@@ -951,7 +951,7 @@ struct ModelPickerPopover: View {
                         }
                     }
                     if matchCount == 0 {
-                        Text("没有匹配的模型。").font(.caption).foregroundStyle(.secondary).padding(.top, 8)
+                        Text("没有匹配的模型。").font(FishFont.ui).foregroundStyle(.secondary).padding(.top, 8)
                     }
                 }
             }
@@ -960,7 +960,7 @@ struct ModelPickerPopover: View {
             HStack(spacing: 6) {
                 TextField("自定义模型 ID", text: $state.customModel)
                     .textFieldStyle(.roundedBorder)
-                    .font(.caption)
+                    .font(FishFont.ui)
                 Button("使用") {
                     let value = state.customModel.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !value.isEmpty else { return }
@@ -974,7 +974,7 @@ struct ModelPickerPopover: View {
             }
             HStack {
                 Text("当前：\(model.chatProvider):\(model.chatModel)")
-                    .font(.caption2)
+                    .font(FishFont.meta)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer()
@@ -988,7 +988,7 @@ struct ModelPickerPopover: View {
                         } catch { model.fail(error) }
                     }
                 }
-                .font(.caption2)
+                .font(FishFont.meta)
                 .disabled(model.chatModel.isEmpty || model.chatProvider.isEmpty)
             }
         }
@@ -1006,27 +1006,27 @@ struct ModelPickerPopover: View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text((option.name?.isEmpty == false ? option.name! : option.id))
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 14, weight: .medium))
                         .lineLimit(1)
                     Text(option.id)
-                        .font(.system(size: 10, design: .monospaced))
+                        .font(FishFont.mono)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 if option.reasoning == true {
                     Text("推理")
-                        .font(.system(size: 9))
+                        .font(.system(size: 11, weight: .medium))
                         .padding(.horizontal, 5).padding(.vertical, 2)
                         .background(Capsule().fill(Color.purple.opacity(0.16)))
                         .foregroundStyle(.purple)
                 }
                 Spacer()
                 Text("上下文 \(option.context ?? 0)")
-                    .font(.caption2)
+                    .font(FishFont.meta)
                     .foregroundStyle(.secondary)
                 if selected {
                     Image(systemName: "checkmark")
-                        .font(.caption)
+                        .font(FishFont.ui)
                         .foregroundStyle(Color.accentColor)
                 }
             }
@@ -1052,12 +1052,12 @@ struct RightOverviewPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("概览").font(.headline)
+                Text("概览").font(FishFont.section)
                 Spacer()
                 Button {
                     showPanel = false
                 } label: {
-                    Image(systemName: "sidebar.right").font(.system(size: 12))
+                    Image(systemName: "sidebar.right").font(FishFont.meta)
                 }
                 .buttonStyle(.borderless)
                 .help("隐藏右侧栏")
@@ -1068,17 +1068,17 @@ struct RightOverviewPanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("项目").font(.caption).foregroundStyle(.secondary)
+                        Text("项目").font(FishFont.ui).foregroundStyle(.secondary)
                         Text(model.overview?.cwd ?? "—")
-                            .font(.caption)
+                            .font(FishFont.ui)
                             .textSelection(.enabled)
                             .lineLimit(2)
                         Text("模型：\(model.chatProvider.isEmpty ? "—" : model.chatProvider):\(model.chatModel)")
-                            .font(.caption2)
+                            .font(FishFont.meta)
                             .foregroundStyle(.secondary)
                         if let window = model.modelsInfo?.active_context_window {
                             Text("上下文窗口：\(window) tokens")
-                                .font(.caption2)
+                                .font(FishFont.meta)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -1093,18 +1093,18 @@ struct RightOverviewPanel: View {
                     GroupBox("例行任务") {
                         VStack(alignment: .leading, spacing: 5) {
                             if model.cronJobs.isEmpty {
-                                Text("暂无定时任务").font(.caption2).foregroundStyle(.secondary)
+                                Text("暂无定时任务").font(FishFont.meta).foregroundStyle(.secondary)
                             } else {
                                 ForEach(model.cronJobs.prefix(3)) { job in
                                     HStack {
-                                        Image(systemName: "clock").font(.caption2).foregroundStyle(.secondary)
-                                        Text(job.name ?? job.id).font(.caption).lineLimit(1)
+                                        Image(systemName: "clock").font(FishFont.meta).foregroundStyle(.secondary)
+                                        Text(job.name ?? job.id).font(FishFont.ui).lineLimit(1)
                                         Spacer()
                                     }
                                 }
                             }
                             Button("管理例行任务") { model.selected = .cron }
-                                .font(.caption2)
+                                .font(FishFont.meta)
                                 .buttonStyle(.plain)
                                 .foregroundStyle(Color.accentColor)
                         }
@@ -1113,10 +1113,10 @@ struct RightOverviewPanel: View {
                     GroupBox("项目") {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("当前工作目录下的会话与文件会显示在这里。")
-                                .font(.caption2)
+                                .font(FishFont.meta)
                                 .foregroundStyle(.secondary)
                             Button("查看工作区") { model.selected = .workspaces }
-                                .font(.caption2)
+                                .font(FishFont.meta)
                                 .buttonStyle(.plain)
                                 .foregroundStyle(Color.accentColor)
                         }

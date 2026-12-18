@@ -343,3 +343,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - fish 新增 `desktop/ShellViews.swift`：ContentView（NavigationSplitView + 非主页面返回设置条 + 全局 StatusBarView）、SidebarView（ShellSidebarState：品牌头/搜索过滤/主/会话列表/底部设置与后端状态）、SettingsHomeView（SettingsHomeState：搜索/横幅/三组卡片）、ChatView（ChatShellState：顶栏工具条、hero 空状态+建议提示、消息区 maxWidth 820、卡片 composer、模型 chip popover、推理 chip、更多菜单、圆形发送、附件 NSOpenPanel）、ModelPickerPopover（ModelPickerState：搜索模型/所有提供商筛选/按提供商分组模型行含推理徽标与上下文/自定义模型/设为全局默认）、RightOverviewPanel（可隐藏）、StatusBarView。
 - Views.swift 移除旧 ContentView/SidebarView/ChatView 定义（保留 Overview/Sessions/Agents 等页面与 MessageBubble）；FishHarnessApp 新增 `AppSection.settings`（独立 case 行）与前往菜单快捷键；build_desktop_app.sh 编译 ShellViews.swift。
 - 功能兼容：会话打开/新建/压缩、模型与推理持久化（setChatModel/setChatReasoningEffort/updateSessionSettings）、工作区/智能体选择、客户端全局默认模型设置。
+
+## v0.10 字体尺度对齐 Hermes Desktop（r11）
+
+- 依据 Hermes `src/app/redesign/tokens/type.css`：body/ui/section/settings-row 14px、meta/caption/chip 12px、composer 15px、compact 13px、页面标题 display-xl（fish 取 30pt 适配窗口）、侧栏品牌 20pt。
+- 新增 `FishFont`（Models.swift）：display 30 semibold、title 20 semibold、section 14 semibold、body 14、ui 14、compact 13、meta 12、metaBold 12 semibold、composer 15、mono 12。
+- ShellViews/Views/Views2 全部移除 macOS 默认短文样式（caption/caption2/callout/headline/title2/title3/body）与 9–10pt 文本字号：侧栏导航/设置行/描述 14、会话标题 14/时间 12、composer 输入 15、模型与推理 chip 13、消息气泡 14、设置与页面标题 30、分组标题 14 semibold、品牌 20、状态栏/meta 12、模型 ID mono 12。
+- tests/test_r11_typography.py 5 项校验 token、关键视图字号与无旧小字号残留；总计 353 测试。

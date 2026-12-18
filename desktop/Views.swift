@@ -10,7 +10,7 @@ struct ErrorBanner: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
-            Text(message).font(.callout).lineLimit(3)
+            Text(message).font(FishFont.body).lineLimit(3)
             Spacer()
             Button("关闭", action: dismiss).buttonStyle(.borderless)
         }
@@ -36,8 +36,8 @@ struct PageHeader<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.title2).bold()
-                if !subtitle.isEmpty { Text(subtitle).font(.caption).foregroundStyle(.secondary) }
+                Text(title).font(FishFont.display).bold()
+                if !subtitle.isEmpty { Text(subtitle).font(FishFont.ui).foregroundStyle(.secondary) }
             }
             Spacer()
             trailing()
@@ -54,7 +54,7 @@ struct StatCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack { Image(systemName: icon).foregroundStyle(.tint); Text(title).font(.caption).foregroundStyle(.secondary) }
+            HStack { Image(systemName: icon).foregroundStyle(.tint); Text(title).font(FishFont.ui).foregroundStyle(.secondary) }
             Text(value).font(.system(size: 26, weight: .semibold, design: .rounded))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -69,7 +69,7 @@ struct Badge: View {
 
     var body: some View {
         Text(text)
-            .font(.caption2)
+            .font(FishFont.meta)
             .padding(.horizontal, 6).padding(.vertical, 2)
             .background(color.opacity(0.18), in: Capsule())
             .foregroundStyle(color)
@@ -86,7 +86,7 @@ struct KeyValueRow: View {
             Text(value).textSelection(.enabled)
             Spacer()
         }
-        .font(.callout)
+        .font(FishFont.body)
     }
 }
 
@@ -165,6 +165,7 @@ struct MessageBubble: View {
         HStack {
             if message.role == "user" { Spacer(minLength: 80) }
             Text(message.text)
+                .font(FishFont.body)
                 .textSelection(.enabled)
                 .padding(10)
                 .background(background, in: RoundedRectangle(cornerRadius: 10))
@@ -241,7 +242,7 @@ struct SessionsView: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(hit.snippet).lineLimit(2)
                                         Text("\(hit.session_id.prefix(18))… · \(hit.role ?? "")")
-                                            .font(.caption2).foregroundStyle(.secondary)
+                                            .font(FishFont.meta).foregroundStyle(.secondary)
                                     }
                                     .tag(hit.session_id)
                                 }
@@ -254,15 +255,15 @@ struct SessionsView: View {
                         ForEach(model.sessions) { session in
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack {
-                                    if session.pinned == true { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.orange) }
+                                    if session.pinned == true { Image(systemName: "pin.fill").font(FishFont.meta).foregroundStyle(.orange) }
                                     Text(session.title ?? "未命名").lineLimit(1)
                                     Spacer()
-                                    if let count = session.message_count { Text("\(count)").font(.caption2).foregroundStyle(.secondary) }
+                                    if let count = session.message_count { Text("\(count)").font(FishFont.meta).foregroundStyle(.secondary) }
                                 }
                                 HStack {
                                     if let agent = session.agent, !agent.isEmpty { Badge(text: agent) }
                                     Text(session.updated_at?.prefix(19) ?? "")
-                                        .font(.caption2).foregroundStyle(.secondary)
+                                        .font(FishFont.meta).foregroundStyle(.secondary)
                                 }
                             }
                             .tag(session.id)
@@ -286,16 +287,16 @@ struct SessionsView: View {
                             Button("删除", role: .destructive) { Task { await model.deleteSession(sid) } }
                         }
                         if let detail = detail {
-                            Text("会话 \(detail.session.id)").font(.headline)
+                            Text("会话 \(detail.session.id)").font(FishFont.section)
                             Text("\(detail.events.count) 个事件 · 来源 \(detail.session.source ?? "—") · 工作目录 \(detail.session.cwd ?? "—")")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(FishFont.ui).foregroundStyle(.secondary)
                             ScrollView {
                                 LazyVStack(alignment: .leading, spacing: 6) {
                                     ForEach(detail.events) { event in
                                         HStack(alignment: .top) {
-                                            Text("#\(event.seq)").font(.caption2).foregroundStyle(.secondary).frame(width: 32, alignment: .leading)
-                                            Text(event.type).font(.caption.bold()).frame(width: 140, alignment: .leading)
-                                            Text(eventPreview(event)).font(.caption).lineLimit(3).textSelection(.enabled)
+                                            Text("#\(event.seq)").font(FishFont.meta).foregroundStyle(.secondary).frame(width: 32, alignment: .leading)
+                                            Text(event.type).font(FishFont.metaBold).frame(width: 140, alignment: .leading)
+                                            Text(eventPreview(event)).font(FishFont.ui).lineLimit(3).textSelection(.enabled)
                                         }
                                         Divider()
                                     }
@@ -421,7 +422,7 @@ struct AgentsView: View {
                     ForEach(model.agents) { agent in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(agent.name).fontWeight(.medium)
-                            Text(agent.description ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(agent.description ?? "").font(FishFont.ui).foregroundStyle(.secondary).lineLimit(1)
                         }
                         .tag(agent.name)
                     }
@@ -432,14 +433,14 @@ struct AgentsView: View {
                 }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text(isNew ? "新建智能体" : "编辑智能体").font(.headline)
+                        Text(isNew ? "新建智能体" : "编辑智能体").font(FishFont.section)
                         TextField("名称（小写字母、数字、- _）", text: $state.name)
                             .textFieldStyle(.roundedBorder)
                             .disabled(!isNew)
                         TextField("描述", text: $state.description).textFieldStyle(.roundedBorder)
-                        Text("人设（SOUL.md）").font(.caption).foregroundStyle(.secondary)
+                        Text("人设（SOUL.md）").font(FishFont.ui).foregroundStyle(.secondary)
                         TextEditor(text: $state.persona)
-                            .font(.body)
+                            .font(FishFont.body)
                             .frame(minHeight: 110)
                             .overlay(RoundedRectangle(cornerRadius: 6).stroke(.quaternary))
                         HStack {

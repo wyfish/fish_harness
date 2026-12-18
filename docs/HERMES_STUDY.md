@@ -96,3 +96,18 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 | 右侧 Overview 面板（项目/Routines/项目文件） | RightOverviewPanel（项目+模型/上下文、当前会话、例行任务、项目快捷） |
 | 底部状态栏（工作区/RAM/审批/版本） | StatusBarView（工作区/审批策略/权限模式/模型/版本/设置） |
 | 设置首页：标题+说明+搜索设置+横幅“这些设置适用于所有智能体”+分组卡片（模型/外观/计算机/帮助） | SettingsHomeView：标题+说明+搜索设置+横幅（知道了/前往智能体）+三组卡片：你的模型、智能体与工作区、数据与工作区 |
+
+## 10. Hermes Desktop 排版令牌与 fish 映射（r11）
+
+来源：`/Users/yuwang/.hermes/hermes-agent/apps/desktop/src/app/redesign/tokens/type.css`。
+
+| Hermes CSS token | 值 | 用途 | fish FishFont |
+|---|---|---|---|
+| `--portal-type-display-xl-size` | 2.5rem = 40px | 页面 H1/标题 | `display` 30pt（窗口适配） |
+| `--portal-type-display-sm-size` | 1.25rem = 20px | 品牌字标 | 侧栏品牌 20 semibold |
+| `--portal-type-section-size` | 0.875rem = 14px | 分组/区块标题 | `section` 14 semibold |
+| `--portal-type-body-size` / `--portal-type-ui-size` | 0.875rem = 14px | 正文/UI/侧栏/设置行与描述 | `body` / `ui` 14 |
+| `--portal-type-meta-size` / `--portal-type-caption-size` / `--portal-type-chip-size` | 0.75rem = 12px | meta/时间/计数/状态栏 | `meta` 12、`metaBold` 12 semibold |
+| `--portal-type-composer-size` | 0.9375rem = 15px | composer 输入 | `composer` 15 |
+| `--portal-type-compact-size` | 0.8125rem = 13px | composer 子行/胶囊 | `compact` 13 |
+| `--portal-type-keycap-size` | 0.6875rem = 11px | 键帽 | 推理徽标 11 |

@@ -1,4 +1,21 @@
 import Foundation
+import SwiftUI
+
+// MARK: - Typography scale — mirrors Hermes Desktop CSS tokens
+// (src/app/redesign/tokens/type.css: body/ui 0.875rem=14, meta/caption 0.75rem=12,
+//  composer 0.9375rem=15, compact 0.8125rem=13, section 14 semibold, display 30).
+enum FishFont {
+    static let display = Font.system(size: 30, weight: .semibold)
+    static let title = Font.system(size: 20, weight: .semibold)
+    static let section = Font.system(size: 14, weight: .semibold)
+    static let body = Font.system(size: 14)
+    static let ui = Font.system(size: 14)
+    static let compact = Font.system(size: 13)
+    static let meta = Font.system(size: 12)
+    static let metaBold = Font.system(size: 12, weight: .semibold)
+    static let composer = Font.system(size: 15)
+    static let mono = Font.system(size: 12, design: .monospaced)
+}
 
 // MARK: - Flexible JSON value
 

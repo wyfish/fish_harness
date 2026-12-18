@@ -89,7 +89,7 @@ struct WorkspacesView: View {
                                 Text(ws.name).fontWeight(.medium)
                                 if ws.slug == "default" { Badge(text: "默认") }
                             }
-                            Text(ws.primary_path).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                            Text(ws.primary_path).font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)
                         }
                         .tag(ws.slug)
                     }
@@ -100,16 +100,16 @@ struct WorkspacesView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         if let slug = selected, let ws = model.workspaces.first(where: { $0.slug == slug }) {
                             HStack {
-                                Text(ws.name).font(.headline)
+                                Text(ws.name).font(FishFont.section)
                                 Badge(text: ws.slug)
                                 Spacer()
                             }
                             KeyValueRow(key: "路径", value: ws.primary_path)
                             if let folders = ws.folders, !folders.isEmpty {
-                                Text("文件夹").font(.caption).foregroundStyle(.secondary)
+                                Text("文件夹").font(FishFont.ui).foregroundStyle(.secondary)
                                 ForEach(folders, id: \.self) { folder in
                                     HStack {
-                                        Text(folder).font(.callout).textSelection(.enabled)
+                                        Text(folder).font(FishFont.body).textSelection(.enabled)
                                         Spacer()
                                         Button("移除") {
                                             Task {
@@ -166,7 +166,7 @@ struct WorkspacesView: View {
                             Text("选择一个工作区，或在下方新建。").foregroundStyle(.secondary)
                         }
                         Divider()
-                        Text("新建工作区").font(.headline)
+                        Text("新建工作区").font(FishFont.section)
                         TextField("名称", text: $state.newName).textFieldStyle(.roundedBorder)
                         TextField("描述", text: $state.newDescription).textFieldStyle(.roundedBorder)
                         HStack {
@@ -252,10 +252,10 @@ struct CronView: View {
                             HStack {
                                 Text(job.name ?? job.id).fontWeight(.medium)
                                 Spacer()
-                                Text(job.state ?? "").font(.caption2)
+                                Text(job.state ?? "").font(FishFont.meta)
                                     .foregroundStyle(job.state == "scheduled" ? .green : .secondary)
                             }
-                            Text(job.schedule_display ?? "").font(.caption2).foregroundStyle(.secondary)
+                            Text(job.schedule_display ?? "").font(FishFont.meta).foregroundStyle(.secondary)
                         }
                         .tag(job.id)
                     }
@@ -270,7 +270,7 @@ struct CronView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         if let id = selected, let job = model.cronJobs.first(where: { $0.id == id }) {
                             HStack {
-                                Text(job.name ?? id).font(.headline)
+                                Text(job.name ?? id).font(FishFont.section)
                                 Badge(text: cronStateLabel(job.state), color: job.state == "scheduled" ? .green : .orange)
                                 Spacer()
                             }
@@ -311,15 +311,15 @@ struct CronView: View {
                                     }
                                 }
                             }
-                            Text("执行日志").font(.caption).foregroundStyle(.secondary)
+                            Text("执行日志").font(FishFont.ui).foregroundStyle(.secondary)
                             ForEach(logs) { entry in
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack {
-                                        Text(entry.started_at?.prefix(19) ?? "").font(.caption2).foregroundStyle(.secondary)
+                                        Text(entry.started_at?.prefix(19) ?? "").font(FishFont.meta).foregroundStyle(.secondary)
                                         Badge(text: entry.status == "ok" ? "成功" : (entry.status ?? "?"), color: entry.status == "ok" ? .green : .red)
                                         Spacer()
                                     }
-                                    Text((entry.output ?? entry.error ?? "").prefix(300)).font(.caption)
+                                    Text((entry.output ?? entry.error ?? "").prefix(300)).font(FishFont.ui)
                                         .textSelection(.enabled)
                                 }
                                 .padding(6)
@@ -329,7 +329,7 @@ struct CronView: View {
                             Text("选择一个任务，或在下方新建。").foregroundStyle(.secondary)
                         }
                         Divider()
-                        Text("新建定时任务").font(.headline)
+                        Text("新建定时任务").font(FishFont.section)
                         TextField("名称", text: $state.name).textFieldStyle(.roundedBorder)
                         HStack {
                             TextField("调度表达式（如 every 30m、in 2h、*/5 * * * *）", text: $state.schedule)
@@ -465,8 +465,8 @@ struct SkillsView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(skill.name).fontWeight(.medium)
-                                Text(skill.description ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                                if let path = skill.path { Text(path).font(.caption2).foregroundStyle(.tertiary).lineLimit(1) }
+                                Text(skill.description ?? "").font(FishFont.ui).foregroundStyle(.secondary).lineLimit(2)
+                                if let path = skill.path { Text(path).font(FishFont.meta).foregroundStyle(.tertiary).lineLimit(1) }
                             }
                             Spacer()
                             if let version = skill.version, !version.isEmpty { Badge(text: "v\(version)") }
@@ -490,7 +490,7 @@ struct SkillsView: View {
                                 HStack {
                                     VStack(alignment: .leading) {
                                         Text(hit.name)
-                                        Text(hit.description ?? "").font(.caption).foregroundStyle(.secondary)
+                                        Text(hit.description ?? "").font(FishFont.ui).foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     Badge(text: hit.source ?? "技能源")
@@ -528,7 +528,7 @@ struct SkillsView: View {
                             HStack {
                                 VStack(alignment: .leading) {
                                     Text(tap).fontWeight(.medium)
-                                    Text(model.taps[tap]?.location ?? "").font(.caption).foregroundStyle(.secondary)
+                                    Text(model.taps[tap]?.location ?? "").font(FishFont.ui).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 TextField("技能名称", text: $state.tapInstallTarget).textFieldStyle(.roundedBorder).frame(width: 150)
@@ -615,7 +615,7 @@ struct PluginsView: View {
                             VStack(alignment: .leading) {
                                 Text(plugin.name).fontWeight(.medium)
                                 Text(plugin.enabled == true ? "已启用" : "已禁用")
-                                    .font(.caption2).foregroundStyle(plugin.enabled == true ? .green : .secondary)
+                                    .font(FishFont.meta).foregroundStyle(plugin.enabled == true ? .green : .secondary)
                             }
                             Spacer()
                             Toggle("", isOn: Binding(
@@ -636,14 +636,14 @@ struct PluginsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         if let value = selected {
-                            Text(value).font(.headline)
+                            Text(value).font(FishFont.section)
                             if let detail = detail {
                                 KeyValueRow(key: "路径", value: detail.path ?? "—")
                                 KeyValueRow(key: "启用状态", value: (detail.enabled ?? false) ? "是" : "否")
                                 if let manifest = detail.manifest {
-                                    Text("插件清单").font(.caption).foregroundStyle(.secondary)
+                                    Text("插件清单").font(FishFont.ui).foregroundStyle(.secondary)
                                     Text(JSONValue.object(manifest).display)
-                                        .font(.system(.caption, design: .monospaced))
+                                        .font(FishFont.mono)
                                         .textSelection(.enabled)
                                 }
                             }
@@ -743,7 +743,7 @@ struct MCPView: View {
                             VStack(alignment: .leading) {
                                 Text(server.name).fontWeight(.medium)
                                 Text("\(server.transport ?? "stdio") · 信任级别 \(trustLabel(server.trust))")
-                                    .font(.caption2).foregroundStyle(.secondary)
+                                    .font(FishFont.meta).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Toggle("", isOn: Binding(
@@ -771,7 +771,7 @@ struct MCPView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("添加 MCP 服务器").font(.headline)
+                        Text("添加 MCP 服务器").font(FishFont.section)
                         TextField("名称", text: $state.name).textFieldStyle(.roundedBorder)
                         Picker("传输方式", selection: $state.transport) {
                             Text("stdio（命令）").tag("stdio")
@@ -809,7 +809,7 @@ struct MCPView: View {
                         .buttonStyle(.borderedProminent)
                         if let result = testResult {
                             Divider()
-                            Text("测试结果：\(result.name ?? "")").font(.headline)
+                            Text("测试结果：\(result.name ?? "")").font(FishFont.section)
                             KeyValueRow(key: "结果", value: result.ok ? "成功" : "失败")
                             KeyValueRow(key: "工具", value: (result.tools ?? []).joined(separator: ", "))
                             if let error = result.error { KeyValueRow(key: "错误", value: error) }
@@ -945,17 +945,17 @@ struct ModelsView: View {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                     Text("Hermes 导入完成").fontWeight(.medium)
                     Spacer()
-                    Button("关闭") { state.importSummary = nil }.font(.caption)
+                    Button("关闭") { state.importSummary = nil }.font(FishFont.ui)
                 }
                 Text("提供商：\((summary.providers_imported ?? []).joined(separator: ", "))")
-                    .font(.caption).textSelection(.enabled)
+                    .font(FishFont.ui).textSelection(.enabled)
                 if let active = summary.active_model {
                     Text("当前模型：\(active.model ?? "—") @ \(active.provider ?? "—") · 备用回退 \(summary.fallback_count ?? 0)")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(FishFont.ui).foregroundStyle(.secondary)
                 }
                 Text("导入的密钥：\((summary.keys_imported ?? []).joined(separator: ", "))" +
                      ((summary.keys_existing ?? []).isEmpty ? "" : " · 已存在：\((summary.keys_existing ?? []).joined(separator: ", "))"))
-                    .font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
+                    .font(FishFont.meta).foregroundStyle(.secondary).textSelection(.enabled)
             }
             .padding(4)
         }
@@ -980,7 +980,7 @@ struct ModelsView: View {
                     }
                     .labelsHidden()
                     .frame(width: 220)
-                    Text("已加载模型数：\(selectedOptions.count)").font(.caption).foregroundStyle(.secondary)
+                    Text("已加载模型数：\(selectedOptions.count)").font(FishFont.ui).foregroundStyle(.secondary)
                 }
                 HStack {
                     Text("模型").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
@@ -1004,7 +1004,7 @@ struct ModelsView: View {
                 }
                 if let option = selectedOptions.first(where: { $0.id == state.selectedModel }) {
                     Text("上下文 \(option.context ?? 0) · 输出 \(option.output ?? 0)\(option.reasoning == true ? " · 支持推理" : "") · \(option.source ?? "configured")")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(FishFont.meta).foregroundStyle(.secondary)
                 }
             }
             .padding(6)
@@ -1016,7 +1016,7 @@ struct ModelsView: View {
             VStack(alignment: .leading, spacing: 10) {
                 if model.providers.isEmpty {
                     Text("还没有配置提供商。可以在下方表单添加，或从 Hermes 目录填充/一键导入。")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(FishFont.ui).foregroundStyle(.secondary)
                 }
                 ForEach(model.providers.keys.sorted(), id: \.self) { key in
                     providerRow(key)
@@ -1040,9 +1040,9 @@ struct ModelsView: View {
                         Badge(text: entry?.transport ?? entry?.api_mode ?? "chat_completions", color: .blue)
                     }
                     Text(entry?.base_url ?? entry?.api ?? "—")
-                        .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                        .font(FishFont.ui).foregroundStyle(.secondary).textSelection(.enabled)
                     Text("默认模型：\(entry?.default_model ?? "—") · 共 \(entry?.models_count ?? (entry?.models?.count ?? 0)) 个模型 · 密钥变量 \(entry?.key_env ?? "—")")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(FishFont.meta).foregroundStyle(.secondary)
                 }
                 Spacer()
                 keyBadge(entry?.key_status)
@@ -1063,7 +1063,7 @@ struct ModelsView: View {
             }
             if let result = state.testResults[key] {
                 Text(resultSummary(result))
-                    .font(.caption)
+                    .font(FishFont.ui)
                     .foregroundStyle(result.ok == true ? .green : .red)
                     .textSelection(.enabled)
             }
@@ -1089,7 +1089,7 @@ struct ModelsView: View {
                         Spacer()
                     }
                     if let message = state.syncMessages[key] {
-                        Text(message).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
+                        Text(message).font(FishFont.meta).foregroundStyle(.secondary).textSelection(.enabled)
                     }
                 }
                 .padding(.top, 4)
@@ -1111,12 +1111,12 @@ struct ModelsView: View {
             }
         } else {
             HStack(spacing: 6) {
-                Image(systemName: "cpu").font(.caption).foregroundStyle(.secondary)
+                Image(systemName: "cpu").font(FishFont.ui).foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(mid).font(.system(.caption, design: .monospaced))
+                    Text(mid).font(FishFont.mono)
                     if let option = optionMetadata(provider: provider, model: mid) {
                         Text("上下文 \(option.context ?? 0) · 输出 \(option.output ?? 0)\(option.reasoning == true ? " · 支持推理" : "")")
-                            .font(.caption2).foregroundStyle(.secondary)
+                            .font(FishFont.meta).foregroundStyle(.secondary)
                     }
                 }
                 if entry?.default_model == mid { Badge(text: "默认", color: .blue) }
@@ -1187,7 +1187,7 @@ struct ModelsView: View {
                         Button("取消") { resetForm() }
                     }
                     Text("fish 目前只使用 OpenAI chat_completions 调用；其它 API 模式会保存并显示，但暂未实现对应传输。")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(FishFont.meta).foregroundStyle(.secondary)
                 }
             }
             .padding(6)
@@ -1199,7 +1199,7 @@ struct ModelsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 if let counts = state.catalog?.counts {
                     Text("内置自 Hermes models.dev 缓存与 overlays：\(counts["providers"] ?? 0) 个提供商 · \(counts["models"] ?? 0) 个模型")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(FishFont.ui).foregroundStyle(.secondary)
                 }
                 HStack {
                     TextField("搜索提供商或模型（deepseek、claude、gpt-4o…）", text: $state.catalogQuery)
@@ -1216,23 +1216,23 @@ struct ModelsView: View {
                 if state.loadingCatalog { ProgressView().controlSize(.small) }
                 if let catalog = state.catalog {
                     if !catalog.providers.isEmpty {
-                        Text("提供商（\(catalog.providers.count)）").font(.caption).foregroundStyle(.secondary)
+                        Text("提供商（\(catalog.providers.count)）").font(FishFont.ui).foregroundStyle(.secondary)
                         ForEach(Array(catalog.providers.prefix(12))) { provider in
                             HStack(alignment: .top) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack(spacing: 6) {
                                         Text(provider.name).fontWeight(.medium)
-                                        Text(provider.id).font(.caption).foregroundStyle(.secondary)
+                                        Text(provider.id).font(FishFont.ui).foregroundStyle(.secondary)
                                         if provider.is_aggregator == true { Badge(text: "聚合器", color: .purple) }
                                         if provider.auth_type != "api_key" {
                                             Badge(text: authLabel(provider.auth_type), color: .gray)
                                         }
                                     }
                                     Text("\(provider.api ?? "—") · \(provider.models_count ?? 0) 个模型 · 环境变量 \((provider.env ?? []).joined(separator: ", "))")
-                                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                        .font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)
                                     if let preview = provider.models_preview, !preview.isEmpty {
                                         Text(preview.joined(separator: ", "))
-                                            .font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                                            .font(FishFont.meta).foregroundStyle(.tertiary).lineLimit(1)
                                     }
                                 }
                                 Spacer()
@@ -1248,13 +1248,13 @@ struct ModelsView: View {
                         }
                     }
                     if !catalog.models.isEmpty {
-                        Text("模型（\(catalog.models.count)）").font(.caption).foregroundStyle(.secondary)
+                        Text("模型（\(catalog.models.count)）").font(FishFont.ui).foregroundStyle(.secondary)
                         ForEach(Array(catalog.models.prefix(15))) { item in
                             HStack {
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(item.id).font(.system(.caption, design: .monospaced))
+                                    Text(item.id).font(FishFont.mono)
                                     Text("\(item.provider ?? "") · 上下文 \(item.context ?? 0) · 输出 \(item.output ?? 0)")
-                                        .font(.caption2).foregroundStyle(.secondary)
+                                        .font(FishFont.meta).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 if let provider = item.provider, model.providers[provider] != nil {
@@ -1271,7 +1271,7 @@ struct ModelsView: View {
                         }
                     }
                     if catalog.providers.isEmpty && catalog.models.isEmpty {
-                        Text("目录中没有匹配项。").font(.caption).foregroundStyle(.secondary)
+                        Text("目录中没有匹配项。").font(FishFont.ui).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -1553,14 +1553,14 @@ struct ProfilesView: View {
                 .frame(minWidth: 260, idealWidth: 300)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("配置档案详情").font(.headline)
+                        Text("配置档案详情").font(FishFont.section)
                         if let details = model.profilesInfo?.details {
                             ForEach(details) { info in
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack { Text(info.name).fontWeight(.semibold); if info.active == true { Badge(text: "当前", color: .green) } }
-                                    Text(info.home ?? "").font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
+                                    Text(info.home ?? "").font(FishFont.meta).foregroundStyle(.secondary).textSelection(.enabled)
                                     Text("会话 \(info.sessions ?? 0) · 智能体 \(info.agents ?? 0) · 技能 \(info.skills ?? 0) · 插件 \(info.plugins ?? 0) · 定时任务 \(info.cron_jobs ?? 0)")
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(FishFont.ui).foregroundStyle(.secondary)
                                 }
                                 .padding(8)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1568,7 +1568,7 @@ struct ProfilesView: View {
                             }
                         }
                         Divider()
-                        Text("新建配置档案").font(.headline)
+                        Text("新建配置档案").font(FishFont.section)
                         TextField("配置档案名称", text: $state.newName).textFieldStyle(.roundedBorder)
                         Toggle("复制当前 config.json", isOn: $state.cloneConfig)
                         HStack {
@@ -1637,7 +1637,7 @@ struct GatewayView: View {
                     GroupBox("配对") {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("批准配对码后，IM 平台上的用户即可与智能体对话。")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(FishFont.ui).foregroundStyle(.secondary)
                             HStack {
                                 TextField("平台（telegram、memory 等）", text: $state.platform).textFieldStyle(.roundedBorder).frame(width: 200)
                                 TextField("6 位配对码", text: $state.code).textFieldStyle(.roundedBorder).frame(width: 140)
@@ -1658,7 +1658,7 @@ struct GatewayView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     Text("网关适配器运行于 `fish gateway run`；路由与配对状态保存在 ~/.fish_harness/gateway 与 ~/.fish_harness/pairing。")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(FishFont.ui).foregroundStyle(.secondary)
                 }
                 .padding(16)
             }
@@ -1694,10 +1694,10 @@ struct ConfigFieldRow: View {
                 Text(field.label).fontWeight(.medium)
                 if field.modified == true { Badge(text: "已修改", color: .orange) }
                 Spacer()
-                Text(field.key).font(.system(.caption2, design: .monospaced)).foregroundStyle(.secondary)
+                Text(field.key).font(FishFont.mono).foregroundStyle(.secondary)
             }
             if let description = field.description, !description.isEmpty {
-                Text(description).font(.caption).foregroundStyle(.secondary)
+                Text(description).font(FishFont.ui).foregroundStyle(.secondary)
             }
             switch field.type {
             case "bool":
@@ -1705,7 +1705,7 @@ struct ConfigFieldRow: View {
                     draft = newValue ? "true" : "false"
                     onSave()
                 })) {
-                    Text(draft == "true" ? "已启用" : "已禁用").font(.caption)
+                    Text(draft == "true" ? "已启用" : "已禁用").font(FishFont.ui)
                 }
                 .toggleStyle(.switch)
             case "select":
@@ -1723,7 +1723,7 @@ struct ConfigFieldRow: View {
             case "textarea":
                 VStack(alignment: .leading, spacing: 4) {
                     TextEditor(text: $draft)
-                        .font(.system(.caption, design: .monospaced))
+                        .font(FishFont.mono)
                         .frame(minHeight: 70, maxHeight: 120)
                         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.25)))
                     Button("保存") { onSave() }
@@ -1740,7 +1740,7 @@ struct ConfigFieldRow: View {
             }
             if field.modified == true {
                 Button("恢复默认值") { onReset() }
-                    .font(.caption).foregroundStyle(.secondary).buttonStyle(.plain)
+                    .font(FishFont.ui).foregroundStyle(.secondary).buttonStyle(.plain)
             }
         }
         .padding(.vertical, 3)
@@ -1846,7 +1846,7 @@ struct ConfigView: View {
                                 .buttonStyle(.borderedProminent)
                                 .disabled(state.activeModel.trimmingCharacters(in: .whitespaces).isEmpty || state.activeProvider.trimmingCharacters(in: .whitespaces).isEmpty)
                             Text("当前：\(model.modelsInfo?.model ?? "—") @ \(model.modelsInfo?.provider ?? "—") · 上下文 \(model.modelsInfo?.active_context_window ?? 0)")
-                                .font(.caption2).foregroundStyle(.secondary)
+                                .font(FishFont.meta).foregroundStyle(.secondary)
                         }
                     }
                     .padding(4)
@@ -1866,7 +1866,7 @@ struct ConfigView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         if state.loading { ProgressView("正在加载配置结构…").padding(.vertical, 6) }
                         if filteredGroups.isEmpty && !state.loading {
-                            Text("没有匹配的配置项。").font(.caption).foregroundStyle(.secondary)
+                            Text("没有匹配的配置项。").font(FishFont.ui).foregroundStyle(.secondary)
                         }
                         ForEach(filteredGroups) { group in
                             GroupBox {
@@ -1883,9 +1883,9 @@ struct ConfigView: View {
                                 .padding(6)
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(group.title).font(.headline)
+                                    Text(group.title).font(FishFont.section)
                                     if let description = group.description, !description.isEmpty {
-                                        Text(description).font(.caption).foregroundStyle(.secondary)
+                                        Text(description).font(FishFont.ui).foregroundStyle(.secondary)
                                     }
                                 }
                             }
@@ -1902,11 +1902,11 @@ struct ConfigView: View {
                                     ForEach(Array(model.configValues.keys.sorted()), id: \.self) { item in
                                         HStack(alignment: .top) {
                                             Text(item)
-                                                .font(.system(.caption, design: .monospaced))
+                                                .font(FishFont.mono)
                                                 .foregroundStyle(.secondary)
                                                 .frame(width: 220, alignment: .leading)
                                             Text(model.configValues[item]?.display ?? "")
-                                                .font(.system(.caption, design: .monospaced))
+                                                .font(FishFont.mono)
                                                 .textSelection(.enabled)
                                             Spacer()
                                             Button("删除", role: .destructive) {
@@ -1918,17 +1918,17 @@ struct ConfigView: View {
                                                     } catch { model.fail(error) }
                                                 }
                                             }
-                                            .font(.caption)
+                                            .font(FishFont.ui)
                                         }
                                         Divider()
                                     }
                                 }
                                 Divider()
                                 if state.doctorOutput.isEmpty {
-                                    Text("点击「运行诊断」刷新诊断信息。").font(.caption).foregroundStyle(.secondary)
+                                    Text("点击「运行诊断」刷新诊断信息。").font(FishFont.ui).foregroundStyle(.secondary)
                                 } else {
                                     Text(state.doctorOutput)
-                                        .font(.system(.caption, design: .monospaced))
+                                        .font(FishFont.mono)
                                         .textSelection(.enabled)
                                 }
                             }
