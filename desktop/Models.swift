@@ -272,12 +272,24 @@ struct McpTestResult: Codable {
     var error: String?
 }
 
+struct ModelOption: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String?
+    var context: Int?
+    var output: Int?
+    var reasoning: Bool?
+    var tool_call: Bool?
+    var source: String?
+    var configured: Bool?
+}
+
 struct ModelsInfo: Codable {
     var model: String?
     var provider: String?
     var list: [String]?
     var providers: [String]?
     var active_context_window: Int?
+    var models_by_provider: [String: [ModelOption]]?
 }
 
 struct KeyStatus: Codable, Hashable {
@@ -341,6 +353,16 @@ struct CatalogResponse: Codable {
     var counts: [String: Int]?
     var query: String?
     var provider: String?
+}
+
+struct SyncModelsResult: Codable, Hashable {
+    var ok: Bool?
+    var provider: String?
+    var models: [String]?
+    var added: [String]?
+    var remote_count: Int?
+    var status: Int?
+    var error: String?
 }
 
 struct ProviderTestResult: Codable, Hashable {

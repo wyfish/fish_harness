@@ -144,6 +144,185 @@ def set_default_model(home, model: str, provider: str | None = None) -> dict:
     return data
 
 
+def _provider_name(provider_id: str | None) -> str:
+    value = str(provider_id or "")
+    return value.split(":", 1)[1] if value.startswith("custom:") else value
+
+
+def _normalize_models(raw) -> list[str]:
+    if isinstance(raw, dict):
+        items = list(raw.keys())
+    elif isinstance(raw, str):
+        items = raw.split(",")
+    elif isinstance(raw, (list, tuple)):
+        items = list(raw)
+    else:
+        items = []
+    out: list[str] = []
+    for item in items:
+        text = str(item).strip()
+        if text and text not in out:
+            out.append(text)
+    return out
+
+
+def set_active_model(home, model: str, provider: str | None = None,
+                     add_if_missing: bool = True) -> dict:
+    """Set active model/provider; optionally append a missing model to the provider."""
+    model = str(model or "").strip()
+    if not model:
+        raise ValueError("model is required")
+    data = settings.load_home_config(home)
+    added = False
+    name = _provider_name(provider)
+    providers = data.get("providers") or {}
+    if add_if_missing and name and isinstance(providers.get(name), dict):
+        entry = providers[name]
+        current = _normalize_models(entry.get("models"))
+        if model not in current:
+            current.append(model)
+            entry["models"] = current
+            added = True
+    data["model"] = model
+    if provider:
+        data["provider"] = provider
+    settings.save_home_config(home, data)
+    return {"model": model, "provider": provider or data.get("provider"), "added_model": added}
+
+
+def add_provider_model(home, name: str, model: str) -> dict:
+    model = str(model or "").strip()
+    if not model:
+        raise ValueError("model is required")
+    data = settings.load_home_config(home)
+    providers = data.get("providers") or {}
+    if name not in providers or not isinstance(providers[name], dict):
+        raise KeyError(f"unknown provider: {name}")
+    entry = providers[name]
+    current = _normalize_models(entry.get("models"))
+    if model not in current:
+        current.append(model)
+    entry["models"] = current
+    settings.save_home_config(home, data)
+    return entry
+
+
+def add_provider_models(home, name: str, models_list) -> tuple[dict, list[str]]:
+    items = _normalize_models(models_list)
+    if not items:
+        raise ValueError("models are required")
+    data = settings.load_home_config(home)
+    providers = data.get("providers") or {}
+    if name not in providers or not isinstance(providers[name], dict):
+        raise KeyError(f"unknown provider: {name}")
+    entry = providers[name]
+    current = _normalize_models(entry.get("models"))
+    added = [item for item in items if item not in current]
+    if added:
+        entry["models"] = current + added
+        settings.save_home_config(home, data)
+    return entry, added
+
+
+def rename_provider_model(home, name: str, old: str, new: str,
+                          context_window: int | None = None) -> dict:
+    old = str(old or "").strip()
+    new = str(new or "").strip()
+    if not new:
+        raise ValueError("new model is required")
+    data = settings.load_home_config(home)
+    providers = data.get("providers") or {}
+    if name not in providers or not isinstance(providers[name], dict):
+        raise KeyError(f"unknown provider: {name}")
+    entry = providers[name]
+    current = _normalize_models(entry.get("models"))
+    if old not in current:
+        raise KeyError(f"unknown model: {old}")
+    replaced: list[str] = []
+    for item in current:
+        target = new if item == old else item
+        if target not in replaced:
+            replaced.append(target)
+    entry["models"] = replaced
+    if entry.get("default_model") == old:
+        entry["default_model"] = new
+    if entry.get("model") == old:
+        entry["model"] = new
+    windows = data.get("model_context_windows")
+    if not isinstance(windows, dict):
+        windows = {}
+    if old in windows and old != new:
+        windows[new] = windows.pop(old)
+    if context_window is not None and str(context_window) != "":
+        try:
+            window_value = int(context_window)
+        except (TypeError, ValueError):
+            raise ValueError("context_window must be an integer")
+        if window_value <= 0:
+            raise ValueError("context_window must be positive")
+        windows[new] = window_value
+        data["model_context_windows"] = windows
+    elif windows:
+        data["model_context_windows"] = windows
+    if data.get("model") == old and _provider_name(data.get("provider")) == name:
+        data["model"] = new
+    settings.save_home_config(home, data)
+    return entry
+
+
+def remove_provider_model(home, name: str, model: str) -> dict:
+    model = str(model or "").strip()
+    data = settings.load_home_config(home)
+    providers = data.get("providers") or {}
+    if name not in providers or not isinstance(providers[name], dict):
+        raise KeyError(f"unknown provider: {name}")
+    entry = providers[name]
+    current = _normalize_models(entry.get("models"))
+    if model not in current:
+        raise KeyError(f"unknown model: {model}")
+    current = [item for item in current if item != model]
+    entry["models"] = current
+    if entry.get("default_model") == model:
+        entry["default_model"] = current[0] if current else ""
+    windows = data.get("model_context_windows")
+    if isinstance(windows, dict) and model in windows:
+        windows.pop(model, None)
+        data["model_context_windows"] = windows
+    if data.get("model") == model and _provider_name(data.get("provider")) == name:
+        data["model"] = entry.get("default_model") or ""
+    settings.save_home_config(home, data)
+    return entry
+
+
+def fetch_provider_models(home, name: str, config: dict | None = None,
+                          timeout: float = 8.0) -> dict:
+    """Query provider GET /models and merge the returned ids into the provider config."""
+    config = dict(config or settings.load_home_config(home))
+    config.setdefault("home", str(home))
+    if name not in (config.get("providers") or {}):
+        raise KeyError(f"unknown provider: {name}")
+    probe = test_provider(home, name, config, timeout=timeout)
+    if not probe.get("ok"):
+        return {"ok": False, "provider": name, "error": probe.get("error") or "probe failed",
+                "status": probe.get("status"), "added": [],
+                "models": _normalize_models((settings.load_home_config(home).get("providers") or {})
+                                            .get(name, {}).get("models")) if isinstance(
+                    (settings.load_home_config(home).get("providers") or {}).get(name), dict) else []}
+    remote = [str(item) for item in (probe.get("models") or [])]
+    data = settings.load_home_config(home)
+    providers = data.get("providers") or {}
+    entry = providers.get(name)
+    if not isinstance(entry, dict):
+        raise KeyError(f"unknown provider: {name}")
+    current = _normalize_models(entry.get("models"))
+    added = [item for item in remote if item not in current]
+    merged = current + added
+    entry["models"] = merged
+    settings.save_home_config(home, data)
+    return {"ok": True, "provider": name, "models": merged, "added": added,
+            "remote_count": len(remote), "status": probe.get("status")}
+
+
 def add_provider(home, name: str, *, base_url: str = "", key_env: str = "", model: str = "",
                  models: list | None = None, api_mode: str = "", api_key: str = "",
                  default_model: str = "") -> dict:

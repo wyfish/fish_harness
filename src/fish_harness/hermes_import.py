@@ -162,17 +162,30 @@ def import_hermes(hermes_dir=None, fish_home=None, copy_keys: bool = True) -> di
     fish_cfg = settings.load_home_config(home)
     fish_providers = fish_cfg.setdefault("providers", {})
     imported: list[str] = []
+    models_removed_from_old: set = set()
+    models_imported_total = 0
     for name, spec in (document.get("providers") or {}).items():
         if not isinstance(spec, dict):
             continue
         entry = _normalize_provider(str(name), spec)
         if not entry.get("base_url"):
             continue
+        catalog = hermes_catalog.get_provider(str(name))
+        if catalog:
+            catalog_models = list((catalog.get("models") or {}).keys())
+            declared = list(entry.get("models") or [])
+            combined: list[str] = []
+            for item in declared + catalog_models:
+                if item and item not in combined:
+                    combined.append(item)
+            if combined:
+                entry["models"] = combined
         existing = fish_providers.get(str(name))
         merged = dict(existing) if isinstance(existing, dict) else {}
         merged.update(entry)
         fish_providers[str(name)] = merged
         imported.append(str(name))
+        models_imported_total += len(entry.get("models") or [])
 
     active_model = ""
     active_provider = ""
@@ -244,6 +257,7 @@ def import_hermes(hermes_dir=None, fish_home=None, copy_keys: bool = True) -> di
         "fish_home": str(home),
         "providers_imported": sorted(set(imported)),
         "providers_count": len(set(imported)),
+        "models_imported": models_imported_total,
         "active_model": {"model": fish_cfg.get("model"), "provider": fish_cfg.get("provider")},
         "fallback_count": len(fallbacks),
         "keys_imported": keys_imported,

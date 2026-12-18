@@ -73,3 +73,7 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 | Keys/凭证页（只显示存在状态，密钥写 .env） | `settings` dotenv 助手 + `provider_key_status` + SecureField 保存到 home/.env（0600，不回显） |
 | 内置模型/供应商目录（models.dev 快照 + overlays） | 生成并打包 `data/hermes_catalog.json.gz`（338 providers / 10248 models）+ `/catalog` 搜索 + 表单/模型一键使用 |
 | 用户配置迁移（providers/model/keys） | `fish import-hermes` / `POST /import/hermes`：解析 Hermes config.yaml，写 fish providers/model/fallback，并仅复制被引用 key 名对应值到 fish .env（摘要不含密钥） |
+
+## 6. 模型列表与切换（r7 补全）
+
+- Hermes 可选模型来自 provider config 声明 + models.dev 目录 + provider `/models` 动态列表；r7 在导入时合并目录模型（deepseek 4、zai 21），为自定义/代理 provider 提供 `sync-models`（GET /models）补全，并在桌面 Models 页提供 provider 级模型管理（Use/Edit/Delete/Add/Sync）与 Active model 切换（含缺失模型自动补录），对应 Hermes Models 页的模型选择与 provider endpoint 编辑体验。

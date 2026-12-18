@@ -244,6 +244,38 @@ Borrowed from Codex / Claude Code / Cursor / Cline / Aider / OpenHands:
   doctor diagnostics).
 - Tests: `tests/test_r6_desktop_config.py` (11) — total 326.
 
+### Model list import, switching and model management (r7)
+
+- **Full model lists on import** — `fish import-hermes` now merges declared
+  Hermes config models with the bundled catalog models for catalog-known
+  providers (e.g. deepseek 1 → 4, zai 2 → 21); unknown/custom providers keep
+  their declared models and report `models_imported`.
+- **Sync provider models** — `POST /api/v1/providers/{name}/sync-models`
+  (`models.fetch_provider_models`) calls the provider's `GET {base_url}/models`
+  and merges new ids into the provider's model list (offline-safe report).
+- **Model CRUD & switching** —
+  - `POST /providers/{name}/models` adds a model (`{"model": "id"}`) or bulk
+    merges (`{"models": ["a","b"]}`) skipping duplicates.
+  - `PUT /providers/{name}/models/{model}` renames a model and optionally sets
+    `context_window` (stored in `model_context_windows`, used by
+    `resolve_context_window`); follows `default_model` and the active model.
+  - `DELETE /providers/{name}/models/{model}` removes it, drops its context
+    override and falls back `default_model`/active model.
+  - `POST /models/set` accepts `add_if_missing` (default true) so switching to
+    a typed, not-yet-listed model appends it to the provider.
+  - `GET /models` `models_by_provider` entries carry `name/context/output/
+    reasoning/tool_call/source/configured` metadata (context overrides applied).
+- **Desktop UI** — Models & Providers page: Active model card now has a
+  provider Picker, filterable model chooser menu, free-text model id
+  ("missing model allowed" → auto-add) and context/source line; each provider
+  row expands to a model manager (per-model Use/Edit/Delete with optional
+  context override, Add model input, Sync from /models with result message);
+  Hermes catalog card can "Add"/"Add all models" to a configured provider and
+  "Use model" auto-adds then activates. Config page also hosts a compact
+  Active model switcher (provider Picker + filterable chooser + custom model +
+  Set active) above the grouped schema form.
+- Tests: `tests/test_r7_models.py` (7) — total 333.
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -306,7 +338,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (326 tests, offline)
+tests/                    unittest suite (333 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

@@ -820,6 +820,15 @@ final class ModelsViewState: ObservableObject {
     @Published var loadingCatalog: Bool = false
     @Published var importing: Bool = false
     @Published var importSummary: ImportSummary? = nil
+    @Published var modelQuery: String = ""
+    @Published var expandedProviders: Set<String> = []
+    @Published var newModelDrafts: [String: String] = [:]
+    @Published var syncing: String? = nil
+    @Published var syncMessages: [String: String] = [:]
+    @Published var editingModelProvider: String? = nil
+    @Published var editingModelOld: String = ""
+    @Published var editingModelNew: String = ""
+    @Published var editingModelContext: String = ""
 }
 
 struct ModelsView: View {
@@ -832,6 +841,28 @@ struct ModelsView: View {
             names.append(key)
         }
         return names
+    }
+
+    private func providerName(_ value: String?) -> String {
+        let raw = value ?? ""
+        if raw.hasPrefix("custom:") { return String(raw.dropFirst("custom:".count)) }
+        return raw
+    }
+
+    private var selectedOptions: [ModelOption] {
+        let name = providerName(state.selectedProvider)
+        if let options = model.modelsInfo?.models_by_provider?[name] {
+            return options
+        }
+        if name == "echo" { return [ModelOption(id: "echo", name: "echo", context: 0, output: 0, reasoning: nil, tool_call: nil, source: "builtin", configured: true)] }
+        if name == "mock" { return [ModelOption(id: "mock-model", name: "mock-model", context: 0, output: 0, reasoning: nil, tool_call: nil, source: "builtin", configured: true)] }
+        return []
+    }
+
+    private var filteredOptions: [ModelOption] {
+        let needle = state.modelQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if needle.isEmpty { return selectedOptions }
+        return selectedOptions.filter { $0.id.lowercased().contains(needle) || ($0.name ?? "").lowercased().contains(needle) }
     }
 
     var body: some View {
@@ -909,27 +940,39 @@ struct ModelsView: View {
                     }
                 }
                 HStack {
-                    Text("Model").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
-                    TextField("model id", text: $state.selectedModel).textFieldStyle(.roundedBorder)
-                    Menu("Suggestions") {
-                        ForEach(model.modelsInfo?.list ?? [], id: \.self) { item in
-                            Button(item) { state.selectedModel = item }
+                    Text("Provider").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
+                    Picker("Provider", selection: $state.selectedProvider) {
+                        ForEach(providerNames, id: \.self) { item in
+                            Text(item).tag(item)
                         }
                     }
-                    .frame(width: 110)
+                    .labelsHidden()
+                    .frame(width: 220)
+                    Text("Models loaded: \(selectedOptions.count)").font(.caption).foregroundStyle(.secondary)
                 }
                 HStack {
-                    Text("Provider").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
-                    TextField("mock / echo / openai / provider", text: $state.selectedProvider).textFieldStyle(.roundedBorder)
-                    Menu("Choose") {
-                        ForEach(providerNames, id: \.self) { item in
-                            Button(item) { state.selectedProvider = item }
+                    Text("Model").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
+                    TextField("filter models…", text: $state.modelQuery).textFieldStyle(.roundedBorder).frame(width: 180)
+                    Menu("Choose model (\(filteredOptions.count))") {
+                        ForEach(filteredOptions.prefix(60)) { option in
+                            Button("\(option.id) · ctx \(option.context ?? 0)") {
+                                state.selectedModel = option.id
+                            }
                         }
                     }
-                    .frame(width: 90)
-                    Button("Use model") { Task { await applyModel() } }
+                    .frame(width: 210)
+                }
+                HStack {
+                    Text("Selected").foregroundStyle(.secondary).frame(width: 80, alignment: .leading)
+                    TextField("model id (missing model allowed — it will be added to provider)", text: $state.selectedModel)
+                        .textFieldStyle(.roundedBorder)
+                    Button("Set active") { Task { await applyModel() } }
                         .buttonStyle(.borderedProminent)
                         .disabled(state.selectedModel.trimmingCharacters(in: .whitespaces).isEmpty || state.selectedProvider.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if let option = selectedOptions.first(where: { $0.id == state.selectedModel }) {
+                    Text("ctx \(option.context ?? 0) · out \(option.output ?? 0)\(option.reasoning == true ? " · reasoning" : "") · \(option.source ?? "configured")")
+                        .font(.caption2).foregroundStyle(.secondary)
                 }
             }
             .padding(6)
@@ -992,7 +1035,80 @@ struct ModelsView: View {
                     .foregroundStyle(result.ok == true ? .green : .red)
                     .textSelection(.enabled)
             }
+            DisclosureGroup("Models (\((entry?.models ?? []).count))", isExpanded: Binding(
+                get: { state.expandedProviders.contains(key) },
+                set: { expanded in
+                    if expanded { state.expandedProviders.insert(key) } else { state.expandedProviders.remove(key) }
+                })) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(entry?.models ?? [], id: \.self) { mid in
+                        modelRow(provider: key, model: mid, entry: entry)
+                    }
+                    HStack(spacing: 8) {
+                        TextField("add model id", text: Binding(
+                            get: { state.newModelDrafts[key] ?? "" },
+                            set: { state.newModelDrafts[key] = $0 }))
+                            .textFieldStyle(.roundedBorder).frame(width: 220)
+                        Button("Add model") { Task { await addModel(key) } }
+                            .disabled((state.newModelDrafts[key] ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
+                        Button("Sync from /models") { Task { await syncModels(key) } }
+                            .disabled(state.syncing == key)
+                        if state.syncing == key { ProgressView().controlSize(.small) }
+                        Spacer()
+                    }
+                    if let message = state.syncMessages[key] {
+                        Text(message).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
+                    }
+                }
+                .padding(.top, 4)
+            }
         }
+    }
+
+    @ViewBuilder
+    private func modelRow(provider: String, model mid: String, entry: ProviderEntry?) -> some View {
+        if state.editingModelProvider == provider && state.editingModelOld == mid {
+            HStack(spacing: 6) {
+                TextField("new model id", text: $state.editingModelNew).textFieldStyle(.roundedBorder).frame(width: 200)
+                TextField("context window override (optional)", text: $state.editingModelContext)
+                    .textFieldStyle(.roundedBorder).frame(width: 200)
+                Button("Save") { Task { await saveModelEdit(provider: provider) } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(state.editingModelNew.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Cancel") { resetModelEdit() }
+            }
+        } else {
+            HStack(spacing: 6) {
+                Image(systemName: "cpu").font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(mid).font(.system(.caption, design: .monospaced))
+                    if let option = optionMetadata(provider: provider, model: mid) {
+                        Text("ctx \(option.context ?? 0) · out \(option.output ?? 0)\(option.reasoning == true ? " · reasoning" : "")")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+                if entry?.default_model == mid { Badge(text: "default", color: .blue) }
+                if model.modelsInfo?.model == mid && providerName(model.modelsInfo?.provider) == providerName(provider) {
+                    Badge(text: "active", color: .green)
+                }
+                Spacer()
+                Button("Use") {
+                    state.selectedModel = mid
+                    state.selectedProvider = provider
+                    Task { await applyModel() }
+                }
+                Button("Edit") { beginModelEdit(provider: provider, model: mid) }
+                Button("Delete", role: .destructive) { Task { await deleteModel(provider: provider, model: mid) } }
+            }
+        }
+    }
+
+    private func optionMetadata(provider: String, model mid: String) -> ModelOption? {
+        if let options = model.modelsInfo?.models_by_provider?[provider],
+           let found = options.first(where: { $0.id == mid }) {
+            return found
+        }
+        return nil
     }
 
     @ViewBuilder
@@ -1088,8 +1204,12 @@ struct ModelsView: View {
                                     }
                                 }
                                 Spacer()
-                                Button(model.providers[provider.id] == nil ? "Use in form" : "Edit") {
-                                    useCatalogProvider(provider)
+                                if model.providers[provider.id] == nil {
+                                    Button("Use in form") { useCatalogProvider(provider) }
+                                } else {
+                                    Button("Add all models") { Task { await addAllCatalogModels(provider) } }
+                                        .disabled((provider.models_count ?? 0) == 0)
+                                    Button("Edit") { useCatalogProvider(provider) }
                                 }
                             }
                             Divider()
@@ -1105,13 +1225,16 @@ struct ModelsView: View {
                                         .font(.caption2).foregroundStyle(.secondary)
                                 }
                                 Spacer()
+                                if let provider = item.provider, model.providers[provider] != nil {
+                                    Button("Add") { Task { await addCatalogModel(provider: provider, model: item.id) } }
+                                }
                                 Button("Use model") {
                                     guard let provider = item.provider else { return }
                                     state.selectedModel = item.id
                                     state.selectedProvider = provider
                                     Task { await applyModel() }
                                 }
-                                .disabled(item.provider == nil || model.providers[item.provider ?? ""] == nil)
+                                .disabled(item.provider == nil || (model.providers[item.provider ?? ""] == nil && !["mock", "echo"].contains(item.provider ?? "")))
                             }
                         }
                     }
@@ -1247,6 +1370,92 @@ struct ModelsView: View {
                 if let value = active.provider, !value.isEmpty { state.selectedProvider = value }
             }
             model.flash("Imported \(summary.providers_count ?? 0) providers from Hermes")
+        } catch { model.fail(error) }
+    }
+
+    private func addModel(_ provider: String) async {
+        let value = (state.newModelDrafts[provider] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return }
+        do {
+            try await model.client.addProviderModel(provider, model: value)
+            state.newModelDrafts[provider] = ""
+            await model.refreshAll()
+            model.flash("Added model \(value) to \(provider)")
+        } catch { model.fail(error) }
+    }
+
+    private func addCatalogModel(provider: String, model modelId: String) async {
+        do {
+            try await model.client.addProviderModel(provider, model: modelId)
+            await model.refreshAll()
+            model.flash("Added \(modelId) to \(provider)")
+        } catch { model.fail(error) }
+    }
+
+    private func addAllCatalogModels(_ provider: CatalogProvider) async {
+        do {
+            let response = try await model.client.catalog(query: "", provider: provider.id, limit: 200)
+            let ids = response.models.map { $0.id }
+            guard !ids.isEmpty else {
+                model.flash("No catalog models for \(provider.id)")
+                return
+            }
+            try await model.client.addProviderModels(provider.id, models: ids)
+            await model.refreshAll()
+            model.flash("Merged \(ids.count) catalog models into \(provider.id)")
+        } catch { model.fail(error) }
+    }
+
+    private func beginModelEdit(provider: String, model mid: String) {
+        state.editingModelProvider = provider
+        state.editingModelOld = mid
+        state.editingModelNew = mid
+        state.editingModelContext = ""
+    }
+
+    private func resetModelEdit() {
+        state.editingModelProvider = nil
+        state.editingModelOld = ""
+        state.editingModelNew = ""
+        state.editingModelContext = ""
+    }
+
+    private func saveModelEdit(provider: String) async {
+        let newModel = state.editingModelNew.trimmingCharacters(in: .whitespacesAndNewlines)
+        let contextText = state.editingModelContext.trimmingCharacters(in: .whitespacesAndNewlines)
+        let contextWindow = contextText.isEmpty ? nil : Int(contextText)
+        if !contextText.isEmpty && contextWindow == nil {
+            model.fail(APIError(message: "context window override must be an integer"))
+            return
+        }
+        do {
+            try await model.client.renameProviderModel(provider, model: state.editingModelOld,
+                                                       newModel: newModel, contextWindow: contextWindow)
+            resetModelEdit()
+            await model.refreshAll()
+            model.flash("Updated model in \(provider)")
+        } catch { model.fail(error) }
+    }
+
+    private func deleteModel(provider: String, model mid: String) async {
+        do {
+            try await model.client.deleteProviderModel(provider, model: mid)
+            await model.refreshAll()
+            model.flash("Deleted model \(mid) from \(provider)")
+        } catch { model.fail(error) }
+    }
+
+    private func syncModels(_ provider: String) async {
+        state.syncing = provider
+        defer { state.syncing = nil }
+        do {
+            let result = try await model.client.syncProviderModels(provider)
+            if result.ok == true {
+                state.syncMessages[provider] = "Synced \(result.remote_count ?? 0) remote models · added \(result.added?.count ?? 0)"
+            } else {
+                state.syncMessages[provider] = "Sync failed: \(result.error ?? "unknown error")"
+            }
+            await model.refreshAll()
         } catch { model.fail(error) }
     }
 
@@ -1436,6 +1645,9 @@ final class ConfigViewState: ObservableObject {
     @Published var key: String = ""
     @Published var value: String = ""
     @Published var doctorOutput: String = ""
+    @Published var activeProvider: String = ""
+    @Published var activeModel: String = ""
+    @Published var modelFilter: String = ""
 }
 
 struct ConfigFieldRow: View {
@@ -1507,6 +1719,46 @@ struct ConfigView: View {
     @StateObject private var state = ConfigViewState()
     @EnvironmentObject var model: AppModel
 
+    private var providerNames: [String] {
+        var names = ["mock", "echo", "openai"]
+        for key in (model.modelsInfo?.providers ?? []) + model.providers.keys.sorted() where !names.contains(key) {
+            names.append(key)
+        }
+        return names
+    }
+
+    private func providerName(_ value: String?) -> String {
+        let raw = value ?? ""
+        if raw.hasPrefix("custom:") { return String(raw.dropFirst("custom:".count)) }
+        return raw
+    }
+
+    private var switchOptions: [ModelOption] {
+        let name = providerName(state.activeProvider)
+        if let options = model.modelsInfo?.models_by_provider?[name] { return options }
+        if name == "echo" { return [ModelOption(id: "echo", name: "echo", context: 0, output: 0, reasoning: nil, tool_call: nil, source: "builtin", configured: true)] }
+        if name == "mock" { return [ModelOption(id: "mock-model", name: "mock-model", context: 0, output: 0, reasoning: nil, tool_call: nil, source: "builtin", configured: true)] }
+        return []
+    }
+
+    private var filteredSwitchOptions: [ModelOption] {
+        let needle = state.modelFilter.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if needle.isEmpty { return switchOptions }
+        return switchOptions.filter { $0.id.lowercased().contains(needle) }
+    }
+
+    private func switchModel() async {
+        let provider = state.activeProvider.trimmingCharacters(in: .whitespaces)
+        let modelId = state.activeModel.trimmingCharacters(in: .whitespaces)
+        guard !provider.isEmpty, !modelId.isEmpty else { return }
+        do {
+            try await model.client.setModel(modelId, provider: provider)
+            await model.refreshAll()
+            await loadSchema()
+            model.flash("Active model set to \(modelId) @ \(provider)")
+        } catch { model.fail(error) }
+    }
+
     private var filteredGroups: [ConfigGroup] {
         guard let groups = state.schema?.groups else { return [] }
         let needle = state.search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -1534,6 +1786,40 @@ struct ConfigView: View {
             }
             Divider()
             VStack(alignment: .leading, spacing: 8) {
+                GroupBox("Active model") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 10) {
+                            Text("Provider").foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
+                            Picker("Provider", selection: $state.activeProvider) {
+                                ForEach(providerNames, id: \.self) { item in Text(item).tag(item) }
+                            }
+                            .labelsHidden().frame(width: 200)
+                            Text("Model").foregroundStyle(.secondary).frame(width: 55, alignment: .leading)
+                            TextField("filter models…", text: $state.modelFilter)
+                                .textFieldStyle(.roundedBorder).frame(width: 150)
+                            Menu("Choose (\(filteredSwitchOptions.count))") {
+                                ForEach(filteredSwitchOptions.prefix(60)) { option in
+                                    Button("\(option.id) · ctx \(option.context ?? 0)") {
+                                        state.activeModel = option.id
+                                    }
+                                }
+                            }
+                            .frame(width: 170)
+                        }
+                        HStack(spacing: 10) {
+                            Text("Selected").foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
+                            TextField("model id (missing model will be added to provider)", text: $state.activeModel)
+                                .textFieldStyle(.roundedBorder).frame(maxWidth: 320)
+                            Button("Set active") { Task { await switchModel() } }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(state.activeModel.trimmingCharacters(in: .whitespaces).isEmpty || state.activeProvider.trimmingCharacters(in: .whitespaces).isEmpty)
+                            Text("current: \(model.modelsInfo?.model ?? "—") @ \(model.modelsInfo?.provider ?? "—") · ctx \(model.modelsInfo?.active_context_window ?? 0)")
+                                .font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(4)
+                }
+                .padding(.horizontal, 16)
                 HStack {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField("Search settings (context, compact, memory, permission…)", text: $state.search)
@@ -1623,6 +1909,12 @@ struct ConfigView: View {
             }
         }
         .task { await loadSchema() }
+        .onAppear {
+            if state.activeProvider.isEmpty {
+                state.activeProvider = providerName(model.modelsInfo?.provider) == "" ? "echo" : providerName(model.modelsInfo?.provider)
+            }
+            if state.activeModel.isEmpty { state.activeModel = model.modelsInfo?.model ?? "" }
+        }
     }
 
     private func draftBinding(_ key: String) -> Binding<String> {

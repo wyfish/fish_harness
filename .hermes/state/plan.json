@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r6",
+  "plan_revision": "r7",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r6",
+  "spec_revision": "r7",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -106,6 +106,31 @@
       "id": "AC-32",
       "text": "新测试+全量测试通过、文档、TDD/证据/提交、桌面重建运行、本机实际导入 Hermes 配置。",
       "source_ref": "用户请求:实现并导入;.hermes/state/spec.md#r6"
+    },
+    {
+      "id": "AC-33",
+      "text": "Hermes 导入合并目录模型并报告 models_imported。",
+      "source_ref": "用户请求:为什么只导入了1个模型/Hermes有很多模型;.hermes/state/spec.md#r7"
+    },
+    {
+      "id": "AC-34",
+      "text": "provider /models 同步合并端点与函数。",
+      "source_ref": "用户请求:模型切换/缺失模型;.hermes/state/spec.md#r7"
+    },
+    {
+      "id": "AC-35",
+      "text": "模型 add/rename(context override)/delete/set add_if_missing + /models 元数据。",
+      "source_ref": "用户请求:编辑/删除等功能;.hermes/state/spec.md#r7"
+    },
+    {
+      "id": "AC-36",
+      "text": "Desktop Models 页模型切换（provider+model 选择器/缺失模型输入）与模型 CRUD/同步/catalog 加入。",
+      "source_ref": "用户请求:配置界面应提供模型切换与编辑删除;.hermes/state/spec.md#r7"
+    },
+    {
+      "id": "AC-37",
+      "text": "新增 tests/test_r7_models.py + 全量通过 + 文档/TDD/证据/提交 + 桌面重建 + 重跑导入。",
+      "source_ref": "用户请求:实现并导入;.hermes/state/spec.md#r7"
     }
   ],
   "tasks": [
@@ -798,6 +823,59 @@
       "reviewer": "reviewer-1",
       "plan_revision": "r6",
       "status": "pending"
+    },
+    {
+      "id": "T27",
+      "type": "code",
+      "objective": "实现 r7：导入合并目录模型、provider sync-models、模型 add/rename/delete/set add_if_missing、/models 元数据、SwiftUI 模型切换与模型 CRUD，新增 tests/test_r7_models.py。",
+      "scope": "src/fish_harness/{hermes_import.py,models.py,desktop_api.py}, desktop/{Models.swift,APIClient.swift,Views2.swift}, tests/test_r7_models.py",
+      "files": [
+        "src/fish_harness/hermes_import.py",
+        "src/fish_harness/models.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/Views2.swift",
+        "tests/test_r7_models.py"
+      ],
+      "checks": [
+        "tests/test_r7_models.py"
+      ],
+      "tdd": "required",
+      "done": "r7 后端+桌面模型管理完成并通过测试/构建",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T26"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r7",
+      "status": "pending"
+    },
+    {
+      "id": "T28",
+      "type": "code",
+      "objective": "更新 r7 文档、重跑真实 Hermes 导入刷新模型列表、桌面重建冒烟、TDD/证据/提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r7_models.py"
+      ],
+      "tdd": "required",
+      "done": "r7 文档/导入/证据/提交完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T27"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r7",
+      "status": "pending"
     }
   ],
   "verification_scope": {
@@ -833,5 +911,5 @@
     },
     "cross_package_checks": []
   },
-  "next": "r6: T25/T26 complete -> TDD packets -> real import -> evidence -> commit"
+  "next": "r7: T27/T28 complete -> TDD packets -> real import refresh -> evidence -> commit"
 }

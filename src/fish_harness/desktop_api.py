@@ -481,13 +481,23 @@ def _models(console, home, query, method, segs, body):
                 if spec.get(key) and str(spec[key]) not in ids:
                     ids.append(str(spec[key]))
             catalog_provider = hermes_catalog.get_provider(name) or {}
+            overrides = cfg.get("model_context_windows") or {}
             enriched = []
             for mid in ids:
                 meta = (catalog_provider.get("models") or {}).get(mid) or {}
+                context = int(meta.get("context") or 0)
+                try:
+                    override = overrides.get(mid) if isinstance(overrides, dict) else None
+                    if override:
+                        context = int(override)
+                except (TypeError, ValueError):
+                    pass
                 enriched.append({"id": mid, "name": meta.get("name") or mid,
-                                 "context": int(meta.get("context") or 0),
+                                 "context": context,
                                  "output": int(meta.get("output") or 0),
-                                 "reasoning": bool(meta.get("reasoning"))})
+                                 "reasoning": bool(meta.get("reasoning")),
+                                 "tool_call": bool(meta.get("tool_call")),
+                                 "source": "configured", "configured": True})
             models_by_provider[name] = enriched
         return 200, {"model": cfg.get("model"), "provider": cfg.get("provider"),
                      "list": models.list_models(cfg), "providers": sorted((cfg.get("providers") or {})),
@@ -497,8 +507,9 @@ def _models(console, home, query, method, segs, body):
         name = body.get("model")
         if not name:
             return 400, {"error": "model is required"}
-        models.set_default_model(home, str(name), body.get("provider"))
-        return 200, {"model": name, "provider": body.get("provider")}
+        result = models.set_active_model(home, str(name), body.get("provider"),
+                                         add_if_missing=_bool(body.get("add_if_missing"), True))
+        return 200, result
     return None
 
 
@@ -560,6 +571,23 @@ def _providers(console, home, query, method, segs, body):
             fields["models"] = body["models"]
         entry = models.update_provider(home, segs[1], fields)
         return 200, {"entry": _enrich_provider(home, segs[1], entry, cfg)}
+    if len(segs) == 3 and method == "POST" and segs[2] == "models":
+        if isinstance(body.get("models"), list) and body.get("models"):
+            entry, added = models.add_provider_models(home, segs[1], body.get("models"))
+            return 200, {"entry": _enrich_provider(home, segs[1], entry, cfg), "added": added}
+        entry = models.add_provider_model(home, segs[1], str(body.get("model") or ""))
+        return 200, {"entry": _enrich_provider(home, segs[1], entry, cfg), "added": [str(body.get("model"))]}
+    if len(segs) == 4 and method == "PUT" and segs[2] == "models":
+        new_model = body.get("model") or body.get("new_model")
+        entry = models.rename_provider_model(home, segs[1], segs[3], str(new_model or ""),
+                                             body.get("context_window"))
+        return 200, {"entry": _enrich_provider(home, segs[1], entry, cfg)}
+    if len(segs) == 4 and method == "DELETE" and segs[2] == "models":
+        entry = models.remove_provider_model(home, segs[1], segs[3])
+        return 200, {"entry": _enrich_provider(home, segs[1], entry, cfg)}
+    if len(segs) == 3 and method == "POST" and segs[2] == "sync-models":
+        result = models.fetch_provider_models(home, segs[1], cfg)
+        return 200, result
     if len(segs) == 3 and segs[2] == "key" and method == "POST":
         raw_providers = settings.load_home_config(home).get("providers") or {}
         if segs[1] not in raw_providers:

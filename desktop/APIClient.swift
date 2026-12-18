@@ -245,8 +245,9 @@ final class APIClient {
     }
 
     func models() async throws -> ModelsInfo { try await get("/models") }
-    func setModel(_ model: String, provider: String) async throws {
-        _ = try await send("POST", "/models/set", body: ["model": model, "provider": provider],
+    func setModel(_ model: String, provider: String, addIfMissing: Bool = true) async throws {
+        _ = try await send("POST", "/models/set",
+                           body: ["model": model, "provider": provider, "add_if_missing": addIfMissing],
                            as: OkResponse.self)
     }
     func providers() async throws -> [String: ProviderEntry] {
@@ -270,6 +271,29 @@ final class APIClient {
     func removeProvider(_ name: String, force: Bool) async throws {
         _ = try await send("DELETE", "/providers/\(APIClient.enc(name))?force=\(force ? 1 : 0)",
                            as: OkResponse.self)
+    }
+    func addProviderModel(_ name: String, model: String) async throws {
+        _ = try await send("POST", "/providers/\(APIClient.enc(name))/models",
+                           body: ["model": model], as: OkResponse.self)
+    }
+    func addProviderModels(_ name: String, models: [String]) async throws {
+        _ = try await send("POST", "/providers/\(APIClient.enc(name))/models",
+                           body: ["models": models], as: OkResponse.self)
+    }
+    func renameProviderModel(_ name: String, model: String, newModel: String,
+                             contextWindow: Int?) async throws {
+        var body: [String: Any] = ["model": newModel]
+        if let contextWindow = contextWindow { body["context_window"] = contextWindow }
+        _ = try await send("PUT", "/providers/\(APIClient.enc(name))/models/\(APIClient.enc(model))",
+                           body: body, as: OkResponse.self)
+    }
+    func deleteProviderModel(_ name: String, model: String) async throws {
+        _ = try await send("DELETE", "/providers/\(APIClient.enc(name))/models/\(APIClient.enc(model))",
+                           as: OkResponse.self)
+    }
+    func syncProviderModels(_ name: String) async throws -> SyncModelsResult {
+        try await send("POST", "/providers/\(APIClient.enc(name))/sync-models", body: [:],
+                       as: SyncModelsResult.self)
     }
     func catalog(query: String = "", provider: String = "", limit: Int = 40) async throws -> CatalogResponse {
         var parts: [String] = []

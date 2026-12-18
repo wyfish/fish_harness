@@ -158,3 +158,21 @@ AC-10=原 AC-11（IM 网关）；AC-11=原 AC-12（定时任务）；AC-12=原 A
 | AC-30 | Config Schema：`GET /config/schema` 返回分组 schema（group/key/label/description/type/default/value/options）+ raw values + effective（解析后的 context_window 等）；原 `GET /config` 仍返回原始 dict（兼容既有测试/客户端）。 |
 | AC-31 | Desktop UI（SwiftUI）：Models & Providers 页重做（当前模型选择+Dashboard 卡片；Providers 列表带 key 状态/transport/base_url/default_model/模型数；Edit/Test/Remove/Add；Key 保存 SecureField；Import from Hermes 按钮；Hermes 目录搜索浏览/一键填充）；Config 页重做为分类+搜索+类型化表单（Toggle/TextField/Number/Picker/Textarea + 每项重置 + Raw 高级编辑）；Profiles/Gateway 保持可用并补 key 状态等必要信息；桌面构建通过。 |
 | AC-32 | 交付：新增 tests/test_r6_desktop_config.py 全绿且既有 315 测试保持通过；文档（README/DESIGN/HERMES_STUDY/REVIEW）更新；TDD 记录/证据/提交；重建并启动桌面 app；真实执行 `fish import-hermes` 将用户 Hermes providers/model/keys 导入本机 ~/.fish_harness。 |
+
+
+---
+
+# Spec Revision r7 — 模型列表完整导入、模型切换与模型编辑/删除
+
+## Background
+r6 导入仅复制 Hermes config.yaml 中每个 provider 显式声明的 models（部分 provider 只声明 1 个），Hermes 实际可选模型还来自 models.dev 目录与 provider /models；桌面端缺少按 provider 浏览/切换模型、补录缺失模型、编辑/删除模型的能力。
+
+## Acceptance Criteria (r7, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-33 | 导入合并目录：`import_hermes` 对目录中存在的 provider 合并其全部目录模型（如 deepseek 4、zai 21）与已声明模型，去重排序，保留 default_model；summary 报告 models_imported 数量；未知 provider 保留声明模型并可由 `/models` 同步补齐。 |
+| AC-34 | 模型同步：`models.fetch_provider_models` + `POST /api/v1/providers/{name}/sync-models` 调用 provider `GET {base_url}/models` 合并新模型并返回 added/models；离线失败返回 ok:false 不改配置。 |
+| AC-35 | 模型 CRUD：`POST /providers/{name}/models` 添加缺失模型；`PUT /providers/{name}/models/{model}` 重命名并可写 `model_context_windows[model]` 覆盖上下文窗口（`resolve_context_window` 生效），同步 default_model/active?（default_model 跟随重命名）；`DELETE /providers/{name}/models/{model}` 删除并回落 default_model；`POST /models/set` 支持 `add_if_missing`（默认 true）将缺失模型补入 provider 列表；`GET /models` 的 `models_by_provider` 带 name/context/output/reasoning/source/configured 元数据。 |
+| AC-36 | Desktop Models & Providers 页：Provider 可展开管理模型（逐模型 Use/Edit/Delete + Add model + Sync from /models）；Active model 卡片提供 Provider 选择器 + 模型下拉/搜索选择 + 自定义缺失模型输入（Set & add）；catalog 卡片对已配置 provider 支持 "Add model"/"Add all catalog models"/"Use model"（自动补入并切换）；provider Edit/Delete 保持可用。 |
+| AC-37 | 测试与交付：新增 tests/test_r7_models.py 全绿且 326 既有测试保持通过；文档更新；TDD 记录/证据/提交；重建并启动桌面 app；重跑 `fish import-hermes` 刷新本机 ~/.fish_harness 模型列表并可验证同步结果。 |

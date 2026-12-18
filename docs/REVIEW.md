@@ -123,3 +123,9 @@
 - Config schema：`configschema.py` 五组 28 字段类型化 schema + effective；`GET /config/schema`；`GET /config` 保持原始兼容。
 - 桌面：SwiftUI ModelsView（Active model 卡片、Provider 卡片带 key 状态/Test/Edit/Remove、Add/Edit 表单、Hermes 目录搜索/一键填充/Use model、Import from Hermes 横幅）与 ConfigView（搜索 + 分组类型化表单 + 单项 Reset + Raw/doctor）重构；构建通过。
 - 测试：新增 `tests/test_r6_desktop_config.py`（11），总计 326；RED（r5 实现）仅断言失败 → GREEN 326/326。
+
+## r7 — 模型列表完整导入、模型切换与模型 CRUD（T27–T28）
+
+- 后端：`hermes_import` 合并目录模型并报告 `models_imported`；`models.fetch_provider_models/add_provider_model(s)/rename_provider_model/remove_provider_model/set_active_model`；API 新增 `POST/DELETE/PUT /providers/{name}/models...`、`POST /providers/{name}/sync-models`、`POST /models/set` 支持 `add_if_missing` 与 `added_model`、`/models` 元数据补齐（configured/source/context override）。
+- 桌面：ModelsView Active model 切换（Provider Picker + 过滤模型菜单 + 缺失模型输入 + ctx 显示）、Provider 模型管理器（展开：Use/Edit/Delete/Add/Sync）、catalog Add/Add all/Use model；ConfigView 顶部 Active model 切换卡片。
+- 测试：新增 `tests/test_r7_models.py` 7 项，总计 333；RED（r6 实现 6 断言失败 1 既有通过）→ GREEN 333/333；桌面重新构建通过。
