@@ -9,6 +9,6 @@
     "tests",
     "-v"
   ],
-  "red_ref": "tdd/fix3/red.json",
-  "green_ref": "tdd/fix3/green.json"
+  "red_ref": "tdd/fix4/red.json",
+  "green_ref": "tdd/fix4/green.json"
 }

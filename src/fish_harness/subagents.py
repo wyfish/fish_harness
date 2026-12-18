@@ -126,6 +126,7 @@ class SubagentManager:
                          config=dict(child.config), hooks=None,
                          variables={"cwd": str(child.cwd), "model": model})
         thread = Thread(child_kernel, log=session, engine=loop, cwd=str(child.cwd))
+        child.tool_ctx.thread = thread
         thread.start()
         finished = False
         try:

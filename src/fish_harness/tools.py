@@ -2,7 +2,7 @@
 
 Pipeline (DeepSeek Harness tool pipeline + Hermes cleaning):
 validate -> tools/pre-execute waterfall -> permission decide -> approval ->
-execute -> truncate -> redact -> tools/post-execute waterfall -> ToolOutcome.
+execute -> redact -> truncate -> tools/post-execute waterfall -> ToolOutcome.
 Read-only calls in a round run concurrently; mutating calls stay serial.
 """
 from __future__ import annotations
@@ -16,6 +16,9 @@ from .permissions import ApprovalGate, Verdict
 SECRET_PATTERNS = (
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"),
      "[REDACTED PRIVATE KEY]"),
+    (re.compile(r"(?m)^-----[^\n]*PRIVATE KEY[^\n]*-----$"), "[REDACTED PRIVATE KEY LINE]"),
+    (re.compile(r"(?m)^(?=[A-Za-z0-9+/]*[a-z])(?=[A-Za-z0-9+/]*[0-9])[A-Za-z0-9+/]{40,}={0,2}\s*$"),
+     "[REDACTED KEY MATERIAL]"),
     (re.compile(r"sk-[A-Za-z0-9_\-]{12,}"), "sk-REDACTED"),
     (re.compile(r"gh[pousr]_[A-Za-z0-9]{16,}"), "gh-REDACTED"),
     (re.compile(r"AKIA[0-9A-Z]{12,}"), "AKIA-REDACTED"),

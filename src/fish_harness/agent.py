@@ -226,10 +226,14 @@ class FishRuntime:
         )
         for section in sections:
             builder.add(section.name, section.content, section.priority)
-        loop = AgentLoop(self.kernel, provider or self.provider_factory(), self.pipeline,
-                         self.tool_ctx, builder, config=self.config, hooks=self.hooks,
+        thread_ctx = ToolContext(cwd=self.cwd, kernel=self.kernel, permissions=self.permissions,
+                                 config=self.config, approve=self.tool_ctx.approve, thread=None)
+        thread_pipeline = ToolPipeline(self.kernel, self.registry, thread_ctx)
+        loop = AgentLoop(self.kernel, provider or self.provider_factory(), thread_pipeline,
+                         thread_ctx, builder, config=self.config, hooks=self.hooks,
                          variables={"cwd": str(self.cwd), "model": model})
         thread = Thread(self.kernel, log=session, engine=loop, cwd=str(self.cwd))
+        thread_ctx.thread = thread
         self.thread = thread
         self.tool_ctx.thread = thread
         self.hooks.run("session_start", {"session_id": session.session_id, "cwd": str(self.cwd)})

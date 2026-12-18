@@ -39,15 +39,29 @@
 - `SECRET_PATTERNS` 增加 PEM 私钥块脱敏。
 - `apply_patch` 的 `Add File` 拒绝覆盖已存在文件。
 - 后台回注绑定发起调用的线程（`ToolContext.thread`），避免多线程串线。
-- 新增 4 个回归用例（`tests/test_fixes.py::ShellGlobFixTests`），测试总数 150。
+- 新增 4 个回归用例（`tests/test_fixes.py::ShellGlobFixTests`），随后第三轮修复再增 5 个，最终测试总数 155。
 - 文档同步：README/DESIGN 管线顺序、硬守卫说明、`Add File` 语义、测试计数。
 
-## 最终验收（第三轮，绑定最终候选指纹）
+## 第三轮（reviewer-2 证据审计，候选指纹 1d8b8d9f…）
+
+**结论：reviewer-1 重审 PASS（B1–B5 关闭）；reviewer-2 FAIL（1 个阻塞 B-2-1）**：
+- `shell_touches_sensitive` 虽展开字面 `~`/`$HOME`/glob，但未建模 shell 变量赋值、命令替换、brace 展开与进程 cwd 相对 glob：`h=.ss?; tail -n +2 ~/$h/i*`、`cat $(echo ~/.ss?)/i*`、`cat ~/{.ss?,nope}/i*`、`cat secret.k?y` 均可读出私钥/密钥材料。
+- 非阻塞：PEM 脱敏仅完整块（去头输出不匹配）；多线程 app-server 共享 `ToolContext.thread` 导致后台回注串线；docs/REVIEW.md 对展开覆盖的表述过头；`.hermes/state/reviews/` 尚未落盘。
+
+## 修复批次 3（本候选指纹）
+
+- shell 归一化：字面变量赋值、简单 `$(echo ...)`/反引号替换、brace 展开、相对 glob 以工具 cwd 解析；未解析动态展开涉及 home/sensitive 时 fail-closed。
+- macOS Seatbelt profile 增加 `(deny file-read* (subpath ...))` 拒绝读取 `~/.ssh ~/.aws ~/.gnupg ~/.config`（OS 层兜底，实测 `cat` 返回 Operation not permitted）。
+- 脱敏补充：孤立 `-----...PRIVATE KEY-----` 行、长 base64 密钥材料行。
+- 每线程独立 `ToolContext`/`ToolPipeline`，回注绑定发起线程（修复多线程串线）。
+- 新增 5 个回归测试（`ShellGlobFixTests`），测试总数 155；tools.py docstring 与 README/DESIGN 同步。
+
+## 最终验收（第四轮，绑定最终候选指纹）
 
 最终评审由 reviewer-1（派生复核）与 reviewer-2（证据审计 + 验收/质量判定）在最终候选指纹上执行，结论与逐条 AC 证据保存在 `.hermes/state/reviews/reviewer-1.json`、`reviewer-2.json`、`acceptance.json`、`quality.json`；最终门禁结果在 `.hermes/state/gate-results.json`。
 
 ### 已知残余风险（非阻塞，接受为后续工作）
 
-1. macOS Seatbelt 读操作放行（写与网络受限）；非 macOS 无 OS 沙箱，仅策略门并在工具输出中提示；shell 敏感路径守卫为策略层（已覆盖 glob/变量展开）而非内核级。
+1. macOS Seatbelt 对普通文件读放行，但显式拒绝敏感家目录；非 macOS 无 OS 沙箱，仅策略门并在工具输出中提示；shell 敏感路径守卫是策略层归一化（变量/命令替换/brace/glob）而非 shell 解释器，任意代码执行（如 `python -c`）只能依赖 OS 沙箱兜底；脱敏基于模式，截断/混淆的密钥片段仍可能残留。
 2. MCP 服务器子进程继承完整环境且无 OS 沙箱；启动失败会在运行时初始化阶段抛出。
 3. 压缩 `keep_recent=0`（全历史摘要，日志保留原文可追溯）、token 估算粗粒度；摘要质量依赖 provider。

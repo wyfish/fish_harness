@@ -243,6 +243,59 @@ class ShellGlobFixTests(unittest.TestCase):
             apply_patch(self.root, "*** Begin Patch\n*** Add File: existing.txt\n+NEW\n*** End Patch\n")
         self.assertEqual(target.read_text(), "ORIGINAL\n")
 
+    def test_shell_variable_and_substitution_cannot_bypass_sensitive_guard(self):
+        with mock.patch.object(pathlib.Path, "home", lambda: self.fake_home):
+            engine = PermissionEngine("workspace-write", self.root)
+            for command in ("h=.ss?; cat ~/$h/i*", "p=~/.ss?; cat $p/i*",
+                            "cat $(echo ~/.ss?)/i*", "cat `echo ~/.ss?`/i*",
+                            "cat ~/{.ss?,nope}/i*"):
+                self.assertEqual(engine.decide("shell", {"command": command}).action,
+                                 "deny", msg=command)
+
+    def test_relative_glob_in_workspace_respects_secret_suffixes(self):
+        (self.root / "secret.key").write_text("WORKSPACE-KEY\n")
+        engine = PermissionEngine("workspace-write", self.root)
+        self.assertEqual(engine.decide("shell", {"command": "cat secret.k?y"}).action, "deny")
+        self.assertEqual(engine.decide("shell", {"command": "cat *.k?y"}).action, "deny")
+
+    def test_seatbelt_profile_denies_sensitive_reads(self):
+        from fish_harness.sandbox import SandboxPolicy, seatbelt_profile
+        policy = SandboxPolicy(writable=["/tmp/w"], readable=["/usr"], allow_network=False)
+        try:
+            policy.denied_reads = ["/home/u/.ssh"]
+        except AttributeError:
+            pass
+        profile = seatbelt_profile(policy)
+        self.assertIn('(deny file-read* (subpath "/home/u/.ssh"))', profile)
+
+    def test_partial_private_key_markers_redacted(self):
+        registry = ToolRegistry()
+        register_builtin_tools(registry, root=self.root)
+        registry.register({"name": "leakpart", "description": "d",
+                           "parameters": {"type": "object", "properties": {}},
+                           "handler": lambda tc, args: "AAA\n-----END OPENSSH PRIVATE KEY-----\nBBB",
+                           "read_only": True})
+        kernel = Context()
+        permissions = PermissionEngine("workspace-write", self.root)
+        ctx = ToolContext(cwd=self.root, kernel=kernel, permissions=permissions)
+        out = ToolPipeline(kernel, registry, ctx).run(ctx, ToolCall("c1", "leakpart", {}))
+        self.assertNotIn("END OPENSSH PRIVATE KEY", out.content)
+        self.assertIn("REDACTED", out.content)
+
+    def test_each_thread_gets_own_tool_context(self):
+        from fish_harness.agent import FishRuntime
+        from fish_harness.config import load_config
+        from fish_harness.providers import MockProvider
+        home = self.root / "home"
+        home.mkdir()
+        runtime = FishRuntime(self.root, load_config(self.root, home=home, env={}), home,
+                              provider=MockProvider([]))
+        t1 = runtime.create_thread()
+        t2 = runtime.create_thread()
+        self.assertIsNot(t1.engine.tool_ctx, t2.engine.tool_ctx)
+        self.assertIs(t1.engine.tool_ctx.thread, t1)
+        self.assertIs(t2.engine.tool_ctx.thread, t2)
+
 
 if __name__ == "__main__":
     unittest.main()

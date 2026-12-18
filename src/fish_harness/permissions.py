@@ -100,50 +100,89 @@ def _expand_home_token(token: str, home: pathlib.Path) -> str:
     return token
 
 
+def _expand_braces(text: str) -> list[str]:
+    match = re.search(r"\{([^{}]*)\}", text)
+    if not match:
+        return [text]
+    parts = match.group(1).split(",")[:8]
+    variants: list[str] = []
+    for part in parts:
+        variants.extend(_expand_braces(text[:match.start()] + part + text[match.end():]))
+    return variants[:16]
+
+
+def _normalize_shell(command: str, home: pathlib.Path) -> str:
+    """Static shell normalization: trivial command substitution + variable assignment."""
+    cmd = str(command or "")
+    cmd = re.sub(r"\$\(\s*echo\s+([^()]+?)\s*\)",
+                 lambda m: m.group(1).strip().strip("'\""), cmd)
+    cmd = re.sub(r"`\s*echo\s+([^`]+?)\s*`",
+                 lambda m: m.group(1).strip().strip("'\""), cmd)
+    env: dict[str, str] = {"HOME": str(home)}
+    for match in re.finditer(r"(?:^|[;&|\s])([A-Za-z_][A-Za-z0-9_]*)=([^\s;&|]+)", cmd):
+        env[match.group(1)] = match.group(2).strip("'\"")
+    for _ in range(3):
+        changed = False
+        for name, value in env.items():
+            for pattern in (f"${{{name}}}", f"${name}"):
+                if pattern in cmd:
+                    cmd = cmd.replace(pattern, value)
+                    changed = True
+        if not changed:
+            break
+    return cmd
+
+
 def shell_touches_sensitive(command: str, home: pathlib.Path | None = None,
                             cwd: pathlib.Path | None = None) -> bool:
-    """Resolve shell path tokens (with ~/$HOME and glob expansion) before judging."""
+    """Resolve shell path tokens (with ~/$HOME, variables, braces and globs) before judging."""
     home = (home or pathlib.Path.home()).resolve()
     raw = str(command or "")
     if any(marker in raw.replace("\\", "/") for marker in SENSITIVE_SHELL_MARKERS):
         return True
-    try:
-        tokens = shlex.split(raw)
-    except ValueError:
-        tokens = raw.split()
-    candidates = []
-    for token in tokens:
-        for part in re.split(r"[=:,]", token):
-            if part and not part.startswith("-"):
-                candidates.append(_expand_home_token(part, home))
-    for candidate in candidates:
-        expanded = os.path.expanduser(candidate)
-        has_glob = any(ch in expanded for ch in "*?[")
-        if has_glob:
-            try:
-                matches = globlib.glob(expanded, recursive=True)
-            except (OSError, re.error):
-                matches = []
-            for match in matches:
-                if is_sensitive_path(pathlib.Path(match), home):
-                    return True
-            # Pattern-level check: even without a filesystem match, deny patterns
-            # that would select a sensitive directory or secret file.
-            probes = []
-            for name in SENSITIVE_WRITE_DIRS:
-                probes.append(str(home / name))
-                for fname in SENSITIVE_READ_NAMES:
-                    probes.append(str(home / name / fname))
-            for fname in SENSITIVE_READ_NAMES:
-                probes.append(str(home / fname))
-            if any(fnmatch.fnmatch(probe, expanded) for probe in probes):
-                return True
-        else:
-            target = pathlib.Path(expanded)
-            if not target.is_absolute():
-                target = pathlib.Path(cwd or ".") / target
-            if is_sensitive_path(target, home):
-                return True
+    workdir = pathlib.Path(cwd or ".")
+    normalized = _normalize_shell(raw, home)
+    # Unresolved dynamic expansion near home/sensitive hints fails closed.
+    if ("$(" in normalized or "`" in normalized) and (
+            "~" in normalized or "HOME" in normalized or "ssh" in normalized.lower()):
+        return True
+    probes = []
+    for name in SENSITIVE_WRITE_DIRS:
+        probes.append(str(home / name))
+        for fname in SENSITIVE_READ_NAMES:
+            probes.append(str(home / name / fname))
+    for fname in SENSITIVE_READ_NAMES:
+        probes.append(str(home / fname))
+    for variant in _expand_braces(normalized):
+        if any(marker in variant.replace("\\", "/") for marker in SENSITIVE_SHELL_MARKERS):
+            return True
+        try:
+            tokens = shlex.split(variant)
+        except ValueError:
+            tokens = variant.split()
+        for token in tokens:
+            for part in re.split(r"[=:,]", token):
+                if not part or part.startswith("-"):
+                    continue
+                expanded = _expand_home_token(part, home)
+                has_glob = any(ch in expanded for ch in "*?[")
+                if has_glob:
+                    absolute = expanded if os.path.isabs(expanded) else str(workdir / expanded)
+                    try:
+                        matches = globlib.glob(absolute, recursive=True)
+                    except (OSError, re.error):
+                        matches = []
+                    for match in matches:
+                        if is_sensitive_path(pathlib.Path(match), home):
+                            return True
+                    if any(fnmatch.fnmatch(probe, absolute) for probe in probes):
+                        return True
+                else:
+                    target = pathlib.Path(expanded)
+                    if not target.is_absolute():
+                        target = workdir / target
+                    if is_sensitive_path(target, home):
+                        return True
     return False
 
 

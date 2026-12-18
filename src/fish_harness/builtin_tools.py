@@ -7,6 +7,7 @@ import re
 import subprocess
 
 from .patch import apply_patch
+from .permissions import SENSITIVE_WRITE_DIRS
 from .sandbox import SandboxPolicy, build_sandbox_command, sandbox_available
 from .tools import ToolRegistry
 
@@ -66,11 +67,13 @@ def shell(tc, args):
     command = args["command"]
     timeout = int(args.get("timeout") or 30)
     cwd = str(pathlib.Path(tc.cwd).resolve())
+    home = pathlib.Path.home()
     policy = SandboxPolicy(
         writable=[cwd, "/private/tmp"],
         readable=["/bin", "/usr", "/etc", "/System", "/Library", "/private/var", "/private/tmp",
                   "/dev", cwd],
         allow_network=False,
+        denied_reads=[str(home / name) for name in SENSITIVE_WRITE_DIRS],
     )
     argv, enforced = build_sandbox_command(["/bin/sh", "-c", command], policy, cwd)
     proc = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=timeout)

@@ -19,6 +19,7 @@ class SandboxPolicy:
     writable: list = field(default_factory=list)
     readable: list = field(default_factory=list)
     allow_network: bool = False
+    denied_reads: list = field(default_factory=list)
 
 
 def platform_name() -> str:
@@ -39,6 +40,8 @@ def seatbelt_profile(policy: SandboxPolicy) -> str:
             continue
         seen.add(path)
         lines.append(f'(allow file-write* (subpath "{path}"))')
+    for path in policy.denied_reads:
+        lines.append(f'(deny file-read* (subpath "{path}"))')
     if policy.allow_network:
         lines.append("(allow network*)")
     return "\n".join(lines) + "\n"
