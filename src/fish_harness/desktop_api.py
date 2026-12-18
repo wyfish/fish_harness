@@ -17,6 +17,7 @@ from urllib.parse import unquote
 from . import __version__, models, profiles, settings
 from .agents import AgentStore
 from .config import load_config
+from .connections import ConnectionStore, MessagingStore
 from .conversations import ConversationIndex
 from .im import Gateway, PairingStore
 from .mcp import McpManager
@@ -791,6 +792,47 @@ def _config(console, home, query, method, segs, body):
     return None
 
 
+def _connections(console, home, query, method, segs, body):
+    if len(segs) >= 2 and segs[1] == "apps":
+        store = ConnectionStore(home)
+        if len(segs) == 2 and method == "GET":
+            return 200, store.apps_payload()
+        if len(segs) >= 4 and segs[3] == "connect" and method == "POST":
+            slug = segs[2]
+            account = store.connect_app(slug, alias=body.get("alias"),
+                                        credentials=body.get("credentials"))
+            return 201, account
+        if len(segs) >= 4 and segs[3] == "disconnect" and method == "POST":
+            account_id = body.get("account_id")
+            if not account_id:
+                return 400, {"error": "account_id is required"}
+            removed = store.disconnect_app(str(account_id), slug=segs[2])
+            return 200, {"ok": True, "removed": removed}
+        if (len(segs) == 6 and segs[3] == "accounts" and segs[5] == "rename"
+                and method == "POST"):
+            return 200, store.rename_account(segs[4], str(body.get("alias") or ""))
+        return None
+    if len(segs) >= 2 and segs[1] == "messaging":
+        store = MessagingStore(home)
+        if len(segs) == 2 and method == "GET":
+            return 200, {"platforms": store.platforms()}
+        if len(segs) == 3 and method == "GET":
+            return 200, store.platform(segs[2])
+        if len(segs) == 3 and method == "PUT":
+            return 200, store.update_platform(
+                segs[2], enabled=body.get("enabled") if "enabled" in body else None,
+                env=body.get("env") if isinstance(body.get("env"), dict) else None,
+                clear_env=body.get("clear_env") if isinstance(body.get("clear_env"), list) else None)
+        if len(segs) == 5 and segs[3] == "pairing" and method == "POST":
+            user_id = str(body.get("user_id") or "")
+            if segs[4] == "approve":
+                return 200, store.approve_pairing(segs[2], user_id)
+            if segs[4] == "revoke":
+                return 200, store.revoke_pairing(segs[2], user_id)
+        return None
+    return None
+
+
 def _gateway(console, home, query, method, segs, body):
     cfg = effective_config(console, home)
     if method == "GET" and len(segs) == 1:
@@ -1020,7 +1062,8 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
                    "cron": _cron, "skills": _skills, "plugins": _plugins, "mcp": _mcp,
                    "models": _models, "providers": _providers, "profiles": _profiles,
                    "config": _config, "gateway": _gateway, "catalog": _catalog,
-                   "import": _import, "library": _library, "inbox": _inbox}.get(head)
+                   "connections": _connections, "import": _import, "library": _library,
+                   "inbox": _inbox}.get(head)
         if handler is None:
             return 404, {"error": "not found"}
         result = handler(console, home, query, method, segs, body)

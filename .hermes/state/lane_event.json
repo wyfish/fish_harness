@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r16: submit agent sections and Hermes create flow",
-  "task_hash": "877370251aad",
+  "task": "fish_harness r17: replicate Hermes desktop Connections apps and messaging platforms",
+  "task_hash": "065081e3fe44",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-18T23:18:26.042653+00:00",
+  "recorded_at": "2026-12-18T23:28:37.517081+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "19269403e3c777d3",
-  "sig": "993916ccdcd032ee74f0fb994a586c854e9805ee20f6303c964dc473e023b388"
+  "router_engagement": "f7cc26629d5d67cc",
+  "sig": "b262e20be138ae7a020dc599af308cbde44fb011c9fbea51795dd4e0395f8322"
 }

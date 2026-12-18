@@ -1,0 +1,1326 @@
+{
+  "categories": [
+    {
+      "id": "google",
+      "name": "Google",
+      "subtitle": "Gmail、日历、云端硬盘以及你 Google 账号中的其他应用。",
+      "preview_limit": 6
+    },
+    {
+      "id": "work-productivity",
+      "name": "工作与效率",
+      "subtitle": "文档、项目、会议，以及团队日常使用的应用。",
+      "preview_limit": 6
+    },
+    {
+      "id": "design-content",
+      "name": "设计与内容",
+      "subtitle": "创作、设计并发布。",
+      "preview_limit": 4
+    },
+    {
+      "id": "money",
+      "name": "财务",
+      "subtitle": "支付、银行和投资。",
+      "preview_limit": 4
+    },
+    {
+      "id": "customers-growth",
+      "name": "客户与增长",
+      "subtitle": "营销、销售和支持。",
+      "preview_limit": 4
+    },
+    {
+      "id": "data-analytics",
+      "name": "数据与分析",
+      "subtitle": "了解你的产品和数据。",
+      "preview_limit": 4
+    },
+    {
+      "id": "engineering",
+      "name": "工程",
+      "subtitle": "构建、托管和监控。",
+      "preview_limit": 6
+    },
+    {
+      "id": "travel-fitness",
+      "name": "旅行与健身",
+      "subtitle": "规划行程、记录训练。",
+      "preview_limit": 4
+    },
+    {
+      "id": "reference",
+      "name": "参考",
+      "subtitle": "无需离开对话即可查阅。",
+      "preview_limit": 4
+    }
+  ],
+  "apps": [
+    {
+      "slug": "gmail",
+      "name": "Gmail",
+      "category": "google",
+      "aliases": [],
+      "description": "阅读、搜索、起草和发送邮件",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "OAuth 访问令牌",
+      "credential_hint": "粘贴 Google 账号的 OAuth 访问令牌。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "googlecalendar",
+      "name": "Google Calendar",
+      "category": "google",
+      "aliases": [
+        "google-calendar"
+      ],
+      "description": "读取你的日程并创建或修改活动",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "OAuth 访问令牌",
+      "credential_hint": "粘贴 Google 账号的 OAuth 访问令牌。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "googledrive",
+      "name": "Google Drive",
+      "category": "google",
+      "aliases": [
+        "google-drive"
+      ],
+      "description": "查找、读取和整理文件",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "OAuth 访问令牌",
+      "credential_hint": "粘贴 Google 账号的 OAuth 访问令牌。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "googledocs",
+      "name": "Google Docs",
+      "category": "google",
+      "aliases": [
+        "google-docs"
+      ],
+      "description": "读取与编辑 Google 文档",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "OAuth 访问令牌",
+      "credential_hint": "粘贴 Google 账号的 OAuth 访问令牌。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "googlesheets",
+      "name": "Google Sheets",
+      "category": "google",
+      "aliases": [
+        "google-sheets"
+      ],
+      "description": "读取和写入表格数据",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "OAuth 访问令牌",
+      "credential_hint": "粘贴 Google 账号的 OAuth 访问令牌。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "googleslides",
+      "name": "Google Slides",
+      "category": "google",
+      "aliases": [
+        "google-slides"
+      ],
+      "description": "读取与编辑演示文稿",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "OAuth 访问令牌",
+      "credential_hint": "粘贴 Google 账号的 OAuth 访问令牌。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "googletasks",
+      "name": "Google Tasks",
+      "category": "google",
+      "aliases": [
+        "google-tasks"
+      ],
+      "description": "管理任务清单",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "OAuth 访问令牌",
+      "credential_hint": "粘贴 Google 账号的 OAuth 访问令牌。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "notion",
+      "name": "Notion",
+      "category": "work-productivity",
+      "aliases": [],
+      "description": "读取和更新 Notion 页面与数据库",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "集成令牌",
+      "credential_hint": "粘贴 Notion 集成令牌，并确保目标页面已共享给该集成。"
+    },
+    {
+      "slug": "airtable",
+      "name": "Airtable",
+      "category": "work-productivity",
+      "aliases": [],
+      "description": "读写 Airtable 表格与记录",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "confluence",
+      "name": "Confluence",
+      "category": "work-productivity",
+      "aliases": [
+        "atlassian-confluence"
+      ],
+      "description": "搜索和更新 Confluence 页面",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "box",
+      "name": "Box",
+      "category": "work-productivity",
+      "aliases": [],
+      "description": "查找和整理 Box 文件",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "pandadoc",
+      "name": "PandaDoc",
+      "category": "work-productivity",
+      "aliases": [],
+      "description": "连接 PandaDoc，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "craft",
+      "name": "Craft",
+      "category": "work-productivity",
+      "aliases": [],
+      "description": "连接 Craft，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "dropbox",
+      "name": "Dropbox",
+      "category": "work-productivity",
+      "aliases": [],
+      "description": "访问 Dropbox 文件",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "discord",
+      "name": "Discord Bot",
+      "category": "work-productivity",
+      "aliases": [
+        "discord-bot",
+        "discordbot"
+      ],
+      "description": "通过 Discord 机器人与频道收发消息",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "机器人令牌",
+      "credential_hint": "粘贴机器人的 Bot Token。"
+    },
+    {
+      "slug": "slack",
+      "name": "Slack",
+      "category": "work-productivity",
+      "aliases": [],
+      "description": "搜索频道、发送消息并管理 Slack 协作",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "机器人令牌",
+      "credential_hint": "粘贴机器人的 Bot Token。"
+    },
+    {
+      "slug": "wispr-flow",
+      "name": "Wispr Flow",
+      "category": "work-productivity",
+      "aliases": [
+        "wispr",
+        "wisprflow"
+      ],
+      "description": "连接 Wispr Flow，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "linear",
+      "name": "Linear",
+      "category": "work-productivity",
+      "aliases": [],
+      "description": "管理 Linear 议题与项目",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "jira",
+      "name": "Jira",
+      "category": "work-productivity",
+      "aliases": [
+        "atlassian"
+      ],
+      "description": "查询和更新 Jira 问题",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "todoist",
+      "name": "Todoist",
+      "category": "work-productivity",
+      "aliases": [],
+      "description": "管理 Todoist 任务",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "clickup",
+      "name": "ClickUp",
+      "category": "work-productivity",
+      "aliases": [],
+      "description": "管理 ClickUp 任务与文档",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "asana",
+      "name": "Asana",
+      "category": "work-productivity",
+      "aliases": [],
+      "description": "管理 Asana 项目与任务",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "monday",
+      "name": "monday.com",
+      "category": "work-productivity",
+      "aliases": [
+        "monday-com",
+        "mondaycom"
+      ],
+      "description": "访问 monday.com 看板",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "granola",
+      "name": "Granola",
+      "category": "work-productivity",
+      "aliases": [
+        "granola_mcp"
+      ],
+      "description": "读取与整理 Granola 会议记录",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "calendly",
+      "name": "Calendly",
+      "category": "work-productivity",
+      "aliases": [],
+      "description": "查看和管理 Calendly 预约",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "circleback",
+      "name": "Circleback",
+      "category": "work-productivity",
+      "aliases": [],
+      "description": "连接 Circleback，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "fireflies",
+      "name": "Fireflies",
+      "category": "work-productivity",
+      "aliases": [],
+      "description": "连接 Fireflies，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "canva",
+      "name": "Canva",
+      "category": "design-content",
+      "aliases": [
+        "canva_mcp"
+      ],
+      "description": "访问 Canva 设计",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "figma",
+      "name": "Figma",
+      "category": "design-content",
+      "aliases": [],
+      "description": "读取设计文件与评论",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "miro",
+      "name": "Miro",
+      "category": "design-content",
+      "aliases": [],
+      "description": "读取和编辑 Miro 白板",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "higgsfield",
+      "name": "Higgsfield",
+      "category": "design-content",
+      "aliases": [],
+      "description": "连接 Higgsfield，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "memelord",
+      "name": "Memelord",
+      "category": "design-content",
+      "aliases": [],
+      "description": "连接 Memelord，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "comfy-cloud",
+      "name": "Comfy Cloud",
+      "category": "design-content",
+      "aliases": [
+        "comfy",
+        "comfycloud"
+      ],
+      "description": "连接 Comfy Cloud，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "gamma",
+      "name": "Gamma",
+      "category": "design-content",
+      "aliases": [],
+      "description": "连接 Gamma，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "cloudinary",
+      "name": "Cloudinary",
+      "category": "design-content",
+      "aliases": [],
+      "description": "连接 Cloudinary，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "webflow",
+      "name": "Webflow",
+      "category": "design-content",
+      "aliases": [],
+      "description": "连接 Webflow，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "wordpress-com",
+      "name": "WordPress.com",
+      "category": "design-content",
+      "aliases": [
+        "wordpress",
+        "wordpresscom"
+      ],
+      "description": "连接 WordPress.com，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "stripe",
+      "name": "Stripe",
+      "category": "money",
+      "aliases": [
+        "stripe_mcp"
+      ],
+      "description": "管理 Stripe 支付与客户",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "shopify",
+      "name": "Shopify",
+      "category": "money",
+      "aliases": [],
+      "description": "访问 Shopify 商店数据",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "plaid",
+      "name": "Plaid",
+      "category": "money",
+      "aliases": [],
+      "description": "连接 Plaid，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "cashfree-payments",
+      "name": "Cashfree Payments",
+      "category": "money",
+      "aliases": [
+        "cashfree",
+        "cashfreepayments"
+      ],
+      "description": "连接 Cashfree Payments，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "paypal",
+      "name": "PayPal",
+      "category": "money",
+      "aliases": [],
+      "description": "连接 PayPal，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "square",
+      "name": "Square",
+      "category": "money",
+      "aliases": [],
+      "description": "连接 Square，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "coinbase-agents",
+      "name": "Coinbase Agents",
+      "category": "money",
+      "aliases": [
+        "coinbase",
+        "coinbaseagent",
+        "coinbaseagents"
+      ],
+      "description": "连接 Coinbase Agents，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "coinbase-wallet",
+      "name": "Coinbase Wallet",
+      "category": "money",
+      "aliases": [
+        "coinbasewallet"
+      ],
+      "description": "连接 Coinbase Wallet，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "ramp",
+      "name": "Ramp",
+      "category": "money",
+      "aliases": [],
+      "description": "连接 Ramp，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "robinhood",
+      "name": "Robinhood",
+      "category": "money",
+      "aliases": [],
+      "description": "连接 Robinhood，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "twelve-data",
+      "name": "Twelve Data",
+      "category": "money",
+      "aliases": [
+        "twelvedata"
+      ],
+      "description": "连接 Twelve Data，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "adobe-marketing-agent",
+      "name": "Adobe Marketing Agent",
+      "category": "customers-growth",
+      "aliases": [
+        "adobe",
+        "adobemarketingagent"
+      ],
+      "description": "连接 Adobe Marketing Agent，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "ahrefs",
+      "name": "Ahrefs",
+      "category": "customers-growth",
+      "aliases": [],
+      "description": "连接 Ahrefs，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "sendgrid",
+      "name": "SendGrid",
+      "category": "customers-growth",
+      "aliases": [],
+      "description": "连接 SendGrid，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "semrush",
+      "name": "Semrush",
+      "category": "customers-growth",
+      "aliases": [],
+      "description": "连接 Semrush，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "customer-io",
+      "name": "Customer.io",
+      "category": "customers-growth",
+      "aliases": [
+        "customerio"
+      ],
+      "description": "连接 Customer.io，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "klaviyo",
+      "name": "Klaviyo",
+      "category": "customers-growth",
+      "aliases": [],
+      "description": "连接 Klaviyo，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "apollo",
+      "name": "Apollo",
+      "category": "customers-growth",
+      "aliases": [
+        "apollo-io",
+        "apolloio"
+      ],
+      "description": "连接 Apollo，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "people-data-labs",
+      "name": "People Data Labs",
+      "category": "customers-growth",
+      "aliases": [
+        "peopledatalabs",
+        "pdl"
+      ],
+      "description": "连接 People Data Labs，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "attio",
+      "name": "Attio",
+      "category": "customers-growth",
+      "aliases": [],
+      "description": "连接 Attio，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "close",
+      "name": "Close",
+      "category": "customers-growth",
+      "aliases": [],
+      "description": "连接 Close，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "intercom",
+      "name": "Intercom",
+      "category": "customers-growth",
+      "aliases": [
+        "intercom_mcp"
+      ],
+      "description": "连接 Intercom，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "pylon",
+      "name": "Pylon",
+      "category": "customers-growth",
+      "aliases": [],
+      "description": "连接 Pylon，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "plain",
+      "name": "Plain",
+      "category": "customers-growth",
+      "aliases": [],
+      "description": "连接 Plain，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "ashby",
+      "name": "Ashby",
+      "category": "customers-growth",
+      "aliases": [],
+      "description": "连接 Ashby，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "indeed",
+      "name": "Indeed",
+      "category": "customers-growth",
+      "aliases": [],
+      "description": "连接 Indeed，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "rentahuman",
+      "name": "RentAHuman",
+      "category": "customers-growth",
+      "aliases": [
+        "rent-a-human"
+      ],
+      "description": "连接 RentAHuman，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "posthog",
+      "name": "PostHog",
+      "category": "data-analytics",
+      "aliases": [],
+      "description": "连接 PostHog，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "amplitude",
+      "name": "Amplitude",
+      "category": "data-analytics",
+      "aliases": [],
+      "description": "连接 Amplitude，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "statsig",
+      "name": "Statsig",
+      "category": "data-analytics",
+      "aliases": [],
+      "description": "连接 Statsig，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "mixpanel",
+      "name": "Mixpanel",
+      "category": "data-analytics",
+      "aliases": [],
+      "description": "连接 Mixpanel，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "metabase",
+      "name": "Metabase",
+      "category": "data-analytics",
+      "aliases": [],
+      "description": "连接 Metabase，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "clickhouse",
+      "name": "ClickHouse",
+      "category": "data-analytics",
+      "aliases": [],
+      "description": "连接 ClickHouse，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "algolia",
+      "name": "Algolia",
+      "category": "data-analytics",
+      "aliases": [],
+      "description": "连接 Algolia，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "motherduck",
+      "name": "MotherDuck",
+      "category": "data-analytics",
+      "aliases": [],
+      "description": "连接 MotherDuck，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "cloudflare",
+      "name": "Cloudflare",
+      "category": "engineering",
+      "aliases": [
+        "cloudflare_mcp"
+      ],
+      "description": "管理 Cloudflare 资源",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "vercel",
+      "name": "Vercel",
+      "category": "engineering",
+      "aliases": [
+        "vercel_mcp"
+      ],
+      "description": "管理 Vercel 项目与部署",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "supabase",
+      "name": "Supabase",
+      "category": "engineering",
+      "aliases": [],
+      "description": "管理 Supabase 项目与数据库",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "neon",
+      "name": "Neon",
+      "category": "engineering",
+      "aliases": [
+        "neon_mcp"
+      ],
+      "description": "连接 Neon，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "railway",
+      "name": "Railway",
+      "category": "engineering",
+      "aliases": [],
+      "description": "连接 Railway，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "turso",
+      "name": "Turso",
+      "category": "engineering",
+      "aliases": [],
+      "description": "连接 Turso，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "netlify",
+      "name": "Netlify",
+      "category": "engineering",
+      "aliases": [],
+      "description": "连接 Netlify，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "prisma-postgres",
+      "name": "Prisma Postgres",
+      "category": "engineering",
+      "aliases": [
+        "prisma",
+        "prismapostgres"
+      ],
+      "description": "连接 Prisma Postgres，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "resend",
+      "name": "Resend",
+      "category": "engineering",
+      "aliases": [],
+      "description": "连接 Resend，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "hugging-face",
+      "name": "Hugging Face",
+      "category": "engineering",
+      "aliases": [
+        "hugging_face",
+        "huggingface"
+      ],
+      "description": "连接 Hugging Face，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "n8n",
+      "name": "n8n",
+      "category": "engineering",
+      "aliases": [
+        "n8n-official",
+        "n8nofficial"
+      ],
+      "description": "连接 n8n，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "unreal-engine",
+      "name": "Unreal Engine",
+      "category": "engineering",
+      "aliases": [
+        "unrealengine",
+        "unreal"
+      ],
+      "description": "连接 Unreal Engine，在对话中读取和操作它的数据。",
+      "no_sign_in": true,
+      "auth": "none",
+      "credential_label": "",
+      "credential_hint": ""
+    },
+    {
+      "slug": "sentry",
+      "name": "Sentry",
+      "category": "engineering",
+      "aliases": [
+        "sentry_mcp"
+      ],
+      "description": "查看与处理 Sentry 错误",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "better-stack",
+      "name": "Better Stack",
+      "category": "engineering",
+      "aliases": [
+        "betterstack",
+        "better_stack_mcp"
+      ],
+      "description": "连接 Better Stack，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "datadog",
+      "name": "Datadog",
+      "category": "engineering",
+      "aliases": [
+        "datadog_mcp"
+      ],
+      "description": "连接 Datadog，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "globalping",
+      "name": "Globalping",
+      "category": "engineering",
+      "aliases": [],
+      "description": "连接 Globalping，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "grafana",
+      "name": "Grafana",
+      "category": "engineering",
+      "aliases": [],
+      "description": "连接 Grafana，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "greptile",
+      "name": "Greptile",
+      "category": "engineering",
+      "aliases": [],
+      "description": "连接 Greptile，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "mintlify",
+      "name": "Mintlify",
+      "category": "engineering",
+      "aliases": [],
+      "description": "连接 Mintlify，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "buildkite",
+      "name": "Buildkite",
+      "category": "engineering",
+      "aliases": [],
+      "description": "连接 Buildkite，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "circleci",
+      "name": "CircleCI",
+      "category": "engineering",
+      "aliases": [],
+      "description": "连接 CircleCI，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "gitlab",
+      "name": "GitLab",
+      "category": "engineering",
+      "aliases": [],
+      "description": "管理 GitLab 项目、合并请求与流水线",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "个人访问令牌",
+      "credential_hint": "在开发者设置中创建具有所需权限的个人访问令牌。"
+    },
+    {
+      "slug": "postman",
+      "name": "Postman",
+      "category": "engineering",
+      "aliases": [],
+      "description": "连接 Postman，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "semgrep",
+      "name": "Semgrep",
+      "category": "engineering",
+      "aliases": [],
+      "description": "连接 Semgrep，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "kiwi",
+      "name": "Kiwi",
+      "category": "travel-fitness",
+      "aliases": [
+        "kiwi-com",
+        "kiwicom"
+      ],
+      "description": "连接 Kiwi，在对话中读取和操作它的数据。",
+      "no_sign_in": true,
+      "auth": "none",
+      "credential_label": "",
+      "credential_hint": ""
+    },
+    {
+      "slug": "trivago",
+      "name": "Trivago",
+      "category": "travel-fitness",
+      "aliases": [],
+      "description": "连接 Trivago，在对话中读取和操作它的数据。",
+      "no_sign_in": true,
+      "auth": "none",
+      "credential_label": "",
+      "credential_hint": ""
+    },
+    {
+      "slug": "alltrails",
+      "name": "AllTrails",
+      "category": "travel-fitness",
+      "aliases": [],
+      "description": "连接 AllTrails，在对话中读取和操作它的数据。",
+      "no_sign_in": true,
+      "auth": "none",
+      "credential_label": "",
+      "credential_hint": ""
+    },
+    {
+      "slug": "strava",
+      "name": "Strava",
+      "category": "travel-fitness",
+      "aliases": [],
+      "description": "连接 Strava，在对话中读取和操作它的数据。",
+      "no_sign_in": false,
+      "auth": "token",
+      "credential_label": "访问令牌 / API Key",
+      "credential_hint": "粘贴该应用提供的访问令牌或 API Key。Fish 仅保存在本机，不会回显。"
+    },
+    {
+      "slug": "aws-knowledge",
+      "name": "AWS Knowledge",
+      "category": "reference",
+      "aliases": [
+        "awsknowledge",
+        "aws"
+      ],
+      "description": "查阅 AWS 知识库",
+      "no_sign_in": true,
+      "auth": "none",
+      "credential_label": "",
+      "credential_hint": ""
+    },
+    {
+      "slug": "context7",
+      "name": "Context7",
+      "category": "reference",
+      "aliases": [],
+      "description": "检索最新开发文档",
+      "no_sign_in": true,
+      "auth": "none",
+      "credential_label": "",
+      "credential_hint": ""
+    },
+    {
+      "slug": "deepwiki",
+      "name": "DeepWiki",
+      "category": "reference",
+      "aliases": [],
+      "description": "浏览开源仓库知识",
+      "no_sign_in": true,
+      "auth": "none",
+      "credential_label": "",
+      "credential_hint": ""
+    },
+    {
+      "slug": "microsoft-learn",
+      "name": "Microsoft Learn",
+      "category": "reference",
+      "aliases": [
+        "microsoftlearn",
+        "mslearn"
+      ],
+      "description": "查阅 Microsoft Learn 文档",
+      "no_sign_in": true,
+      "auth": "none",
+      "credential_label": "",
+      "credential_hint": ""
+    },
+    {
+      "slug": "twilio-docs",
+      "name": "Twilio Docs",
+      "category": "reference",
+      "aliases": [
+        "twiliodocs",
+        "twilio"
+      ],
+      "description": "连接 Twilio Docs，在对话中读取和操作它的数据。",
+      "no_sign_in": true,
+      "auth": "none",
+      "credential_label": "",
+      "credential_hint": ""
+    },
+    {
+      "slug": "wolfram",
+      "name": "Wolfram",
+      "category": "reference",
+      "aliases": [],
+      "description": "使用 Wolfram 计算与知识",
+      "no_sign_in": true,
+      "auth": "none",
+      "credential_label": "",
+      "credential_hint": ""
+    }
+  ]
+}

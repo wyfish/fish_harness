@@ -181,3 +181,9 @@
 - 后端：AgentStore sections CRUD/排序/删除回未分类、sections.json 原子持久化、保留名校验、display_name/avatar_color/mcp_servers/plugins 字段、API 端点、MCP/插件工具过滤。
 - 桌面：Agents 目录分区 UI（添加/新建分区、重命名/上移/下移/删除、未分类、移动到分区、卡片菜单、默认徽标）、Hermes 风格创建/编辑弹层（头像/色板、slugify、校验、高级、常规/能力、技能/工具/MCP/插件清单）。
 - 测试：test_r16_agent_sections_create.py 7 项；RED（r15 源）7 失败 0 错误 → GREEN 388/388；TDD valid；AX 实测 3 分组卡片与创建/添加分区弹层；演示数据已清理。
+
+## r17 — 连接菜单：应用连接与消息平台连接（T48–T49）
+
+- 后端：connections.py（106 应用目录/本地账户 0600 凭据/多账户别名/重命名断开；11 消息平台目录/字段/状态/启用/清除/配对）；PairingStore 扩展；desktop_api 路由；敏感字段不回显。
+- 桌面：ConnectionsViews.swift 双 tab（应用/消息平台）、应用目录分类筛选/查看全部/连接 sheet、消息平台列表/状态筛选/配置 sheet/配对审批；连接页入口 wrapper。
+- 测试：test_r17_connections_apps_messaging.py 8 项；RED（r16 源）6 失败 0 错误 → GREEN 396/396；TDD valid；桌面重建 + AX 实测应用与消息平台页。

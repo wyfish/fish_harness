@@ -320,3 +320,18 @@ Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal
 | AC-65 | 后端 AgentStore 支持用户分区：`sections.json`（id/name 有序、原子写）、创建/重命名/上移下移/删除；成员关系存于 agent.spec.section_id；删除分区成员回未分类（moved 计数）；分区名非空且 ≤40；保留名称 hermes/test/tmp/root/sudo 创建被拒；AgentSpec 新增 display_name/section_id/avatar_color/mcp_servers/plugins；PUT null 可清空可选字段；桌面 API `/agents/sections` GET/POST、`/agents/sections/{id}` PUT/DELETE、`/agents/sections/{id}/move` POST、`/agents/{name}/section` POST；Capability 过滤：mcp_servers 过滤 mcp__<server>__ 工具、plugins 过滤未选插件工具。 |
 | AC-66 | 桌面端智能体页面重构为 Hermes Agents 目录：标题/操作 `添加分区`、`从文件导入智能体…`、`创建智能体`；`你的智能体` 计数 + 搜索（≥9 显示）；分区按存储顺序渲染且最后为 `未分类`，空分区保留（搜索时隐藏空分区），可折叠，分区头部菜单 重命名…/上移/下移/删除（双击重命名），卡片显示头像/显示名称/`默认 · 此设备` 或 `此设备`，卡片菜单 编辑…/设为当前/移动到分区（分区列表/新建分区…/移出分区）/删除；`所有智能体` + `AI 账户与密钥` 卡片 + `在设置中打开`；分区对话框 添加分区/新建分区/重命名分区 文案与校验；AppModel 加载 agentSections/activeAgentName；APIClient 新增对应端点。 |
 | AC-67 | 创建/编辑智能体弹层完全对齐 Hermes 流程：标题/描述、头像预览 + 自动/色板、`名称`（placeholder inbox-triage + `@标识由此生成，例如 inbox-triage。`、slugify 支持非 ASCII→u<hex>、48 字符上限、保留/重名校验提示）、`显示名称`（可选，聊天中代替名称）、`描述`（placeholder 这个机器人应该帮你做什么？）、`高级` 折叠；常规页：从配置档案克隆/新配置档案（内置技能）、模型/提供商（继承启动时的配置档案）、权限/工作区、SOUL.md、共享密钥说明、创建空配置（跳过内置技能）、禁用的工具；能力页：技能/工具/MCP/插件子标签 + 筛选 + 复选清单（已安装技能/工具集/MCP 服务器/插件），提示文案对齐；底部 取消 + 创建智能体/保存（busy 文案 正在创建…）；错误框；创建/编辑调用对应 API 并刷新；新增 tests/test_r16_agent_sections_create.py（7）全过；全量 388 测试通过；桌面重建 + AX 实测分区渲染（客户/爱丽丝、开发/鲍勃、未分类/卡罗尔）与创建/分区弹层；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r17 — Hermes 桌面端连接功能（应用连接 + 消息平台连接）
+
+## Background
+用户指出当前 Harness 连接菜单只支持 MCP，要求参考 Hermes 桌面端“连接”菜单复刻应用与消息平台连接。已参考 Hermes `app/capabilities/connectors/redesign/*`（目录/分类/文案/状态/sheet）、`taxonomy.ts`、`connections-copy-intl.ts`、`app/messaging/*`（平台列表/设置/配对）、平台插件 env 定义与 zh 文案。
+
+## Acceptance Criteria (r17, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-68 | 应用连接后端：内置 Hermes 分类目录（9 类 106 应用：Google/工作与效率/设计与内容/财务/客户与增长/数据与分析/工程/旅行与健身/参考，含 aliases/no_sign_in/中文描述/凭据标签）；`ConnectionStore` 本地账户（多账户、默认别名唯一化，如 Gmail / Gmail 2）、token 凭据写入 `connections/app_credentials.json`（0600）且 API 永不回显；连接/重命名/断开/持久化；无登录应用（如 AWS Knowledge）免凭据添加；未知应用 404、缺令牌 400。 |
+| AC-69 | 消息平台后端：11 个平台目录（Telegram/Discord/Slack/Matrix/Signal/Mattermost/WhatsApp/BlueBubbles/Email/SMS/Webhook），字段含 key/label/help/required/advanced/secret；配置存 `connections/messaging_credentials.json`（0600）与 `connections/messaging.json`；状态 not_configured/disabled/connected 随必填字段与 enabled 转换；敏感字段永不回显、非敏感字段可回显；clear_env 清除；PairingStore 扩展 request_id/user_name/approve_user/list_approved，支持待批准列表、批准、撤销；保存/启用/清除/配对 API 可用。 |
+| AC-70 | 桌面端 Connections 复刻 Hermes：页头 `连接 / Fish 可以为你使用的应用和工具。`、`添加 MCP 服务器`、`模型与提供商`；`应用 / 消息平台` 双 tab；Apps 目录含搜索 `搜索连接`、类别/状态筛选、`已连接`（应用账户 + MCP + 模型提供商）、`推荐连接`、分类分区（预览数、`查看全部 N 个`、详情返回、`已在上方列出`、空状态 `没有匹配的连接`/`清除全部`）、应用行 CTA 连接/管理/添加、应用连接 sheet（账户列表、连接/添加、token 隐藏输入、`+ 添加其他账户`、重命名、断开确认 `断开 X？`/`在你重新连接之前…`）；Messaging tab 含搜索 `搜索消息平台…`、状态筛选、`已设置`/`未设置` 分区、状态徽章（已连接/需要设置/已禁用）与等待配对徽章、平台 sheet（描述/指引/`获取你的凭据`/`启用 X`/必填/可选/高级字段/已保存/清除/配对请求批准/已批准用户撤销/保存）；新增 tests/test_r17_connections_apps_messaging.py（8）全过；全量 396 通过；桌面重建 + AX 实测；文档/TDD/证据/提交。 |

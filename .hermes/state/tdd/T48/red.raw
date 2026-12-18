@@ -1,0 +1,554 @@
+coder
+coder
+
+[approval required] shell {'command': 'rm -rf x'}
+  reason: ask
+
+[approval required] shell {'command': 'rm -rf x'}
+  reason: ask
+approved
+fake
+model set to echo-model
+provider added: local
+provider removed: local
+hello
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpl_l42b7v/profiles/work
+active profile: work
+paused
+scheduled
+my-skill
+tap-skill
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpc7s_3c9r/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpe0g7qj_u/profiles/q
+active profile: q
+cli-ws
+test_cli_agent_commands (test_agents.AgentStoreTests.test_cli_agent_commands) ... cannot delete the active agent; switch or clear first
+ok
+test_runtime_applies_agent_spec (test_agents.AgentStoreTests.test_runtime_applies_agent_spec) ... ok
+test_store_crud_and_active (test_agents.AgentStoreTests.test_store_crud_and_active) ... ok
+test_initialize_thread_submit_wait_flow (test_app_server.AppServerTests.test_initialize_thread_submit_wait_flow) ... ok
+test_threads_list_and_resume (test_app_server.AppServerTests.test_threads_list_and_resume) ... ok
+test_unknown_method_returns_error (test_app_server.AppServerTests.test_unknown_method_returns_error) ... ok
+test_cli_desktop_overview (test_app_server_ext.AppServerExtensionTests.test_cli_desktop_overview) ... ok
+test_resource_listing_methods (test_app_server_ext.AppServerExtensionTests.test_resource_listing_methods) ... ok
+test_doctor_reports_environment (test_cli.CliTests.test_doctor_reports_environment) ... ok
+test_exec_jsonl_events (test_cli.CliTests.test_exec_jsonl_events) ... ok
+test_run_with_echo_provider (test_cli.CliTests.test_run_with_echo_provider) ... ok
+test_sessions_list_after_run (test_cli.CliTests.test_sessions_list_after_run) ... ok
+test_skills_list (test_cli.CliTests.test_skills_list) ... ok
+test_compact_fallback_without_provider (test_compaction.CompactionTests.test_compact_fallback_without_provider) ... ok
+test_compact_short_history_is_noop (test_compaction.CompactionTests.test_compact_short_history_is_noop) ... ok
+test_compact_summarizes_older_messages_and_keeps_recent (test_compaction.CompactionTests.test_compact_summarizes_older_messages_and_keeps_recent) ... ok
+test_compaction_prunes_tool_results (test_compaction.CompactionTests.test_compaction_prunes_tool_results) ... ok
+test_estimate_and_threshold (test_compaction.CompactionTests.test_estimate_and_threshold) ... ok
+test_echo_provider (test_compaction.ProviderTests.test_echo_provider) ... ok
+test_make_provider (test_compaction.ProviderTests.test_make_provider) ... ok
+test_mock_provider_callable (test_compaction.ProviderTests.test_mock_provider_callable) ... ok
+test_mock_provider_script (test_compaction.ProviderTests.test_mock_provider_script) ... ok
+test_to_openai_tools_shape (test_compaction.ProviderTests.test_to_openai_tools_shape) ... ok
+test_bundle_layers_apply_before_user_config (test_config.ConfigTests.test_bundle_layers_apply_before_user_config) ... ok
+test_defaults_present (test_config.ConfigTests.test_defaults_present) ... ok
+test_env_overrides (test_config.ConfigTests.test_env_overrides) ... ok
+test_fish_home_env_override (test_config.ConfigTests.test_fish_home_env_override) ... ok
+test_home_and_project_merge_order (test_config.ConfigTests.test_home_and_project_merge_order) ... ok
+test_invalid_json_is_ignored_with_warning (test_config.ConfigTests.test_invalid_json_is_ignored_with_warning) ... ok
+test_profile_overrides_home_but_not_project (test_config.ConfigTests.test_profile_overrides_home_but_not_project) ... ok
+test_policy_from_config_and_tail_budget (test_context_engine.ContextPolicyTests.test_policy_from_config_and_tail_budget) ... ok
+test_context_report_fields (test_context_engine.ContextReportTests.test_context_report_fields) ... ok
+test_compaction_event_with_tail_projects_summary_then_tail (test_context_engine.SessionProjectionTests.test_compaction_event_with_tail_projects_summary_then_tail) ... ok
+test_legacy_compaction_event_without_tail_is_still_single_message (test_context_engine.SessionProjectionTests.test_legacy_compaction_event_without_tail_is_still_single_message) ... ok
+test_tail_roundtrip_preserves_tool_calls (test_context_engine.SessionProjectionTests.test_tail_roundtrip_preserves_tool_calls) ... ok
+test_session_search_across_sessions_within_session_and_recent (test_context_engine.SessionSearchToolTests.test_session_search_across_sessions_within_session_and_recent) ... ok
+test_staged_compact_caps_summary_and_appends_instructions (test_context_engine.StagedCompactTests.test_staged_compact_caps_summary_and_appends_instructions) ... ok
+test_staged_compact_fallback_without_provider_and_provider_error (test_context_engine.StagedCompactTests.test_staged_compact_fallback_without_provider_and_provider_error) ... ok
+test_staged_compact_keeps_summary_tail_and_metrics (test_context_engine.StagedCompactTests.test_staged_compact_keeps_summary_tail_and_metrics) ... ok
+test_staged_compact_merges_previous_summary (test_context_engine.StagedCompactTests.test_staged_compact_merges_previous_summary) ... ok
+test_staged_compact_noop_when_everything_fits_tail (test_context_engine.StagedCompactTests.test_staged_compact_noop_when_everything_fits_tail) ... ok
+test_staged_loop_compacts_once_and_fires_post_compact (test_context_engine.StagedLoopTests.test_staged_loop_compacts_once_and_fires_post_compact) ... ok
+test_build_summary_messages_structure (test_context_engine.SummaryPromptTests.test_build_summary_messages_structure) ... ok
+test_collect_verbatim_requests_paths_and_tools (test_context_engine.SummaryPromptTests.test_collect_verbatim_requests_paths_and_tools) ... ok
+test_prune_tool_outputs_replaces_old_keeps_recent (test_context_engine.TailAndPruneTests.test_prune_tool_outputs_replaces_old_keeps_recent) ... ok
+test_split_tail_does_not_orphan_tool_result (test_context_engine.TailAndPruneTests.test_split_tail_does_not_orphan_tool_result) ... ok
+test_split_tail_keeps_current_request_and_respects_budget (test_context_engine.TailAndPruneTests.test_split_tail_keeps_current_request_and_respects_budget) ... ok
+test_cli_sessions_commands (test_conversations.ConversationTests.test_cli_sessions_commands) ... ok
+test_create_list_get_metadata (test_conversations.ConversationTests.test_create_list_get_metadata) ... ok
+test_rename_pin_archive_delete (test_conversations.ConversationTests.test_rename_pin_archive_delete) ... ok
+test_search_fork_and_resume (test_conversations.ConversationTests.test_search_fork_and_resume) ... ok
+test_sync_picks_up_sessions_created_directly (test_conversations.ConversationTests.test_sync_picks_up_sessions_created_directly) ... ok
+test_agent_chat_override_and_workspace_binding (test_desktop_api.DesktopApiTests.test_agent_chat_override_and_workspace_binding) ... ok
+test_agents_crud_and_current (test_desktop_api.DesktopApiTests.test_agents_crud_and_current) ... ok
+test_chat_creates_session_and_continues (test_desktop_api.DesktopApiTests.test_chat_creates_session_and_continues) ... ok
+test_chat_with_workspace_sets_workspace (test_desktop_api.DesktopApiTests.test_chat_with_workspace_sets_workspace) ... ok
+test_config_get_set_unset (test_desktop_api.DesktopApiTests.test_config_get_set_unset) ... ok
+test_cron_create_run_logs_pause_resume (test_desktop_api.DesktopApiTests.test_cron_create_run_logs_pause_resume) ... ok
+test_cron_prompt_mode_invalid_schedule_and_400 (test_desktop_api.DesktopApiTests.test_cron_prompt_mode_invalid_schedule_and_400) ... ok
+test_errors_404_and_400 (test_desktop_api.DesktopApiTests.test_errors_404_and_400) ... ok
+test_gateway_status_and_pair_approve (test_desktop_api.DesktopApiTests.test_gateway_status_and_pair_approve) ... ok
+test_mcp_add_test_toggle_remove (test_desktop_api.DesktopApiTests.test_mcp_add_test_toggle_remove) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=13 encoding='UTF-8'>
+  client.close()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_models_and_providers_crud (test_desktop_api.DesktopApiTests.test_models_and_providers_crud) ... ok
+test_overview_and_doctor (test_desktop_api.DesktopApiTests.test_overview_and_doctor) ... ok
+test_plugins_install_list_toggle_remove (test_desktop_api.DesktopApiTests.test_plugins_install_list_toggle_remove) ... ok
+test_profiles_create_use_live_home_switch (test_desktop_api.DesktopApiTests.test_profiles_create_use_live_home_switch) ... ok
+test_session_rename_pin_archive_delete_fork (test_desktop_api.DesktopApiTests.test_session_rename_pin_archive_delete_fork) ... ok
+test_session_search_and_events (test_desktop_api.DesktopApiTests.test_session_search_and_events) ... ok
+test_skills_install_audit_update_uninstall (test_desktop_api.DesktopApiTests.test_skills_install_audit_update_uninstall) ... ok
+test_skills_taps_add_search_install_remove (test_desktop_api.DesktopApiTests.test_skills_taps_add_search_install_remove) ... ok
+test_workspace_active_and_delete (test_desktop_api.DesktopApiTests.test_workspace_active_and_delete) ... ok
+test_workspaces_crud_folders_resolve (test_desktop_api.DesktopApiTests.test_workspaces_crud_folders_resolve) ... ok
+test_a_bundle_structure (test_desktop_app.DesktopAppTests.test_a_bundle_structure) ... ok
+test_b_build_script_reproducible (test_desktop_app.DesktopAppTests.test_b_build_script_reproducible) ... ok
+test_c_smoke_mode_runs_backend_and_chat (test_desktop_app.DesktopAppTests.test_c_smoke_mode_runs_backend_and_chat) ... ok
+test_background_delegate_injects_result_into_parent (test_fixes.RuntimeFixTests.test_background_delegate_injects_result_into_parent) ... ok
+test_mcp_servers_are_wired_into_runtime (test_fixes.RuntimeFixTests.test_mcp_servers_are_wired_into_runtime) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='UTF-8'>
+  client.close()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_patch_missing_anchor_raises (test_fixes.RuntimeFixTests.test_patch_missing_anchor_raises) ... ok
+test_profile_name_traversal_is_ignored (test_fixes.RuntimeFixTests.test_profile_name_traversal_is_ignored) ... ok
+test_redaction_happens_before_truncation (test_fixes.RuntimeFixTests.test_redaction_happens_before_truncation) ... ok
+test_repl_approval_handler_is_interactive (test_fixes.RuntimeFixTests.test_repl_approval_handler_is_interactive) ... ok
+test_session_ids_with_traversal_are_rejected (test_fixes.RuntimeFixTests.test_session_ids_with_traversal_are_rejected) ... ok
+test_session_start_and_user_prompt_hooks_fire (test_fixes.RuntimeFixTests.test_session_start_and_user_prompt_hooks_fire) ... ok
+test_subagent_hooks_fire (test_fixes.RuntimeFixTests.test_subagent_hooks_fire) ... ok
+test_allow_rule_cannot_override_read_only_mode (test_fixes.SecurityFixTests.test_allow_rule_cannot_override_read_only_mode) ... ok
+test_allow_rule_cannot_override_sensitive_path (test_fixes.SecurityFixTests.test_allow_rule_cannot_override_sensitive_path) ... ok
+test_apply_patch_cannot_write_sensitive_path_inside_home_workspace (test_fixes.SecurityFixTests.test_apply_patch_cannot_write_sensitive_path_inside_home_workspace) ... ok
+test_rm_split_flags_are_detected (test_fixes.SecurityFixTests.test_rm_split_flags_are_detected) ... ok
+test_shell_sensitive_paths_are_denied (test_fixes.SecurityFixTests.test_shell_sensitive_paths_are_denied) ... ok
+test_add_file_refuses_to_overwrite_existing (test_fixes.ShellGlobFixTests.test_add_file_refuses_to_overwrite_existing) ... ok
+test_each_thread_gets_own_tool_context (test_fixes.ShellGlobFixTests.test_each_thread_gets_own_tool_context) ... ok
+test_partial_private_key_markers_redacted (test_fixes.ShellGlobFixTests.test_partial_private_key_markers_redacted) ... ok
+test_pem_private_key_block_redacted (test_fixes.ShellGlobFixTests.test_pem_private_key_block_redacted) ... ok
+test_relative_glob_in_workspace_respects_secret_suffixes (test_fixes.ShellGlobFixTests.test_relative_glob_in_workspace_respects_secret_suffixes) ... ok
+test_seatbelt_profile_denies_sensitive_reads (test_fixes.ShellGlobFixTests.test_seatbelt_profile_denies_sensitive_reads) ... ok
+test_shell_benign_glob_still_allowed (test_fixes.ShellGlobFixTests.test_shell_benign_glob_still_allowed) ... ok
+test_shell_glob_cannot_read_ssh_keys (test_fixes.ShellGlobFixTests.test_shell_glob_cannot_read_ssh_keys) ... ok
+test_shell_variable_and_substitution_cannot_bypass_sensitive_guard (test_fixes.ShellGlobFixTests.test_shell_variable_and_substitution_cannot_bypass_sensitive_guard) ... ok
+test_allowlist_blocks_strangers_and_keeps_session (test_gateway.GatewayTests.test_allowlist_blocks_strangers_and_keeps_session) ... ok
+test_build_session_key (test_gateway.GatewayTests.test_build_session_key) ... ok
+test_busy_queue_serializes_same_session (test_gateway.GatewayTests.test_busy_queue_serializes_same_session) ... ok
+test_cli_gateway_commands (test_gateway.GatewayTests.test_cli_gateway_commands) ... ok
+test_filequeue_adapter_run_once (test_gateway.GatewayTests.test_filequeue_adapter_run_once) ... ok
+test_http_webhook_end_to_end (test_gateway.GatewayTests.test_http_webhook_end_to_end) ... ok
+test_pairing_flow_without_allowlist (test_gateway.GatewayTests.test_pairing_flow_without_allowlist) ... ok
+test_pairing_store_codes_hashed_and_rate_limited (test_gateway.GatewayTests.test_pairing_store_codes_hashed_and_rate_limited) ... ok
+test_command_hook_blocks_with_decision_json (test_hooks.HookTests.test_command_hook_blocks_with_decision_json) ... ok
+test_exit_code_two_blocks (test_hooks.HookTests.test_exit_code_two_blocks) ... ok
+test_hook_context_is_collected (test_hooks.HookTests.test_hook_context_is_collected) ... ok
+test_hook_errors_do_not_crash_runner (test_hooks.HookTests.test_hook_errors_do_not_crash_runner) ... ok
+test_hooks_load_from_project_file (test_hooks.HookTests.test_hooks_load_from_project_file) ... ok
+test_inprocess_handler_and_dispose (test_hooks.HookTests.test_inprocess_handler_and_dispose) ... ok
+test_bail_returns_first_non_none (test_kernel.KernelEventTests.test_bail_returns_first_non_none) ... ok
+test_emit_returns_all_handler_results (test_kernel.KernelEventTests.test_emit_returns_all_handler_results) ... ok
+test_listener_disposable_unregisters (test_kernel.KernelEventTests.test_listener_disposable_unregisters) ... ok
+test_serial_runs_in_registration_order (test_kernel.KernelEventTests.test_serial_runs_in_registration_order) ... ok
+test_waterfall_middleware_order_and_transform (test_kernel.KernelEventTests.test_waterfall_middleware_order_and_transform) ... ok
+test_waterfall_short_circuit (test_kernel.KernelEventTests.test_waterfall_short_circuit) ... ok
+test_child_listener_unwinds_with_scope (test_kernel.KernelScopeTests.test_child_listener_unwinds_with_scope) ... ok
+test_child_shadows_service_and_dispose_restores (test_kernel.KernelScopeTests.test_child_shadows_service_and_dispose_restores) ... ok
+test_context_dispose_unwinds_children (test_kernel.KernelScopeTests.test_context_dispose_unwinds_children) ... ok
+test_plugin_context_disposes_registrations (test_kernel.KernelScopeTests.test_plugin_context_disposes_registrations) ... ok
+test_provide_require_and_dispose (test_kernel.KernelServiceTests.test_provide_require_and_dispose) ... ok
+test_require_missing_raises_key_error (test_kernel.KernelServiceTests.test_require_missing_raises_key_error) ... ok
+test_auto_compaction_before_step (test_loop.LoopTests.test_auto_compaction_before_step) ... ok
+test_interrupt_and_shutdown_ops (test_loop.LoopTests.test_interrupt_and_shutdown_ops) ... ok
+test_manual_compact_emits_boundary_and_replaces_history (test_loop.LoopTests.test_manual_compact_emits_boundary_and_replaces_history) ... ok
+test_multi_step_tool_loop (test_loop.LoopTests.test_multi_step_tool_loop) ... ok
+test_provider_error_produces_error_event (test_loop.LoopTests.test_provider_error_produces_error_event) ... ok
+test_provider_sees_system_prompt_and_tools (test_loop.LoopTests.test_provider_sees_system_prompt_and_tools) ... ok
+test_steering_is_injected_before_next_step (test_loop.LoopTests.test_steering_is_injected_before_next_step) ... ok
+test_stop_hook_blocks_completion (test_loop.LoopTests.test_stop_hook_blocks_completion) ... ok
+test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='UTF-8'>
+  client.close()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='UTF-8'>
+  client.close()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_cli_mcp_commands (test_mcp_manager.McpManagerTests.test_cli_mcp_commands) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='UTF-8'>
+  client.close()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_config_driven_enabled_and_filters (test_mcp_manager.McpManagerTests.test_config_driven_enabled_and_filters) ... ok
+test_failure_isolation_and_test_server (test_mcp_manager.McpManagerTests.test_failure_isolation_and_test_server) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:320: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='UTF-8'>
+  client.close()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_http_mcp_client_and_registration (test_mcp_manager.McpManagerTests.test_http_mcp_client_and_registration) ... ok
+test_runtime_agent_mcp_toolset_keeps_only_mcp (test_mcp_manager.McpManagerTests.test_runtime_agent_mcp_toolset_keeps_only_mcp) ... ok
+test_sanitize_tool_name (test_mcp_manager.McpManagerTests.test_sanitize_tool_name) ... ok
+test_add_and_snapshot_frozen_view (test_memory.MemoryTests.test_add_and_snapshot_frozen_view) ... ok
+test_batch_can_remove_and_add_within_budget (test_memory.MemoryTests.test_batch_can_remove_and_add_within_budget) ... ok
+test_budget_overflow_is_atomic (test_memory.MemoryTests.test_budget_overflow_is_atomic) ... ok
+test_patch_replaces_span_inside_entry (test_memory.MemoryTests.test_patch_replaces_span_inside_entry) ... ok
+test_remove_entry (test_memory.MemoryTests.test_remove_entry) ... ok
+test_snapshot_has_both_targets_and_is_stable (test_memory.MemoryTests.test_snapshot_has_both_targets_and_is_stable) ... ok
+test_cli_model_and_provider_commands (test_models.ModelTests.test_cli_model_and_provider_commands) ... provider not found: local
+ok
+test_custom_provider_default_model_fallback (test_models.ModelTests.test_custom_provider_default_model_fallback) ... ok
+test_fallback_chain_switches_on_error (test_models.ModelTests.test_fallback_chain_switches_on_error) ... ok
+test_named_provider_and_unknown (test_models.ModelTests.test_named_provider_and_unknown) ... ok
+test_provider_config_from_make_provider_with_fallback (test_models.ModelTests.test_provider_config_from_make_provider_with_fallback) ... ok
+test_resolve_custom_provider_with_key_env (test_models.ModelTests.test_resolve_custom_provider_with_key_env) ... ok
+test_resolve_mock_and_echo (test_models.ModelTests.test_resolve_mock_and_echo) ... ok
+test_add_file (test_patch.PatchTests.test_add_file) ... ok
+test_ambiguous_match_raises (test_patch.PatchTests.test_ambiguous_match_raises) ... ok
+test_delete_file (test_patch.PatchTests.test_delete_file) ... ok
+test_missing_context_raises (test_patch.PatchTests.test_missing_context_raises) ... ok
+test_missing_envelope_raises (test_patch.PatchTests.test_missing_envelope_raises) ... ok
+test_path_escape_is_rejected (test_patch.PatchTests.test_path_escape_is_rejected) ... ok
+test_update_tolerates_trailing_whitespace_drift (test_patch.PatchTests.test_update_tolerates_trailing_whitespace_drift) ... ok
+test_update_with_anchor_and_context (test_patch.PatchTests.test_update_with_anchor_and_context) ... ok
+test_approval_gate_allows_when_approved (test_permissions.PermissionTests.test_approval_gate_allows_when_approved) ... ok
+test_auto_policy_uses_guardian_for_ask (test_permissions.PermissionTests.test_auto_policy_uses_guardian_for_ask) ... ok
+test_danger_full_access_allows_normal (test_permissions.PermissionTests.test_danger_full_access_allows_normal) ... ok
+test_dangerous_shell_commands_ask (test_permissions.PermissionTests.test_dangerous_shell_commands_ask) ... ok
+test_guardian_flags_risky_and_fails_closed (test_permissions.PermissionTests.test_guardian_flags_risky_and_fails_closed) ... ok
+test_read_only_denies_writes_and_shell (test_permissions.PermissionTests.test_read_only_denies_writes_and_shell) ... ok
+test_rule_precedence_deny_over_ask_over_allow (test_permissions.PermissionTests.test_rule_precedence_deny_over_ask_over_allow) ... ok
+test_sensitive_paths_are_denied (test_permissions.PermissionTests.test_sensitive_paths_are_denied) ... ok
+test_workspace_write_allows_inside_and_blocks_escape (test_permissions.PermissionTests.test_workspace_write_allows_inside_and_blocks_escape) ... ok
+test_build_sandbox_command_reports_enforcement (test_permissions.SandboxTests.test_build_sandbox_command_reports_enforcement) ... ok
+test_network_only_when_allowed (test_permissions.SandboxTests.test_network_only_when_allowed) ... ok
+test_seatbelt_profile_contains_deny_default_and_workspace_write (test_permissions.SandboxTests.test_seatbelt_profile_contains_deny_default_and_workspace_write) ... ok
+test_cli_plugins_commands (test_pluginsys.PluginTests.test_cli_plugins_commands) ... ok
+test_discover_enable_disable_and_bad_plugins (test_pluginsys.PluginTests.test_discover_enable_disable_and_bad_plugins) ... ok
+test_install_dir_zip_and_remove (test_pluginsys.PluginTests.test_install_dir_zip_and_remove) ... ok
+test_runtime_loads_plugin_tool_hook_skill_command_and_unloads (test_pluginsys.PluginTests.test_runtime_loads_plugin_tool_hook_skill_command_and_unloads) ... ok
+test_simple_yaml_parser (test_pluginsys.PluginTests.test_simple_yaml_parser) ... ok
+test_cli_profile_commands_and_isolation (test_profiles.ProfileTests.test_cli_profile_commands_and_isolation) ... ok
+test_create_list_use_isolated_home (test_profiles.ProfileTests.test_create_list_use_isolated_home) ... ok
+test_create_validation_and_clone (test_profiles.ProfileTests.test_create_validation_and_clone) ... ok
+test_delete_rules (test_profiles.ProfileTests.test_delete_rules) ... ok
+test_resolve_precedence (test_profiles.ProfileTests.test_resolve_precedence) ... ok
+test_default_sections_include_environment_memory_and_skills (test_prompt.PromptTests.test_default_sections_include_environment_memory_and_skills) ... ok
+test_project_instructions_layered (test_prompt.PromptTests.test_project_instructions_layered) ... ok
+test_section_variables_resolved_at_render (test_prompt.PromptTests.test_section_variables_resolved_at_render) ... ok
+test_sections_render_in_priority_order (test_prompt.PromptTests.test_sections_render_in_priority_order) ... ok
+test_variable_substitution_and_unknown_failure (test_prompt.PromptTests.test_variable_substitution_and_unknown_failure) ... ok
+test_build_script_includes_shell_file (test_r10_shell.HermesShellTests.test_build_script_includes_shell_file) ... ok
+test_fish_features_preserved (test_r10_shell.HermesShellTests.test_fish_features_preserved) ... ok
+test_hermes_style_composer_and_model_picker (test_r10_shell.HermesShellTests.test_hermes_style_composer_and_model_picker) ... ok
+test_settings_section_and_home_groups (test_r10_shell.HermesShellTests.test_settings_section_and_home_groups) ... ok
+test_sidebar_hermes_navigation_and_sessions (test_r10_shell.HermesShellTests.test_sidebar_hermes_navigation_and_sessions) ... ok
+test_composer_and_message_body_match_hermes_sizes (test_r11_typography.TypographyParityTests.test_composer_and_message_body_match_hermes_sizes) ... ok
+test_hermes_type_scale_defined (test_r11_typography.TypographyParityTests.test_hermes_type_scale_defined) ... ok
+test_meta_and_status_bar_are_twelve_point (test_r11_typography.TypographyParityTests.test_meta_and_status_bar_are_twelve_point) ... ok
+test_no_legacy_macos_small_text_styles (test_r11_typography.TypographyParityTests.test_no_legacy_macos_small_text_styles) ... ok
+test_sidebar_settings_and_titles_use_hermes_scale (test_r11_typography.TypographyParityTests.test_sidebar_settings_and_titles_use_hermes_scale) ... ok
+test_attachment_chips_and_send_refs (test_r12_hermes_parity.ComposerPlusMenuTests.test_attachment_chips_and_send_refs) ... ok
+test_link_sheet_validates_http_urls (test_r12_hermes_parity.ComposerPlusMenuTests.test_link_sheet_validates_http_urls) ... ok
+test_plus_menu_offers_files_photos_link_folder (test_r12_hermes_parity.ComposerPlusMenuTests.test_plus_menu_offers_files_photos_link_folder) ... ok
+test_inbox_endpoint_lists_cron_runs_with_unread_errors (test_r12_hermes_parity.LibraryInboxAPITests.test_inbox_endpoint_lists_cron_runs_with_unread_errors) ... ok
+test_library_endpoint_scans_images_files_and_session_links (test_r12_hermes_parity.LibraryInboxAPITests.test_library_endpoint_scans_images_files_and_session_links) ... ok
+test_agents_page_reflects_hermes_copy_search_import (test_r12_hermes_parity.NavigationAndPagesTests.test_agents_page_reflects_hermes_copy_search_import) ... ok
+test_cron_page_reflects_hermes_heading_and_groups (test_r12_hermes_parity.NavigationAndPagesTests.test_cron_page_reflects_hermes_heading_and_groups) ... ok
+test_detail_switch_routes_new_sections (test_r12_hermes_parity.NavigationAndPagesTests.test_detail_switch_routes_new_sections) ... ok
+test_hermes_pages_exist_and_build_includes_file (test_r12_hermes_parity.NavigationAndPagesTests.test_hermes_pages_exist_and_build_includes_file) ... ok
+test_library_and_inbox_client_endpoints (test_r12_hermes_parity.NavigationAndPagesTests.test_library_and_inbox_client_endpoints) ... ok
+test_primary_navigation_matches_hermes_order (test_r12_hermes_parity.NavigationAndPagesTests.test_primary_navigation_matches_hermes_order) ... ok
+test_desktop_api_git_install_skill_and_plugin (test_r13_skills_plugins.GitInstallTests.test_desktop_api_git_install_skill_and_plugin) ... ok
+test_git_source_detection (test_r13_skills_plugins.GitInstallTests.test_git_source_detection) ... ok
+test_install_plugin_from_git_repo (test_r13_skills_plugins.GitInstallTests.test_install_plugin_from_git_repo) ... ok
+test_install_skill_from_git_repo_and_update (test_r13_skills_plugins.GitInstallTests.test_install_skill_from_git_repo_and_update) ... ok
+test_git_install_skill_plugin_and_local_install_controls (test_r13_skills_plugins.SkillsPluginsPageTests.test_git_install_skill_plugin_and_local_install_controls) ... ok
+test_lists_installed_skills_and_plugins_together (test_r13_skills_plugins.SkillsPluginsPageTests.test_lists_installed_skills_and_plugins_together) ... ok
+test_no_market_tabs_language_remains (test_r13_skills_plugins.SkillsPluginsPageTests.test_no_market_tabs_language_remains) ... ok
+test_renamed_to_skills_and_plugins_everywhere (test_r13_skills_plugins.SkillsPluginsPageTests.test_renamed_to_skills_and_plugins_everywhere) ... ok
+test_app_server_thread_resume_after_runtime_restart (test_r14_context_recovery.ContextRecoveryTests.test_app_server_thread_resume_after_runtime_restart) ... ok
+test_auto_compaction_persists_and_resumes_with_summary_and_tail (test_r14_context_recovery.ContextRecoveryTests.test_auto_compaction_persists_and_resumes_with_summary_and_tail) ... ok
+test_desktop_api_compact_context_report_and_resume_after_restart (test_r14_context_recovery.ContextRecoveryTests.test_desktop_api_compact_context_report_and_resume_after_restart) ... ok
+test_incomplete_turn_is_resumable_without_duplicate_processing (test_r14_context_recovery.ContextRecoveryTests.test_incomplete_turn_is_resumable_without_duplicate_processing) ... ok
+test_torn_tail_and_corrupt_middle_are_recovered_with_backup (test_r14_context_recovery.ContextRecoveryTests.test_torn_tail_and_corrupt_middle_are_recovered_with_backup) ... ok
+test_truncated_session_resumes_in_new_thread_and_persists_reply (test_r14_context_recovery.ContextRecoveryTests.test_truncated_session_resumes_in_new_thread_and_persists_reply) ... ok
+test_long_context_triggers_compaction_pruning_artifact_reference_and_fallback_summary (test_r15_cursor_long_context.CursorLikeLongContextTests.test_long_context_triggers_compaction_pruning_artifact_reference_and_fallback_summary) ... ok
+test_repo_map_signature_context_present_and_rebuilt_at_compaction_boundary (test_r15_cursor_long_context.CursorLikeLongContextTests.test_repo_map_signature_context_present_and_rebuilt_at_compaction_boundary) ... ok
+test_tool_output_artifact_spill_threshold_pointer_and_model_readback (test_r15_cursor_long_context.CursorLikeLongContextTests.test_tool_output_artifact_spill_threshold_pointer_and_model_readback) ... ok
+test_mcp_server_and_plugin_filters (test_r16_agent_sections_create.AgentCapabilityFilterTests.test_mcp_server_and_plugin_filters) ... ok
+test_agents_directory_sections_ui (test_r16_agent_sections_create.AgentCreateAndSectionsUITests.test_agents_directory_sections_ui) ... ok
+test_create_agent_dialog_references_hermes_flow (test_r16_agent_sections_create.AgentCreateAndSectionsUITests.test_create_agent_dialog_references_hermes_flow) ... ok
+test_create_agent_accepts_hermes_fields_and_update_clears (test_r16_agent_sections_create.AgentSectionAPITests.test_create_agent_accepts_hermes_fields_and_update_clears) ... ok
+test_sections_api_and_agent_assignment (test_r16_agent_sections_create.AgentSectionAPITests.test_sections_api_and_agent_assignment) ... ok
+test_section_validation_and_new_agent_fields (test_r16_agent_sections_create.AgentSectionStoreTests.test_section_validation_and_new_agent_fields) ... ok
+test_sections_crud_order_persistence_and_delete_moves_members (test_r16_agent_sections_create.AgentSectionStoreTests.test_sections_crud_order_persistence_and_delete_moves_members) ... ok
+test_catalog_has_hermes_categories_and_apps (test_r17_connections_apps_messaging.AppConnectorStoreTests.test_catalog_has_hermes_categories_and_apps) ... ok
+test_connect_accounts_aliases_secrets_and_persistence (test_r17_connections_apps_messaging.AppConnectorStoreTests.test_connect_accounts_aliases_secrets_and_persistence) ... ok
+test_apps_api_connect_rename_disconnect_masks_tokens (test_r17_connections_apps_messaging.ConnectionsAPITests.test_apps_api_connect_rename_disconnect_masks_tokens) ... FAIL
+test_messaging_api_save_toggle_clear_and_pairing (test_r17_connections_apps_messaging.ConnectionsAPITests.test_messaging_api_save_toggle_clear_and_pairing) ... FAIL
+test_connections_models_api_and_sheet_flows (test_r17_connections_apps_messaging.ConnectionsUITests.test_connections_models_api_and_sheet_flows) ... FAIL
+test_connections_tabs_and_hermes_ui_copy (test_r17_connections_apps_messaging.ConnectionsUITests.test_connections_tabs_and_hermes_ui_copy) ... FAIL
+test_messaging_pairing_approve_and_revoke (test_r17_connections_apps_messaging.MessagingStoreTests.test_messaging_pairing_approve_and_revoke) ... FAIL
+test_platform_catalog_fields_and_state_transitions (test_r17_connections_apps_messaging.MessagingStoreTests.test_platform_catalog_fields_and_state_transitions) ... FAIL
+test_large_tool_output_spills_to_artifact_with_pointer (test_r5_context.ArtifactSpillTests.test_large_tool_output_spills_to_artifact_with_pointer) ... ok
+test_post_session_compact_and_get_context (test_r5_context.DesktopCompactApiTests.test_post_session_compact_and_get_context) ... ok
+test_git_status_snapshot_repo_and_non_repo (test_r5_context.GitStatusTests.test_git_status_snapshot_repo_and_non_repo) ... ok
+test_goal_tool_manages_persistent_tasks_and_prompt_section (test_r5_context.GoalRuntimeTests.test_goal_tool_manages_persistent_tasks_and_prompt_section) ... ok
+test_goal_store_roundtrip (test_r5_context.GoalStoreTests.test_goal_store_roundtrip) ... ok
+test_cli_compact_session_with_focus (test_r5_context.RepoMapCliAndCompactTests.test_cli_compact_session_with_focus) ... ok
+test_cli_context_resolves_model_window_and_effective_cap (test_r5_context.RepoMapCliAndCompactTests.test_cli_context_resolves_model_window_and_effective_cap) ... ok
+test_cli_map_outputs_bounded_symbols (test_r5_context.RepoMapCliAndCompactTests.test_cli_map_outputs_bounded_symbols) ... ok
+test_build_repo_map_bounded_and_symbols (test_r5_context.RepoMapTests.test_build_repo_map_bounded_and_symbols) ... ok
+test_auto_loop_stops_after_thrash_even_with_budget (test_r5_context.ResilienceTests.test_auto_loop_stops_after_thrash_even_with_budget) ... ok
+test_compaction_forgotten_seqs_and_thrash_guard (test_r5_context.ResilienceTests.test_compaction_forgotten_seqs_and_thrash_guard) ... ok
+test_context_warning_event_emitted_once_per_threshold (test_r5_context.ResilienceTests.test_context_warning_event_emitted_once_per_threshold) ... ok
+test_provider_overflow_triggers_compaction_and_retry (test_r5_context.ResilienceTests.test_provider_overflow_triggers_compaction_and_retry) ... ok
+test_summary_provider_error_retries_with_smaller_input (test_r5_context.ResilienceTests.test_summary_provider_error_retries_with_smaller_input) ... ok
+test_builder_rebuild_refreshes_instructions_skills_memory_git_repo_map_goal (test_r5_context.RuntimePromptBuilderTests.test_builder_rebuild_refreshes_instructions_skills_memory_git_repo_map_goal) ... ok
+test_compaction_boundary_rebuilds_prompt_from_disk (test_r5_context.RuntimePromptBuilderTests.test_compaction_boundary_rebuilds_prompt_from_disk) ... ok
+test_message_seq_roundtrip_and_forgotten_seqs (test_r5_context.SeqAuditTests.test_message_seq_roundtrip_and_forgotten_seqs) ... ok
+test_policy_from_config_uses_resolver_and_min_reduction (test_r5_context.WindowResolutionTests.test_policy_from_config_uses_resolver_and_min_reduction) ... ok
+test_resolve_context_window_catalog_override_cap_and_unknown (test_r5_context.WindowResolutionTests.test_resolve_context_window_catalog_override_cap_and_unknown) ... ok
+test_catalog_endpoint (test_r6_desktop_config.DesktopConfigApiTests.test_catalog_endpoint) ... ok
+test_config_schema_endpoint_and_raw_config_compat (test_r6_desktop_config.DesktopConfigApiTests.test_config_schema_endpoint_and_raw_config_compat) ... ok
+test_import_endpoint_provider_key_status_and_key_save (test_r6_desktop_config.DesktopConfigApiTests.test_import_endpoint_provider_key_status_and_key_save) ... ok
+test_models_endpoint_reports_context_window (test_r6_desktop_config.DesktopConfigApiTests.test_models_endpoint_reports_context_window) ... ok
+test_provider_add_accepts_comma_models_and_api_mode (test_r6_desktop_config.DesktopConfigApiTests.test_provider_add_accepts_comma_models_and_api_mode) ... ok
+test_bundled_catalog_providers_and_models (test_r6_desktop_config.HermesCatalogTests.test_bundled_catalog_providers_and_models) ... ok
+test_import_hermes_cli_json (test_r6_desktop_config.HermesImportTests.test_import_hermes_cli_json) ... ok
+test_import_hermes_config_providers_model_and_keys (test_r6_desktop_config.HermesImportTests.test_import_hermes_config_providers_model_and_keys) ... ok
+test_dotenv_keys_resolve_and_set (test_r6_desktop_config.ProviderKeyAndResolverTests.test_dotenv_keys_resolve_and_set) ... ok
+test_test_provider_offline_and_local_http (test_r6_desktop_config.ProviderKeyAndResolverTests.test_test_provider_offline_and_local_http) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 50884)>
+  function, args, kwargs = self._cleanups.pop()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_update_provider_accepts_dict_models (test_r6_desktop_config.ProviderKeyAndResolverTests.test_update_provider_accepts_dict_models) ... ok
+test_add_rename_delete_models_and_default_fallback (test_r7_models.ModelCrudApiTests.test_add_rename_delete_models_and_default_fallback) ... ok
+test_bulk_add_models_skips_duplicates (test_r7_models.ModelCrudApiTests.test_bulk_add_models_skips_duplicates) ... ok
+test_missing_provider_or_model_errors (test_r7_models.ModelCrudApiTests.test_missing_provider_or_model_errors) ... ok
+test_models_endpoint_metadata (test_r7_models.ModelCrudApiTests.test_models_endpoint_metadata) ... ok
+test_set_model_adds_missing_model_to_provider (test_r7_models.ModelCrudApiTests.test_set_model_adds_missing_model_to_provider) ... ok
+test_fetch_provider_models_and_sync_endpoint (test_r7_models.ModelImportMergeTests.test_fetch_provider_models_and_sync_endpoint) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 50903)>
+  function, args, kwargs = self._cleanups.pop()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_import_merges_catalog_models_for_known_provider (test_r7_models.ModelImportMergeTests.test_import_merges_catalog_models_for_known_provider) ... ok
+test_reasoning_effort_and_model_in_payload (test_r8_chat_model.ProviderReasoningPayloadTests.test_reasoning_effort_and_model_in_payload) ... ok
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 50908)>
+  return self.run(*args, **kwds)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_chat_uses_session_model_and_reasoning (test_r8_chat_model.SessionModelApiTests.test_chat_uses_session_model_and_reasoning) ... ok
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:107: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 50912)>
+  for index, test in enumerate(self):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_session_settings_endpoint_validation_and_roundtrip (test_r8_chat_model.SessionModelApiTests.test_session_settings_endpoint_validation_and_roundtrip) ... ok
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 50921)>
+  return self.run(*args, **kwds)
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+test_create_accepts_reasoning_effort (test_r8_chat_model.SessionSettingsStorageTests.test_create_accepts_reasoning_effort) ... ok
+test_update_settings_persists_and_fork_copies (test_r8_chat_model.SessionSettingsStorageTests.test_update_settings_persists_and_fork_copies) ... ok
+test_code_and_technical_identifiers_preserved (test_r9_localization.DesktopLocalizationTests.test_code_and_technical_identifiers_preserved) ... ok
+test_config_schema_labels_are_chinese (test_r9_localization.DesktopLocalizationTests.test_config_schema_labels_are_chinese) ... ok
+test_no_legacy_english_ui_phrases (test_r9_localization.DesktopLocalizationTests.test_no_legacy_english_ui_phrases) ... ok
+test_sidebar_sections_and_key_pages_are_chinese (test_r9_localization.DesktopLocalizationTests.test_sidebar_sections_and_key_pages_are_chinese) ... ok
+test_swift_files_have_no_empty_or_broken_chinese_placeholders (test_r9_localization.DesktopLocalizationTests.test_swift_files_have_no_empty_or_broken_chinese_placeholders) ... ok
+test_compute_next_run (test_scheduler.ScheduleTests.test_compute_next_run) ... ok
+test_parse_schedule_kinds (test_scheduler.ScheduleTests.test_parse_schedule_kinds) ... ok
+test_cli_cron_commands (test_scheduler.SchedulerTests.test_cli_cron_commands) ... ok
+test_repeat_completion_and_failure_streak (test_scheduler.SchedulerTests.test_repeat_completion_and_failure_streak) ... ok
+test_run_now_pause_resume_remove (test_scheduler.SchedulerTests.test_run_now_pause_resume_remove) ... ok
+test_store_create_list_update_delete (test_scheduler.SchedulerTests.test_store_create_list_update_delete) ... ok
+test_tick_agent_prompt_mode_and_output_file (test_scheduler.SchedulerTests.test_tick_agent_prompt_mode_and_output_file) ... ok
+test_tick_runs_due_script_once (test_scheduler.SchedulerTests.test_tick_runs_due_script_once) ... ok
+test_append_sequence_is_monotonic_and_persisted (test_session.SessionLogTests.test_append_sequence_is_monotonic_and_persisted) ... ok
+test_compaction_replaces_prior_messages_with_summary (test_session.SessionLogTests.test_compaction_replaces_prior_messages_with_summary) ... ok
+test_create_writes_session_created_and_metadata (test_session.SessionLogTests.test_create_writes_session_created_and_metadata) ... ok
+test_fork_creates_independent_child_session (test_session.SessionLogTests.test_fork_creates_independent_child_session) ... ok
+test_list_sessions_and_unknown_id (test_session.SessionLogTests.test_list_sessions_and_unknown_id) ... ok
+test_message_to_dict_roundtrip (test_session.SessionLogTests.test_message_to_dict_roundtrip) ... ok
+test_messages_projection_roles_and_tool_calls (test_session.SessionLogTests.test_messages_projection_roles_and_tool_calls) ... ok
+test_cli_config_get_set_unset_show (test_settings.SettingsTests.test_cli_config_get_set_unset_show) ... ok
+test_dotted_get_set_unset (test_settings.SettingsTests.test_dotted_get_set_unset) ... ok
+test_expand_env_in_loaded_config (test_settings.SettingsTests.test_expand_env_in_loaded_config) ... ok
+test_parse_value_types (test_settings.SettingsTests.test_parse_value_types) ... ok
+test_curator_duplicate_proposals (test_skill_learning.CuratorTests.test_curator_duplicate_proposals) ... ok
+test_curator_lifecycle_moves_archives_and_never_deletes (test_skill_learning.CuratorTests.test_curator_lifecycle_moves_archives_and_never_deletes) ... ok
+test_merge_skills_archives_secondary_and_links_related (test_skill_learning.CuratorTests.test_merge_skills_archives_secondary_and_links_related) ... ok
+test_cli_context_json (test_skill_learning.LearningCliTests.test_cli_context_json) ... ok
+test_cli_learn_dry_run (test_skill_learning.LearningCliTests.test_cli_learn_dry_run) ... ok
+test_cli_learning_and_skills_state (test_skill_learning.LearningCliTests.test_cli_learning_and_skills_state) ... ok
+test_journal_dismiss_and_persistence (test_skill_learning.LearningJournalTests.test_journal_dismiss_and_persistence) ... ok
+test_journal_records_turns_builds_candidates_and_accepts (test_skill_learning.LearningJournalTests.test_journal_records_turns_builds_candidates_and_accepts) ... ok
+test_learning_graph_contains_skill_memory_nodes_and_edges (test_skill_learning.LearningJournalTests.test_learning_graph_contains_skill_memory_nodes_and_edges) ... ok
+test_learn_with_agent_creates_skill_via_tool_call (test_skill_learning.RuntimeLearningTests.test_learn_with_agent_creates_skill_via_tool_call) ... ok
+test_runtime_records_learning_journal_on_turn_completion (test_skill_learning.RuntimeLearningTests.test_runtime_records_learning_journal_on_turn_completion) ... ok
+test_skill_manage_validates_records_usage_and_provenance (test_skill_learning.RuntimeLearningTests.test_skill_manage_validates_records_usage_and_provenance) ... ok
+test_ledger_records_usage_save_and_persists (test_skill_learning.SkillLedgerTests.test_ledger_records_usage_save_and_persists) ... ok
+test_learn_prompt_follows_authoring_standards (test_skill_learning.SkillStandardsTests.test_learn_prompt_follows_authoring_standards) ... ok
+test_validate_skill_standards (test_skill_learning.SkillStandardsTests.test_validate_skill_standards) ... ok
+test_cli_skills_commands (test_skillhub.SkillHubTests.test_cli_skills_commands) ... ok
+test_guard_rejects_private_key_and_invalid_names (test_skillhub.SkillHubTests.test_guard_rejects_private_key_and_invalid_names) ... ok
+test_install_from_url (test_skillhub.SkillHubTests.test_install_from_url) ... ok
+test_install_local_dir_lock_and_library (test_skillhub.SkillHubTests.test_install_local_dir_lock_and_library) ... ok
+test_install_zip_and_reject_traversal_or_symlink (test_skillhub.SkillHubTests.test_install_zip_and_reject_traversal_or_symlink) ... ok
+test_taps_search_and_install (test_skillhub.SkillHubTests.test_taps_search_and_install) ... ok
+test_update_uninstall_and_audit_tamper (test_skillhub.SkillHubTests.test_update_uninstall_and_audit_tamper) ... ok
+test_get_returns_full_body_and_read_file_reads_references (test_skills.SkillTests.test_get_returns_full_body_and_read_file_reads_references) ... ok
+test_index_text_bounded (test_skills.SkillTests.test_index_text_bounded) ... ok
+test_list_is_progressive_name_and_description_only (test_skills.SkillTests.test_list_is_progressive_name_and_description_only) ... ok
+test_parse_frontmatter (test_skills.SkillTests.test_parse_frontmatter) ... ok
+test_project_skill_shadows_user_skill (test_skills.SkillTests.test_project_skill_shadows_user_skill) ... ok
+test_read_file_rejects_traversal (test_skills.SkillTests.test_read_file_rejects_traversal) ... ok
+test_render_skill_roundtrip (test_skills.SkillTests.test_render_skill_roundtrip) ... ok
+test_save_creates_and_updates_skill (test_skills.SkillTests.test_save_creates_and_updates_skill) ... ok
+test_save_rejects_bad_name (test_skills.SkillTests.test_save_rejects_bad_name) ... ok
+test_background_spawn_returns_result (test_subagents.SubagentTests.test_background_spawn_returns_result) ... ok
+test_child_tools_exclude_delegate_at_max_depth (test_subagents.SubagentTests.test_child_tools_exclude_delegate_at_max_depth) ... ok
+test_depth_limit_enforced (test_subagents.SubagentTests.test_depth_limit_enforced) ... ok
+test_scout_role_filters_mutating_tools (test_subagents.SubagentTests.test_scout_role_filters_mutating_tools) ... ok
+test_spawn_ledger_records_children (test_subagents.SubagentTests.test_spawn_ledger_records_children) ... ok
+test_sync_child_runs_isolated_session (test_subagents.SubagentTests.test_sync_child_runs_isolated_session) ... ok
+test_ctx_listeners_receive_thread_events (test_thread.ThreadTests.test_ctx_listeners_receive_thread_events) ... ok
+test_interrupt_event (test_thread.ThreadTests.test_interrupt_event) ... ok
+test_next_event_timeout_returns_none_when_idle (test_thread.ThreadTests.test_next_event_timeout_returns_none_when_idle) ... ok
+test_shutdown_stops_engine (test_thread.ThreadTests.test_shutdown_stops_engine) ... ok
+test_steering_is_consumed_on_next_step (test_thread.ThreadTests.test_steering_is_consumed_on_next_step) ... ok
+test_submit_and_next_event_stream (test_thread.ThreadTests.test_submit_and_next_event_stream) ... ok
+test_apply_patch_tool (test_tools.BuiltinToolTests.test_apply_patch_tool) ... ok
+test_edit_requires_unique_match (test_tools.BuiltinToolTests.test_edit_requires_unique_match) ... ok
+test_glob_and_grep (test_tools.BuiltinToolTests.test_glob_and_grep) ... ok
+test_read_file_numbers_lines (test_tools.BuiltinToolTests.test_read_file_numbers_lines) ... ok
+test_shell_echo (test_tools.BuiltinToolTests.test_shell_echo) ... ok
+test_toolset_filtering (test_tools.BuiltinToolTests.test_toolset_filtering) ... ok
+test_write_outside_workspace_denied (test_tools.BuiltinToolTests.test_write_outside_workspace_denied) ... ok
+test_write_then_read_and_edit (test_tools.BuiltinToolTests.test_write_then_read_and_edit) ... ok
+test_ask_requires_approval_callback (test_tools.ToolTests.test_ask_requires_approval_callback) ... ok
+test_ask_without_approver_denies (test_tools.ToolTests.test_ask_without_approver_denies) ... ok
+test_handler_exception_becomes_error_outcome (test_tools.ToolTests.test_handler_exception_becomes_error_outcome) ... ok
+test_missing_required_argument_is_error (test_tools.ToolTests.test_missing_required_argument_is_error) ... ok
+test_output_truncation (test_tools.ToolTests.test_output_truncation) ... ok
+test_pipeline_returns_tool_output (test_tools.ToolTests.test_pipeline_returns_tool_output) ... ok
+test_post_execute_waterfall_modifies_content (test_tools.ToolTests.test_post_execute_waterfall_modifies_content) ... ok
+test_pre_execute_can_deny (test_tools.ToolTests.test_pre_execute_can_deny) ... ok
+test_pre_execute_waterfall_can_rewrite_args (test_tools.ToolTests.test_pre_execute_waterfall_can_rewrite_args) ... ok
+test_registry_schemas_and_get (test_tools.ToolTests.test_registry_schemas_and_get) ... ok
+test_secret_redaction (test_tools.ToolTests.test_secret_redaction) ... ok
+test_unknown_tool_is_error (test_tools.ToolTests.test_unknown_tool_is_error) ... ok
+test_agent_store_rejects_unknown_toolset (test_v02_fixes.FixTests.test_agent_store_rejects_unknown_toolset) ... ok
+test_cli_global_profile_flag_before_subcommand (test_v02_fixes.FixTests.test_cli_global_profile_flag_before_subcommand) ... ok
+test_console_all_query_flag_and_bad_session (test_v02_fixes.FixTests.test_console_all_query_flag_and_bad_session) ... ok
+test_console_html_renders_titles_via_textcontent (test_v02_fixes.FixTests.test_console_html_renders_titles_via_textcontent) ... ok
+test_console_non_loopback_requires_token (test_v02_fixes.FixTests.test_console_non_loopback_requires_token) ... ok
+test_console_token_required_when_configured (test_v02_fixes.FixTests.test_console_token_required_when_configured) ... ok
+test_conversation_stats_by_agent (test_v02_fixes.FixTests.test_conversation_stats_by_agent) ... ok
+test_custom_provider_requires_base_url_and_all_fallbacks_fail (test_v02_fixes.FixTests.test_custom_provider_requires_base_url_and_all_fallbacks_fail) ... ok
+test_delete_traversal_blocked_in_cli (test_v02_fixes.FixTests.test_delete_traversal_blocked_in_cli) ... unknown session: ../../cli-outside
+skill not installed: ../../cli-outside
+plugin not found: ../../cli-outside
+ok
+test_delete_traversal_blocked_in_stores (test_v02_fixes.FixTests.test_delete_traversal_blocked_in_stores) ... ok
+test_gateway_help_and_unscoped_group_key (test_v02_fixes.FixTests.test_gateway_help_and_unscoped_group_key) ... ok
+test_mcp_trust_deny_and_prompt (test_v02_fixes.FixTests.test_mcp_trust_deny_and_prompt) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
+  client.close()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/Users/yuwang/fish_harness/src/fish_harness/mcp.py:327: ResourceWarning: unclosed file <_io.TextIOWrapper name=10 encoding='UTF-8'>
+  client.close()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_mcp_unknown_trust_fails_closed_to_prompt (test_v02_fixes.FixTests.test_mcp_unknown_trust_fails_closed_to_prompt) ... ok
+test_pairing_prunes_expired_codes (test_v02_fixes.FixTests.test_pairing_prunes_expired_codes) ... ok
+test_plugin_unload_idempotent_and_invalid_name_safe (test_v02_fixes.FixTests.test_plugin_unload_idempotent_and_invalid_name_safe) ... ok
+test_profile_delete_cli_recovers (test_v02_fixes.FixTests.test_profile_delete_cli_recovers) ... ok
+test_profile_delete_force_clears_active_pointer (test_v02_fixes.FixTests.test_profile_delete_force_clears_active_pointer) ... ok
+test_profiles_show_counts_after_writes (test_v02_fixes.FixTests.test_profiles_show_counts_after_writes) ... ok
+test_schedule_display_and_leap_day (test_v02_fixes.FixTests.test_schedule_display_and_leap_day) ... ok
+test_scheduler_units_and_leap_job_stays_scheduled (test_v02_fixes.FixTests.test_scheduler_units_and_leap_job_stays_scheduled) ... ok
+test_skill_library_scans_category_subdirectories (test_v02_fixes.FixTests.test_skill_library_scans_category_subdirectories) ... ok
+test_workspace_folder_remove_and_archive (test_v02_fixes.FixTests.test_workspace_folder_remove_and_archive) ... ok
+test_overview_html_chat_and_resources (test_webui.ConsoleTests.test_overview_html_chat_and_resources) ... ok
+test_cli_workspace_commands (test_workspaces.WorkspaceTests.test_cli_workspace_commands) ... ok
+test_create_list_get_and_resolve_longest_prefix (test_workspaces.WorkspaceTests.test_create_list_get_and_resolve_longest_prefix) ... ok
+test_partitions_active_archive_delete (test_workspaces.WorkspaceTests.test_partitions_active_archive_delete) ... ok
+
+======================================================================
+FAIL: test_apps_api_connect_rename_disconnect_masks_tokens (test_r17_connections_apps_messaging.ConnectionsAPITests.test_apps_api_connect_rename_disconnect_masks_tokens)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_r17_connections_apps_messaging.py", line 21, in wrapper
+    fn(self)
+  File "/Users/yuwang/fish_harness/tests/test_r17_connections_apps_messaging.py", line 219, in test_apps_api_connect_rename_disconnect_masks_tokens
+    self.assertEqual(status, 200)
+AssertionError: 404 != 200
+
+======================================================================
+FAIL: test_messaging_api_save_toggle_clear_and_pairing (test_r17_connections_apps_messaging.ConnectionsAPITests.test_messaging_api_save_toggle_clear_and_pairing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_r17_connections_apps_messaging.py", line 21, in wrapper
+    fn(self)
+  File "/Users/yuwang/fish_harness/tests/test_r17_connections_apps_messaging.py", line 255, in test_messaging_api_save_toggle_clear_and_pairing
+    self.assertEqual(status, 200)
+AssertionError: 404 != 200
+
+======================================================================
+FAIL: test_connections_models_api_and_sheet_flows (test_r17_connections_apps_messaging.ConnectionsUITests.test_connections_models_api_and_sheet_flows)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_r17_connections_apps_messaging.py", line 21, in wrapper
+    fn(self)
+  File "/Users/yuwang/fish_harness/tests/test_r17_connections_apps_messaging.py", line 327, in test_connections_models_api_and_sheet_flows
+    self.assertIn(text, self.models, f"Models missing {text}")
+AssertionError: 'ConnectorCategory' not found in 'import Foundation\nimport SwiftUI\n\n// MARK: - Typography scale — mirrors Hermes Desktop CSS tokens\n// (src/app/redesign/tokens/type.css: body/ui 0.875rem=14, meta/caption 0.75rem=12,\n//  composer 0.9375rem=15, compact 0.8125rem=13, section 14 semibold, display 30).\nenum FishFont {\n    static let display = Font.system(size: 30, weight: .semibold)\n    static let title = Font.system(size: 20, weight: .semibold)\n    static let section = Font.system(size: 14, weight: .semibold)\n    static let body = Font.system(size: 14)\n    static let ui = Font.system(size: 14)\n    static let compact = Font.system(size: 13)\n    static let meta = Font.system(size: 12)\n    static let metaBold = Font.system(size: 12, weight: .semibold)\n    static let composer = Font.system(size: 15)\n    static let mono = Font.system(size: 12, design: .monospaced)\n}\n\n// MARK: - Flexible JSON value\n\nenum JSONValue: Codable {\n    case string(String)\n    case number(Double)\n    case bool(Bool)\n    case array([JSONValue])\n    case object([String: JSONValue])\n    case null\n\n    init(from decoder: Decoder) throws {\n        let container = try decoder.singleValueContainer()\n        if container.decodeNil() {\n            self = .null\n        } else if let value = try? container.decode(Bool.self) {\n            self = .bool(value)\n        } else if let value = try? container.decode(Double.self) {\n            self = .number(value)\n        } else if let value = try? container.decode(String.self) {\n            self = .string(value)\n        } else if let value = try? container.decode([JSONValue].self) {\n            self = .array(value)\n        } else if let value = try? container.decode([String: JSONValue].self) {\n            self = .object(value)\n        } else {\n            throw DecodingError.dataCorruptedError(in: container, debugDescription: "unsupported json value")\n        }\n    }\n\n    func encode(to encoder: Encoder) throws {\n        var container = encoder.singleValueContainer()\n        switch self {\n        case .string(let value): try container.encode(value)\n        case .number(let value): try container.encode(value)\n        case .bool(let value): try container.encode(value)\n        case .array(let value): try container.encode(value)\n        case .object(let value): try container.encode(value)\n        case .null: try container.encodeNil()\n        }\n    }\n\n    var stringValue: String? {\n        switch self {\n        case .string(let value): return value\n        case .number(let value): return value == value.rounded() ? String(Int(value)) : String(value)\n        case .bool(let value): return value ? "true" : "false"\n        default: return nil\n        }\n    }\n\n    var intValue: Int? {\n        switch self {\n        case .number(let value): return Int(value)\n        case .string(let value): return Int(value)\n        default: return nil\n        }\n    }\n\n    var display: String {\n        switch self {\n        case .string(let value): return value\n        case .number(let value): return value == value.rounded() ? String(Int(value)) : String(value)\n        case .bool(let value): return value ? "true" : "false"\n        case .null: return "null"\n        case .array(let items): return "[" + items.map { $0.display }.joined(separator: ", ") + "]"\n        case .object(let dict):\n            let inner = dict.keys.sorted().map { "\\"\\($0)\\": \\(dict[$0]!.display)" }.joined(separator: ", ")\n            return "{\\(inner)}"\n        }\n    }\n}\n\n// MARK: - API models\n\nstruct Overview: Codable {\n    var version: String?\n    var home: String?\n    var profile: String?\n    var cwd: String?\n    var model: String?\n    var provider: String?\n    var sessions: Int?\n    var agents: Int?\n    var workspaces: Int?\n    var skills: Int?\n    var plugins: Int?\n    var cron_jobs: Int?\n    var mcp_servers: Int?\n    var gateway_routes: Int?\n}\n\nstruct DoctorInfo: Codable {\n    var fish_harness: String?\n    var python: String?\n    var platform: String?\n    var sandbox: Bool?\n    var home: String?\n    var cwd: String?\n    var model: String?\n    var provider: String?\n    var permission_mode: String?\n    var approval_policy: String?\n}\n\nstruct SessionRow: Codable, Identifiable, Hashable {\n    var id: String\n    var title: String?\n    var source: String?\n    var agent: String?\n    var workspace_id: String?\n    var model: String?\n    var provider: String?\n    var reasoning_effort: String?\n    var cwd: String?\n    var parent_id: String?\n    var created_at: String?\n    var updated_at: String?\n    var message_count: Int?\n    var pinned: Bool?\n    var archived: Bool?\n}\n\nstruct EventRow: Codable, Identifiable {\n    var seq: Int\n    var ts: String?\n    var type: String\n    var data: [String: JSONValue]?\n    var id: Int { seq }\n}\n\nstruct SessionDetail: Codable {\n    var session: SessionRow\n    var events: [EventRow]\n}\n\nstruct SearchHit: Codable, Identifiable {\n    var session_id: String\n    var seq: Int\n    var role: String?\n    var title: String?\n    var snippet: String\n    var id: String { "\\(session_id)-\\(seq)" }\n}\n\nstruct AgentSpec: Codable, Identifiable, Hashable {\n    var name: String\n    var display_name: String?\n    var description: String?\n    var model: String?\n    var provider: String?\n    var skills: [String]?\n    var toolsets: [String]?\n    var disabled_tools: [String]?\n    var permission_mode: String?\n    var workspace: String?\n    var section_id: String?\n    var avatar_color: String?\n    var mcp_servers: [String]?\n    var plugins: [String]?\n    var persona: String?\n    var created_at: String?\n    var updated_at: String?\n    var id: String { name }\n    var label: String {\n        let title = display_name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""\n        return title.isEmpty ? name : title\n    }\n}\n\nstruct AgentSection: Codable, Identifiable, Hashable {\n    var id: String\n    var name: String\n}\n\nstruct AgentSectionsResponse: Codable {\n    var sections: [AgentSection]\n}\n\nstruct AgentSectionDeleteResponse: Codable {\n    var deleted: String\n    var moved: Int\n}\n\nstruct WorkspaceRow: Codable, Identifiable, Hashable {\n    var id: String\n    var slug: String\n    var name: String\n    var description: String?\n    var primary_path: String\n    var archived: Bool?\n    var folders: [String]?\n}\n\nstruct RepeatInfo: Codable, Hashable {\n    var times: Int?\n    var completed: Int?\n}\n\nstruct CronJob: Codable, Identifiable, Hashable {\n    var id: String\n    var name: String?\n    var prompt: String?\n    var script: String?\n    var schedule_display: String?\n    var state: String?\n    var enabled: Bool?\n    var next_run_at: String?\n    var last_run_at: String?\n    var last_status: String?\n    var last_error: String?\n    var repeatInfo: RepeatInfo?\n    var workdir: String?\n\n    enum CodingKeys: String, CodingKey {\n        case id, name, prompt, script, schedule_display, state, enabled\n        case next_run_at, last_run_at, last_status, last_error, workdir\n        case repeatInfo = "repeat"\n    }\n}\n\nstruct CronLog: Codable, Identifiable {\n    var id: String\n    var job_id: String?\n    var started_at: String?\n    var finished_at: String?\n    var status: String?\n    var exit_code: Int?\n    var output: String?\n    var error: String?\n}\n\nstruct CronRunResult: Codable {\n    var execution_id: String?\n    var job_id: String?\n    var status: String?\n    var exit_code: Int?\n    var output: String?\n    var error: String?\n}\n\nstruct SkillEntry: Codable, Identifiable, Hashable {\n    var name: String\n    var description: String?\n    var path: String?\n    var source: String?\n    var version: String?\n    var id: String { name + "|" + (source ?? "") }\n}\n\nstruct AuditReport: Codable {\n    var ok: Bool\n    var checked: Int?\n    var mismatched: [String]?\n    var missing_files: [String]?\n    var missing_skill: [String]?\n}\n\nstruct TapEntry: Codable, Hashable {\n    var location: String?\n    var kind: String?\n    var added_at: String?\n}\n\nstruct PluginRow: Codable, Identifiable, Hashable {\n    var name: String\n    var path: String?\n    var enabled: Bool?\n    var id: String { name }\n}\n\nstruct PluginDetail: Codable {\n    var manifest: [String: JSONValue]?\n    var enabled: Bool?\n    var path: String?\n}\n\nstruct McpServer: Codable, Identifiable, Hashable {\n    var name: String\n    var enabled: Bool?\n    var transport: String?\n    var command: String?\n    var url: String?\n    var trust: String?\n    var id: String { name }\n}\n\nstruct McpListResponse: Codable {\n    var servers: [McpServer]\n}\n\nstruct McpTestResult: Codable {\n    var name: String?\n    var ok: Bool\n    var tools: [String]?\n    var error: String?\n}\n\nstruct ModelOption: Codable, Identifiable, Hashable {\n    var id: String\n    var name: String?\n    var context: Int?\n    var output: Int?\n    var reasoning: Bool?\n    var tool_call: Bool?\n    var source: String?\n    var configured: Bool?\n}\n\nstruct ModelsInfo: Codable {\n    var model: String?\n    var provider: String?\n    var list: [String]?\n    var providers: [String]?\n    var active_context_window: Int?\n    var models_by_provider: [String: [ModelOption]]?\n}\n\nstruct KeyStatus: Codable, Hashable {\n    var key_env: String?\n    var configured: Bool?\n    var source: String?\n}\n\nstruct ProviderEntry: Codable, Hashable {\n    var base_url: String?\n    var api: String?\n    var key_env: String?\n    var default_model: String?\n    var models: [String]?\n    var api_mode: String?\n    var name: String?\n    var key_status: KeyStatus?\n    var transport: String?\n    var doc: String?\n    var models_count: Int?\n}\n\nstruct ActiveRef: Codable, Hashable {\n    var provider: String?\n    var model: String?\n}\n\nstruct ProvidersResponse: Codable {\n    var providers: [String: ProviderEntry]\n    var active: ActiveRef?\n    var api_modes: [String]?\n}\n\nstruct CatalogProvider: Codable, Identifiable, Hashable {\n    var id: String\n    var name: String\n    var api: String?\n    var doc: String?\n    var env: [String]?\n    var transport: String?\n    var auth_type: String?\n    var is_aggregator: Bool?\n    var models_count: Int?\n    var models_preview: [String]?\n}\n\nstruct CatalogModel: Codable, Identifiable, Hashable {\n    var id: String\n    var provider: String?\n    var name: String?\n    var context: Int?\n    var output: Int?\n    var reasoning: Bool?\n    var tool_call: Bool?\n    var compositeId: String { (provider ?? "") + "/" + id }\n}\n\nstruct CatalogResponse: Codable {\n    var providers: [CatalogProvider]\n    var models: [CatalogModel]\n    var counts: [String: Int]?\n    var query: String?\n    var provider: String?\n}\n\nstruct SyncModelsResult: Codable, Hashable {\n    var ok: Bool?\n    var provider: String?\n    var models: [String]?\n    var added: [String]?\n    var remote_count: Int?\n    var status: Int?\n    var error: String?\n}\n\nstruct ProviderTestResult: Codable, Hashable {\n    var ok: Bool?\n    var provider: String?\n    var status: Int?\n    var models: [String]?\n    var error: String?\n    var url: String?\n    var builtin: Bool?\n}\n\nstruct ImportSummary: Codable {\n    var providers_imported: [String]?\n    var providers_count: Int?\n    var active_model: ActiveRef?\n    var fallback_count: Int?\n    var keys_imported: [String]?\n    var keys_existing: [String]?\n    var hermes_config: String?\n    var fish_home: String?\n    var catalog_counts: [String: Int]?\n}\n\nstruct ConfigField: Codable, Identifiable {\n    var key: String\n    var label: String\n    var description: String?\n    var type: String\n    var defaultValue: JSONValue?\n    var value: JSONValue?\n    var modified: Bool?\n    var options: [String]?\n    var group: String?\n    enum CodingKeys: String, CodingKey {\n        case key, label, description, type, value, modified, options, group\n        case defaultValue = "default"\n    }\n    var id: String { key }\n}\n\nstruct ConfigGroup: Codable, Identifiable {\n    var id: String\n    var title: String\n    var description: String?\n    var fields: [ConfigField]\n}\n\nstruct ConfigSchemaResponse: Codable {\n    var groups: [ConfigGroup]\n    var values: [String: JSONValue]?\n    var effective: [String: JSONValue]?\n}\n\nstruct ProfileDetail: Codable, Identifiable {\n    var name: String\n    var home: String?\n    var exists: Bool?\n    var active: Bool?\n    var config: Bool?\n    var sessions: Int?\n    var skills: Int?\n    var plugins: Int?\n    var agents: Int?\n    var cron_jobs: Int?\n    var id: String { name }\n}\n\nstruct ProfilesInfo: Codable {\n    var profiles: [String]\n    var current: String\n    var details: [ProfileDetail]?\n}\n\nstruct ChatReply: Codable {\n    var reply: String?\n    var session_id: String?\n    var error: String?\n}\n\nstruct GatewayStatus: Codable {\n    var adapters: [String: String]?\n    var routes: Int?\n    var pending: Int?\n    var configured_adapters: [String]?\n    var builtin_adapters: [String]?\n}\n\nstruct OkResponse: Codable {\n    var ok: Bool?\n    var summary: String?\n    var engine: String?\n    var tokens_before: Int?\n    var tokens_after: Int?\n    var instructions: String?\n    var removed: String?\n    var deleted: String?\n    var approved: Bool?\n    var current: String?\n    var state: String?\n    var enabled: Bool?\n    var execution_id: String?\n    var output: String?\n    var status: String?\n    var error: String?\n}\n\nstruct EmptyResponse: Codable {}\n\nstruct ChatMessage: Identifiable, Equatable {\n    let id = UUID()\n    let role: String // "user" | "assistant" | "system"\n    var text: String\n}\n\nstruct ComposerAttachment: Identifiable, Equatable {\n    let id = UUID()\n    var kind: String // image | file | folder | link\n    var label: String\n    var value: String\n}\n\nstruct LibraryItem: Codable, Identifiable, Hashable {\n    var id: String\n    var kind: String?\n    var label: String\n    var value: String\n    var path: String?\n    var dir: String?\n    var size: Int?\n    var modified: String?\n    var ext: String?\n    var sessionTitle: String?\n}\n\nstruct LibraryResponse: Codable {\n    var root: String?\n    var images: [LibraryItem]\n    var files: [LibraryItem]\n    var links: [LibraryItem]\n}\n\nstruct InboxItem: Codable, Identifiable, Hashable {\n    var id: String\n    var title: String?\n    var status: String?\n    var state: String?\n    var schedule: String?\n    var last_run_at: String?\n    var last_error: String?\n    var unread: Bool?\n}\n\nstruct InboxResponse: Codable {\n    var items: [InboxItem]\n    var unread: Int?\n}\n\nenum ToolsetCatalog {\n    static let toolsets: [(id: String, title: String)] = [\n        ("file", "文件（读/写/编辑/补丁/glob/grep）"),\n        ("shell", "终端"),\n        ("skills", "技能（列出/查看/管理）"),\n        ("memory", "记忆"),\n        ("agent", "智能体（委派）"),\n        ("mcp", "MCP 工具"),\n    ]\n    static let permissions = ["read-only", "workspace-write", "danger-full-access"]\n}\n' : Models missing ConnectorCategory
+
+======================================================================
+FAIL: test_connections_tabs_and_hermes_ui_copy (test_r17_connections_apps_messaging.ConnectionsUITests.test_connections_tabs_and_hermes_ui_copy)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_r17_connections_apps_messaging.py", line 21, in wrapper
+    fn(self)
+  File "/Users/yuwang/fish_harness/tests/test_r17_connections_apps_messaging.py", line 310, in test_connections_tabs_and_hermes_ui_copy
+    self.assertIn(text, self.pages)
+AssertionError: 'ConnectionsWorkspaceView' not found in 'import SwiftUI\nimport AppKit\n\n// MARK: - 连接（Hermes Connections parity）\n\nstruct ConnectionsView: View {\n    @EnvironmentObject var model: AppModel\n\n    private var providerNames: [String] { model.providers.keys.sorted() }\n\n    var body: some View {\n        VStack(spacing: 0) {\n            PageHeader("连接", subtitle: "Fish 可以为你使用的应用和工具。") {\n                HStack(spacing: 8) {\n                    Button("打开 MCP 设置") { model.select(.mcp) }\n                    Button("模型与提供商") { model.select(.models) }\n                }\n            }\n            Divider()\n            ScrollView {\n                VStack(alignment: .leading, spacing: 22) {\n                    VStack(alignment: .leading, spacing: 8) {\n                        Text("已连接").font(FishFont.section)\n                        if model.mcpServers.isEmpty && providerNames.isEmpty {\n                            Text("尚未配置连接。可从下方推荐连接或打开 MCP / 模型设置添加。")\n                                .font(FishFont.ui).foregroundStyle(.secondary)\n                        }\n                        ForEach(model.mcpServers) { server in\n                            HStack(alignment: .top, spacing: 10) {\n                                Image(systemName: "cable.connector")\n                                    .foregroundStyle(Color.accentColor).frame(width: 22)\n                                VStack(alignment: .leading, spacing: 2) {\n                                    HStack(spacing: 6) {\n                                        Text(server.name).font(FishFont.ui).fontWeight(.medium)\n                                        Badge(text: server.enabled == true ? "已连接" : "已暂停",\n                                              color: server.enabled == true ? .green : .secondary)\n                                    }\n                                    Text("MCP · \\(server.transport ?? "stdio") · \\(server.command ?? server.url ?? "—")")\n                                        .font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)\n                                }\n                                Spacer()\n                                Button("管理") { model.select(.mcp) }.font(FishFont.meta)\n                            }\n                            .padding(12)\n                            .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))\n                        }\n                        ForEach(providerNames, id: \\.self) { name in\n                            if let provider = model.providers[name] {\n                                HStack(alignment: .top, spacing: 10) {\n                                    Image(systemName: "cpu")\n                                        .foregroundStyle(Color.accentColor).frame(width: 22)\n                                    VStack(alignment: .leading, spacing: 2) {\n                                        HStack(spacing: 6) {\n                                            Text(name).font(FishFont.ui).fontWeight(.medium)\n                                            Badge(text: provider.key_status?.configured == true ? "密钥已设置" : "缺少密钥",\n                                                  color: provider.key_status?.configured == true ? .green : .orange)\n                                        }\n                                        Text("模型提供商 · \\(provider.transport ?? provider.api_mode ?? "chat_completions") · \\(provider.base_url ?? "—")")\n                                            .font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)\n                                        Text("模型 \\(provider.models_count ?? (provider.models ?? []).count) 个 · 默认 \\(provider.default_model ?? "—") · 密钥变量 \\(provider.key_env ?? "—")")\n                                            .font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)\n                                    }\n                                    Spacer()\n                                    Button("管理") { model.select(.models) }.font(FishFont.meta)\n                                }\n                                .padding(12)\n                                .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))\n                            }\n                        }\n                    }\n\n                    VStack(alignment: .leading, spacing: 8) {\n                        Text("推荐连接").font(FishFont.section)\n                        Text("为 Fish 添加可用的工具与服务。").font(FishFont.meta).foregroundStyle(.secondary)\n                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 12)], spacing: 12) {\n                            recommendationCard(icon: "cable.connector", title: "MCP 服务器（stdio / HTTP）",\n                                               desc: "接入外部工具与数据源，管理启用状态与连接测试。", section: .mcp)\n                            recommendationCard(icon: "cpu", title: "模型提供商与 API 密钥",\n                                               desc: "配置 OpenAI 兼容提供商、模型列表与默认模型。", section: .models)\n                            recommendationCard(icon: "antenna.radiowaves.left.and.right", title: "网关与配对",\n                                               desc: "查看 IM 网关状态、路由与配对审批。", section: .gateway)\n                            recommendationCard(icon: "folder", title: "工作区文件夹",\n                                               desc: "为项目和对话绑定本地文件夹。", section: .workspaces)\n                        }\n                    }\n\n                    VStack(alignment: .leading, spacing: 6) {\n                        Text("AI 账户与密钥").font(FishFont.section)\n                        Text("由所有智能体共享，在设置中统一管理。").font(FishFont.meta).foregroundStyle(.secondary)\n                        Button("打开模型与提供商设置") { model.select(.models) }\n                            .font(FishFont.meta)\n                    }\n                }\n                .padding(24)\n                .frame(maxWidth: 980, alignment: .leading)\n            }\n        }\n    }\n\n    private func recommendationCard(icon: String, title: String, desc: String, section: AppSection) -> some View {\n        Button {\n            model.select(section)\n        } label: {\n            HStack(alignment: .top, spacing: 10) {\n                Image(systemName: icon).foregroundStyle(Color.accentColor).frame(width: 22)\n                VStack(alignment: .leading, spacing: 3) {\n                    Text(title).font(FishFont.ui).fontWeight(.medium)\n                    Text(desc).font(FishFont.meta).foregroundStyle(.secondary)\n                        .multilineTextAlignment(.leading)\n                }\n                Spacer(minLength: 0)\n            }\n            .padding(12)\n            .frame(maxWidth: .infinity, alignment: .leading)\n            .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))\n        }\n        .buttonStyle(.plain)\n    }\n}\n\n// MARK: - 技能与插件\n\nfinal class MarketState: ObservableObject {\n    @Published var installKind = "skill"\n    @Published var installSource = ""\n    @Published var query = ""\n}\n\nstruct MarketView: View {\n    @EnvironmentObject var model: AppModel\n    @StateObject private var state = MarketState()\n\n    private var installedSkills: [SkillEntry] {\n        model.skills.filter { $0.source == nil || $0.source == "installed" }\n    }\n\n    private var filteredSkills: [SkillEntry] {\n        let needle = state.query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()\n        if needle.isEmpty { return installedSkills }\n        return installedSkills.filter {\n            $0.name.lowercased().contains(needle) || ($0.description ?? "").lowercased().contains(needle)\n        }\n    }\n\n    private var filteredPlugins: [PluginRow] {\n        let needle = state.query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()\n        if needle.isEmpty { return model.plugins }\n        return model.plugins.filter { $0.name.lowercased().contains(needle) || ($0.path ?? "").lowercased().contains(needle) }\n    }\n\n    var body: some View {\n        VStack(spacing: 0) {\n            PageHeader("技能与插件", subtitle: "管理已安装的技能与插件：支持从 Git、文件夹或 zip 安装，启用、更新与卸载。") {\n                Button("刷新") { Task { await model.refreshAll() } }\n            }\n            Divider()\n            VStack(alignment: .leading, spacing: 10) {\n                HStack(spacing: 8) {\n                    HStack(spacing: 6) {\n                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)\n                        TextField("搜索技能与插件", text: $state.query)\n                            .textFieldStyle(.plain)\n                            .font(FishFont.ui)\n                    }\n                    .padding(8)\n                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))\n                    Text("共 \\(filteredSkills.count) 个技能 · \\(filteredPlugins.count) 个插件")\n                        .font(FishFont.meta).foregroundStyle(.secondary)\n                    Spacer()\n                }\n                VStack(alignment: .leading, spacing: 8) {\n                    HStack(spacing: 8) {\n                        Picker("安装类型", selection: $state.installKind) {\n                            Text("技能").tag("skill")\n                            Text("插件").tag("plugin")\n                        }\n                        .pickerStyle(.segmented)\n                        .labelsHidden()\n                        .frame(width: 140)\n                        TextField("Git 仓库地址（https://… .git 或 git+…，可加 #分支）或本地路径", text: $state.installSource)\n                            .textFieldStyle(.roundedBorder)\n                            .font(FishFont.ui)\n                        Button(state.installKind == "skill" ? "从 Git 安装技能" : "从 Git 安装插件") {\n                            installFromSource()\n                        }\n                        .buttonStyle(.borderedProminent)\n                        .disabled(state.installSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)\n                    }\n                    HStack(spacing: 8) {\n                        Button("从文件夹安装技能…") { chooseAndInstall(kind: "skill", directories: true) }\n                        Button("从 zip 安装技能…") { chooseAndInstall(kind: "skill", directories: false) }\n                        Button("从文件夹安装插件…") { chooseAndInstall(kind: "plugin", directories: true) }\n                        Button("从 zip 安装插件…") { chooseAndInstall(kind: "plugin", directories: false) }\n                        Spacer()\n                        Button("打开完整技能管理") { model.select(.skills) }.font(FishFont.meta)\n                        Button("打开完整插件管理") { model.select(.plugins) }.font(FishFont.meta)\n                    }\n                    Text("从 Git 安装会浅克隆仓库（git clone --depth 1），技能需包含 SKILL.md，插件需包含 plugin.json 或 plugin.yaml。")\n                        .font(FishFont.meta).foregroundStyle(.secondary)\n                }\n                .padding(12)\n                .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))\n            }\n            .padding(.horizontal, 24)\n            .padding(.vertical, 12)\n            Divider()\n            ScrollView {\n                VStack(alignment: .leading, spacing: 20) {\n                    VStack(alignment: .leading, spacing: 8) {\n                        HStack(spacing: 8) {\n                            Text("已安装技能").font(FishFont.section)\n                            Badge(text: "\\(filteredSkills.count)")\n                            Spacer()\n                        }\n                        if filteredSkills.isEmpty {\n                            Text("尚未安装技能，可从 Git、本地文件夹或 zip 安装。")\n                                .font(FishFont.ui).foregroundStyle(.secondary)\n                        }\n                        ForEach(filteredSkills) { skill in skillCard(skill) }\n                    }\n                    VStack(alignment: .leading, spacing: 8) {\n                        HStack(spacing: 8) {\n                            Text("已安装插件").font(FishFont.section)\n                            Badge(text: "\\(filteredPlugins.count)")\n                            Spacer()\n                        }\n                        if filteredPlugins.isEmpty {\n                            Text("尚未安装插件，可从 Git、本地文件夹或 zip 安装。")\n                                .font(FishFont.ui).foregroundStyle(.secondary)\n                        }\n                        ForEach(filteredPlugins) { plugin in pluginCard(plugin) }\n                    }\n                }\n                .padding(24)\n                .frame(maxWidth: 1000, alignment: .leading)\n            }\n        }\n    }\n\n    private func pluginCard(_ plugin: PluginRow) -> some View {\n        HStack(alignment: .top, spacing: 10) {\n            Image(systemName: "puzzlepiece.extension")\n                .foregroundStyle(Color.accentColor).frame(width: 22)\n            VStack(alignment: .leading, spacing: 3) {\n                HStack(spacing: 6) {\n                    Text(plugin.name).font(FishFont.ui).fontWeight(.medium)\n                    Badge(text: plugin.enabled == true ? "已启用" : "已禁用",\n                          color: plugin.enabled == true ? .green : .secondary)\n                }\n                Text(plugin.path ?? "—").font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)\n            }\n            Spacer()\n            Button("移除", role: .destructive) { removePlugin(plugin.name) }.font(FishFont.meta)\n            Toggle("", isOn: Binding(\n                get: { plugin.enabled ?? false },\n                set: { on in Task { await togglePlugin(plugin.name, on) } }))\n                .labelsHidden().toggleStyle(.switch)\n        }\n        .padding(12)\n        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))\n    }\n\n    private func skillCard(_ skill: SkillEntry) -> some View {\n        HStack(alignment: .top, spacing: 10) {\n            Image(systemName: "book").foregroundStyle(Color.accentColor).frame(width: 22)\n            VStack(alignment: .leading, spacing: 3) {\n                HStack(spacing: 6) {\n                    Text(skill.name).font(FishFont.ui).fontWeight(.medium)\n                    if let version = skill.version, !version.isEmpty { Badge(text: "v\\(version)") }\n                    if let source = skill.source, source != "installed" { Badge(text: source, color: .purple) }\n                }\n                Text(skill.description ?? "—").font(FishFont.ui).foregroundStyle(.secondary).lineLimit(2)\n                if let path = skill.path {\n                    Text(path).font(FishFont.meta).foregroundStyle(.tertiary).lineLimit(1)\n                }\n            }\n            Spacer()\n            Button("更新") { updateSkill(skill.name) }.font(FishFont.meta)\n            Button("卸载", role: .destructive) { uninstallSkill(skill.name) }.font(FishFont.meta)\n        }\n        .padding(12)\n        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))\n    }\n\n    private func installFromSource() {\n        let source = state.installSource.trimmingCharacters(in: .whitespacesAndNewlines)\n        guard !source.isEmpty else { return }\n        if state.installKind == "skill" {\n            installSkillSource(source)\n        } else {\n            installPluginSource(source)\n        }\n    }\n\n    private func installSkillSource(_ source: String) {\n        Task {\n            do {\n                try await model.client.installSkill(source: source)\n                state.installSource = ""\n                await model.refreshAll()\n                model.flash("已安装技能：\\(source)")\n            } catch { model.fail(error) }\n        }\n    }\n\n    private func installPluginSource(_ source: String) {\n        Task {\n            do {\n                try await model.client.installPlugin(source: source)\n                state.installSource = ""\n                await model.refreshAll()\n                model.flash("已安装插件：\\(source)")\n            } catch { model.fail(error) }\n        }\n    }\n\n    private func chooseAndInstall(kind: String, directories: Bool) {\n        let panel = NSOpenPanel()\n        panel.title = kind == "skill" ? (directories ? "选择技能文件夹" : "选择技能 zip") : (directories ? "选择插件文件夹" : "选择插件 zip")\n        panel.canChooseFiles = !directories\n        panel.canChooseDirectories = directories\n        panel.allowsMultipleSelection = false\n        if !directories { panel.allowedFileTypes = ["zip"] }\n        guard panel.runModal() == .OK, let url = panel.url else { return }\n        if kind == "skill" {\n            installSkillSource(url.path)\n        } else {\n            installPluginSource(url.path)\n        }\n    }\n\n    private func togglePlugin(_ name: String, _ on: Bool) async {\n        do {\n            try await model.client.pluginAction(name, on ? "enable" : "disable")\n            await model.refreshAll()\n        } catch { model.fail(error) }\n    }\n\n    private func removePlugin(_ name: String) {\n        Task {\n            do { try await model.client.removePlugin(name); await model.refreshAll() }\n            catch { model.fail(error) }\n        }\n    }\n\n    private func updateSkill(_ name: String) {\n        Task {\n            do { try await model.client.updateSkill(name); await model.refreshAll() }\n            catch { model.fail(error) }\n        }\n    }\n\n    private func uninstallSkill(_ name: String) {\n        Task {\n            do { try await model.client.uninstallSkill(name); await model.refreshAll() }\n            catch { model.fail(error) }\n        }\n    }\n}\n\n// MARK: - 资源库（图片 / 文件 / 链接）\n\nfinal class LibraryState: ObservableObject {\n    @Published var tab = "all"\n    @Published var query = ""\n}\n\nstruct LibraryView: View {\n    @EnvironmentObject var model: AppModel\n    @StateObject private var state = LibraryState()\n\n    private var allImages: [LibraryItem] { filter(model.library?.images ?? []) }\n    private var allFiles: [LibraryItem] { filter(model.library?.files ?? []) }\n    private var allLinks: [LibraryItem] { filter(model.library?.links ?? []) }\n\n    private func filter(_ items: [LibraryItem]) -> [LibraryItem] {\n        let needle = state.query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()\n        if needle.isEmpty { return items }\n        return items.filter {\n            $0.label.lowercased().contains(needle) || $0.value.lowercased().contains(needle)\n                || ($0.sessionTitle ?? "").lowercased().contains(needle)\n        }\n    }\n\n    var body: some View {\n        VStack(spacing: 0) {\n            PageHeader("资源库", subtitle: "你的智能体生成或保存的图片、文件和链接，都集中在这里。") {\n                Button("刷新") { Task { await model.refreshAll() } }\n            }\n            Divider()\n            VStack(alignment: .leading, spacing: 10) {\n                HStack(spacing: 8) {\n                    libTab("全部", id: "all", count: allImages.count + allFiles.count + allLinks.count)\n                    libTab("图片", id: "images", count: allImages.count)\n                    libTab("文件", id: "files", count: allFiles.count)\n                    libTab("链接", id: "links", count: allLinks.count)\n                    Spacer()\n                    HStack(spacing: 6) {\n                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)\n                        TextField("搜索资源库", text: $state.query)\n                            .textFieldStyle(.plain).font(FishFont.ui)\n                    }\n                    .padding(7)\n                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))\n                    .frame(width: 240)\n                }\n                if let root = model.library?.root {\n                    Text("工作区：\\(root)").font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)\n                }\n            }\n            .padding(.horizontal, 24)\n            .padding(.vertical, 12)\n            Divider()\n            ScrollView {\n                VStack(alignment: .leading, spacing: 18) {\n                    switch state.tab {\n                    case "images":\n                        imageGrid(allImages)\n                    case "files":\n                        fileTable(allFiles)\n                    case "links":\n                        linkList(allLinks)\n                    default:\n                        sectionTitle("图片", count: allImages.count)\n                        imageGrid(Array(allImages.prefix(4)))\n                        sectionTitle("文件", count: allFiles.count)\n                        fileTable(Array(allFiles.prefix(8)))\n                        sectionTitle("链接", count: allLinks.count)\n                        linkList(Array(allLinks.prefix(8)))\n                    }\n                }\n                .padding(24)\n                .frame(maxWidth: 1080, alignment: .leading)\n            }\n        }\n    }\n\n    private func libTab(_ title: String, id: String, count: Int) -> some View {\n        Button {\n            state.tab = id\n        } label: {\n            Text("\\(title) \\(count)")\n                .font(FishFont.ui)\n                .fontWeight(state.tab == id ? .semibold : .regular)\n                .padding(.horizontal, 12).padding(.vertical, 6)\n                .background(RoundedRectangle(cornerRadius: 7).fill(state.tab == id ? Color.accentColor.opacity(0.16) : Color.clear))\n        }\n        .buttonStyle(.plain)\n    }\n\n    private func sectionTitle(_ title: String, count: Int) -> some View {\n        HStack {\n            Text(title).font(FishFont.section)\n            Text("\\(count)").font(FishFont.meta).foregroundStyle(.secondary)\n            Spacer()\n        }\n    }\n\n    @ViewBuilder\n    private func imageGrid(_ items: [LibraryItem]) -> some View {\n        if items.isEmpty {\n            Text("暂无图片。").font(FishFont.ui).foregroundStyle(.secondary)\n        } else {\n            LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 12)], spacing: 12) {\n                ForEach(items) { item in\n                    VStack(alignment: .leading, spacing: 6) {\n                        if let path = item.path, let image = NSImage(contentsOfFile: path) {\n                            Image(nsImage: image)\n                                .resizable()\n                                .scaledToFill()\n                                .frame(height: 120)\n                                .clipped()\n                                .clipShape(RoundedRectangle(cornerRadius: 8))\n                        } else {\n                            RoundedRectangle(cornerRadius: 8)\n                                .fill(Color.secondary.opacity(0.12))\n                                .frame(height: 120)\n                                .overlay(Image(systemName: "photo").font(.system(size: 28)).foregroundStyle(.secondary))\n                        }\n                        Text(item.label).font(FishFont.ui).fontWeight(.medium).lineLimit(1)\n                        Text((item.dir ?? "") + (item.modified?.prefix(16).description ?? ""))\n                            .font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)\n                        Button("在访达中显示") { revealInFinder(item) }.font(FishFont.meta)\n                    }\n                    .padding(10)\n                    .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))\n                }\n            }\n        }\n    }\n\n    @ViewBuilder\n    private func fileTable(_ items: [LibraryItem]) -> some View {\n        if items.isEmpty {\n            Text("暂无文件。").font(FishFont.ui).foregroundStyle(.secondary)\n        } else {\n            VStack(spacing: 0) {\n                HStack {\n                    Text("名称").font(FishFont.meta).foregroundStyle(.secondary).frame(width: 220, alignment: .leading)\n                    Text("路径").font(FishFont.meta).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)\n                    Text("大小").font(FishFont.meta).foregroundStyle(.secondary).frame(width: 70, alignment: .trailing)\n                    Text("操作").font(FishFont.meta).foregroundStyle(.secondary).frame(width: 110, alignment: .trailing)\n                }\n                .padding(.vertical, 6)\n                Divider()\n                ForEach(items) { item in\n                    HStack {\n                        HStack(spacing: 6) {\n                            Image(systemName: (item.kind == "image") ? "photo" : "doc").foregroundStyle(.secondary)\n                            Text(item.label).font(FishFont.ui).lineLimit(1)\n                        }\n                        .frame(width: 220, alignment: .leading)\n                        Text(item.value).font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)\n                            .frame(maxWidth: .infinity, alignment: .leading)\n                        Text(byteLabel(item.size ?? 0)).font(FishFont.meta).foregroundStyle(.secondary)\n                            .frame(width: 70, alignment: .trailing)\n                        Button("在访达中显示") { revealInFinder(item) }\n                            .font(FishFont.meta)\n                            .frame(width: 110, alignment: .trailing)\n                            .disabled(item.path == nil)\n                    }\n                    .padding(.vertical, 6)\n                    Divider()\n                }\n            }\n            .padding(12)\n            .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))\n        }\n    }\n\n    @ViewBuilder\n    private func linkList(_ items: [LibraryItem]) -> some View {\n        if items.isEmpty {\n            Text("暂无链接。").font(FishFont.ui).foregroundStyle(.secondary)\n        } else {\n            VStack(alignment: .leading, spacing: 8) {\n                ForEach(items) { item in\n                    HStack(alignment: .top, spacing: 8) {\n                        Image(systemName: "link").foregroundStyle(Color.accentColor)\n                        VStack(alignment: .leading, spacing: 2) {\n                            Text(item.value).font(FishFont.ui).lineLimit(2).textSelection(.enabled)\n                            if let title = item.sessionTitle, !title.isEmpty {\n                                Text("来自对话：\\(title)").font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)\n                            }\n                        }\n                        Spacer()\n                        Button("复制") { copyLink(item.value) }.font(FishFont.meta)\n                        Button("打开") { openLink(item.value) }.font(FishFont.meta)\n                    }\n                    .padding(10)\n                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .controlBackgroundColor)))\n                }\n            }\n        }\n    }\n\n    private func byteLabel(_ size: Int) -> String {\n        if size >= 1_048_576 { return String(format: "%.1f MB", Double(size) / 1_048_576.0) }\n        if size >= 1024 { return String(format: "%.1f KB", Double(size) / 1024.0) }\n        return "\\(size) B"\n    }\n\n    private func revealInFinder(_ item: LibraryItem) {\n        guard let path = item.path else { return }\n        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])\n    }\n\n    private func openLink(_ value: String) {\n        if let url = URL(string: value) { NSWorkspace.shared.open(url) }\n    }\n\n    private func copyLink(_ value: String) {\n        NSPasteboard.general.clearContents()\n        NSPasteboard.general.setString(value, forType: .string)\n        model.flash("已复制链接")\n    }\n}\n\n// MARK: - 收件箱（例行任务结果）\n\nfinal class InboxState: ObservableObject {\n    @Published var query = ""\n}\n\nstruct InboxView: View {\n    @EnvironmentObject var model: AppModel\n    @StateObject private var state = InboxState()\n\n    private var items: [InboxItem] {\n        let all = model.inbox?.items ?? []\n        let needle = state.query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()\n        if needle.isEmpty { return all }\n        return all.filter {\n            ($0.title ?? "").lowercased().contains(needle)\n                || ($0.last_error ?? "").lowercased().contains(needle)\n                || ($0.schedule ?? "").lowercased().contains(needle)\n        }\n    }\n\n    var body: some View {\n        VStack(spacing: 0) {\n            PageHeader("收件箱", subtitle: "例行任务运行完成后，把结果送到这里。") {\n                HStack(spacing: 8) {\n                    Button("刷新") { Task { await model.refreshAll() } }\n                    Button("打开例行任务") { model.select(.cron) }\n                }\n            }\n            Divider()\n            HStack {\n                HStack(spacing: 6) {\n                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)\n                    TextField("搜索收件", text: $state.query)\n                        .textFieldStyle(.plain).font(FishFont.ui)\n                }\n                .padding(8)\n                .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))\n                .frame(width: 320)\n                Spacer()\n                if let unread = model.inbox?.unread, unread > 0 {\n                    Badge(text: "\\(unread) 条错误未处理", color: .red)\n                }\n            }\n            .padding(.horizontal, 24)\n            .padding(.vertical, 12)\n            Divider()\n            if items.isEmpty {\n                VStack(spacing: 10) {\n                    Image(systemName: "tray").font(.system(size: 34)).foregroundStyle(.secondary)\n                    Text("暂无收件").font(FishFont.section)\n                    Text("例行任务运行后，结果会出现在这里。").font(FishFont.ui).foregroundStyle(.secondary)\n                    Button("打开例行任务") { model.select(.cron) }\n                }\n                .frame(maxWidth: .infinity, maxHeight: .infinity)\n            } else {\n                ScrollView {\n                    LazyVStack(alignment: .leading, spacing: 8) {\n                        ForEach(items) { item in\n                            inboxRow(item)\n                        }\n                    }\n                    .padding(24)\n                    .frame(maxWidth: 920, alignment: .leading)\n                }\n            }\n        }\n    }\n\n    private func inboxRow(_ item: InboxItem) -> some View {\n        let status = item.status ?? "scheduled"\n        let isError = status == "error" || status == "failed"\n        return Button {\n            model.select(.cron)\n        } label: {\n            HStack(alignment: .top, spacing: 10) {\n                Image(systemName: isError ? "exclamationmark.circle.fill" : "checkmark.circle.fill")\n                    .foregroundStyle(isError ? .red : .green)\n                VStack(alignment: .leading, spacing: 3) {\n                    HStack(spacing: 6) {\n                        Text(item.title ?? item.id).font(FishFont.ui).fontWeight(.medium)\n                        if item.unread == true { Circle().fill(Color.red).frame(width: 7, height: 7) }\n                    }\n                    HStack(spacing: 8) {\n                        if let schedule = item.schedule, !schedule.isEmpty {\n                            Text(schedule).font(FishFont.meta).foregroundStyle(.secondary)\n                        }\n                        if let run = item.last_run_at, !run.isEmpty {\n                            Text(String(run.prefix(19).replacingOccurrences(of: "T", with: " ")))\n                                .font(FishFont.meta).foregroundStyle(.secondary)\n                        }\n                        Badge(text: inboxStatusLabel(status), color: isError ? .red : .green)\n                    }\n                    if let error = item.last_error, !error.isEmpty {\n                        Text(error).font(FishFont.meta).foregroundStyle(.red).lineLimit(2)\n                    }\n                }\n                Spacer()\n                Image(systemName: "chevron.right").font(FishFont.meta).foregroundStyle(.tertiary)\n            }\n            .padding(12)\n            .frame(maxWidth: .infinity, alignment: .leading)\n            .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))\n        }\n        .buttonStyle(.plain)\n    }\n\n    private func inboxStatusLabel(_ status: String) -> String {\n        switch status {\n        case "ok", "success": return "成功"\n        case "error", "failed": return "失败"\n        case "paused": return "已暂停"\n        case "scheduled": return "已计划"\n        default: return status\n        }\n    }\n}\n'
+
+======================================================================
+FAIL: test_messaging_pairing_approve_and_revoke (test_r17_connections_apps_messaging.MessagingStoreTests.test_messaging_pairing_approve_and_revoke)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_r17_connections_apps_messaging.py", line 21, in wrapper
+    fn(self)
+  File "/Users/yuwang/fish_harness/tests/test_r17_connections_apps_messaging.py", line 175, in test_messaging_pairing_approve_and_revoke
+    code = pairing.generate_code("telegram", "7712345", "Bee")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+TypeError: PairingStore.generate_code() takes 3 positional arguments but 4 were given
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_r17_connections_apps_messaging.py", line 25, in wrapper
+    self.fail(f"{type(exc).__name__}: {exc}")
+AssertionError: TypeError: PairingStore.generate_code() takes 3 positional arguments but 4 were given
+
+======================================================================
+FAIL: test_platform_catalog_fields_and_state_transitions (test_r17_connections_apps_messaging.MessagingStoreTests.test_platform_catalog_fields_and_state_transitions)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_r17_connections_apps_messaging.py", line 21, in wrapper
+    fn(self)
+  File "/Users/yuwang/fish_harness/tests/test_r17_connections_apps_messaging.py", line 124, in test_platform_catalog_fields_and_state_transitions
+    platforms = store.platforms()
+                ^^^^^^^^^^^^^^^^^
+  File "/Users/yuwang/fish_harness/src/fish_harness/connections.py", line 480, in platforms
+    return [self._public(meta, creds, state) for meta in MESSAGING_PLATFORMS]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yuwang/fish_harness/src/fish_harness/connections.py", line 480, in <listcomp>
+    return [self._public(meta, creds, state) for meta in MESSAGING_PLATFORMS]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/yuwang/fish_harness/src/fish_harness/connections.py", line 461, in _public
+    approved = self.pairing_store.list_approved(pid)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'PairingStore' object has no attribute 'list_approved'
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/yuwang/fish_harness/tests/test_r17_connections_apps_messaging.py", line 25, in wrapper
+    self.fail(f"{type(exc).__name__}: {exc}")
+AssertionError: AttributeError: 'PairingStore' object has no attribute 'list_approved'
+
+----------------------------------------------------------------------
+Ran 396 tests in 47.824s
+
+FAILED (failures=6)

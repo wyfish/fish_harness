@@ -184,6 +184,38 @@ final class APIClient {
         _ = try await send("POST", "/agents/clear-active", body: [:], as: OkResponse.self)
     }
 
+    func connectionsApps() async throws -> ConnectionsAppsResponse { try await get("/connections/apps") }
+    func connectApp(_ slug: String, alias: String, token: String) async throws -> ConnectorAccount {
+        var body: [String: Any] = ["alias": alias]
+        if !token.isEmpty { body["credentials"] = ["token": token] }
+        return try await send("POST", "/connections/apps/\(APIClient.enc(slug))/connect",
+                              body: body, as: ConnectorAccount.self)
+    }
+    func disconnectApp(_ slug: String, accountId: String) async throws {
+        _ = try await send("POST", "/connections/apps/\(APIClient.enc(slug))/disconnect",
+                           body: ["account_id": accountId], as: OkResponse.self)
+    }
+    func renameAppAccount(_ slug: String, accountId: String, alias: String) async throws -> ConnectorAccount {
+        try await send("POST",
+                       "/connections/apps/\(APIClient.enc(slug))/accounts/\(APIClient.enc(accountId))/rename",
+                       body: ["alias": alias], as: ConnectorAccount.self)
+    }
+    func messagingPlatforms() async throws -> MessagingPlatformsResponse {
+        try await get("/connections/messaging")
+    }
+    func updateMessagingPlatform(_ id: String, body: [String: Any]) async throws -> MessagingPlatform {
+        try await send("PUT", "/connections/messaging/\(APIClient.enc(id))", body: body,
+                       as: MessagingPlatform.self)
+    }
+    func approveMessagingPairing(_ id: String, userId: String) async throws -> MessagingPlatform {
+        try await send("POST", "/connections/messaging/\(APIClient.enc(id))/pairing/approve",
+                       body: ["user_id": userId], as: MessagingPlatform.self)
+    }
+    func revokeMessagingPairing(_ id: String, userId: String) async throws -> MessagingPlatform {
+        try await send("POST", "/connections/messaging/\(APIClient.enc(id))/pairing/revoke",
+                       body: ["user_id": userId], as: MessagingPlatform.self)
+    }
+
     func workspaces() async throws -> [WorkspaceRow] { try await get("/workspaces") }
     func createWorkspace(name: String, path: String, description: String) async throws -> WorkspaceRow {
         try await send("POST", "/workspaces",

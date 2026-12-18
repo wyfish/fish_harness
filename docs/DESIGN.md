@@ -387,3 +387,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 桌面 AgentsView 重构为 Hermes Agents 目录（分区折叠/菜单/移动、未分类、卡片菜单、所有智能体与 AI 账户卡片）。
 - AgentsEditor.swift：Hermes 风格创建/编辑弹层（头像预览/色板、slugify、高级折叠、常规/能力 tabs、技能/工具/MCP/插件清单、创建空配置、错误与 busy 状态）。
 - 测试：tests/test_r16_agent_sections_create.py 7 项；全量 388；AX 实测分区分组与弹层。
+
+## v0.16 连接菜单：应用与消息平台连接（r17）
+
+- 新增 `connections.py`：Hermes 应用目录（9 类 106 应用）+ `ConnectionStore`（本地多账户、0600 凭据、别名唯一化、重命名/断开）；`MessagingStore`（11 平台字段/状态/配置、0600 凭据、启用切换、配对批准/撤销）；PairingStore 扩展 request_id/user_name/approve_user/list_approved。
+- desktop_api `/connections/apps*` 与 `/connections/messaging*` 路由；敏感字段不回显。
+- 桌面新增 ConnectionsViews.swift：连接页 `应用`/`消息平台` 双 tab、Apps 目录/分类/搜索/筛选/已连接/推荐/查看全部/连接 sheet、Messaging 列表/搜索/状态筛选/已设置未设置/平台配置 sheet/配对管理；HermesPages 的 ConnectionsView 改为入口 wrapper。
+- 测试：tests/test_r17_connections_apps_messaging.py 8 项；全量 396；桌面重建 + AX 实测。

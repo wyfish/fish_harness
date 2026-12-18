@@ -444,6 +444,27 @@ the fish Desktop shell was restructured to follow the same information architect
 - **API**：`/agents/sections` GET/POST、`/agents/sections/{id}` PUT/DELETE、`/agents/sections/{id}/move` POST、`/agents/{name}/section` POST；PUT 允许 null 清空可选字段。
 - **测试与实测**：`tests/test_r16_agent_sections_create.py`（7），全量 388 通过；桌面重建后 AX 实测分区渲染 `客户/爱丽丝`、`开发/鲍勃`、`未分类/卡罗尔`，创建弹层（新建智能体、自动、名称/显示名称/描述、高级 → 能力 → 尚未安装技能）与添加分区弹层（添加分区/分区名称/创建分区）正常。
 
+### 连接菜单：应用与消息平台连接（r17）
+
+参考 Hermes 桌面端 `app/capabilities/connectors/redesign/*`（目录/分类/文案/状态/sheet）、`taxonomy.ts`、`connections-copy-intl.ts`、`app/messaging/*`、平台插件 env 定义与 zh 文案，复刻“连接”菜单：
+
+- **连接页双 tab**：`应用` / `消息平台`；页头 `连接 / Fish 可以为你使用的应用和工具。`、`添加 MCP 服务器`、`模型与提供商`。
+- **应用连接**：
+  - 内置 Hermes 分类目录（Google、工作与效率、设计与内容、财务、客户与增长、数据与分析、工程、旅行与健身、参考；106 个应用，支持 aliases 与免登录应用如 AWS Knowledge）。
+  - 目录：`搜索连接`、类别/状态筛选、`已连接`（应用账户 + MCP 服务器 + 模型提供商）、`推荐连接`、分类分区（预览数、`查看全部 N 个`、分类详情、`已在上方列出`、空状态 `没有匹配的连接`/`清除全部`）。
+  - 应用行 CTA：`连接` / `管理` / `添加`；连接 sheet：`账户` 列表（多账户）、token 隐藏输入、`账户名称`、`+ 添加其他账户`、`重命名`、`断开连接`（确认 `断开 X？` / `在你重新连接之前，X 将无法在对话中使用。`）。
+  - 凭据写入 `~/.fish_harness/connections/app_credentials.json`（0600）与 `apps.json`，API 永不回显 token；账户别名默认唯一化（Gmail / Gmail 2）。
+  - 本地连接使用访问令牌/API Key；Hermes 云端托管 OAuth 登录在 Fish 中映射为本地凭据连接（无云端 OAuth 代理）。
+- **消息平台连接**：
+  - 11 个平台目录：Telegram、Discord、Slack、Matrix、Signal、Mattermost、WhatsApp、BlueBubbles、Email、SMS (Twilio)、Webhook / API；字段含 key/label/help/required/advanced/secret。
+  - Messaging tab：`搜索消息平台…`、状态筛选（全部/已连接/需要设置/未启用/错误）、`已设置`/`未设置` 分区、状态徽章与等待配对徽章。
+  - 平台 sheet：描述/指引/`获取你的凭据`/`启用 X`/必填/可选/高级字段/`已保存`/`清除`/配对请求 `批准`/已批准用户 `撤销`/`保存`。
+  - 配置存 `connections/messaging_credentials.json`（0600）与 `messaging.json`；状态随必填凭据与启用开关切换 `not_configured` / `disabled` / `connected`；敏感字段不回显，非敏感字段回显。
+  - PairingStore 扩展 `request_id`/`user_name`、`approve_user`、`list_approved`，支持桌面端批准/撤销配对。
+  - 说明：Fish 内置网关适配器仍为 memory/filequeue/webhook；其余平台配置已持久化并纳入网关配置，实际收发需要对应平台适配器。
+- **API**：`GET /api/v1/connections/apps`、`POST /connections/apps/{slug}/connect|disconnect`、`POST /connections/apps/{slug}/accounts/{id}/rename`；`GET /connections/messaging`、`PUT /connections/messaging/{id}`、`POST /connections/messaging/{id}/pairing/approve|revoke`。
+- 测试：`tests/test_r17_connections_apps_messaging.py`（8），全量 396 通过；桌面重建并 AX 实测连接页应用/消息平台 tab、目录分区与配置。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -506,7 +527,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (388 tests, offline)
+tests/                    unittest suite (396 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

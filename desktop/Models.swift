@@ -186,6 +186,90 @@ struct AgentSpec: Codable, Identifiable, Hashable {
     }
 }
 
+struct ConnectorCategory: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var subtitle: String
+    var preview_limit: Int?
+    var limit: Int { preview_limit ?? 4 }
+}
+
+struct ConnectorApp: Codable, Identifiable, Hashable {
+    var slug: String
+    var name: String
+    var category: String
+    var aliases: [String]?
+    var description: String
+    var no_sign_in: Bool?
+    var auth: String?
+    var credential_label: String?
+    var credential_hint: String?
+    var id: String { slug }
+    var isNoSignIn: Bool { no_sign_in ?? false }
+}
+
+struct ConnectorAccount: Codable, Identifiable, Hashable {
+    var id: String
+    var slug: String
+    var name: String
+    var alias: String
+    var connected_at: String?
+    var configured: Bool?
+    var credential_fields: [String]?
+}
+
+struct ConnectionsAppsResponse: Codable {
+    var categories: [ConnectorCategory]
+    var apps: [ConnectorApp]
+    var accounts: [ConnectorAccount]
+}
+
+struct MessagingField: Codable, Identifiable, Hashable {
+    var key: String
+    var label: String
+    var prompt: String
+    var help: String
+    var required: Bool
+    var advanced: Bool
+    var secret: Bool
+    var placeholder: String
+    var saved: Bool
+    var value: String
+    var id: String { key }
+}
+
+struct MessagingUser: Codable, Identifiable, Hashable {
+    var user_id: String
+    var user_name: String?
+    var request_id: String?
+    var approved_at: String?
+    var id: String { user_id }
+    var label: String {
+        let name = user_name ?? ""
+        return name.isEmpty ? user_id : "\(name)（\(user_id)）"
+    }
+}
+
+struct MessagingPlatform: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var description: String
+    var intro: String
+    var docs_url: String?
+    var fields: [MessagingField]
+    var enabled: Bool
+    var configured: Bool
+    var state: String
+    var pending: [MessagingUser]
+    var approved: [MessagingUser]
+    var pending_count: Int?
+    var pendingCount: Int { pending_count ?? pending.count }
+}
+
+struct MessagingPlatformsResponse: Codable {
+    var platforms: [MessagingPlatform]
+}
+
 struct AgentSection: Codable, Identifiable, Hashable {
     var id: String
     var name: String

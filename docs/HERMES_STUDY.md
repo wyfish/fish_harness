@@ -138,3 +138,9 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 - 分区：`添加分区`、`分区名称`、`创建分区`、`重命名分区`、`未分类`、`移动到分区`、`新建分区…`、`移出分区`、重命名/上移/下移/删除；成员在 agent.section_id，删除回未分类。
 - 创建：`新建智能体`、拥有独立记忆/技能/聊天的具名队友描述、头像预览/自动/色板、名称与 @标识、显示名称、描述（这个机器人应该帮你做什么？）、高级折叠、常规（从配置档案克隆、模型/提供商继承、SOUL.md、共享密钥、创建空配置）/能力（技能、工具、MCP、插件 + 筛选），底部取消/创建智能体。
 - Fish 本机无远端连接/多机器概念：创建位置选择器省略（单机）；密钥共享固定为全局共享；插件清单过滤其工具而非创建后安装；其余字段、校验、文案与流程对齐。
+
+## 14. r17 连接菜单：应用连接与消息平台连接
+
+- 参考 Hermes `app/capabilities/connectors/redesign/connections-view.tsx`、`connections-directory.tsx`、`connections-copy-intl.ts`、`taxonomy.ts`；`app/messaging/index.tsx`、`portal-list.tsx`、`portal-view.tsx`、`sheets.tsx`、`platform-copy.ts`；平台插件 `dashboard_env_vars`/`required_env` 与 i18n zh。
+- 应用：连接页 `应用` tab，9 类 106 应用（来自 Hermes taxonomy），目录/搜索/类别状态筛选/已连接/推荐连接/分类分区与查看全部/应用 sheet 多账户/连接管理/断开确认；Fish 以本地 token 凭据账户落地（无 Hermes 云端 OAuth 托管）。
+- 消息平台：`消息平台` tab，11 平台（Telegram/Discord/Slack/Matrix/Signal/Mattermost/WhatsApp/BlueBubbles/Email/SMS/Webhook），字段分组（必填/可选/高级/已保存/清除）、启用状态与状态徽章、配对请求批准/已批准撤销；配置 0600 存储；Fish 网关适配器保持 memory/filequeue/webhook，其余平台配置已就绪待适配器。

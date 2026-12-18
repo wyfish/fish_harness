@@ -274,12 +274,13 @@ class PairingStore:
         return {key: entry for key, entry in pending.items()
                 if float(entry.get("expires_at", 0)) >= now}
 
-    def generate_code(self, platform: str, user_id: str) -> str:
+    def generate_code(self, platform: str, user_id: str, user_name: str = "") -> str:
         code = f"{secrets.randbelow(1_000_000):06d}"
         salt = secrets.token_hex(8)
         pending = self._prune_expired(self._load(self.root / f"{platform}-pending.json"), time.time())
         digest = self._digest(salt, code)
-        pending[digest] = {"salt": salt, "user_id": str(user_id), "attempts": 0,
+        pending[digest] = {"salt": salt, "user_id": str(user_id), "user_name": str(user_name or ""),
+                           "request_id": uuid.uuid4().hex[:10], "attempts": 0,
                            "created_at": _now(), "expires_at": time.time() + self.ttl}
         self._save(self.root / f"{platform}-pending.json", pending)
         return code
@@ -310,9 +311,39 @@ class PairingStore:
         self._save(pending_path, pending)
         approved_path = self.root / f"{platform}-approved.json"
         approved = self._load(approved_path)
-        approved[str(entry.get("user_id"))] = {"approved_at": _now()}
+        approved[str(entry.get("user_id"))] = {
+            "approved_at": _now(), "user_name": entry.get("user_name") or "",
+            "request_id": entry.get("request_id") or "",
+        }
         self._save(approved_path, approved)
         return True
+
+    def approve_user(self, platform: str, user_id: str) -> bool:
+        """Approve a pending request directly by user id (desktop pairing action)."""
+        pending_path = self.root / f"{platform}-pending.json"
+        pending = self._load(pending_path)
+        matched = [key for key, entry in pending.items()
+                   if str(entry.get("user_id")) == str(user_id)]
+        if not matched:
+            return False
+        entry = pending.pop(matched[0])
+        for key in matched[1:]:
+            pending.pop(key, None)
+        self._save(pending_path, pending)
+        approved_path = self.root / f"{platform}-approved.json"
+        approved = self._load(approved_path)
+        approved[str(user_id)] = {
+            "approved_at": _now(), "user_name": entry.get("user_name") or "",
+            "request_id": entry.get("request_id") or "",
+        }
+        self._save(approved_path, approved)
+        return True
+
+    def list_approved(self, platform: str) -> list[dict]:
+        approved = self._load(self.root / f"{platform}-approved.json")
+        return [{"user_id": str(user_id), "user_name": entry.get("user_name") or "",
+                 "approved_at": entry.get("approved_at") or ""}
+                for user_id, entry in approved.items() if isinstance(entry, dict)]
 
     def is_approved(self, platform: str, user_id: str) -> bool:
         approved = self._load(self.root / f"{platform}-approved.json")
@@ -328,7 +359,9 @@ class PairingStore:
 
     def list_pending(self, platform: str) -> list[dict]:
         pending = self._load(self.root / f"{platform}-pending.json")
-        return [{"user_id": entry.get("user_id"), "attempts": entry.get("attempts", 0),
+        return [{"user_id": entry.get("user_id"), "user_name": entry.get("user_name") or "",
+                 "request_id": entry.get("request_id") or "",
+                 "attempts": entry.get("attempts", 0),
                  "expires_in": max(0, int(float(entry.get("expires_at", 0)) - time.time()))}
                 for entry in pending.values()]
 
