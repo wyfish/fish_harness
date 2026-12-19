@@ -658,3 +658,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 可访问性：补齐页面输入/选择器 aria-label（运行时审计全覆盖）；Electron smoke 增加 `a11yAudit`：对 chat 与 14 个页面逐一检查可见按钮/输入的可访问名称、tab aria-selected、dialog aria-modal、图片 alt、正 tabindex；当前全部 `issueCount=0`。
 - 图标：生成 `build/icon.png / icon.icns / icon.ico / icons/*`，electron-builder 配置三平台图标，开发态 macOS Dock 设置图标。
 - 仍需外部条件/人工：Developer ID 签名与公证（需 Apple 凭据）、自动更新服务端（需发布渠道）、完整英文等多语言翻译（产品文案 pass）、VoiceOver 实机人工听测。
+
+## v0.63 对话 Markdown 渲染（r63）
+
+- 新增零第三方依赖安全渲染器：`markdown-core.ts`（纯解析 AST：标题1-6、段落、围栏代码块+语言、有序/无序/任务列表、引用、GFM 表格与对齐、分割线、行内粗体/斜体/删除线/行内代码/链接/图片/换行/转义）与 `Markdown.tsx`（React 元素渲染，不使用 dangerouslySetInnerHTML）。
+- 安全：原始 HTML 只作为文本转义显示；URL 仅允许 http/https/mailto，拒绝 javascript:/data:；外部链接经 preload openExternal 打开（target=_blank + rel=noopener noreferrer）；图片仅 http/https；CSP img-src 增加 https:。
+- 体验：围栏代码块带语言标签与“复制/已复制”按钮；表格横向滚动；任务列表使用 ☑/☐；侧栏对话同步渲染；CSS 使用 dsw 令牌适配浅深色。
+- 验证：`markdown-core.test.ts` 6 项；npm typecheck/vitest 15、smoke；Python 564 tests OK（skipped 94）；TDD valid。

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import Markdown from './Markdown'
 import type { FishAPI, DesktopConfig } from './api'
 import { Badge, Card, Empty, Pre, promptText, short, type Notify } from './ui'
 
@@ -356,7 +357,7 @@ function SideChatPane({ api, sessionId, notify }: { api: FishAPI; sessionId: str
       <div className="row gap"><span className="muted small">独立侧栏对话 · {sideId || '创建中…'}</span><span className="spacer" /><button className="small secondary" onClick={() => void open()}>新开</button></div>
       <div className="side-messages">
         {messages.map((message, index) => (
-          <div key={index} className={`side-bubble ${message.role}`}><div className="bubble-role">{message.role === 'user' ? '你' : message.role === 'assistant' ? 'Fish' : '系统'}</div><div className="bubble-text">{message.text}</div></div>
+          <div key={index} className={`side-bubble ${message.role}`}><div className="bubble-role">{message.role === 'user' ? '你' : message.role === 'assistant' ? 'Fish' : '系统'}</div><div className="bubble-text">{message.role === 'assistant' ? <Markdown text={message.text} /> : message.text}</div></div>
         ))}
         {!messages.length && <Empty>在侧栏开启一个不影响主对话上下文的独立会话。</Empty>}
       </div>

@@ -893,3 +893,11 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | ID | 可观察结果 |
 |---|---|
 | AC-188 | Chat 页主区域标题“对话”的字体（字号 24px/行高 32px/字重 600/字距 -0.01em/主文本色）与其它菜单 PageHeader 完全一致；窄窗按其它页面同档缩放（22/28、20/26）；验证 test_r62 + 全量 + TDD valid。 |
+
+---
+
+# Spec Revision r63 — 对话内容 Markdown 渲染
+
+| ID | 可观察结果 |
+|---|---|
+| AC-189 | 对话消息（assistant，含流式 live 与侧栏对话）按 Markdown 渲染：标题、段落、粗体/斜体/删除线、行内代码、围栏代码块（语言标签+复制按钮）、有序/无序/任务列表、引用、表格、分割线、链接/图片；原始 HTML 仅作为文本显示，不执行；链接仅允许 http/https/mailto，外部打开走 openExternal；不引入第三方依赖；CSP img-src 允许 https 图片；验证 test_r63 + vitest + 全量 + smoke + TDD valid。 |

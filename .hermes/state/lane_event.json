@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "align chat page title typography with other main page headers",
-  "task_hash": "ae8856ffc398",
+  "task": "render Markdown in chat messages",
+  "task_hash": "8f4a5d4a2023",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T13:45:32.090373+00:00",
+  "recorded_at": "2026-12-19T13:53:57.958466+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "b7b02aa6b2ede2ed",
-  "sig": "020de3b03b55f0b39117d9d2270924345e6b97ea5ec9dd12be7399590b2c3c8d"
+  "router_engagement": "7134da907bf20775",
+  "sig": "09a6438660f17817a653c47fb505833a99625bec8b194d9135c618621e1bacd0"
 }

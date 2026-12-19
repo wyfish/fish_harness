@@ -424,3 +424,8 @@
 
 - TokenField / ColorWell、Agents 表单升级；13 页面 lazy+Suspense；Skeleton；Sessions 搜索 deferred；Undo（归档/置顶）；离线横幅；全页面运行时 a11y 审计（0 issues）；三平台 App 图标。
 - 验证：test_r61；npm typecheck / vitest 9 / Electron smoke（含 a11y_issues=0）；Python 558 tests OK（skipped 94）；TDD valid。
+
+## r63 — 对话 Markdown 渲染
+
+- 安全 AST 解析 + React 渲染；Chat 与侧栏对话 assistant 消息支持 Markdown；代码块复制、表格、列表、引用、链接/图片安全白名单；CSP 允许 https 图片。
+- 验证：test_r63；vitest 15；Electron smoke（含 a11y_issues=0）；Python 564 tests OK（skipped 94）；TDD valid。

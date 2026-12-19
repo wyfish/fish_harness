@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r62",
+  "plan_revision": "r63",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r62",
+  "spec_revision": "r63",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -322,7 +322,8 @@
     "AC-185",
     "AC-186",
     "AC-187",
-    "AC-188"
+    "AC-188",
+    "AC-189"
   ],
   "tasks": [
     {
@@ -3711,6 +3712,27 @@
       "parallel_eligible": false,
       "depends_on": [
         "T130"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T133",
+      "type": "code",
+      "objective": "为对话消息实现安全 Markdown 渲染。",
+      "scope": "apps/desktop/src, apps/desktop/index.html, tests/",
+      "files": [
+        "apps/desktop/src/markdown.ts",
+        "apps/desktop/src/Markdown.tsx"
+      ],
+      "checks": [
+        "tests/test_r63_markdown.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T132"
       ],
       "reviewer": "reviewer-1"
     }

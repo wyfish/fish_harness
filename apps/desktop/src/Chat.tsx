@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DesktopConfig, FishAPI } from './api'
 import RightPanel, { type RightTab } from './RightPanel'
+import Markdown from './Markdown'
 import { Badge, Empty, PageHeader, Pre, confirmDanger, promptText, short, useLocalState, type Notify } from './ui'
 
 type Message = {
@@ -69,7 +70,11 @@ function MessageBubble({ message, showReasoning }: { message: Message; showReaso
           <div className="reasoning-text">{message.reasoning}</div>
         </details>
       )}
-      {message.text && <div className="bubble-text">{message.text}</div>}
+      {message.text && (
+        <div className="bubble-text">
+          {message.role === 'assistant' ? <Markdown text={message.text} /> : message.text}
+        </div>
+      )}
       {message.toolCalls?.length ? (
         <div className="tool-calls">
           <button className="small secondary" onClick={() => setOpenTools(!openTools)}>{openTools ? '收起工具调用' : `查看工具调用 (${message.toolCalls.length})`}</button>
