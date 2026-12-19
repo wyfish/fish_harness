@@ -127,11 +127,12 @@ class NavigationAndPagesTests(unittest.TestCase):
     def test_primary_navigation_matches_hermes_order(self):
         self.assertIn("case connections, market, library, inbox", self.app)
         self.assertIn(
-            "let primarySidebarSections: [AppSection] = [.chat, .agents, .connections, .market, .library, .cron] + [.reviews]",
+            "let primarySidebarSections: [AppSection] = [.chat, .agents, .connections, .market, .library, .cron]",
             self.shell,
         )
         sidebar_line = self.shell.split("let primarySidebarSections")[1].split("\n")[0]
         self.assertNotIn(".inbox", sidebar_line, "收件箱应合并进例行任务，不再作为独立侧栏入口")
+        self.assertNotIn(".reviews", sidebar_line, "审阅暂时不需要，不应出现在左侧主导航")
         for title in ["连接", "技能与插件", "资源库", "例行任务"]:
             self.assertIn(f'return "{title}"', self.shell)
 

@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r55",
+  "plan_revision": "r56",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r55",
+  "spec_revision": "r56",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -298,7 +298,9 @@
     "AC-161",
     "AC-162",
     "AC-163",
-    "AC-164"
+    "AC-164",
+    "AC-165",
+    "AC-166"
   ],
   "tasks": [
     {
@@ -3407,6 +3409,46 @@
       "parallel_eligible": false,
       "depends_on": [
         "T116"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T120",
+      "type": "code",
+      "objective": "从左侧主导航移除审阅入口，重建桌面端并验证。",
+      "scope": "desktop/ShellViews.swift, tests/",
+      "files": [
+        "desktop/ShellViews.swift"
+      ],
+      "checks": [
+        "tests/test_r56_remove_reviews_sidebar.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T118"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T121",
+      "type": "code",
+      "objective": "r56 文档/证据/提交。",
+      "scope": "desktop/ShellViews.swift, tests/",
+      "files": [
+        "desktop/ShellViews.swift"
+      ],
+      "checks": [
+        "tests/test_r56_remove_reviews_sidebar.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T118"
       ],
       "reviewer": "reviewer-1"
     }

@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "remove trajectory tab and merge inbox into routines",
-  "task_hash": "b5b18f96471f",
+  "task": "remove reviews from sidebar",
+  "task_hash": "db91ff1c1147",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T11:37:56.314249+00:00",
+  "recorded_at": "2026-12-19T11:55:09.862539+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "1a34dc10fb78956e",
-  "sig": "fa33709945b01a3a740db4f5f0144e1ae6adbe8855661c6b9986ab546b114d75"
+  "router_engagement": "d0335d66b853acc7",
+  "sig": "5749852946aa6dcf86aebdcf355b7e0f4845aa570fa620092d62663e9b27089b"
 }

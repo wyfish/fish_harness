@@ -1,0 +1,22 @@
+{
+  "id": "T121",
+  "type": "code",
+  "objective": "r56 文档/证据/提交。",
+  "scope": "desktop/ShellViews.swift, tests/",
+  "files": [
+    "desktop/ShellViews.swift"
+  ],
+  "checks": [
+    "tests/test_r56_remove_reviews_sidebar.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T118"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r56",
+  "status": "complete"
+}

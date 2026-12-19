@@ -1,0 +1,22 @@
+{
+  "id": "T120",
+  "type": "code",
+  "objective": "从左侧主导航移除审阅入口，重建桌面端并验证。",
+  "scope": "desktop/ShellViews.swift, tests/",
+  "files": [
+    "desktop/ShellViews.swift"
+  ],
+  "checks": [
+    "tests/test_r56_remove_reviews_sidebar.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T118"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r56",
+  "status": "complete"
+}

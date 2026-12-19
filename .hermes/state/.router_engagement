@@ -1,1 +1,1 @@
-{"nonce": "1a34dc10fb78956e5a4eb68da3f0afb5", "route": "full", "task": "remove trajectory tab and merge inbox into routines", "created_at": "1797680275", "consumed": true, "sig": "cc380f6a6060ca64da4225d9984b0353", "consumed_at": "1797680276"}
+{"nonce": "d0335d66b853acc75dbdf17aa2a10ee8", "route": "full", "task": "remove reviews from sidebar", "created_at": "1797681308", "consumed": true, "sig": "c3d0f26b53c72f36bec275c98c4d4382", "consumed_at": "1797681309"}
