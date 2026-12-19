@@ -337,3 +337,8 @@
 - Console 认证/CSRF/Content-Type；桌面 token 与 Smoke 认证；项目 hooks/plugins 显式信任；worktree/MCP/插件索引/远程配对加固；版本/LICENSE/CI/自包含 Python 运行时支持。
 - 真实 DeepSeek `deepseek-flash`：核心工具调用写文件 + 认证桌面 HTTP 对话通过。
 - 测试 10 项新增；RED 10 失败 0 错误 → GREEN 510/510；TDD valid。
+
+## r44 — 下一阶段优先级（T104–T105）
+
+- CUA helper/TCC/审计；语音 OpenAI-compatible STT/TTS；远程设备 token HTTP 传输；连接器 OAuth 流程。
+- 测试 5 项新增；RED 5 失败 0 错误 → GREEN 515/515；TDD valid。

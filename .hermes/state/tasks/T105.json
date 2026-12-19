@@ -1,0 +1,31 @@
+{
+  "id": "T105",
+  "type": "code",
+  "objective": "r44 全量测试/构建/文档/证据/提交。",
+  "scope": "src/fish_harness/wave4_api.py, src/fish_harness/wave3_api.py, src/fish_harness/webui.py, desktop/tools/cua_helper.swift, desktop/FishHarnessApp.swift, scripts/build_desktop_app.sh, tests/test_r44_next_stage_cua_voice_remote_oauth.py, README.md, docs/DESIGN.md, docs/REVIEW.md",
+  "files": [
+    "src/fish_harness/wave4_api.py",
+    "src/fish_harness/wave3_api.py",
+    "src/fish_harness/webui.py",
+    "desktop/tools/cua_helper.swift",
+    "desktop/FishHarnessApp.swift",
+    "scripts/build_desktop_app.sh",
+    "tests/test_r44_next_stage_cua_voice_remote_oauth.py",
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r44_next_stage_cua_voice_remote_oauth.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T104"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r44",
+  "status": "complete"
+}

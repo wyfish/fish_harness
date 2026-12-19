@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "P0/P1 security and delivery hardening + real DeepSeek E2E",
-  "task_hash": "acefa56c9410",
+  "task": "next-stage cua voice remote oauth",
+  "task_hash": "305fd5ffce4b",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T08:04:26.331356+00:00",
+  "recorded_at": "2026-12-19T08:35:47.782851+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "04812e01c7273131",
-  "sig": "2825d313cb2eb1075894ae93fd7ae55690e25daadcec2d2ff2475436bd1a4b2f"
+  "router_engagement": "d31fa9c7561d0253",
+  "sig": "46aaf27bcad57dc114cf4ea51929a5404316ba6b2a624819260ce61d20572ef8"
 }

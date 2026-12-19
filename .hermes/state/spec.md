@@ -721,3 +721,17 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 |---|---|
 | AC-134 | 控制面安全：ConsoleServer 支持 require_auth、token 强制（非空）、Host/Origin 校验、POST/PUT/DELETE 强制 JSON Content-Type；desktop_backend 默认生成高强度 token 并开启 require_auth；Swift APIClient 发送 X-Fish-Token，App 生成并传入 FISH_CONSOLE_TOKEN。项目 hooks/plugins 默认不加载，必须经 trust 文件/API 显式信任；worktree 路径限制在仓库父目录且 branch 校验；MCP 导入拒绝敏感路径与 >1MB 文件；插件索引拒绝私网/回环 URL；远程配对 claim 限流（5 次/60s → 429）。 |
 | AC-135 | 交付卫生：pyproject/版本一致 0.2.0、LICENSE、README 测试数 500、CI workflow；桌面端优先使用内嵌 Resources/python/bin/python3，build 支持 FISH_EMBED_PYTHON；真实 DeepSeek 模型 E2E 脚本/记录（缺 key 时诚实 SKIP，不伪造）；全量测试/构建/证据/提交。 |
+
+---
+
+# Spec Revision r44 — 下一阶段优先级：CUA helper、语音 provider、远程传输、连接器 OAuth
+
+## Acceptance Criteria (r44)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-136 | CUA 原生 helper 路径：`desktop/tools/cua_helper.swift` 提供 check（AXIsProcessTrusted/CGPreflightScreenCaptureAccess）与 act（CGEvent 点击/键盘/文本/激活），build 脚本编译进 App，Swift 启动后端时传 FISH_CUA_NATIVE_HELPER；wave4 `/cua/status` 调用 helper check 报告权限、`/cua/act` 在 enabled + app allowed + allow_system_input + helper 可用时真实执行并写 cua_audit.jsonl，否则 403/501。 |
+| AC-137 | 语音 provider：`/voice/config` 支持 provider=command/openai、base_url、model、tts_model、voice、api_key_env（不回显 key）；`/voice/transcribe` 对 openai provider 走 multipart `/audio/transcriptions` + Bearer；`/voice/speak` 走 `/audio/speech` 并保存音频文件；命令 provider 保持兼容。 |
+| AC-138 | 远程客户端传输：`/remote/client/status`、`/remote/client/messages` 需要 `X-Fish-Device-Token`（不支持返回 401，撤销后 403）；消息按设备存储并可拉取；`/remote/pair/start|claim` 复用。 |
+| AC-139 | 连接器 OAuth：`GET /connectors/{id}/oauth/start` 用环境变量 client_id/secret/auth_url/token_url/redirect_uri/scopes 生成授权 URL+一次性 state；`POST /connectors/{id}/oauth/callback` 校验 state、交换 token、以 0600 保存到 connections/<id>.json、标记 connector enabled+connected，响应不回显 token/secret；缺失配置 400。 |
+| AC-140 | 测试 5 项新增；全量 515 测试、构建、文档、证据、提交；TDD valid。 |

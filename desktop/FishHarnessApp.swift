@@ -287,6 +287,11 @@ final class AppModel: ObservableObject {
         }
         penv["PYTHONDONTWRITEBYTECODE"] = "1"
         if penv["FISH_HARNESS_HOME"] == nil { penv["FISH_HARNESS_HOME"] = home }
+        let cuaHelper = resourcesPath() + "/bin/cua_helper"
+        if FileManager.default.isExecutableFile(atPath: cuaHelper),
+           penv["FISH_CUA_NATIVE_HELPER"] == nil {
+            penv["FISH_CUA_NATIVE_HELPER"] = cuaHelper
+        }
         proc.environment = penv
         let pipe = Pipe()
         proc.standardOutput = pipe

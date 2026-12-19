@@ -764,7 +764,15 @@ the fish Desktop shell was restructured to follow the same information architect
 - P1 接口边界：worktree 路径限制在仓库父目录并校验 branch；MCP 导入拒绝敏感路径/超大文件/非 JSON；插件索引拒绝回环/私网 URL 与重定向；远程配对 claim 5 次/60 秒限流。
 - 发布卫生：版本统一 0.2.0、补 MIT LICENSE、README 测试数修正、新增 `.github/workflows/ci.yml`；构建脚本支持 `FISH_EMBED_PYTHON` 内嵌独立 Python 运行时，App 优先使用 `Contents/Resources/python/bin/python3`。
 - 真实模型 E2E：`scripts/e2e/deepseek_e2e.py` 使用真实 `deepseek-flash` 完成工具调用写文件 + 认证桌面 HTTP 对话，结果见 `docs/E2E_R43_DEEPSEEK.md`。
-- 测试：tests/test_r43_p0_p1_hardening.py 10 项；全量 510。
+- 测试：tests/test_r43_p0_p1_hardening.py 10 项；r44 后全量 515。
+
+### 下一阶段优先级（r44）
+
+- CUA 原生 helper：新增 `desktop/tools/cua_helper.swift`（check 调用 `AXIsProcessTrusted`/`CGPreflightScreenCaptureAccess`，act 通过 `CGEvent` 执行 click/move/type/key/activate），构建脚本编译到 `Contents/Resources/bin/cua_helper`；App 启动后端时注入 `FISH_CUA_NATIVE_HELPER`；`/cua/status` 返回实时 TCC 权限，`/cua/act` 仅在 enabled + 应用授权 + allow_system_input + helper 可用时真实执行并写 `cua_audit.jsonl`（否则 403/501）。
+- 语音 provider：`/voice/config` 支持 `provider=command|openai`、`base_url`、`model`、`tts_model`、`voice`、`api_key_env`（响应不回显 key）；OpenAI-compatible transcribe 走 multipart `/audio/transcriptions` + Bearer，speak 走 `/audio/speech` 并把音频保存到 `home/voice/tts-*.mp3`；原 command/system 路径保留。
+- 远程客户端传输：配对 claim 返回的设备 token 可用于 `GET /remote/client/status`、`GET/POST /remote/client/messages`（HTTP header `X-Fish-Device-Token`）；缺失/未知 token 401、撤销设备 403，消息按设备持久化并可拉取。
+- 连接器 OAuth：`GET /connectors/{id}/oauth/start` 读取 `FISH_OAUTH_<ID>_CLIENT_ID/CLIENT_SECRET/AUTH_URL/TOKEN_URL/REDIRECT_URI/SCOPES` 生成授权 URL 与一次性 state；`POST /connectors/{id}/oauth/callback` 校验 state、交换 token、以 0600 保存到 `home/connections/<id>.json` 并标记 enabled/connected，响应不回显 token/secret。
+- 测试：tests/test_r44_next_stage_cua_voice_remote_oauth.py 5 项；全量 515。
 
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 

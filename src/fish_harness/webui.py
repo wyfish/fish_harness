@@ -223,8 +223,12 @@ class ConsoleServer:
 
             def _v1(self, method: str, path: str, query=None, body=None) -> None:
                 from . import desktop_api
+                q = dict(query or {})
+                device_token = self.headers.get("X-Fish-Device-Token")
+                if device_token:
+                    q["_device_token"] = [device_token]
                 status, payload = desktop_api.dispatch(console, method, path[len("/api/v1"):],
-                                                       query or {}, body or {})
+                                                       q, body or {})
                 self._json(status, payload)
 
             def _stream_run(self, job_id: str, since: int) -> None:

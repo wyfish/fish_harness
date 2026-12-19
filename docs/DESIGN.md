@@ -571,3 +571,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 信任：trust.py + /trusted-projects；HookRunner allow_project_hooks（FishRuntime 依据 trust）；PluginManager 项目插件目录按 trust 过滤。
 - 边界：worktree 路径/branch 限制与 `--`；MCP 导入敏感路径/大小/JSON；插件索引私网 SSRF/重定向；remote pair 5/60s 限流。
 - 交付：版本 0.2.0、LICENSE、CI、FISH_EMBED_PYTHON 自包含运行时；真实 DeepSeek E2E 脚本与报告。
+
+## v0.44 下一阶段优先级（r44）
+
+- CUA：cua_helper.swift（TCC check + CGEvent act）+ 构建编译进 Resources/bin + App 注入 FISH_CUA_NATIVE_HELPER + wave4 执行/审计。
+- 语音：provider=openai 的 /audio/transcriptions multipart 与 /audio/speech 保存音频；config 不回显 key。
+- 远程：/remote/client/status|messages 使用 X-Fish-Device-Token 设备认证，撤销 403，消息持久化。
+- OAuth：/connectors/{id}/oauth/start|callback 一次性 state、token 交换、0600 token 文件、enabled+connected。

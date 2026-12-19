@@ -80,34 +80,43 @@ def main() -> int:
             "内容严格为 DEEPSEEK_REAL_E2E_OK（不要有多余字符）；"
             "创建成功后再回复且只回复 DEEPSEEK_REAL_E2E_OK。"
         )
-        agent = FishAgent.create(cwd=str(work), config=cfg, home=str(home))
-        try:
-            reply = agent.run(prompt, timeout=180.0)
-            events = []
-            for event in agent.events:
-                data = event.to_dict() if hasattr(event, "to_dict") else {}
-                events.append(data)
-            # also read persisted session events for tool calls/results
-            session_events = []
+        target = work / "deepseek_e2e.txt"
+        attempts = []
+        reply = ""
+        session_events = []
+        for attempt in range(1, 3):
+            if target.exists():
+                target.unlink()
+            agent = FishAgent.create(cwd=str(work), config=cfg, home=str(home))
             try:
-                log = agent.thread.log
-                for event in (getattr(log, "events", []) or []):
-                    session_events.append(event.to_dict() if hasattr(event, "to_dict") else {})
-            except Exception:
-                pass
-            target = work / "deepseek_e2e.txt"
-            file_ok = target.is_file() and target.read_text(encoding="utf-8").strip() == "DEEPSEEK_REAL_E2E_OK"
-            tool_calls = [e for e in session_events if str(e.get("type", "")).startswith("tool_")]
-            phase1 = {
-                "reply": (reply or "")[:300],
-                "file_written": file_ok,
-                "tool_event_count": len(tool_calls),
-                "session_event_count": len(session_events),
-                "event_types": [e.get("type") for e in session_events],
-                "session_id": getattr(agent.thread, "session_id", None),
-            }
-        finally:
-            agent.close()
+                reply = agent.run(prompt, timeout=180.0)
+                session_events = []
+                try:
+                    log = agent.thread.log
+                    for event in (getattr(log, "events", []) or []):
+                        session_events.append(event.to_dict() if hasattr(event, "to_dict") else {})
+                except Exception:
+                    pass
+                file_ok = (target.is_file()
+                           and target.read_text(encoding="utf-8").strip() == "DEEPSEEK_REAL_E2E_OK")
+                errors = [e.get("data") for e in session_events if e.get("type") == "error"]
+                attempts.append({"attempt": attempt, "file_written": file_ok,
+                                 "reply": (reply or "")[:120], "errors": errors})
+                if file_ok and reply:
+                    break
+            finally:
+                agent.close()
+            if attempt < 2:
+                time.sleep(1.5)
+        tool_calls = [e for e in session_events if str(e.get("type", "")).startswith("tool_")]
+        phase1 = {
+            "reply": (reply or "")[:300],
+            "file_written": file_ok,
+            "tool_event_count": len(tool_calls),
+            "session_event_count": len(session_events),
+            "event_types": [e.get("type") for e in session_events],
+            "attempts": attempts,
+        }
 
         # Persist isolated home config so effective_config resolves the provider.
         persisted = {k: v for k, v in cfg.items() if k != "home"}

@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import os
 import pathlib
 import re
+import secrets
 import shutil
 import subprocess
+import time
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -149,6 +152,145 @@ def _reviews(console, home, query, method, segs, body):
                  "installed": bool(provider), "items": items, "count": len(items), "error": error}
 
 
+
+_OAUTH_DEFAULT_AUTH = {
+    "linear": "https://linear.app/oauth/authorize",
+    "notion": "https://api.notion.com/v1/oauth/authorize",
+    "tencent_docs": "https://docs.qq.com/oauth/v2/authorize",
+    "tencent_meeting": "https://meeting.tencent.com/oauth/authorize",
+}
+
+
+def _oauth_state_path(home) -> pathlib.Path:
+    return pathlib.Path(home) / "oauth_pending.json"
+
+
+def _oauth_load_pending(home) -> dict:
+    path = _oauth_state_path(home)
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _oauth_save_pending(home, data: dict) -> None:
+    path = _oauth_state_path(home)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+
+
+def _oauth_env(cid: str, suffix: str, default: str = "") -> str:
+    return os.environ.get(f"FISH_OAUTH_{cid.upper()}_{suffix}", default).strip()
+
+
+def _oauth_start(home, cid: str):
+    client_id = _oauth_env(cid, "CLIENT_ID")
+    auth_url = _oauth_env(cid, "AUTH_URL", _OAUTH_DEFAULT_AUTH.get(cid, ""))
+    redirect_uri = _oauth_env(cid, "REDIRECT_URI", "http://127.0.0.1:8765/oauth/callback")
+    scopes = _oauth_env(cid, "SCOPES", "read")
+    missing = []
+    if not client_id:
+        missing.append(f"FISH_OAUTH_{cid.upper()}_CLIENT_ID")
+    if not auth_url:
+        missing.append(f"FISH_OAUTH_{cid.upper()}_AUTH_URL")
+    if missing:
+        return 400, {"error": "oauth client is not configured", "missing": missing}
+    state = secrets.token_urlsafe(24)
+    pending = _oauth_load_pending(home)
+    now = time.time()
+    pending = {k: v for k, v in pending.items()
+               if isinstance(v, dict) and float(v.get("expires_at", 0)) >= now}
+    pending[state] = {"connector": cid, "redirect_uri": redirect_uri,
+                      "created_at": datetime.now(timezone.utc).isoformat(),
+                      "expires_at": now + 600}
+    _oauth_save_pending(home, pending)
+    params = {
+        "client_id": client_id,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "state": state,
+    }
+    if scopes:
+        params["scope"] = scopes
+    url = auth_url + ("&" if "?" in auth_url else "?") + urllib.parse.urlencode(params)
+    return 200, {"connector": cid, "authorization_url": url, "state": state,
+                 "expires_in": 600, "redirect_uri": redirect_uri}
+
+
+def _oauth_callback(home, cid: str, body: dict):
+    code = str(body.get("code") or "").strip()
+    state = str(body.get("state") or "").strip()
+    if not code or not state:
+        return 400, {"error": "code and state are required"}
+    pending = _oauth_load_pending(home)
+    entry = pending.pop(state, None)
+    if not isinstance(entry, dict) or entry.get("connector") != cid:
+        _oauth_save_pending(home, pending)
+        return 400, {"error": "invalid or expired oauth state"}
+    _oauth_save_pending(home, pending)
+    if float(entry.get("expires_at", 0)) < time.time():
+        return 400, {"error": "oauth state expired"}
+    client_id = _oauth_env(cid, "CLIENT_ID")
+    client_secret = _oauth_env(cid, "CLIENT_SECRET")
+    token_url = _oauth_env(cid, "TOKEN_URL")
+    missing = []
+    if not client_id:
+        missing.append(f"FISH_OAUTH_{cid.upper()}_CLIENT_ID")
+    if not client_secret:
+        missing.append(f"FISH_OAUTH_{cid.upper()}_CLIENT_SECRET")
+    if not token_url:
+        missing.append(f"FISH_OAUTH_{cid.upper()}_TOKEN_URL")
+    if missing:
+        return 400, {"error": "oauth client is not configured", "missing": missing}
+    form = urllib.parse.urlencode({
+        "grant_type": "authorization_code", "code": code,
+        "redirect_uri": entry.get("redirect_uri") or "",
+        "client_id": client_id, "client_secret": client_secret,
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        token_url, data=form, method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded",
+                 "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            payload = json.loads(response.read().decode("utf-8", errors="replace") or "{}")
+    except Exception as exc:
+        return 400, {"error": f"oauth token exchange failed: {exc}"}
+    if not isinstance(payload, dict) or not payload.get("access_token"):
+        return 400, {"error": "oauth provider did not return an access token"}
+    target = pathlib.Path(home) / "connections" / f"{cid}.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    record = {
+        "connector": cid,
+        "access_token": str(payload.get("access_token")),
+        "refresh_token": str(payload.get("refresh_token") or ""),
+        "token_type": str(payload.get("token_type") or "bearer"),
+        "scope": str(payload.get("scope") or ""),
+        "expires_in": payload.get("expires_in"),
+        "connected_at": datetime.now(timezone.utc).isoformat(),
+    }
+    target.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    try:
+        os.chmod(target, 0o600)
+    except OSError:
+        pass
+    data = settings.load_home_config(home)
+    state_map = data.get("connectors") if isinstance(data.get("connectors"), dict) else {}
+    state_map[cid] = {"enabled": True, "connected": True,
+                      "updated_at": datetime.now(timezone.utc).isoformat()}
+    data["connectors"] = state_map
+    settings.save_home_config(home, data)
+    return 200, {"ok": True, "connected": True, "connector": cid, "token_saved": True,
+                 "token_type": record["token_type"], "scope": record["scope"]}
+
+
 def _connectors(console, home, query, method, segs, body):
     catalog = [
         {"id": "linear", "name": "Linear", "description": "Linear issues 与项目", "auth": "oauth"},
@@ -167,11 +309,22 @@ def _connectors(console, home, query, method, segs, body):
         for item in catalog:
             row = dict(item)
             row["enabled"] = bool((state.get(item["id"]) or {}).get("enabled"))
+            token_path = pathlib.Path(home) / "connections" / f"{item['id']}.json"
+            row["connected"] = token_path.is_file()
             out.append(row)
         return out
 
     if method == "GET" and len(segs) == 1:
         return 200, {"connectors": decorated(), "count": len(catalog)}
+    if len(segs) == 4 and segs[2] == "oauth":
+        cid = segs[1]
+        if cid not in {item["id"] for item in catalog}:
+            raise KeyError(f"unknown connector: {cid}")
+        if segs[3] == "start" and method in ("GET", "POST"):
+            return _oauth_start(home, cid)
+        if segs[3] == "callback" and method == "POST":
+            return _oauth_callback(home, cid, body)
+        return 405, {"error": "method not allowed"}
     if len(segs) == 2:
         cid = segs[1]
         if cid not in {item["id"] for item in catalog}:

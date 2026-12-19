@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r43",
+  "plan_revision": "r44",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r43",
+  "spec_revision": "r44",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -269,7 +269,12 @@
     "AC-132",
     "AC-133",
     "AC-134",
-    "AC-135"
+    "AC-135",
+    "AC-136",
+    "AC-137",
+    "AC-138",
+    "AC-139",
+    "AC-140"
   ],
   "tasks": [
     {
@@ -2950,6 +2955,61 @@
         "T102"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T104",
+      "type": "code",
+      "objective": "实现 CUA helper、语音 provider、远程设备传输、连接器 OAuth。",
+      "scope": "src/fish_harness/wave4_api.py, src/fish_harness/wave3_api.py, src/fish_harness/webui.py, desktop/tools/cua_helper.swift, desktop/FishHarnessApp.swift, scripts/build_desktop_app.sh, tests/test_r44_next_stage_cua_voice_remote_oauth.py",
+      "files": [
+        "src/fish_harness/wave4_api.py",
+        "src/fish_harness/wave3_api.py",
+        "src/fish_harness/webui.py",
+        "desktop/tools/cua_helper.swift",
+        "desktop/FishHarnessApp.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r44_next_stage_cua_voice_remote_oauth.py"
+      ],
+      "checks": [
+        "tests/test_r44_next_stage_cua_voice_remote_oauth.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T102"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T105",
+      "type": "code",
+      "objective": "r44 全量测试/构建/文档/证据/提交。",
+      "scope": "src/fish_harness/wave4_api.py, src/fish_harness/wave3_api.py, src/fish_harness/webui.py, desktop/tools/cua_helper.swift, desktop/FishHarnessApp.swift, scripts/build_desktop_app.sh, tests/test_r44_next_stage_cua_voice_remote_oauth.py, README.md, docs/DESIGN.md, docs/REVIEW.md",
+      "files": [
+        "src/fish_harness/wave4_api.py",
+        "src/fish_harness/wave3_api.py",
+        "src/fish_harness/webui.py",
+        "desktop/tools/cua_helper.swift",
+        "desktop/FishHarnessApp.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r44_next_stage_cua_voice_remote_oauth.py",
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r44_next_stage_cua_voice_remote_oauth.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T104"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2985,7 +3045,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "P0/P1 hardening + DeepSeek E2E",
+  "next": "next-stage priorities implemented",
   "revisions": {
     "r11": {
       "tasks": [

@@ -40,6 +40,13 @@ swiftc -O -swift-version 5 -target "$TARGET" -sdk "$SDK_PATH" -parse-as-library 
   "$ROOT/desktop/BrowserPanelView.swift" \
   "$ROOT/desktop/ReviewWorktreeViews.swift"
 
+echo "[2.5/4] compile CUA helper" >&2
+mkdir -p "$APP/Contents/Resources/bin"
+swiftc -O -swift-version 5 -target "$TARGET" -sdk "$SDK_PATH" \
+  -framework AppKit -framework ApplicationServices -framework CoreGraphics \
+  -o "$APP/Contents/Resources/bin/cua_helper" \
+  "$ROOT/desktop/tools/cua_helper.swift"
+
 echo "[3/4] bundle metadata + embedded backend" >&2
 cp "$ROOT/desktop/Info.plist" "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources/fish_harness/src"
