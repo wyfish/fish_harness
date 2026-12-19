@@ -164,12 +164,38 @@ struct MessageBubble: View {
     var body: some View {
         HStack {
             if message.role == "user" { Spacer(minLength: 80) }
-            Text(message.text)
-                .font(FishFont.body)
-                .textSelection(.enabled)
-                .padding(10)
-                .background(background, in: RoundedRectangle(cornerRadius: 10))
-                .foregroundStyle(foreground)
+            VStack(alignment: .leading, spacing: 7) {
+                if let reasoning = message.reasoning, !reasoning.isEmpty {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("思考过程").font(FishFont.meta).fontWeight(.semibold).foregroundStyle(.secondary)
+                        Text(reasoning)
+                            .font(FishFont.meta)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
+                    .padding(7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 7).fill(Color.secondary.opacity(0.08)))
+                }
+                if !message.text.isEmpty {
+                    Text(message.text)
+                        .font(FishFont.body)
+                        .textSelection(.enabled)
+                }
+                if !message.toolCalls.isEmpty {
+                    VStack(alignment: .leading, spacing: 5) {
+                        ForEach(message.toolCalls) { call in
+                            ToolCallCard(call: call)
+                        }
+                    }
+                }
+                if message.streaming {
+                    Text("正在生成…").font(FishFont.meta).foregroundStyle(.secondary)
+                }
+            }
+            .padding(10)
+            .background(background, in: RoundedRectangle(cornerRadius: 10))
+            .foregroundStyle(foreground)
             if message.role != "user" { Spacer(minLength: 80) }
         }
     }

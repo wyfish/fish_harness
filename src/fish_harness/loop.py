@@ -113,7 +113,20 @@ class AgentLoop:
                 toolsets=self.config.get("toolsets"), denied=self.config.get("denied_tools"))
             thread.emit_event("step_started", step=steps)
             try:
-                response = self.provider.complete(messages, schemas, model=self.config.get("model"))
+                if self.config.get("stream_responses") and hasattr(self.provider, "complete_stream"):
+                    def _on_delta(delta):
+                        if delta:
+                            thread.emit_event("assistant_delta", text=str(delta))
+
+                    def _on_reasoning(delta):
+                        if delta:
+                            thread.emit_event("reasoning_delta", text=str(delta))
+
+                    response = self.provider.complete_stream(
+                        messages, schemas, model=self.config.get("model"),
+                        on_delta=_on_delta, on_reasoning=_on_reasoning)
+                else:
+                    response = self.provider.complete(messages, schemas, model=self.config.get("model"))
             except Exception as exc:
                 error_text = f"{type(exc).__name__}: {exc}"
                 if (self.config.get("context_engine") == "staged"

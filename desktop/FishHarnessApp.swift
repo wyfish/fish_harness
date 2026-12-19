@@ -86,6 +86,8 @@ final class AppModel: ObservableObject {
     @Published var chatProvider = ""
     @Published var chatReasoningEffort = ""
     @Published var chatAttachments: [ComposerAttachment] = []
+    @Published var activeRunId: String?
+    @Published var runApprovals: [RunApproval] = []
 
     @Published var agents: [AgentSpec] = []
     @Published var agentSections: [AgentSection] = []
@@ -381,31 +383,175 @@ final class AppModel: ObservableObject {
         chatBusy = true
         chatInput = ""
         chatAttachments = []
+        runApprovals = []
+        activeRunId = nil
         messages.append(ChatMessage(role: "user", text: outgoing))
         do {
-            let reply: ChatReply
-            if let sid = currentSessionId {
-                reply = try await client.chatInSession(sid, text: outgoing,
-                                                       model: chatModel.isEmpty ? nil : chatModel,
-                                                       provider: chatProvider.isEmpty ? nil : chatProvider,
-                                                       reasoningEffort: chatReasoningEffort)
-            } else {
-                reply = try await client.chat(text: outgoing,
-                                              agent: chatAgent.isEmpty ? nil : chatAgent,
-                                              workspace: chatWorkspace.isEmpty ? nil : chatWorkspace,
-                                              model: chatModel.isEmpty ? nil : chatModel,
-                                              provider: chatProvider.isEmpty ? nil : chatProvider,
-                                              reasoningEffort: chatReasoningEffort)
-                if let sid = reply.session_id { currentSessionId = sid }
+            if currentSessionId == nil {
+                let title = text.isEmpty ? "新对话" : String(text.prefix(40))
+                let row = try await client.createSession(title: title)
+                currentSessionId = row.id
             }
-            messages.append(ChatMessage(role: "assistant", text: reply.reply ?? ""))
-            await refreshAll()
-            if let current = overview { self.overview = current }
+            guard let sid = currentSessionId else { chatBusy = false; return }
+            let handle = try await client.startSessionChatStream(
+                sid, text: outgoing,
+                model: chatModel.isEmpty ? nil : chatModel,
+                provider: chatProvider.isEmpty ? nil : chatProvider,
+                reasoningEffort: chatReasoningEffort)
+            activeRunId = handle.job_id
+            var lastSeq = 0
+            var liveText = ""
+            var liveReasoning = ""
+            var streamIndex: Int?
+            var finalStatus = "completed"
+            while true {
+                let status = try await client.runStatus(handle.job_id, since: lastSeq)
+                for event in status.events {
+                    lastSeq = max(lastSeq, event.seq)
+                    applyStreamEvent(event, liveText: &liveText, liveReasoning: &liveReasoning,
+                                     streamIndex: &streamIndex)
+                }
+                runApprovals = status.pending_approvals ?? []
+                if ["completed", "error", "aborted", "timeout"].contains(status.status) {
+                    finalStatus = status.status
+                    if status.status == "error" {
+                        let message = (status.error ?? "").isEmpty ? "未知错误" : (status.error ?? "")
+                        messages.append(ChatMessage(role: "system", text: "运行失败：\(message)"))
+                    } else if status.status == "timeout" {
+                        messages.append(ChatMessage(role: "system", text: "运行超时"))
+                    }
+                    break
+                }
+                try? await Task.sleep(nanoseconds: 120_000_000)
+            }
+            if let idx = streamIndex, idx < messages.count {
+                messages[idx].streaming = false
+            }
+            if finalStatus != "error" {
+                await refreshAll()
+            }
         } catch {
             messages.append(ChatMessage(role: "system", text: error.localizedDescription))
             fail(error)
         }
+        runApprovals = []
+        activeRunId = nil
         chatBusy = false
+    }
+
+    func stopChat() async {
+        guard let jobId = activeRunId, chatBusy else { return }
+        do {
+            try await client.interruptRun(jobId)
+            flash("正在停止生成…")
+        } catch { fail(error) }
+    }
+
+    func decideApproval(_ approval: RunApproval, allow: Bool) async {
+        guard let jobId = activeRunId else { return }
+        do {
+            try await client.runApproval(jobId, requestId: approval.request_id, allow: allow)
+            runApprovals.removeAll { $0.request_id == approval.request_id }
+            flash(allow ? "已允许工具调用" : "已拒绝工具调用")
+        } catch { fail(error) }
+    }
+
+    private func parsedToolCalls(_ data: [String: JSONValue]) -> [ChatToolCall] {
+        guard case .array(let items)? = data["tool_calls"] else { return [] }
+        var calls: [ChatToolCall] = []
+        for (offset, item) in items.enumerated() {
+            guard case .object(let obj) = item else { continue }
+            let id = obj["id"]?.stringValue ?? ""
+            let name = obj["name"]?.stringValue ?? ""
+            let arguments: String
+            if let value = obj["arguments"] {
+                arguments = value.stringValue ?? value.display
+            } else {
+                arguments = "{}"
+            }
+            calls.append(ChatToolCall(id: id.isEmpty ? "call-\(offset)-\(UUID().uuidString.prefix(6))" : id,
+                                      name: name, arguments: arguments, result: nil, isError: nil))
+        }
+        return calls
+    }
+
+    private func applyToolResult(_ data: [String: JSONValue], to messages: inout [ChatMessage]) {
+        let callId = data["tool_call_id"]?.stringValue ?? ""
+        guard !callId.isEmpty else { return }
+        let content = data["content"]?.stringValue ?? ""
+        let isError = data["is_error"]?.boolValue ?? false
+        let display = content.count > 4000 ? String(content.prefix(4000)) + "\n…[truncated]" : content
+        for mi in messages.indices.reversed() {
+            if let ti = messages[mi].toolCalls.firstIndex(where: { $0.id == callId }) {
+                messages[mi].toolCalls[ti].result = display
+                messages[mi].toolCalls[ti].isError = isError
+                return
+            }
+        }
+    }
+
+    private func applyStreamEvent(_ event: EventRow, liveText: inout String,
+                                  liveReasoning: inout String, streamIndex: inout Int?) {
+        let data = event.data ?? [:]
+        switch event.type {
+        case "assistant_delta":
+            let delta = data["text"]?.stringValue ?? ""
+            guard !delta.isEmpty else { return }
+            liveText += delta
+            let reasoning = liveReasoning.isEmpty ? nil : liveReasoning
+            if let idx = streamIndex, idx < messages.count {
+                messages[idx].text = liveText
+                messages[idx].reasoning = reasoning
+                messages[idx].streaming = true
+            } else {
+                messages.append(ChatMessage(role: "assistant", text: liveText, reasoning: reasoning,
+                                            streaming: true))
+                streamIndex = messages.count - 1
+            }
+        case "reasoning_delta":
+            let delta = data["text"]?.stringValue ?? ""
+            guard !delta.isEmpty else { return }
+            liveReasoning += delta
+            if let idx = streamIndex, idx < messages.count {
+                messages[idx].reasoning = liveReasoning
+                messages[idx].streaming = true
+            } else {
+                messages.append(ChatMessage(role: "assistant", text: liveText,
+                                            reasoning: liveReasoning, streaming: true))
+                streamIndex = messages.count - 1
+            }
+        case "assistant_message":
+            let text = data["text"]?.stringValue ?? ""
+            let calls = parsedToolCalls(data)
+            if text.isEmpty && calls.isEmpty {
+                liveText = ""
+                liveReasoning = ""
+                return
+            }
+            let reasoning = liveReasoning.isEmpty ? nil : liveReasoning
+            if let idx = streamIndex, idx < messages.count {
+                messages[idx].text = text
+                messages[idx].reasoning = reasoning
+                messages[idx].toolCalls = calls
+                messages[idx].streaming = false
+            } else {
+                messages.append(ChatMessage(role: "assistant", text: text, reasoning: reasoning,
+                                            toolCalls: calls))
+            }
+            liveText = ""
+            liveReasoning = ""
+            streamIndex = nil
+        case "tool_result":
+            applyToolResult(data, to: &messages)
+        case "error":
+            let message = data["message"]?.stringValue ?? data["error"]?.stringValue ?? "未知错误"
+            messages.append(ChatMessage(role: "system", text: "错误：\(message)"))
+        case "turn_aborted":
+            let reason = data["reason"]?.stringValue ?? "interrupt"
+            messages.append(ChatMessage(role: "system", text: "已中止：\(reason)"))
+        default:
+            break
+        }
     }
 
     func compactCurrentSession() async {
@@ -430,19 +576,27 @@ final class AppModel: ObservableObject {
             if let value = detail.session.model, !value.isEmpty { chatModel = value }
             if let value = detail.session.provider, !value.isEmpty { chatProvider = normalizeProvider(value) }
             chatReasoningEffort = detail.session.reasoning_effort ?? ""
-            messages = detail.events.compactMap { event -> ChatMessage? in
+            var loaded: [ChatMessage] = []
+            for event in detail.events {
+                let data = event.data ?? [:]
                 switch event.type {
                 case "user_message":
-                    return ChatMessage(role: "user", text: event.data?["text"]?.stringValue ?? "")
+                    loaded.append(ChatMessage(role: "user", text: data["text"]?.stringValue ?? ""))
                 case "assistant_message":
-                    let value = event.data?["text"]?.stringValue ?? ""
-                    return value.isEmpty ? nil : ChatMessage(role: "assistant", text: value)
+                    let value = data["text"]?.stringValue ?? ""
+                    let calls = parsedToolCalls(data)
+                    if !value.isEmpty || !calls.isEmpty {
+                        loaded.append(ChatMessage(role: "assistant", text: value, toolCalls: calls))
+                    }
+                case "tool_result":
+                    applyToolResult(data, to: &loaded)
                 case "compaction":
-                    return ChatMessage(role: "system", text: "[compacted]")
+                    loaded.append(ChatMessage(role: "system", text: "[compacted]"))
                 default:
-                    return nil
+                    break
                 }
             }
+            messages = loaded
             let wasUnread = sessions.first(where: { $0.id == id })?.unread == true
                 || archivedSessions.first(where: { $0.id == id })?.unread == true
                 || detail.session.unread == true

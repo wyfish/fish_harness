@@ -211,3 +211,9 @@
 - 后端：workspace files/file/changes/diff API（路径安全、图片/文本/二进制、git diff、截断）。
 - 桌面：右侧 概览/文件/变更 三 tab、⌘K 命令面板、Composer /、@、拖拽附件。
 - 测试：test_r22_workspace_palette_composer.py 5 项；RED 5 失败 0 错误 → GREEN 412/412；TDD valid；AX 实测三 tab/文件列表/变更 diff/⌘K。
+
+## r23 — 流式对话 + 工具调用/推理卡片 + 审批 + 停止生成（T60–T61）
+
+- providers/loop：SSE complete_stream 与流式事件；stream_jobs TurnJobManager 与 runs API。
+- 桌面：流式轮询聊天、思考过程、工具卡片、审批卡片、停止按钮；openSession 重建工具卡片。
+- 测试：test_r23_streaming_tools_approval.py 6 项；RED 6 失败 0 错误 → GREEN 418/418；TDD valid；实测 echo 流式对话。

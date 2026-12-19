@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r22",
+  "plan_revision": "r23",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r22",
+  "spec_revision": "r23",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -214,7 +214,11 @@
     "AC-77",
     "AC-78",
     "AC-79",
-    "AC-80"
+    "AC-80",
+    "AC-81",
+    "AC-82",
+    "AC-83",
+    "AC-84"
   ],
   "tasks": [
     {
@@ -1733,6 +1737,59 @@
         "T58"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T60",
+      "type": "code",
+      "objective": "实现流式 provider/loop、TurnJobManager 与 runs API；桌面端流式聊天/工具卡片/推理/审批/停止按钮；新增 r23 测试。",
+      "scope": "src/fish_harness/providers.py, src/fish_harness/loop.py, src/fish_harness/stream_jobs.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/Views.swift, desktop/ComposerExtras.swift, tests/test_r23_streaming_tools_approval.py",
+      "files": [
+        "src/fish_harness/providers.py",
+        "src/fish_harness/loop.py",
+        "src/fish_harness/stream_jobs.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ShellViews.swift",
+        "desktop/Views.swift",
+        "desktop/ComposerExtras.swift",
+        "tests/test_r23_streaming_tools_approval.py"
+      ],
+      "checks": [
+        "tests/test_r23_streaming_tools_approval.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T58"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T61",
+      "type": "code",
+      "objective": "r23 文档、TDD/证据/提交与桌面构建验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r23_streaming_tools_approval.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T60"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -1768,7 +1825,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r22 complete; candidate frozen after evidence",
+  "next": "r23 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

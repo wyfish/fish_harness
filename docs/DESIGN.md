@@ -418,3 +418,12 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 后端：desktop_api `_workspace_panel` 实现 /workspace/files|file|changes|diff（路径约束、忽略隐藏/跳过目录、文本/图片/二进制、git status/diff、截断）。
 - 桌面：新增 WorkspacePanelViews.swift（RightOverviewPanel 概览/文件/变更）、CommandPaletteView.swift（⌘K 搜索动作/页面/设置深链/会话）、ComposerExtras.swift（SlashCommandMenu/AtFileMenu）；ShellViews 集成 slash/@/拖拽；Models/APIClient/AppModel 新字段与方法。
 - 测试：tests/test_r22_workspace_palette_composer.py 5 项；全量 412；桌面重建 + AX 实测。
+
+## v0.22 流式对话、工具卡片、审批与停止（r23）
+
+- providers.py：complete_stream（SSE 解析 content/reasoning/tool_calls/usage；fallback）。
+- loop.py：stream_responses → assistant_delta/reasoning_delta。
+- stream_jobs.py：TurnJobManager（后台 turn、事件捕获、审批阻塞/决定、interrupt/steer、状态与索引刷新）。
+- desktop_api.py：/sessions/{id}/chat/stream、/runs/{id} 及 approvals/interrupt/steer 路由。
+- 桌面：Models/APIClient/AppModel 流式轮询与审批/停止；Views MessageBubble 工具卡片/思考/正在生成；ComposerExtras ApprovalCard/ToolCallCard；ShellViews 审批卡与停止按钮。
+- 测试：tests/test_r23_streaming_tools_approval.py 6 项；全量 418；实测 echo 流式对话。

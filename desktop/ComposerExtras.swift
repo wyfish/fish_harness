@@ -89,3 +89,98 @@ struct AtFileMenu: View {
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.08)))
     }
 }
+
+
+struct ApprovalCard: View {
+    let approval: RunApproval
+    let onDecide: (Bool) -> Void
+
+    private var argumentsText: String {
+        guard let arguments = approval.arguments, !arguments.isEmpty else { return "{}" }
+        return arguments.keys.sorted().map { key in
+            "\(key): \(arguments[key]?.display ?? "")"
+        }.joined(separator: "\n")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.shield").foregroundStyle(.orange)
+                Text("需要审批").font(FishFont.ui).fontWeight(.semibold)
+                Spacer()
+                Text(approval.tool).font(FishFont.mono).foregroundStyle(.secondary)
+            }
+            if let reason = approval.reason, !reason.isEmpty {
+                Text(reason).font(FishFont.meta).foregroundStyle(.secondary)
+            }
+            Text(argumentsText)
+                .font(FishFont.mono)
+                .textSelection(.enabled)
+                .lineLimit(6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(6)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
+            HStack(spacing: 8) {
+                Button("允许") { onDecide(true) }
+                    .buttonStyle(.borderedProminent)
+                    .help("允许工具调用")
+                    .accessibilityLabel("允许工具调用")
+                Button("拒绝") { onDecide(false) }
+                    .buttonStyle(.bordered)
+                    .help("拒绝工具调用")
+                    .accessibilityLabel("拒绝工具调用")
+                Spacer()
+            }
+        }
+        .padding(9)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.orange.opacity(0.10)))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.orange.opacity(0.35), lineWidth: 1))
+    }
+}
+
+struct ToolCallCard: View {
+    let call: ChatToolCall
+
+    private var statusText: String {
+        if call.running { return "运行中…" }
+        return call.isError == true ? "失败" : "完成"
+    }
+
+    private var statusColor: Color {
+        if call.running { return .orange }
+        return call.isError == true ? .red : .green
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: call.running ? "hammer" : (call.isError == true ? "xmark.octagon" : "checkmark.circle"))
+                    .font(FishFont.meta)
+                    .foregroundStyle(statusColor)
+                Text(call.name).font(FishFont.compact).fontWeight(.semibold)
+                Spacer()
+                Text(statusText).font(FishFont.meta).foregroundStyle(statusColor)
+            }
+            if !call.arguments.isEmpty {
+                Text(call.arguments)
+                    .font(FishFont.mono)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(4)
+                    .textSelection(.enabled)
+            }
+            if let result = call.result, !result.isEmpty {
+                Text(result)
+                    .font(FishFont.meta)
+                    .lineLimit(12)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(6)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
+            }
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.18), lineWidth: 1))
+        .help("工具调用 \(call.name)")
+    }
+}

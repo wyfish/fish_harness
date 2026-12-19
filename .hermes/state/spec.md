@@ -405,3 +405,19 @@ Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal
 | AC-78 | 右侧面板 `RightOverviewPanel`（宽 320）三 tab `概览`/`文件`/`变更`（help 切换到概览/文件/变更）；文件 tab 目录导航（上一层/刷新/路径）、目录优先列表、文本/图片预览（返回/截断/二进制/过大提示）；变更 tab 状态行、增删行数、diff 查看、非 Git/无变更空态；Models/APIClient/AppModel 新字段与 `selectWorkspaceTab/loadWorkspaceFiles/loadWorkspaceFile/loadWorkspaceChanges/loadWorkspaceDiff`。 |
 | AC-79 | ⌘K 命令面板：FishHarnessApp `应用 → 命令面板…` ⌘K；ContentView sheet `CommandPaletteView`；搜索框 placeholder `搜索页面、会话、设置或命令…`、空态 `没有匹配的命令或页面。`、footer `输入搜索 · Enter 执行 · Esc 关闭`；动作（新建对话/压缩当前会话/刷新全部）、页面导航、14 个设置深链（直接 select section）、最近会话；方向键选择/Enter 执行/Esc 关闭。 |
 | AC-80 | Composer：输入 `/` 显示 `斜杠命令` 菜单（/new /compact /model /agent /clear，点击或输入完整命令回车执行）；输入 `@` 显示 `引用工作区文件` 列表（过滤工作区根条目，选择插入 `@path `）；拖拽文件/文件夹到 Composer（`.dropDestination(for: URL.self)`，高亮 `松开以添加文件或文件夹`，`addDroppedURLs` 生成附件）；测试 tests/test_r22_workspace_palette_composer.py（5）全过；全量 412 通过；桌面重建 + AX 实测右侧三 tab/文件列表/变更 diff/⌘K；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r23 — 流式对话、工具调用/推理卡片、审批交互与停止生成
+
+## Background
+按 P0 路线实现 r23：OpenAI 兼容 provider 真流式 SSE（含 reasoning_content 与 tool_calls 分片）；AgentLoop 在 stream_responses 时发 assistant_delta/reasoning_delta；桌面后台 TurnJobManager 执行异步 turn、捕获 thread/event、支持轮询/中断/引导/审批；桌面端聊天切换为流式任务，渲染工具调用卡片、思考过程、审批卡片与停止按钮。
+
+## Acceptance Criteria (r23, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-81 | `OpenAICompatProvider.complete_stream`：POST `/chat/completions` payload `stream: true`，解析 SSE `data:` 行（content/reasoning_content/tool_calls 分片/usage/[DONE]），回调 on_delta/on_reasoning，返回完整文本与 ToolCall 列表；Mock/Echo 也提供分片 complete_stream；异常且未产生内容时回退同步 `complete`。 |
+| AC-82 | AgentLoop 在 `config["stream_responses"]` 且 provider 有 complete_stream 时调用流式并发出 `assistant_delta`/`reasoning_delta` 事件，否则维持原同步调用（默认行为不变，旧测试不受影响）。 |
+| AC-83 | 流式任务：新增 `stream_jobs.TurnJobManager`（后台线程 FishRuntime+Thread，运行 cfg.stream_responses=True；捕获 thread/event；审批 handler 发 `approval_request` 阻塞等待 decision；支持 get(since)/decide/interrupt/steer、状态 running/completed/aborted/error/timeout、完成后 ConversationIndex.sync）。API：`POST /sessions/{id}/chat/stream`（空文本 400、未知会话 404）、`GET /runs/{id}?since=`（增量 events、pending_approvals）、`POST /runs/{id}/approvals/{request_id}`、`POST /runs/{id}/interrupt`、`POST /runs/{id}/steer`；未知 job/审批 404、重复审批 404。 |
+| AC-84 | 桌面端：Models 增加 ChatToolCall/ChatMessage reasoning/toolCalls/streaming、RunHandle/RunApproval/RunStatusResponse、JSONValue bool/objectValue；APIClient 增加 startSessionChatStream/runStatus/runApproval/interruptRun/steerRun；AppModel sendChat 改流式轮询（创建会话、处理 assistant_delta/reasoning_delta/assistant_message/tool_result/error/turn_aborted、runApprovals、stopChat/decideApproval、openSession 重建工具调用与结果）；MessageBubble 渲染思考过程/ToolCallCard/正在生成；Composer 显示 ApprovalCard（允许/拒绝）并 chatBusy 时显示停止按钮（stop.fill，停止生成）；测试 tests/test_r23_streaming_tools_approval.py（6）全过；全量 418 通过；桌面重建 + 实测；文档/TDD/证据/提交。 |

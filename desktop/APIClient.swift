@@ -101,6 +101,29 @@ final class APIClient {
         if let reasoningEffort = reasoningEffort { body["reasoning_effort"] = reasoningEffort }
         return try await send("POST", "/sessions/\(APIClient.enc(id))/chat", body: body, as: ChatReply.self)
     }
+    func startSessionChatStream(_ id: String, text: String, model: String? = nil,
+                                provider: String? = nil, reasoningEffort: String? = nil) async throws -> RunHandle {
+        var body: [String: Any] = ["text": text]
+        if let model = model, !model.isEmpty { body["model"] = model }
+        if let provider = provider, !provider.isEmpty { body["provider"] = provider }
+        if let reasoningEffort = reasoningEffort { body["reasoning_effort"] = reasoningEffort }
+        return try await send("POST", "/sessions/\(APIClient.enc(id))/chat/stream", body: body,
+                              as: RunHandle.self)
+    }
+    func runStatus(_ jobId: String, since: Int) async throws -> RunStatusResponse {
+        try await get("/runs/\(APIClient.enc(jobId))?since=\(since)")
+    }
+    func runApproval(_ jobId: String, requestId: String, allow: Bool) async throws {
+        _ = try await send("POST", "/runs/\(APIClient.enc(jobId))/approvals/\(APIClient.enc(requestId))",
+                           body: ["allow": allow], as: OkResponse.self)
+    }
+    func interruptRun(_ jobId: String) async throws {
+        _ = try await send("POST", "/runs/\(APIClient.enc(jobId))/interrupt", body: [:], as: OkResponse.self)
+    }
+    func steerRun(_ jobId: String, text: String) async throws {
+        _ = try await send("POST", "/runs/\(APIClient.enc(jobId))/steer",
+                           body: ["text": text], as: OkResponse.self)
+    }
     func updateSessionSettings(_ id: String, model: String?, provider: String?,
                                reasoningEffort: String?) async throws -> SessionRow {
         var body: [String: Any] = [:]

@@ -519,6 +519,25 @@ the fish Desktop shell was restructured to follow the same information architect
   - 拖拽文件/文件夹到 Composer（`.dropDestination(for: URL.self)`），高亮 `松开以添加文件或文件夹` 并生成附件 chips。
 - **测试**：`tests/test_r22_workspace_palette_composer.py`（5）；全量 412 通过；桌面重建 + AX 实测右侧三 tab、文件列表、变更 diff、⌘K 弹出面板。
 
+### 流式对话、工具调用/推理卡片、审批与停止生成（r23）
+
+- **Provider 真流式**：`OpenAICompatProvider.complete_stream` 使用 `stream: true` 解析 SSE（`content` / `reasoning_content` / 分片 `tool_calls` / usage / `[DONE]`），回调 `on_delta`/`on_reasoning`；异常且未产生内容时回退同步请求。`MockProvider`/`EchoProvider` 也提供分片 `complete_stream`。
+- **AgentLoop**：新增 `stream_responses` 配置；启用且 provider 支持 `complete_stream` 时发 `assistant_delta` / `reasoning_delta` 事件；默认关闭，旧同步路径不变。
+- **后台流式任务（stream_jobs.TurnJobManager）**：
+  - 后台线程运行 `FishRuntime` + `Thread`，捕获 `thread/event` 事件；状态 `running/completed/aborted/error/timeout`，完成后刷新会话索引。
+  - 审批 handler：工具需要审批时发 `approval_request` 事件并阻塞等待桌面决定（允许/拒绝），支持超时与中断取消。
+  - 新 API：
+    - `POST /api/v1/sessions/{id}/chat/stream` → `{job_id, session_id}`（空文本 400、未知会话 404）
+    - `GET /api/v1/runs/{job_id}?since=N` → 增量 events、pending_approvals、状态、reply、error
+    - `POST /api/v1/runs/{job_id}/approvals/{request_id}` `{allow: bool}`
+    - `POST /api/v1/runs/{job_id}/interrupt`、`POST /api/v1/runs/{job_id}/steer` `{text}`
+- **桌面端流式聊天**：
+  - AppModel `sendChat` 改为创建会话 → 启动流式任务 → 120ms 轮询增量事件：渲染 `assistant_delta`（流式文本）、`reasoning_delta`（思考过程）、`assistant_message`（最终文本 + tool_calls）、`tool_result`（结果/错误）、`error`、`turn_aborted`；`openSession` 重建工具调用与结果。
+  - `MessageBubble` 渲染思考过程、工具调用卡片（`ToolCallCard`：工具名、参数、运行中/完成/失败、结果预览）和 `正在生成…`。
+  - 审批：Composer 上方显示 `ApprovalCard`（`需要审批`、工具名、原因、参数、`允许`/`拒绝`），调用审批 API。
+  - 停止：生成中发送按钮变为 `停止生成`（stop.fill），调用 interrupt。
+- **测试**：`tests/test_r23_streaming_tools_approval.py`（6 项：流式任务事件与回复、中断、审批允许/拒绝、OpenAI SSE 流式解析、模型/客户端/App 接线、UI 工具卡片/审批/停止）；全量 418 通过；桌面重建 + 实测 echo 流式对话（AX 实测发送 `hello stream ui` 得到 `echo: hello stream ui`）。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -581,7 +600,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (412 tests, offline)
+tests/                    unittest suite (418 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

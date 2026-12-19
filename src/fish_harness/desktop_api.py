@@ -27,7 +27,10 @@ from .pluginsys import PluginManager, load_manifest
 from .sandbox import sandbox_available
 from .scheduler import CronStore, Scheduler, parse_schedule
 from .skillhub import SkillHub
+from .stream_jobs import TurnJobManager
 from .workspaces import WorkspaceStore
+
+_TURN_JOBS = TurnJobManager()
 
 _PUT_AGENT_FIELDS = ("display_name", "description", "model", "provider", "skills", "toolsets",
                      "disabled_tools", "permission_mode", "workspace", "avatar_color",
@@ -172,6 +175,20 @@ def _sessions(console, home, query, method, segs, body):
                 raise KeyError(f"unknown session: {sid}")
             return 200, {"deleted": sid}
     action = segs[2] if len(segs) > 2 else ""
+    if method == "POST" and action == "chat" and len(segs) >= 4 and segs[3] == "stream":
+        row = index.get(sid)
+        if row is None:
+            raise KeyError(f"unknown session: {sid}")
+        text = str(body.get("text", ""))
+        if not text.strip():
+            return 400, {"error": "text is required"}
+        cfg = effective_config(console, home)
+        overrides = _overrides_from_body(body, cfg)
+        if overrides:
+            row = index.update_settings(sid, **overrides)
+        cfg = _apply_session_overrides(cfg, row)
+        job_id = _TURN_JOBS.start(console, home, cfg, text, sid, agent=row.get("agent"))
+        return 200, {"job_id": job_id, "session_id": sid}
     if method == "POST" and action == "chat":
         row = index.get(sid)
         if row is None:
@@ -918,6 +935,39 @@ _WORKSPACE_MAX_PREVIEW = 200_000
 _WORKSPACE_MAX_IMAGE = 2_000_000
 
 
+def _runs(console, home, query, method, segs, body):
+    """Polling and control surface for streaming turn jobs."""
+    if len(segs) < 2:
+        return 404, {"error": "not found"}
+    job_id = segs[1]
+    if len(segs) == 2 and method == "GET":
+        try:
+            since = int(_first(query, "since", 0) or 0)
+        except (TypeError, ValueError):
+            since = 0
+        result = _TURN_JOBS.get(job_id, since)
+        if result is None:
+            raise KeyError(f"unknown run: {job_id}")
+        return 200, result
+    if len(segs) == 3 and segs[2] == "interrupt" and method == "POST":
+        if not _TURN_JOBS.interrupt(job_id):
+            raise KeyError(f"unknown run: {job_id}")
+        return 200, {"ok": True, "job_id": job_id}
+    if len(segs) == 3 and segs[2] == "steer" and method == "POST":
+        text = str(body.get("text") or "").strip()
+        if not text:
+            return 400, {"error": "text is required"}
+        if not _TURN_JOBS.steer(job_id, text):
+            raise KeyError(f"unknown run: {job_id}")
+        return 200, {"ok": True, "job_id": job_id}
+    if len(segs) == 4 and segs[2] == "approvals" and method == "POST":
+        allow = _bool(body.get("allow"), False)
+        if not _TURN_JOBS.decide(job_id, segs[3], allow):
+            raise KeyError(f"unknown or resolved approval: {segs[3]}")
+        return 200, {"ok": True, "job_id": job_id, "request_id": segs[3], "allow": allow}
+    return 404, {"error": "not found"}
+
+
 def _workspace_root(console, home) -> pathlib.Path:
     """Resolve the workspace root for the panel (explicit path/workspace or console cwd)."""
     return pathlib.Path(console.cwd).resolve()
@@ -1304,7 +1354,7 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
                    "models": _models, "providers": _providers, "profiles": _profiles,
                    "config": _config, "gateway": _gateway, "catalog": _catalog,
                    "connections": _connections, "import": _import, "library": _library,
-                   "inbox": _inbox, "workspace": _workspace_panel}.get(head)
+                   "inbox": _inbox, "workspace": _workspace_panel, "runs": _runs}.get(head)
         if handler is None:
             return 404, {"error": "not found"}
         result = handler(console, home, query, method, segs, body)

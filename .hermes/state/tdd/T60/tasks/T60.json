@@ -1,0 +1,32 @@
+{
+  "id": "T60",
+  "type": "code",
+  "objective": "实现流式 provider/loop、TurnJobManager 与 runs API；桌面端流式聊天/工具卡片/推理/审批/停止按钮；新增 r23 测试。",
+  "scope": "src/fish_harness/providers.py, src/fish_harness/loop.py, src/fish_harness/stream_jobs.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/Views.swift, desktop/ComposerExtras.swift, tests/test_r23_streaming_tools_approval.py",
+  "files": [
+    "src/fish_harness/providers.py",
+    "src/fish_harness/loop.py",
+    "src/fish_harness/stream_jobs.py",
+    "src/fish_harness/desktop_api.py",
+    "desktop/Models.swift",
+    "desktop/APIClient.swift",
+    "desktop/FishHarnessApp.swift",
+    "desktop/ShellViews.swift",
+    "desktop/Views.swift",
+    "desktop/ComposerExtras.swift",
+    "tests/test_r23_streaming_tools_approval.py"
+  ],
+  "checks": [
+    "tests/test_r23_streaming_tools_approval.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T58"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r23",
+  "status": "complete"
+}

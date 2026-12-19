@@ -166,3 +166,8 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 
 - 参考 Hermes `right-sidebar/{files,review,terminal}`、`command-palette/`、`chat/composer/`：Fish 先实现只读文件树+文本/图片预览、git 变更/diff 面板、⌘K 命令面板（页面/设置深链/会话/动作）、Composer 斜杠命令/@ 引用/拖拽附件。
 - 尚未实现：流式/工具卡片/审批、持久终端、Review churn/ship、Browser/HTML 预览、语音、队列/steer。
+
+## 19. r23 借鉴 Hermes 桌面端的流式对话/工具卡片/审批
+
+- 参考 Hermes `chat/composer` 的流式/停止/队列、工具调用展示、`shell/approval-mode-menu` 的审批交互：Fish 用后台 turn job + 轮询事件实现流式文本、推理、工具卡片、审批允许/拒绝、中断停止。
+- 尚未实现：消息队列/steer UI（后端有 /steer；UI 仍为单条发送）、SSE 直推（当前 120ms 轮询）、持久终端、Review churn/ship、Browser 预览。

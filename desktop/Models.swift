@@ -75,6 +75,23 @@ enum JSONValue: Codable {
         }
     }
 
+    var objectValue: [String: JSONValue]? {
+        if case .object(let value) = self { return value }
+        return nil
+    }
+
+    var boolValue: Bool? {
+        switch self {
+        case .bool(let value): return value
+        case .string(let value):
+            let lower = value.lowercased()
+            if ["true", "1", "yes", "on"].contains(lower) { return true }
+            if ["false", "0", "no", "off"].contains(lower) { return false }
+            return nil
+        default: return nil
+        }
+    }
+
     var display: String {
         switch self {
         case .string(let value): return value
@@ -146,6 +163,29 @@ struct SessionExportResponse: Codable {
     var title: String
     var filename: String
     var markdown: String
+}
+
+struct RunHandle: Codable {
+    var job_id: String
+    var session_id: String?
+}
+
+struct RunApproval: Codable, Identifiable {
+    var request_id: String
+    var tool: String
+    var arguments: [String: JSONValue]?
+    var reason: String?
+    var id: String { request_id }
+}
+
+struct RunStatusResponse: Codable {
+    var job_id: String
+    var session_id: String?
+    var status: String
+    var reply: String?
+    var error: String?
+    var events: [EventRow]
+    var pending_approvals: [RunApproval]?
 }
 
 struct EventRow: Codable, Identifiable {
@@ -677,10 +717,22 @@ struct OkResponse: Codable {
 
 struct EmptyResponse: Codable {}
 
+struct ChatToolCall: Identifiable, Equatable {
+    let id: String
+    var name: String
+    var arguments: String
+    var result: String?
+    var isError: Bool?
+    var running: Bool { result == nil }
+}
+
 struct ChatMessage: Identifiable, Equatable {
     let id = UUID()
     let role: String // "user" | "assistant" | "system"
     var text: String
+    var reasoning: String? = nil
+    var toolCalls: [ChatToolCall] = []
+    var streaming: Bool = false
 }
 
 struct ComposerAttachment: Identifiable, Equatable {

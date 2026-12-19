@@ -856,6 +856,11 @@ struct ChatView: View {
                 Text("松开以添加文件或文件夹")
                     .font(FishFont.meta).foregroundStyle(Color.accentColor)
             }
+            if let approval = model.runApprovals.first {
+                ApprovalCard(approval: approval) { allow in
+                    Task { await model.decideApproval(approval, allow: allow) }
+                }
+            }
             if !model.chatAttachments.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -904,23 +909,34 @@ struct ChatView: View {
             .fixedSize()
             .help("更多选项")
 
-            Button {
-                submitComposer()
-            } label: {
-                if model.chatBusy {
-                    ProgressView().controlSize(.small)
-                } else {
+            if model.chatBusy {
+                Button {
+                    Task { await model.stopChat() }
+                } label: {
+                    Image(systemName: "stop.fill")
+                        .font(FishFont.meta)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(Color.red.opacity(0.85)))
+                        .foregroundStyle(Color.white)
+                }
+                .buttonStyle(.plain)
+                .help("停止生成")
+                .accessibilityLabel("停止生成")
+            } else {
+                Button {
+                    submitComposer()
+                } label: {
                     Image(systemName: "arrow.up")
                         .font(FishFont.section)
                         .frame(width: 28, height: 28)
                         .background(Circle().fill(Color.accentColor))
                         .foregroundStyle(Color.white)
                 }
+                .buttonStyle(.plain)
+                .disabled(model.chatInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && model.chatAttachments.isEmpty)
+                .help("与 Fish 对话")
+                .accessibilityLabel("发送消息")
             }
-            .buttonStyle(.plain)
-            .disabled(model.chatBusy || (model.chatInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && model.chatAttachments.isEmpty))
-            .help("与 Fish 对话")
-            .accessibilityLabel("发送消息")
             }
         }
         .padding(.horizontal, 10)

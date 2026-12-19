@@ -50,6 +50,14 @@ class MockProvider:
         self._index += 1
         return _coerce(item)
 
+    def complete_stream(self, messages, tools, model=None, on_delta=None, on_reasoning=None) -> ProviderResponse:
+        response = self.complete(messages, tools, model=model)
+        if on_delta and response.text:
+            step = max(1, len(response.text) // 4)
+            for i in range(0, len(response.text), step):
+                on_delta(response.text[i:i + step])
+        return response
+
 
 class EchoProvider:
     """Smoke-test provider: echoes the last user message."""
@@ -61,6 +69,14 @@ class EchoProvider:
                 last = message.get("content", "")
                 break
         return ProviderResponse(text=f"echo: {last}")
+
+    def complete_stream(self, messages, tools, model=None, on_delta=None, on_reasoning=None) -> ProviderResponse:
+        response = self.complete(messages, tools, model=model)
+        if on_delta and response.text:
+            step = max(1, len(response.text) // 4)
+            for i in range(0, len(response.text), step):
+                on_delta(response.text[i:i + step])
+        return response
 
 
 class OpenAICompatProvider:
@@ -101,6 +117,87 @@ class OpenAICompatProvider:
             calls.append(ToolCall(item.get("id", ""), fn.get("name", ""), arguments))
         return ProviderResponse(text=message.get("content") or "", tool_calls=calls,
                                 usage=dict(data.get("usage") or {}))
+
+    def complete_stream(self, messages, tools, model=None, on_delta=None, on_reasoning=None) -> ProviderResponse:
+        payload = {"model": model or self.model, "messages": messages, "stream": True}
+        if self.reasoning_effort:
+            payload["reasoning_effort"] = self.reasoning_effort
+        if tools:
+            payload["tools"] = to_openai_tools(tools)
+        request = urllib.request.Request(
+            f"{self.base_url}/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json",
+                     "Authorization": f"Bearer {self.api_key}"},
+            method="POST",
+        )
+        text_parts: list[str] = []
+        reasoning_parts: list[str] = []
+        calls_by_index: dict = {}
+        usage: dict = {}
+        emitted = False
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                for raw_line in response:
+                    line = raw_line.decode("utf-8", errors="replace").strip()
+                    if not line or not line.startswith("data:"):
+                        continue
+                    data_str = line[5:].strip()
+                    if data_str == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data_str)
+                    except ValueError:
+                        continue
+                    if isinstance(chunk.get("usage"), dict) and chunk.get("usage"):
+                        usage = dict(chunk["usage"])
+                    choices = chunk.get("choices") or []
+                    if not choices:
+                        continue
+                    delta = choices[0].get("delta") or {}
+                    content = delta.get("content")
+                    if content:
+                        text_parts.append(str(content))
+                        emitted = True
+                        if on_delta:
+                            on_delta(str(content))
+                    reasoning = delta.get("reasoning_content") or delta.get("reasoning")
+                    if reasoning:
+                        reasoning_parts.append(str(reasoning))
+                        emitted = True
+                        if on_reasoning:
+                            on_reasoning(str(reasoning))
+                    for item in delta.get("tool_calls") or []:
+                        emitted = True
+                        idx = item.get("index")
+                        if idx is None:
+                            idx = len(calls_by_index)
+                        slot = calls_by_index.setdefault(idx, {"id": "", "name": "", "arguments": ""})
+                        if item.get("id"):
+                            slot["id"] = str(item["id"])
+                        fn = item.get("function") or {}
+                        if fn.get("name"):
+                            slot["name"] += str(fn["name"])
+                        if fn.get("arguments"):
+                            slot["arguments"] += str(fn["arguments"])
+        except Exception:
+            if not emitted:
+                return self.complete(messages, tools, model=model)
+            raise
+        calls = []
+        for idx in sorted(calls_by_index):
+            slot = calls_by_index[idx]
+            raw = slot["arguments"] or "{}"
+            try:
+                arguments = json.loads(raw) if isinstance(raw, str) else (raw or {})
+            except ValueError:
+                arguments = {"raw": raw}
+            calls.append(ToolCall(slot["id"] or f"call_{idx}", slot["name"], arguments))
+        text = "".join(text_parts)
+        if reasoning_parts:
+            # Keep reasoning visible to callers through usage metadata without changing message text.
+            usage = {**usage, "reasoning_chars": len("".join(reasoning_parts))}
+        return ProviderResponse(text=text, tool_calls=calls, usage=usage)
 
 
 def to_openai_tools(schemas: list[dict]) -> list[dict]:
