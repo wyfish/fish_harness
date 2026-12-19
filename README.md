@@ -659,9 +659,22 @@ the fish Desktop shell was restructured to follow the same information architect
   - 终端读取线程改用 `codecs.getincrementaldecoder("utf-8")("replace")` 增量解码，跨 read 分块的多字节中文不再变成 `�`；EOF 做 final flush。
   - `ensure_utf8_locale` 在 `LC_ALL/LANG/LC_CTYPE` 为 `C/POSIX` 等非 UTF-8 值时强制 `en_US.UTF-8`，并设置 `PYTHONIOENCODING=utf-8` 与 `TERM=xterm-256color`。
   - `TerminalTextFilter` 跨块剥离 ANSI CSI/OSC 与 ESC 序列、过滤 C0 控制字符、处理退格、`
-` 归一化、孤立 `` 做行覆盖，避免 zsh 提示符/进度条留下乱码与控制码。
+` 归一化、孤立 `
+` 做行覆盖，避免 zsh 提示符/进度条留下乱码与控制码。
   - `write` 循环写完整 UTF-8 字节；读线程关闭时使用本地 fd 快照并捕获 `TypeError`，避免关闭终端时线程异常。
 - **测试**：`tests/test_r31_right_sidebar_resize_and_terminal_utf8.py`（6 项：慢速逐字节中文分块、LC_ALL=C 下 locale= UTF-8、中文输入回显、ANSI/CR/OSC/退格过滤、宽度持久化/拖拽 UI 接线、UTF-8 实现）；r22/r30 断言更新；全量 448 通过；桌面重建；AX+CGEvent 实测拖拽改宽并持久化（320→443→490）、终端 `printf '你好，世界'` 输出清晰无替换字符/ESC。
+
+### 隐藏窗口标题与直接输入终端（r32）
+
+- **移除桌面顶部标题**：
+  - AppDelegate 设置 `window.titleVisibility = .hidden`、`titlebarAppearsTransparent = true`、`window.title = ""`，ContentView 设置 `.navigationTitle("")`；窗口标题栏不再显示 “Fish Harness” 文本（对齐 Hermes 桌面隐藏标题栏），保留左侧栏品牌 Logo/名称；AX 实测窗口 title 为空。
+- **右侧终端改为直接输入**：
+  - 新增 `desktop/TerminalSurfaceView.swift`：AppKit `NSTextView` 交互终端面板，点击即可直接输入；不再使用底部输入框/发送按钮。
+  - 键盘映射：字符直接发送；Return 发送 `\r`（执行）；Backspace/DEL、Tab、Shift+Tab、Esc、方向键、Home/End、PageUp/PageDown、F1–F12、Ctrl 组合键（含 Ctrl-C）、Option 修饰等映射为 PTY 字节序列；Cmd+V 粘贴（自动换行归一化），支持选中复制。
+  - 输出区只读可选中、等宽字体随字体缩放、自动滚底、焦点边框与空态提示；`GeometryReader` 按面板尺寸计算 cols/rows 并调用 `resizeTerminal` 调整 PTY。
+  - AppModel 新增 `sendTerminalKeys`（按 tab 链式写入保序，写完立即轮询），轮询间隔 100ms；关闭/重启终端清理写入任务；工具栏保留新建/切换/分屏/重命名/Ctrl-C/重启/清空/关闭。
+  - 后端 `TerminalTextFilter` 修复连续 `\r`（`\r\r\n`）不再误删命令回显；直接 Enter 的 `\r` 执行后命令行与输出完整清晰。
+- **测试**：`tests/test_r32_title_and_direct_terminal.py`（4 项）；更新 r24/r28/r29/r30 断言；全量 453 通过；桌面重建；AX 实测窗口 title 为空、终端 AXTextArea 直接输入 `echo ...`+Enter 执行、粘贴中文 `echo 中文_测试` 正常、无底部输入框/无 `发送终端输入` 按钮。
 
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
@@ -725,7 +738,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (448 tests, offline)
+tests/                    unittest suite (453 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

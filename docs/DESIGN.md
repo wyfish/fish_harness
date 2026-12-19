@@ -495,3 +495,12 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - ShellViews：ChatView 注入 appearance；rightPanelResizeHandle（10pt 命中区、3×36 指示条、hover 变色+Cursor、DragGesture 起点宽度、动态 maxRightWidth/min main 200、clamp、右键恢复默认、help/accessibility）；右侧面板 .frame(width: rightWidth)。
 - terminals.py：TerminalTextFilter（跨块 ANSI CSI/OSC/ESC 过滤、C0 过滤、退格、CRLF、孤立 CR 行覆盖）；ensure_utf8_locale；incremental UTF-8 decoder + EOF flush；完整写循环；读线程 fd 安全与 TypeError 捕获。
 - 测试：test_r31 6 项 + r22/r30 更新；全量 448；TDD valid；AX+CGEvent 拖拽实测与中文终端实测。
+
+## v0.32 隐藏标题与直接终端（r32）
+
+- FishHarnessApp：AppDelegate window.titleVisibility=.hidden / titlebarAppearsTransparent / title=""；ShellViews ContentView .navigationTitle("")；保留 SidebarView 品牌区。
+- TerminalSurfaceView.swift：TerminalKeyEncoder（控制键/方向/功能键/Ctrl/Option/Shift）；TerminalKeyTextView: NSTextView（keyDown 捕获、paste、点击聚焦、焦点回调）；TerminalSurfaceRepresentable（NSScrollView + 只读可选中 NSTextView、等宽字体、自动滚底、占位提示）；TerminalSurface（@StateObject TerminalFocusState）。
+- WorkspacePanelViews：terminalColumn 使用 TerminalSurface(onSend: model.sendTerminalKeys)；GeometryReader 计算 cols/rows 调 resizeTerminal；删除底部 TextField/发送按钮/terminalInputBinding。
+- FishHarnessApp：AppModel sendTerminalKeys 按 tab 链式写入 + 轮询；resizeTerminal；轮询 100ms；close/restart 取消写入任务。
+- terminals.py：TerminalTextFilter 连续 \r 合并处理，\r\r\n 保留命令行回显；普通 \r 行覆盖仍保留。
+- 测试：test_r32 4 项 + r24/r28/r29/r30 更新；全量 453；TDD valid。

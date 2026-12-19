@@ -63,8 +63,8 @@ class TerminalExtrasSourceTests(unittest.TestCase):
                      "terminalColumn(model.activeTerminalId, side: \"左侧\")",
                      "terminalColumn(model.splitTerminalId, side: \"右侧\")",
                      "选择左侧终端", "选择右侧终端", "关闭右侧终端",
-                     "选择要并排显示的终端", "terminalInputBinding(id)",
-                     "sendTerminalInput(tabId: id)", "关闭右侧终端"]:
+                     "选择要并排显示的终端", "model.sendTerminalKeys(keys, tabId: id)",
+                     "resizeTerminal(tabId: id", "关闭右侧终端"]:
             self.assertTrue(text in self.panel, f"WorkspacePanelViews missing {text}")
 
 

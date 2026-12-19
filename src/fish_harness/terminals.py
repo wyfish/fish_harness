@@ -64,6 +64,8 @@ class TerminalTextFilter:
         out: list[str] = []
         for ch in text:
             if self._pending_cr:
+                if ch == "\r":
+                    continue
                 self._pending_cr = False
                 if ch == "\n":
                     out.append("\n")

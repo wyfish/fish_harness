@@ -268,3 +268,9 @@
 - 拖拽：rightPanelWidth 持久化（默认 320，200–760）、10pt handle + DragGesture 动态 clamp、右键恢复默认；AX+CGEvent 实测 320→443→490 并写入 defaults。
 - 终端：incremental UTF-8 decoder + final flush、ensure_utf8_locale、TerminalTextFilter（CSI/OSC/ESC/C0/退格/CR/CRLF）、完整字节写、关闭线程安全；实测 `printf '你好，世界'` 输出清晰无 �/ESC，locale charmap=UTF-8（父环境 LC_ALL=C）。
 - 测试：test_r31 6 项；RED 8 失败 0 错误 → GREEN 448/448；TDD valid。
+
+## r32 — 移除窗口标题 + 终端直接输入（T80–T81）
+
+- 标题：AppDelegate hidden/transparent/empty title + ContentView navigationTitle("")；AX 窗口 title=[]；Sidebar 品牌保留。
+- 终端：TerminalSurfaceView（终端键位编码、NSTextView 直接键盘/粘贴、只读输出、自动滚底）；WorkspacePanelViews 无底部输入/发送按钮；GeometryReader PTY resize；AppModel 链式写入/100ms 轮询；TerminalTextFilter \r\r\n 修复。
+- 实测：直接键击 `echo DIRECT_OK` + Enter 执行、粘贴 `echo 中文_测试` 输出正确、无底部输入框；RED 8 失败 0 错误 → GREEN 453/453；TDD valid。

@@ -148,6 +148,7 @@ struct ContentView: View {
                 .environmentObject(appearance)
         }
         .preferredColorScheme(appearance.colorScheme)
+        .navigationTitle("")
     }
 
     private var statusBar: some View {

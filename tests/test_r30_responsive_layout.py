@@ -65,8 +65,8 @@ class ResponsiveLayoutSourceTests(unittest.TestCase):
         self.assertNotIn("geo.size.width >= 640", self.shell)
         self.assertNotIn("geo.size.width >= 720", self.shell)
         for text in ["AdaptiveScrollView {", "filePreview", "changesPane", "filesPane",
-                     "ScrollView([.horizontal, .vertical]) {\n                        Text(tab.output.isEmpty",
-                     ".fixedSize(horizontal: true, vertical: true)",
+                     "TerminalSurface(", "onSend: { keys in model.sendTerminalKeys(keys, tabId: id) }",
+                     "resizeTerminal(tabId: id, cols: cols, rows: rows)",
                      "ScrollView(.horizontal, showsIndicators: false) {\n                    HStack(spacing: 4) {\n                        ForEach(tabs, id: \\.id)",
                      "ResponsiveBar {\n            HStack(spacing: 6) {\n                Circle()\n                    .fill(model.terminalAlive",
                      "ViewThatFits(in: .horizontal) {", ".frame(minWidth: 220, maxWidth: .infinity, maxHeight: .infinity)"]:

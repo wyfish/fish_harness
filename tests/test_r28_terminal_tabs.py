@@ -155,7 +155,8 @@ class MultiTerminalSourceTests(unittest.TestCase):
                      "model.addTerminal()", "新建终端", "切换到", "关闭 \\(tab.title)",
                      ".task(id: model.terminalPollKey)", "pollTerminalLoop",
                      "可同时打开多个终端标签", "终端运行中", "尚未启动终端",
-                     "model.activeTerminalTitle", "输入命令…", "发送终端输入",
+                     "model.activeTerminalTitle", "TerminalSurface(",
+                     "model.sendTerminalKeys(keys, tabId: id)", "resizeTerminal(tabId: id",
                      "发送中断（Ctrl-C）", "重启终端", "清空终端", "关闭终端"]:
             self.assertTrue(text in self.panel, f"WorkspacePanelViews missing {text}")
         self.assertNotIn('.task(id: model.terminalId ?? "none")', self.panel)

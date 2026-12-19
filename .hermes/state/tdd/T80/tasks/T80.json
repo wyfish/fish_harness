@@ -1,0 +1,32 @@
+{
+  "id": "T80",
+  "type": "code",
+  "objective": "移除窗口顶部标题；实现直接输入终端（TerminalSurfaceView、按键映射、粘贴、PTY resize、链式写入、CR 过滤修复）；更新测试。",
+  "scope": "src/fish_harness/terminals.py, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/WorkspacePanelViews.swift, desktop/TerminalSurfaceView.swift, scripts/build_desktop_app.sh, tests/test_r32_title_and_direct_terminal.py, tests/test_r24_terminal_steer_appearance.py, tests/test_r28_terminal_tabs.py, tests/test_r29_terminal_tabs_extras.py, tests/test_r30_responsive_layout.py",
+  "files": [
+    "src/fish_harness/terminals.py",
+    "desktop/FishHarnessApp.swift",
+    "desktop/ShellViews.swift",
+    "desktop/WorkspacePanelViews.swift",
+    "desktop/TerminalSurfaceView.swift",
+    "scripts/build_desktop_app.sh",
+    "tests/test_r32_title_and_direct_terminal.py",
+    "tests/test_r24_terminal_steer_appearance.py",
+    "tests/test_r28_terminal_tabs.py",
+    "tests/test_r29_terminal_tabs_extras.py",
+    "tests/test_r30_responsive_layout.py"
+  ],
+  "checks": [
+    "tests/test_r32_title_and_direct_terminal.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T78"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r32",
+  "status": "complete"
+}

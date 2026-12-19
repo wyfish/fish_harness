@@ -1,1 +1,1 @@
-{"nonce": "716224d5689e2812f6061611314a034b", "route": "full", "task": "fish_harness r31: resizable right sidebar drag handle + terminal Chinese/UTF-8 decoding fix", "created_at": "1797651382", "consumed": true, "sig": "c56f252a4d99e7eb9dbd281082ce81d2", "consumed_at": "1797651383"}
+{"nonce": "20644c62fc740ce62814f55d4a78aae8", "route": "full", "task": "fish_harness r32: hide window title + direct interactive terminal surface (no bottom input)", "created_at": "1797654264", "consumed": true, "sig": "938baa504801225b88fa1f6a0e789c33", "consumed_at": "1797654265"}

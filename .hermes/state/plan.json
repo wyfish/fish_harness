@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r31",
+  "plan_revision": "r32",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r31",
+  "spec_revision": "r32",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -244,7 +244,10 @@
     "AC-107",
     "AC-108",
     "AC-109",
-    "AC-110"
+    "AC-110",
+    "AC-111",
+    "AC-112",
+    "AC-113"
   ],
   "tasks": [
     {
@@ -2267,6 +2270,59 @@
         "T78"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T80",
+      "type": "code",
+      "objective": "移除窗口顶部标题；实现直接输入终端（TerminalSurfaceView、按键映射、粘贴、PTY resize、链式写入、CR 过滤修复）；更新测试。",
+      "scope": "src/fish_harness/terminals.py, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/WorkspacePanelViews.swift, desktop/TerminalSurfaceView.swift, scripts/build_desktop_app.sh, tests/test_r32_title_and_direct_terminal.py, tests/test_r24_terminal_steer_appearance.py, tests/test_r28_terminal_tabs.py, tests/test_r29_terminal_tabs_extras.py, tests/test_r30_responsive_layout.py",
+      "files": [
+        "src/fish_harness/terminals.py",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ShellViews.swift",
+        "desktop/WorkspacePanelViews.swift",
+        "desktop/TerminalSurfaceView.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r32_title_and_direct_terminal.py",
+        "tests/test_r24_terminal_steer_appearance.py",
+        "tests/test_r28_terminal_tabs.py",
+        "tests/test_r29_terminal_tabs_extras.py",
+        "tests/test_r30_responsive_layout.py"
+      ],
+      "checks": [
+        "tests/test_r32_title_and_direct_terminal.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T78"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T81",
+      "type": "code",
+      "objective": "r32 文档、TDD/证据/提交与桌面标题/直接终端 AX 实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r32_title_and_direct_terminal.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T80"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2302,7 +2358,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r31 complete; candidate frozen after evidence",
+  "next": "r32 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

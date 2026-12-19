@@ -1,0 +1,2371 @@
+{
+  "plan_revision": "r32",
+  "mode": "standard",
+  "spec_ref": ".hermes/state/spec.md",
+  "spec_revision": "r32",
+  "approved_by": "user-yuwang",
+  "approval_state": "approved",
+  "implementer_id": "fish-agent",
+  "acceptance_criteria": [
+    {
+      "id": "AC-13",
+      "text": "桌面后端 API v1：overview/chat/sessions/agents/workspaces/cron/skills/plugins/mcp/models/providers/profiles/config/gateway 全部 endpoint 可用并经 HTTP 测试。",
+      "source_ref": "用户请求:完整Desktop App功能;.hermes/state/spec.md#r3"
+    },
+    {
+      "id": "AC-14",
+      "text": "原生 macOS app：SwiftUI 编译为 FishHarness.app（Info.plist/图标/内置后端资源），--smoke 通过；真实 GUI 启动后进程/窗口存活、后端自动拉起并被连接。",
+      "source_ref": "用户请求:不是网页,跑在Mac上的应用;.hermes/state/spec.md#r3"
+    },
+    {
+      "id": "AC-15",
+      "text": "桌面完整功能界面：侧栏 Chat/Sessions/Agents/Workspaces/Cron/Skills/Plugins/MCP/Models/Profiles/Gateway/Overview/Config；聊天发送与回复、新建/切换会话、资源 CRUD 操作、NSOpenPanel 选目录、搜索、错误提示、菜单快捷键。",
+      "source_ref": "用户请求:完整Desktop App功能;.hermes/state/spec.md#r3"
+    },
+    {
+      "id": "AC-16",
+      "text": "集成验证与交付：新增测试全绿且总数>=261；build_desktop_app.sh 可重复构建；README/HERMES_STUDY 更新 Desktop App；双独立评审+验收/质量+L3 终验绑定最终指纹。",
+      "source_ref": "用户请求:完整Delivery;.hermes/state/spec.md#r3"
+    },
+    {
+      "id": "AC-17",
+      "text": "上下文引擎 v2：staged_compact 头部摘要/预算尾部保护、工具输出裁剪、结构化滚动摘要、确定性回退与指标；既有 legacy compaction 兼容。",
+      "source_ref": "用户请求:对话上下文管理;.hermes/state/spec.md#r4"
+    },
+    {
+      "id": "AC-18",
+      "text": "会话投影与循环接线：compaction 事件带 tail+指标且可回溯，AgentLoop staged 模式限次与 post_compact hook，fish context 诊断输出。",
+      "source_ref": "用户请求:对话上下文管理;.hermes/state/spec.md#r4"
+    },
+    {
+      "id": "AC-19",
+      "text": "session_search 工具支持跨会话搜索/会话内读取过滤/最近会话列表；记忆冻结快照语义不变。",
+      "source_ref": "用户请求:对话管理;.hermes/state/spec.md#r4"
+    },
+    {
+      "id": "AC-20",
+      "text": "技能学习闭环：使用账本与 provenance、作者规范校验、fish learn、SkillCurator 生命周期/合并建议/归档可恢复、LearningJournal 候选与 fish learning 命令、学习图谱。",
+      "source_ref": "用户请求:技能自动学习与积累;.hermes/state/spec.md#r4"
+    },
+    {
+      "id": "AC-21",
+      "text": "文档与交付：DESIGN/README/HERMES_STUDY/REVIEW 更新，新测试 + 全量测试通过，TDD 记录与证据刷新并提交。",
+      "source_ref": "用户请求:技能自动学习与积累;.hermes/state/spec.md#r4"
+    },
+    {
+      "id": "AC-22",
+      "text": "resolve_context_window 模型目录+覆盖+effective 上限；policy min_reduction；context_warning 事件。",
+      "source_ref": "用户请求:实现P0/P1;.hermes/state/spec.md#r5"
+    },
+    {
+      "id": "AC-23",
+      "text": "RuntimePromptBuilder 压缩边界重建（项目指令/技能/记忆/git/repo map）；GoalStore+goal 工具；fish map。",
+      "source_ref": "用户请求:实现P0/P1;.hermes/state/spec.md#r5"
+    },
+    {
+      "id": "AC-24",
+      "text": "/compact focus（CLI/REPL/desktop API+按钮）、compact_instructions、thrash guard、摘要半量重试、溢出强制压缩重试、forgotten_seqs 元数据。",
+      "source_ref": "用户请求:实现P0/P1;.hermes/state/spec.md#r5"
+    },
+    {
+      "id": "AC-25",
+      "text": "大工具输出落盘 artifact + 指针，兼容既有截断与直接 pipeline 调用。",
+      "source_ref": "用户请求:实现P0/P1;.hermes/state/spec.md#r5"
+    },
+    {
+      "id": "AC-26",
+      "text": "新测试全绿且既有测试通过；文档/证据/TDD/桌面重建与提交完成。",
+      "source_ref": "用户请求:实现P0/P1;.hermes/state/spec.md#r5"
+    },
+    {
+      "id": "AC-27",
+      "text": "Hermes provider/model 目录 gzip 导入、搜索函数与 /catalog 端点。",
+      "source_ref": "用户请求:Hermes模型提供商与配置导入;.hermes/state/spec.md#r6"
+    },
+    {
+      "id": "AC-28",
+      "text": "fish import-hermes + API 导入 Hermes providers/models/env keys 到 fish config/.env，摘要无密钥。",
+      "source_ref": "用户请求:Hermes配置导入;.hermes/state/spec.md#r6"
+    },
+    {
+      "id": "AC-29",
+      "text": "dotenv key 解析、/providers key_status、/providers/{name}/key、/providers/{name}/test、provider 编辑。",
+      "source_ref": "用户请求:Desktop配置不好用;.hermes/state/spec.md#r6"
+    },
+    {
+      "id": "AC-30",
+      "text": "/config/schema 分组类型化 schema + effective，GET /config 原样兼容。",
+      "source_ref": "用户请求:Desktop配置不好用;.hermes/state/spec.md#r6"
+    },
+    {
+      "id": "AC-31",
+      "text": "SwiftUI Models&Providers / Config 页面参考 Hermes Desktop 重构（搜索、卡片、表单、key 状态、import、目录浏览）并通过构建。",
+      "source_ref": "用户请求:参考Hermes Desktop页面功能;.hermes/state/spec.md#r6"
+    },
+    {
+      "id": "AC-32",
+      "text": "新测试+全量测试通过、文档、TDD/证据/提交、桌面重建运行、本机实际导入 Hermes 配置。",
+      "source_ref": "用户请求:实现并导入;.hermes/state/spec.md#r6"
+    },
+    {
+      "id": "AC-33",
+      "text": "Hermes 导入合并目录模型并报告 models_imported。",
+      "source_ref": "用户请求:为什么只导入了1个模型/Hermes有很多模型;.hermes/state/spec.md#r7"
+    },
+    {
+      "id": "AC-34",
+      "text": "provider /models 同步合并端点与函数。",
+      "source_ref": "用户请求:模型切换/缺失模型;.hermes/state/spec.md#r7"
+    },
+    {
+      "id": "AC-35",
+      "text": "模型 add/rename(context override)/delete/set add_if_missing + /models 元数据。",
+      "source_ref": "用户请求:编辑/删除等功能;.hermes/state/spec.md#r7"
+    },
+    {
+      "id": "AC-36",
+      "text": "Desktop Models 页模型切换（provider+model 选择器/缺失模型输入）与模型 CRUD/同步/catalog 加入。",
+      "source_ref": "用户请求:配置界面应提供模型切换与编辑删除;.hermes/state/spec.md#r7"
+    },
+    {
+      "id": "AC-37",
+      "text": "新增 tests/test_r7_models.py + 全量通过 + 文档/TDD/证据/提交 + 桌面重建 + 重跑导入。",
+      "source_ref": "用户请求:实现并导入;.hermes/state/spec.md#r7"
+    },
+    {
+      "id": "AC-38",
+      "text": "会话级 model/provider/reasoning_effort 持久化、fork 复制与索引迁移。",
+      "source_ref": "用户请求:聊天窗口选择模型和推理强度;.hermes/state/spec.md#r8"
+    },
+    {
+      "id": "AC-39",
+      "text": "session settings API、chat 覆盖生效、reasoning_effort payload、全局 config 不变。",
+      "source_ref": "用户请求:聊天窗口选择模型和推理强度;.hermes/state/spec.md#r8"
+    },
+    {
+      "id": "AC-40",
+      "text": "Desktop Chat 头部 Model/Reasoning 菜单（Hermes 风格），会话同步与构建通过。",
+      "source_ref": "用户请求:像Hermes桌面端那样;.hermes/state/spec.md#r8"
+    },
+    {
+      "id": "AC-41",
+      "text": "测试 338 通过、文档、TDD/证据/提交、桌面重建与 AX 验证。",
+      "source_ref": "用户请求:实现;.hermes/state/spec.md#r8"
+    },
+    {
+      "id": "AC-42",
+      "text": "SwiftUI 全量中文界面（页面/菜单/控件/提示/错误），技术标识保留。",
+      "source_ref": "用户请求:使用环境中文,Desktop应是中文界面;.hermes/state/spec.md#r9"
+    },
+    {
+      "id": "AC-43",
+      "text": "Config schema 中文 + Info.plist zh_CN 声明。",
+      "source_ref": "用户请求:Desktop中文界面;.hermes/state/spec.md#r9"
+    },
+    {
+      "id": "AC-44",
+      "text": "本地化回归测试+全量343通过+文档/TDD/证据/提交+桌面重建与AX中文验证。",
+      "source_ref": "用户请求:中文界面;.hermes/state/spec.md#r9"
+    },
+    {
+      "id": "AC-45",
+      "text": "Hermes 风格 Sidebar/SettingsHome/全局状态栏/AppSection.settings。",
+      "source_ref": "用户请求:打开Hermes桌面端参考其前端实现当前桌面端;.hermes/state/spec.md#r10"
+    },
+    {
+      "id": "AC-46",
+      "text": "Hermes 风格 Chat 页：工具条、空状态、卡片 composer、模型选择 popover、推理菜单、右侧概览面板。",
+      "source_ref": "用户请求:以Hermes前端为参考;.hermes/state/spec.md#r10"
+    },
+    {
+      "id": "AC-47",
+      "text": "功能保留、中文界面、tests/test_r10_shell.py + 全量通过、文档/TDD/证据/提交、桌面重建与 AX 验证。",
+      "source_ref": "用户请求:实现当前桌面端;.hermes/state/spec.md#r10"
+    },
+    "AC-48",
+    "AC-49",
+    "AC-50",
+    "AC-51",
+    "AC-52",
+    "AC-53",
+    "AC-54",
+    "AC-55",
+    "AC-56",
+    "AC-57",
+    "AC-58",
+    "AC-59",
+    "AC-60",
+    "AC-61",
+    "AC-62",
+    "AC-63",
+    "AC-64",
+    "AC-65",
+    "AC-66",
+    "AC-67",
+    "AC-68",
+    "AC-69",
+    "AC-70",
+    "AC-71",
+    "AC-72",
+    "AC-73",
+    "AC-74",
+    "AC-75",
+    "AC-76",
+    "AC-77",
+    "AC-78",
+    "AC-79",
+    "AC-80",
+    "AC-81",
+    "AC-82",
+    "AC-83",
+    "AC-84",
+    "AC-85",
+    "AC-86",
+    "AC-87",
+    "AC-88",
+    "AC-89",
+    "AC-90",
+    "AC-91",
+    "AC-92",
+    "AC-93",
+    "AC-94",
+    "AC-95",
+    "AC-96",
+    "AC-97",
+    "AC-98",
+    "AC-99",
+    "AC-100",
+    "AC-101",
+    "AC-102",
+    "AC-103",
+    "AC-104",
+    "AC-105",
+    "AC-106",
+    "AC-107",
+    "AC-108",
+    "AC-109",
+    "AC-110",
+    "AC-111",
+    "AC-112",
+    "AC-113"
+  ],
+  "tasks": [
+    {
+      "id": "T1",
+      "type": "code",
+      "objective": "实现插件内核 kernel.py 与配置 profile/bundle 解析 config.py",
+      "scope": "Context 服务/事件/effect；profile 分层合并；home 解析",
+      "files": [
+        "src/fish_harness/kernel.py",
+        "src/fish_harness/config.py"
+      ],
+      "checks": [
+        "tests/test_kernel.py",
+        "tests/test_config.py"
+      ],
+      "tdd": "required",
+      "done": "服务注册、waterfall、dispose 回滚、配置分层测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T2",
+      "type": "code",
+      "objective": "实现类型协议、仅追加会话日志、Thread Op/Event 双队列",
+      "scope": "types.py；session.py 投影/resume/fork；thread.py submit/next_event",
+      "files": [
+        "src/fish_harness/types.py",
+        "src/fish_harness/session.py",
+        "src/fish_harness/thread.py"
+      ],
+      "checks": [
+        "tests/test_session.py",
+        "tests/test_thread.py"
+      ],
+      "tdd": "required",
+      "done": "日志重放、fork、Op/Event 解耦与事件流测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T1"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T3",
+      "type": "code",
+      "objective": "实现安全层（权限规则/审批/路径守卫/Seatbelt/Guardian）与工具系统（注册表/管线/内置工具/patch）",
+      "scope": "permissions.py、sandbox.py、tools.py、builtin_tools.py、patch.py",
+      "files": [
+        "src/fish_harness/permissions.py",
+        "src/fish_harness/sandbox.py",
+        "src/fish_harness/tools.py",
+        "src/fish_harness/builtin_tools.py",
+        "src/fish_harness/patch.py"
+      ],
+      "checks": [
+        "tests/test_permissions.py",
+        "tests/test_tools.py",
+        "tests/test_patch.py"
+      ],
+      "tdd": "required",
+      "done": "规则优先级、越界阻断、审批、patch 模糊锚点、管线与脱敏测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T1"
+      ],
+      "reviewer": "reviewer-2"
+    },
+    {
+      "id": "T4",
+      "type": "code",
+      "objective": "实现提示装配、Provider 抽象、Agent 循环与压缩",
+      "scope": "prompt.py、providers.py(mock/openai)、compaction.py、loop.py",
+      "files": [
+        "src/fish_harness/prompt.py",
+        "src/fish_harness/providers.py",
+        "src/fish_harness/compaction.py",
+        "src/fish_harness/loop.py"
+      ],
+      "checks": [
+        "tests/test_prompt.py",
+        "tests/test_loop.py",
+        "tests/test_compaction.py"
+      ],
+      "tdd": "required",
+      "done": "多步工具循环、steering、stop hook、compact_boundary 测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T2",
+        "T3"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T5",
+      "type": "code",
+      "objective": "实现扩展能力：hooks、skills、memory、subagents、mcp、app-server、CLI 与文档",
+      "scope": "hooks.py、skills.py、memory.py、subagents.py、mcp.py、app_server.py、cli.py、agent.py、README.md、docs/DESIGN.md",
+      "files": [
+        "src/fish_harness/hooks.py",
+        "src/fish_harness/skills.py",
+        "src/fish_harness/memory.py",
+        "src/fish_harness/subagents.py",
+        "src/fish_harness/mcp.py",
+        "src/fish_harness/app_server.py",
+        "src/fish_harness/cli.py",
+        "src/fish_harness/agent.py",
+        "README.md",
+        "docs/DESIGN.md"
+      ],
+      "checks": [
+        "tests/test_hooks.py",
+        "tests/test_skills.py",
+        "tests/test_memory.py",
+        "tests/test_subagents.py",
+        "tests/test_mcp.py",
+        "tests/test_app_server.py",
+        "tests/test_cli.py"
+      ],
+      "tdd": "required",
+      "done": "扩展能力、MCP 假服务器调用、JSON-RPC server、CLI 端到端测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T4"
+      ],
+      "reviewer": "reviewer-2"
+    },
+    {
+      "id": "T6",
+      "type": "verification",
+      "objective": "两名独立评审者评审 + 最终验证 + 评审报告",
+      "scope": "独立评审 (deriving + evidence-auditing)，验收/质量判定，gate_enforcer final verification",
+      "files": [
+        "docs/REVIEW.md",
+        ".hermes/state/reviews/reviewer-1.json",
+        ".hermes/state/reviews/reviewer-2.json"
+      ],
+      "checks": [
+        "两名独立评审者",
+        "最终验证"
+      ],
+      "tdd": "not applicable",
+      "reason": "验证任务不改变产品行为",
+      "done": "reviewer-1 派生评审、reviewer-2 审计其证据，gate_enforcer 全门通过或如实报告缺口",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T1",
+        "T2",
+        "T3",
+        "T4",
+        "T5"
+      ],
+      "reviewer": "reviewer-2"
+    },
+    {
+      "id": "T7",
+      "type": "code",
+      "objective": "实现点路径配置、env 展开、provider 解析与 fallback 链、model/provider CLI",
+      "scope": "settings.py、models.py、config.py、providers.py、cli.py",
+      "files": [
+        "src/fish_harness/settings.py",
+        "src/fish_harness/models.py",
+        "src/fish_harness/config.py",
+        "src/fish_harness/providers.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_settings.py",
+        "tests/test_models.py"
+      ],
+      "tdd": "required",
+      "done": "config/settings/models/providers 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T6"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T8",
+      "type": "code",
+      "objective": "实现 profile 独立 home 管理、粘性切换、CLI",
+      "scope": "profiles.py、cli.py",
+      "files": [
+        "src/fish_harness/profiles.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_profiles.py"
+      ],
+      "tdd": "required",
+      "done": "profiles 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T7"
+      ],
+      "reviewer": "reviewer-2",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T9",
+      "type": "code",
+      "objective": "实现 sqlite 工作区/分区、AgentStore、运行时 AgentSpec 生效 (persona/skills/tools)",
+      "scope": "workspaces.py、agents.py、agent.py、skills.py、tools.py、cli.py",
+      "files": [
+        "src/fish_harness/workspaces.py",
+        "src/fish_harness/agents.py",
+        "src/fish_harness/agent.py",
+        "src/fish_harness/skills.py",
+        "src/fish_harness/tools.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_workspaces.py",
+        "tests/test_agents.py"
+      ],
+      "tdd": "required",
+      "done": "workspaces + agents 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T8"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T10",
+      "type": "code",
+      "objective": "实现会话索引、重命名/置顶/归档/删除/搜索/统计、resume 与 CLI",
+      "scope": "conversations.py、session.py、cli.py",
+      "files": [
+        "src/fish_harness/conversations.py",
+        "src/fish_harness/session.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_conversations.py"
+      ],
+      "tdd": "required",
+      "done": "conversations 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T9"
+      ],
+      "reviewer": "reviewer-2",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T11",
+      "type": "code",
+      "objective": "实现 IM 适配器、授权配对、会话路由与排队、发送账本、HTTP webhook 与 CLI",
+      "scope": "im.py、cli.py",
+      "files": [
+        "src/fish_harness/im.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_gateway.py"
+      ],
+      "tdd": "required",
+      "done": "gateway IM 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T10"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T12",
+      "type": "code",
+      "objective": "实现 schedule 解析、jobs/executions 存储、tick 至多一次、脚本/agent 执行与 CLI",
+      "scope": "scheduler.py、cli.py",
+      "files": [
+        "src/fish_harness/scheduler.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_scheduler.py"
+      ],
+      "tdd": "required",
+      "done": "cron scheduler 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T11"
+      ],
+      "reviewer": "reviewer-2",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T13",
+      "type": "code",
+      "objective": "实现技能分层扫描、安装/更新/卸载/审计、taps 与 CLI",
+      "scope": "skillhub.py、skills.py、cli.py",
+      "files": [
+        "src/fish_harness/skillhub.py",
+        "src/fish_harness/skills.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_skillhub.py"
+      ],
+      "tdd": "required",
+      "done": "skill hub 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T12"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T14",
+      "type": "code",
+      "objective": "实现插件 manifest/发现/加载/注销/安装与运行时生效",
+      "scope": "pluginsys.py、agent.py、skills.py、tools.py、hooks.py、cli.py",
+      "files": [
+        "src/fish_harness/pluginsys.py",
+        "src/fish_harness/agent.py",
+        "src/fish_harness/skills.py",
+        "src/fish_harness/tools.py",
+        "src/fish_harness/hooks.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_pluginsys.py"
+      ],
+      "tdd": "required",
+      "done": "plugins 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T13"
+      ],
+      "reviewer": "reviewer-2",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T15",
+      "type": "code",
+      "objective": "扩展 MCP：config 驱动、include/exclude、HTTP/stdio、失败隔离、CLI",
+      "scope": "mcp.py、agent.py、cli.py",
+      "files": [
+        "src/fish_harness/mcp.py",
+        "src/fish_harness/agent.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_mcp_manager.py"
+      ],
+      "tdd": "required",
+      "done": "mcp manager 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T14"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T16",
+      "type": "code",
+      "objective": "实现控制台 HTTP API/HTML、app-server 扩展、CLI 集成与文档",
+      "scope": "webui.py、app_server.py、cli.py、docs/HERMES_STUDY.md、docs/DESIGN.md、README.md",
+      "files": [
+        "src/fish_harness/webui.py",
+        "src/fish_harness/app_server.py",
+        "src/fish_harness/cli.py",
+        "docs/HERMES_STUDY.md",
+        "docs/DESIGN.md",
+        "README.md"
+      ],
+      "checks": [
+        "tests/test_webui.py",
+        "tests/test_app_server_ext.py"
+      ],
+      "tdd": "required",
+      "done": "desktop + app-server + docs 实现与对应测试全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T15"
+      ],
+      "reviewer": "reviewer-2",
+      "plan_revision": "r2"
+    },
+    {
+      "id": "T17",
+      "type": "code",
+      "objective": "修复 r2 评审发现：路径安全删除、profile 活跃指针清理、控制台 XSS/token、cron display/闰年、mcp trust 强制、配对码过期清理、AgentStore toolset 校验、全局 --profile",
+      "scope": "conversations.py, skillhub.py, pluginsys.py, profiles.py, webui.py, scheduler.py, mcp.py, im.py, agents.py, cli.py",
+      "files": [
+        "src/fish_harness/conversations.py",
+        "src/fish_harness/skillhub.py",
+        "src/fish_harness/pluginsys.py",
+        "src/fish_harness/profiles.py",
+        "src/fish_harness/webui.py",
+        "src/fish_harness/scheduler.py",
+        "src/fish_harness/mcp.py",
+        "src/fish_harness/im.py",
+        "src/fish_harness/agents.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_v02_fixes.py"
+      ],
+      "tdd": "required",
+      "done": "全部修复有回归测试且整套测试>=240全绿",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T16"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r2",
+      "status": "complete"
+    },
+    {
+      "id": "T18",
+      "type": "code",
+      "objective": "实现 Desktop 后端 API v1（desktop_api.py/desktop_backend.py + webui /api/v1 路由）与 HTTP 测试",
+      "scope": "src/fish_harness/desktop_api.py, src/fish_harness/desktop_backend.py, src/fish_harness/webui.py, src/fish_harness/cli.py",
+      "files": [
+        "src/fish_harness/desktop_api.py",
+        "src/fish_harness/desktop_backend.py",
+        "src/fish_harness/webui.py",
+        "src/fish_harness/cli.py"
+      ],
+      "checks": [
+        "tests/test_desktop_api.py"
+      ],
+      "tdd": "required",
+      "done": "实现 Desktop 后端 API v1（desktop_api.py/desktop_backend.py + webui /api/v1 路由）与 HTTP 测试 实现并测试/验证通过",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T17"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r3",
+      "status": "pending"
+    },
+    {
+      "id": "T19",
+      "type": "code",
+      "objective": "实现原生 SwiftUI macOS app（desktop/*.swift）+ 构建脚本 + 图标 + bundle 测试/--smoke",
+      "scope": "desktop/FishHarnessApp.swift, desktop/Models.swift, desktop/Views.swift, desktop/Views2.swift, desktop/Info.plist, scripts/build_desktop_app.sh, scripts/make_icon.swift",
+      "files": [
+        "desktop/FishHarnessApp.swift",
+        "desktop/Models.swift",
+        "desktop/Views.swift",
+        "desktop/Views2.swift",
+        "desktop/Info.plist",
+        "scripts/build_desktop_app.sh",
+        "scripts/make_icon.swift"
+      ],
+      "checks": [
+        "tests/test_desktop_app.py"
+      ],
+      "tdd": "required",
+      "done": "实现原生 SwiftUI macOS app（desktop/*.swift）+ 构建脚本 + 图标 + bundle 测试/--smoke 实现并测试/验证通过",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T18"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r3",
+      "status": "pending"
+    },
+    {
+      "id": "T20",
+      "type": "code",
+      "objective": "桌面 App 集成验证、真实 GUI 启动验证、文档更新与收尾",
+      "scope": "README.md, docs/HERMES_STUDY.md, docs/DESIGN.md",
+      "files": [
+        "README.md",
+        "docs/HERMES_STUDY.md",
+        "docs/DESIGN.md"
+      ],
+      "checks": [
+        "tests/test_desktop_app.py"
+      ],
+      "tdd": "required",
+      "done": "桌面 App 集成验证、真实 GUI 启动验证、文档更新与收尾 实现并测试/验证通过",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T19"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r3",
+      "status": "pending"
+    },
+    {
+      "id": "T21",
+      "type": "code",
+      "objective": "实现上下文引擎 v2、session_search 工具、技能学习闭环（learning.py）并接入 FishRuntime/AgentLoop/SessionLog/CLI，编写 tests/test_context_engine.py 与 tests/test_skill_learning.py。",
+      "scope": "src/fish_harness/{context.py,learning.py,compaction.py,loop.py,session.py,types.py,agent.py,skills.py,cli.py,config.py}, tests/test_context_engine.py, tests/test_skill_learning.py",
+      "files": [
+        "src/fish_harness/context.py",
+        "src/fish_harness/learning.py",
+        "src/fish_harness/compaction.py",
+        "src/fish_harness/loop.py",
+        "src/fish_harness/session.py",
+        "src/fish_harness/types.py",
+        "src/fish_harness/agent.py",
+        "src/fish_harness/skills.py",
+        "src/fish_harness/cli.py",
+        "src/fish_harness/config.py",
+        "tests/test_context_engine.py",
+        "tests/test_skill_learning.py"
+      ],
+      "checks": [
+        "tests/test_context_engine.py",
+        "tests/test_skill_learning.py"
+      ],
+      "tdd": "required",
+      "done": "上下文引擎 v2 + 会话检索 + 技能学习闭环 + CLI 接线实现并通过测试",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T20"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r4",
+      "status": "pending"
+    },
+    {
+      "id": "T22",
+      "type": "code",
+      "objective": "更新 DESIGN/README/HERMES_STUDY/REVIEW 的 r4 章节，刷新证据与 TDD 记录并提交。",
+      "scope": "docs/HERMES_STUDY.md, docs/DESIGN.md, docs/REVIEW.md, README.md",
+      "files": [
+        "docs/HERMES_STUDY.md",
+        "docs/DESIGN.md",
+        "docs/REVIEW.md",
+        "README.md"
+      ],
+      "checks": [
+        "tests/test_context_engine.py",
+        "tests/test_skill_learning.py"
+      ],
+      "tdd": "required",
+      "done": "r4 文档、证据与提交完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T21"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r4",
+      "status": "pending"
+    },
+    {
+      "id": "T23",
+      "type": "code",
+      "objective": "实现 r5 P0/P1（窗口解析/边界重建/compact focus/thrash/溢出恢复/forgotten seqs/artifact spill/goal ledger/repo map/桌面 compact API+按钮）并编写 tests/test_r5_context.py。",
+      "scope": "src/fish_harness/{context.py,repomap.py,goals.py,prompt.py,session.py,types.py,loop.py,agent.py,tools.py,cli.py,desktop_api.py,config.py}, desktop/APIClient.swift, desktop/Views.swift, tests/test_r5_context.py",
+      "files": [
+        "src/fish_harness/context.py",
+        "src/fish_harness/repomap.py",
+        "src/fish_harness/goals.py",
+        "src/fish_harness/prompt.py",
+        "src/fish_harness/session.py",
+        "src/fish_harness/types.py",
+        "src/fish_harness/loop.py",
+        "src/fish_harness/agent.py",
+        "src/fish_harness/tools.py",
+        "src/fish_harness/cli.py",
+        "src/fish_harness/desktop_api.py",
+        "src/fish_harness/config.py",
+        "desktop/APIClient.swift",
+        "desktop/Views.swift",
+        "tests/test_r5_context.py"
+      ],
+      "checks": [
+        "tests/test_r5_context.py"
+      ],
+      "tdd": "required",
+      "done": "P0/P1 全部实现并通过测试",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T22"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r5",
+      "status": "pending"
+    },
+    {
+      "id": "T24",
+      "type": "code",
+      "objective": "更新 r5 文档、构建桌面 app、刷新证据并提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r5_context.py"
+      ],
+      "tdd": "required",
+      "done": "r5 文档/桌面/证据/提交完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T23"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r5",
+      "status": "pending"
+    },
+    {
+      "id": "T25",
+      "type": "code",
+      "objective": "实现 r6：Hermes catalog 导入与搜索、fish import-hermes 与 API、dotenv key 管理/provider test/编辑、config schema、桌面 API 扩展、SwiftUI Models&Providers 与 Config 页面重构，新增 tests/test_r6_desktop_config.py。",
+      "scope": "scripts/build_hermes_catalog.py, src/fish_harness/{hermes_catalog.py,hermes_import.py,configschema.py,models.py,settings.py,providers.py,cli.py,desktop_api.py,data/hermes_catalog.json.gz}, desktop/{APIClient.swift,Models.swift,FishHarnessApp.swift,Views2.swift,Views.swift}, tests/test_r6_desktop_config.py",
+      "files": [
+        "scripts/build_hermes_catalog.py",
+        "src/fish_harness/hermes_catalog.py",
+        "src/fish_harness/hermes_import.py",
+        "src/fish_harness/configschema.py",
+        "src/fish_harness/models.py",
+        "src/fish_harness/settings.py",
+        "src/fish_harness/providers.py",
+        "src/fish_harness/cli.py",
+        "src/fish_harness/desktop_api.py",
+        "src/fish_harness/data/hermes_catalog.json.gz",
+        "desktop/APIClient.swift",
+        "desktop/Models.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/Views2.swift",
+        "desktop/Views.swift",
+        "tests/test_r6_desktop_config.py"
+      ],
+      "checks": [
+        "tests/test_r6_desktop_config.py"
+      ],
+      "tdd": "required",
+      "done": "r6 后端与桌面页重做完成并通过测试/构建",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T24"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r6",
+      "status": "pending"
+    },
+    {
+      "id": "T26",
+      "type": "code",
+      "objective": "更新 r6 文档、运行真实 Hermes 导入、桌面重建与冒烟、TDD/证据/提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r6_desktop_config.py"
+      ],
+      "tdd": "required",
+      "done": "r6 文档/导入/证据/提交完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T25"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r6",
+      "status": "pending"
+    },
+    {
+      "id": "T27",
+      "type": "code",
+      "objective": "实现 r7：导入合并目录模型、provider sync-models、模型 add/rename/delete/set add_if_missing、/models 元数据、SwiftUI 模型切换与模型 CRUD，新增 tests/test_r7_models.py。",
+      "scope": "src/fish_harness/{hermes_import.py,models.py,desktop_api.py}, desktop/{Models.swift,APIClient.swift,Views2.swift}, tests/test_r7_models.py",
+      "files": [
+        "src/fish_harness/hermes_import.py",
+        "src/fish_harness/models.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/Views2.swift",
+        "tests/test_r7_models.py"
+      ],
+      "checks": [
+        "tests/test_r7_models.py"
+      ],
+      "tdd": "required",
+      "done": "r7 后端+桌面模型管理完成并通过测试/构建",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T26"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r7",
+      "status": "pending"
+    },
+    {
+      "id": "T28",
+      "type": "code",
+      "objective": "更新 r7 文档、重跑真实 Hermes 导入刷新模型列表、桌面重建冒烟、TDD/证据/提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r7_models.py"
+      ],
+      "tdd": "required",
+      "done": "r7 文档/导入/证据/提交完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T27"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r7",
+      "status": "pending"
+    },
+    {
+      "id": "T29",
+      "type": "code",
+      "objective": "实现 r8：会话级 model/provider/reasoning_effort 持久化与 API、OpenAI reasoning_effort payload、Chat 头部模型/推理强度菜单，新增 tests/test_r8_chat_model.py。",
+      "scope": "src/fish_harness/{session.py,conversations.py,providers.py,desktop_api.py}, desktop/{Models.swift,APIClient.swift,FishHarnessApp.swift,Views.swift}, tests/test_r8_chat_model.py",
+      "files": [
+        "src/fish_harness/session.py",
+        "src/fish_harness/conversations.py",
+        "src/fish_harness/providers.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/Views.swift",
+        "tests/test_r8_chat_model.py"
+      ],
+      "checks": [
+        "tests/test_r8_chat_model.py"
+      ],
+      "tdd": "required",
+      "done": "r8 后端+桌面 Chat 选择器完成并通过测试/构建",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T28"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r8",
+      "status": "pending"
+    },
+    {
+      "id": "T30",
+      "type": "code",
+      "objective": "更新 r8 文档、桌面重建启动与 AX 验证、TDD/证据/提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r8_chat_model.py"
+      ],
+      "tdd": "required",
+      "done": "r8 文档/验证/证据/提交完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T29"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r8",
+      "status": "pending"
+    },
+    {
+      "id": "T31",
+      "type": "code",
+      "objective": "实现 r9：SwiftUI 全量中文化、configschema 中文、Info.plist zh_CN、tests/test_r9_localization.py。",
+      "scope": "desktop/*.swift, desktop/Info.plist, src/fish_harness/configschema.py, tests/test_r9_localization.py",
+      "files": [
+        "desktop/FishHarnessApp.swift",
+        "desktop/Views.swift",
+        "desktop/Views2.swift",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/Info.plist",
+        "src/fish_harness/configschema.py",
+        "tests/test_r9_localization.py"
+      ],
+      "checks": [
+        "tests/test_r9_localization.py"
+      ],
+      "tdd": "required",
+      "done": "r9 中文界面完成并通过测试/构建",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T30"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r9",
+      "status": "pending"
+    },
+    {
+      "id": "T32",
+      "type": "code",
+      "objective": "更新 r9 文档、桌面重建启动与 AX 中文验证、TDD/证据/提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r9_localization.py"
+      ],
+      "tdd": "required",
+      "done": "r9 文档/验证/证据/提交完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T31"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r9",
+      "status": "pending"
+    },
+    {
+      "id": "T33",
+      "type": "code",
+      "objective": "实现 r10：新增 desktop/ShellViews.swift（Sidebar/SettingsHome/ChatView/ModelPickerPopover/RightOverviewPanel/StatusBar），移除旧壳与 Chat 定义，AppSection.settings，build 脚本纳入新文件，tests/test_r10_shell.py。",
+      "scope": "desktop/ShellViews.swift, desktop/Views.swift, desktop/FishHarnessApp.swift, scripts/build_desktop_app.sh, tests/test_r10_shell.py",
+      "files": [
+        "desktop/ShellViews.swift",
+        "desktop/Views.swift",
+        "desktop/FishHarnessApp.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r10_shell.py"
+      ],
+      "checks": [
+        "tests/test_r10_shell.py"
+      ],
+      "tdd": "required",
+      "done": "r10 Hermes 风格壳与对话体验完成并通过测试/构建",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T32"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r10",
+      "status": "pending"
+    },
+    {
+      "id": "T34",
+      "type": "code",
+      "objective": "更新 r10 文档、桌面重建启动与 AX 验证、TDD/证据/提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r10_shell.py"
+      ],
+      "tdd": "required",
+      "done": "r10 文档/验证/证据/提交完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T33"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r10",
+      "status": "pending"
+    },
+    {
+      "id": "T35",
+      "type": "code",
+      "objective": "引入 FishFont 排版尺度（对齐 Hermes Desktop CSS tokens：body/ui 14、meta 12、composer 15、section 14 semibold、display 30），替换全部旧小字号并新增 tests/test_r11_typography.py。",
+      "scope": "desktop/Models.swift, desktop/ShellViews.swift, desktop/Views.swift, desktop/Views2.swift, tests/test_r11_typography.py",
+      "files": [
+        "desktop/Models.swift",
+        "desktop/ShellViews.swift",
+        "desktop/Views.swift",
+        "desktop/Views2.swift",
+        "tests/test_r11_typography.py"
+      ],
+      "checks": [
+        "tests/test_r11_typography.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T34"
+      ],
+      "reviewer": "reviewer-1",
+      "status": "complete"
+    },
+    {
+      "id": "T36",
+      "type": "code",
+      "objective": "r11 文档、桌面重建启动与 AX 字号验证、TDD/证据/提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r11_typography.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T35"
+      ],
+      "reviewer": "reviewer-1",
+      "status": "complete"
+    },
+    {
+      "id": "T37",
+      "type": "code",
+      "objective": "composer + 菜单（文件和照片/链接/文件夹）、附件 chips、发送引用与 AppModel 状态。",
+      "scope": "desktop/Models.swift, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, tests/test_r12_hermes_parity.py",
+      "files": [
+        "desktop/Models.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ShellViews.swift",
+        "tests/test_r12_hermes_parity.py"
+      ],
+      "checks": [
+        "tests/test_r12_hermes_parity.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T34"
+      ],
+      "reviewer": "reviewer-1",
+      "status": "complete"
+    },
+    {
+      "id": "T38",
+      "type": "code",
+      "objective": "导航与新页面 Connections/Market/Library/Inbox，library/inbox 后端端点，AgentsView/CronView 对齐。",
+      "scope": "src/fish_harness/desktop_api.py, desktop/HermesPages.swift, desktop/Views.swift, desktop/Views2.swift, desktop/ShellViews.swift, desktop/FishHarnessApp.swift, desktop/APIClient.swift, scripts/build_desktop_app.sh, tests/test_r12_hermes_parity.py",
+      "files": [
+        "src/fish_harness/desktop_api.py",
+        "desktop/HermesPages.swift",
+        "desktop/Views.swift",
+        "desktop/Views2.swift",
+        "desktop/ShellViews.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/APIClient.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r12_hermes_parity.py"
+      ],
+      "checks": [
+        "tests/test_r12_hermes_parity.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T37"
+      ],
+      "reviewer": "reviewer-1",
+      "status": "complete"
+    },
+    {
+      "id": "T39",
+      "type": "code",
+      "objective": "r12 文档、TDD/证据/提交、桌面重建启动与 AX 验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r12_hermes_parity.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T38"
+      ],
+      "reviewer": "reviewer-1",
+      "status": "complete"
+    },
+    {
+      "id": "T40",
+      "type": "code",
+      "objective": "技能与插件页面更名、同时列出已安装技能与插件、Git/文件夹/zip 安装；新增 git_source 模块与后端安装支持。",
+      "scope": "src/fish_harness/git_source.py, src/fish_harness/skillhub.py, src/fish_harness/pluginsys.py, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/HermesPages.swift, tests/test_r13_skills_plugins.py, tests/test_r12_hermes_parity.py",
+      "files": [
+        "src/fish_harness/git_source.py",
+        "src/fish_harness/skillhub.py",
+        "src/fish_harness/pluginsys.py",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ShellViews.swift",
+        "desktop/HermesPages.swift",
+        "tests/test_r13_skills_plugins.py",
+        "tests/test_r12_hermes_parity.py"
+      ],
+      "checks": [
+        "tests/test_r13_skills_plugins.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T37"
+      ],
+      "reviewer": "reviewer-1",
+      "status": "complete"
+    },
+    {
+      "id": "T41",
+      "type": "code",
+      "objective": "r13 文档、TDD/证据/提交、桌面重建启动与 AX 验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r13_skills_plugins.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T40"
+      ],
+      "reviewer": "reviewer-1",
+      "status": "complete"
+    },
+    {
+      "id": "T42",
+      "type": "code",
+      "objective": "新增会话上下文/恢复验证测试与 JSONL 崩溃恢复修复（保留 .corrupt 备份、原子重写有效前缀、全损坏不重写）。",
+      "scope": "src/fish_harness/session.py, tests/test_r14_context_recovery.py",
+      "files": [
+        "src/fish_harness/session.py",
+        "tests/test_r14_context_recovery.py"
+      ],
+      "checks": [
+        "tests/test_r14_context_recovery.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T40"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T43",
+      "type": "code",
+      "objective": "r14 验证报告文档、TDD/证据/提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r14_context_recovery.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T42"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T44",
+      "type": "code",
+      "objective": "验证长上下文 Cursor 类机制并修复裁剪桩 artifact 路径保留与绝对路径识别。",
+      "scope": "src/fish_harness/context.py, tests/test_r15_cursor_long_context.py",
+      "files": [
+        "src/fish_harness/context.py",
+        "tests/test_r15_cursor_long_context.py"
+      ],
+      "checks": [
+        "tests/test_r15_cursor_long_context.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T42"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T45",
+      "type": "code",
+      "objective": "r15 文档、TDD/证据/提交。",
+      "scope": "README.md, docs/HERMES_STUDY.md, docs/DESIGN.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/HERMES_STUDY.md",
+        "docs/DESIGN.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r15_cursor_long_context.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T44"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T46",
+      "type": "code",
+      "objective": "Hermes 智能体分区（后端+API+桌面目录 UI）与 Hermes 风格创建/编辑弹层、能力过滤。",
+      "scope": "src/fish_harness/agents.py, src/fish_harness/desktop_api.py, src/fish_harness/agent.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/Views.swift, desktop/AgentsEditor.swift, scripts/build_desktop_app.sh, tests/test_r16_agent_sections_create.py",
+      "files": [
+        "src/fish_harness/agents.py",
+        "src/fish_harness/desktop_api.py",
+        "src/fish_harness/agent.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/Views.swift",
+        "desktop/AgentsEditor.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r16_agent_sections_create.py"
+      ],
+      "checks": [
+        "tests/test_r16_agent_sections_create.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T44"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T47",
+      "type": "code",
+      "objective": "r16 文档、TDD/证据/提交与桌面 AX 验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r16_agent_sections_create.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T46"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T48",
+      "type": "code",
+      "objective": "Hermes 连接功能复刻：应用目录/本地账户凭据、消息平台配置/状态/配对、Connections 双 tab UI 与连接/设置 sheet。",
+      "scope": "src/fish_harness/connections.py, src/fish_harness/data/connector_catalog.json, src/fish_harness/im.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/ConnectionsViews.swift, desktop/HermesPages.swift, scripts/build_desktop_app.sh, tests/test_r17_connections_apps_messaging.py",
+      "files": [
+        "src/fish_harness/connections.py",
+        "src/fish_harness/data/connector_catalog.json",
+        "src/fish_harness/im.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/ConnectionsViews.swift",
+        "desktop/HermesPages.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r17_connections_apps_messaging.py"
+      ],
+      "checks": [
+        "tests/test_r17_connections_apps_messaging.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T46"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T49",
+      "type": "code",
+      "objective": "r17 文档、TDD/证据/提交与桌面验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r17_connections_apps_messaging.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T48"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T50",
+      "type": "code",
+      "objective": "微信（Weixin）连接：iLink 扫码登录、WeixinAdapter 文本收发、QR API 与桌面二维码登录 UI；企业微信（WeCom）平台目录。",
+      "scope": "src/fish_harness/weixin.py, src/fish_harness/connections.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/ConnectionsViews.swift, scripts/build_desktop_app.sh, tests/test_r18_wechat_connection.py",
+      "files": [
+        "src/fish_harness/weixin.py",
+        "src/fish_harness/connections.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/ConnectionsViews.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r18_wechat_connection.py"
+      ],
+      "checks": [
+        "tests/test_r18_wechat_connection.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T48"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T51",
+      "type": "code",
+      "objective": "r18 文档、TDD/证据/提交与真实微信二维码验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r18_wechat_connection.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T50"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T52",
+      "type": "code",
+      "objective": "Hermes 对话菜单复刻：会话索引 unread/color/workspace/export 后端与 API；ChatView 会话侧栏、会话操作菜单、重命名/删除确认、导出/终端/分支/外观/工作区动作。",
+      "scope": "src/fish_harness/conversations.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/SessionMenuViews.swift, scripts/build_desktop_app.sh, tests/test_r19_chat_menu.py",
+      "files": [
+        "src/fish_harness/conversations.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ShellViews.swift",
+        "desktop/SessionMenuViews.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r19_chat_menu.py"
+      ],
+      "checks": [
+        "tests/test_r19_chat_menu.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T50"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T53",
+      "type": "code",
+      "objective": "r19 文档、TDD/证据/提交与桌面 AX 验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r19_chat_menu.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T52"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T54",
+      "type": "code",
+      "objective": "移除 ChatView 左侧常驻会话历史列表与切换开关，删除侧栏组件，保留会话操作菜单；更新测试。",
+      "scope": "desktop/ShellViews.swift, desktop/SessionMenuViews.swift, tests/test_r19_chat_menu.py, tests/test_r20_remove_chat_sidebar.py",
+      "files": [
+        "desktop/ShellViews.swift",
+        "desktop/SessionMenuViews.swift",
+        "tests/test_r19_chat_menu.py",
+        "tests/test_r20_remove_chat_sidebar.py"
+      ],
+      "checks": [
+        "tests/test_r20_remove_chat_sidebar.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T52"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T55",
+      "type": "code",
+      "objective": "r20 文档、TDD/证据/提交与桌面 AX 验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r20_remove_chat_sidebar.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T54"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T56",
+      "type": "code",
+      "objective": "回滚 r20（恢复 ChatView 会话侧栏与 r19 测试/文档）；移除全局 SidebarView 下“对话”历史分组（新建对话/工作区选择器/visibleSessions 列表）。",
+      "scope": "desktop/ShellViews.swift, desktop/SessionMenuViews.swift, tests/test_r19_chat_menu.py, tests/test_r21_remove_global_sidebar_history.py",
+      "files": [
+        "desktop/ShellViews.swift",
+        "desktop/SessionMenuViews.swift",
+        "tests/test_r19_chat_menu.py",
+        "tests/test_r21_remove_global_sidebar_history.py"
+      ],
+      "checks": [
+        "tests/test_r21_remove_global_sidebar_history.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T54"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T57",
+      "type": "code",
+      "objective": "r21 文档、TDD/证据/提交与桌面 AX 验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r21_remove_global_sidebar_history.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T56"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T58",
+      "type": "code",
+      "objective": "实现 workspace panel API 与 Swift 右侧面板三 tab、⌘K 命令面板、Composer 斜杠/@/拖拽；新增 r22 测试。",
+      "scope": "src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/WorkspacePanelViews.swift, desktop/CommandPaletteView.swift, desktop/ComposerExtras.swift, scripts/build_desktop_app.sh, tests/test_r22_workspace_palette_composer.py",
+      "files": [
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ShellViews.swift",
+        "desktop/WorkspacePanelViews.swift",
+        "desktop/CommandPaletteView.swift",
+        "desktop/ComposerExtras.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r22_workspace_palette_composer.py"
+      ],
+      "checks": [
+        "tests/test_r22_workspace_palette_composer.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T56"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T59",
+      "type": "code",
+      "objective": "r22 文档、TDD/证据/提交与桌面 AX 验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r22_workspace_palette_composer.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T58"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T60",
+      "type": "code",
+      "objective": "实现流式 provider/loop、TurnJobManager 与 runs API；桌面端流式聊天/工具卡片/推理/审批/停止按钮；新增 r23 测试。",
+      "scope": "src/fish_harness/providers.py, src/fish_harness/loop.py, src/fish_harness/stream_jobs.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/Views.swift, desktop/ComposerExtras.swift, tests/test_r23_streaming_tools_approval.py",
+      "files": [
+        "src/fish_harness/providers.py",
+        "src/fish_harness/loop.py",
+        "src/fish_harness/stream_jobs.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ShellViews.swift",
+        "desktop/Views.swift",
+        "desktop/ComposerExtras.swift",
+        "tests/test_r23_streaming_tools_approval.py"
+      ],
+      "checks": [
+        "tests/test_r23_streaming_tools_approval.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T58"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T61",
+      "type": "code",
+      "objective": "r23 文档、TDD/证据/提交与桌面构建验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r23_streaming_tools_approval.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T60"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T62",
+      "type": "code",
+      "objective": "后端 SSE 端点与 wait/signature；桌面 APIClient AsyncThrowingStream SSE 解析与 AppModel 直连；新增 SSE 测试并更新 r23 测试断言。",
+      "scope": "src/fish_harness/stream_jobs.py, src/fish_harness/desktop_api.py, src/fish_harness/webui.py, desktop/APIClient.swift, desktop/FishHarnessApp.swift, tests/test_r23_streaming_tools_approval.py, tests/test_r23_sse_stream.py",
+      "files": [
+        "src/fish_harness/stream_jobs.py",
+        "src/fish_harness/desktop_api.py",
+        "src/fish_harness/webui.py",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "tests/test_r23_streaming_tools_approval.py",
+        "tests/test_r23_sse_stream.py"
+      ],
+      "checks": [
+        "tests/test_r23_sse_stream.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T60"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T63",
+      "type": "code",
+      "objective": "r23b 文档、TDD/证据/提交与桌面 SSE 实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r23_sse_stream.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T62"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T64",
+      "type": "code",
+      "objective": "实现持久终端后端/面板、Composer 排队 steer、外观与键位设置；更新相关断言并新增 r24 测试。",
+      "scope": "src/fish_harness/terminals.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/WorkspacePanelViews.swift, desktop/CommandPaletteView.swift, desktop/AppearanceSettingsView.swift, scripts/build_desktop_app.sh, tests/test_r24_terminal_steer_appearance.py, tests/test_r11_typography.py, tests/test_r10_shell.py, tests/test_r22_workspace_palette_composer.py",
+      "files": [
+        "src/fish_harness/terminals.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ShellViews.swift",
+        "desktop/WorkspacePanelViews.swift",
+        "desktop/CommandPaletteView.swift",
+        "desktop/AppearanceSettingsView.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r24_terminal_steer_appearance.py",
+        "tests/test_r11_typography.py",
+        "tests/test_r10_shell.py",
+        "tests/test_r22_workspace_palette_composer.py"
+      ],
+      "checks": [
+        "tests/test_r24_terminal_steer_appearance.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T62"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T65",
+      "type": "code",
+      "objective": "r24 文档、TDD/证据/提交与桌面终端/外观实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r24_terminal_steer_appearance.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T64"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T66",
+      "type": "code",
+      "objective": "实现例行任务模板/日志详情与资源库搜索/预览+路径加固；新增 r25 测试。",
+      "scope": "src/fish_harness/routines.py, src/fish_harness/scheduler.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/Views2.swift, desktop/HermesPages.swift, tests/test_r25_routines_library.py",
+      "files": [
+        "src/fish_harness/routines.py",
+        "src/fish_harness/scheduler.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/Views2.swift",
+        "desktop/HermesPages.swift",
+        "tests/test_r25_routines_library.py"
+      ],
+      "checks": [
+        "tests/test_r25_routines_library.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T64"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T67",
+      "type": "code",
+      "objective": "r25 文档、TDD/证据/提交与桌面例行任务/资源库实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r25_routines_library.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T66"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T68",
+      "type": "code",
+      "objective": "实现 MCP 工具集发现/过滤/日志后端与桌面端接线；新增 r26 测试。",
+      "scope": "src/fish_harness/mcp_logs.py, src/fish_harness/mcp.py, src/fish_harness/agent.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/Views2.swift, tests/test_r26_mcp_tools_logs.py",
+      "files": [
+        "src/fish_harness/mcp_logs.py",
+        "src/fish_harness/mcp.py",
+        "src/fish_harness/agent.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/Views2.swift",
+        "tests/test_r26_mcp_tools_logs.py"
+      ],
+      "checks": [
+        "tests/test_r26_mcp_tools_logs.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T66"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T69",
+      "type": "code",
+      "objective": "r26 文档、TDD/证据/提交与桌面 MCP 页面实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r26_mcp_tools_logs.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T68"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T70",
+      "type": "code",
+      "objective": "实现技能详情/文件预览后端与桌面技能详情/安装入口；新增 r27 测试。",
+      "scope": "src/fish_harness/skillhub.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/Views2.swift, tests/test_r27_skills_detail.py",
+      "files": [
+        "src/fish_harness/skillhub.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/Views2.swift",
+        "tests/test_r27_skills_detail.py"
+      ],
+      "checks": [
+        "tests/test_r27_skills_detail.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T68"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T71",
+      "type": "code",
+      "objective": "r27 文档、TDD/证据/提交与桌面技能详情实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r27_skills_detail.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T70"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T72",
+      "type": "code",
+      "objective": "实现多终端标签状态/轮询/关闭逻辑与终端面板标签条；新增 r28 测试。",
+      "scope": "desktop/Models.swift, desktop/FishHarnessApp.swift, desktop/WorkspacePanelViews.swift, tests/test_r28_terminal_tabs.py",
+      "files": [
+        "desktop/Models.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/WorkspacePanelViews.swift",
+        "tests/test_r28_terminal_tabs.py"
+      ],
+      "checks": [
+        "tests/test_r28_terminal_tabs.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T70"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T73",
+      "type": "code",
+      "objective": "r28 文档、TDD/证据/提交与桌面多终端 AX 实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r28_terminal_tabs.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T72"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T74",
+      "type": "code",
+      "objective": "实现终端标签拖拽排序、分屏、重命名与每标签独立输入；更新测试并新增 r29 测试。",
+      "scope": "desktop/Models.swift, desktop/FishHarnessApp.swift, desktop/WorkspacePanelViews.swift, tests/test_r29_terminal_tabs_extras.py, tests/test_r24_terminal_steer_appearance.py, tests/test_r28_terminal_tabs.py",
+      "files": [
+        "desktop/Models.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/WorkspacePanelViews.swift",
+        "tests/test_r29_terminal_tabs_extras.py",
+        "tests/test_r24_terminal_steer_appearance.py",
+        "tests/test_r28_terminal_tabs.py"
+      ],
+      "checks": [
+        "tests/test_r29_terminal_tabs_extras.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T72"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T75",
+      "type": "code",
+      "objective": "r29 文档、TDD/证据/提交与桌面分屏/重命名实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r29_terminal_tabs_extras.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T74"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T76",
+      "type": "code",
+      "objective": "实现 AdaptiveScrollView/ResponsiveBar/PageHeader 自适应与全页面/面板/终端/聊天布局修复；新增 r30 测试并更新 r22。",
+      "scope": "desktop/Views.swift, desktop/ShellViews.swift, desktop/WorkspacePanelViews.swift, desktop/Views2.swift, desktop/HermesPages.swift, desktop/ConnectionsViews.swift, desktop/AgentsEditor.swift, desktop/AppearanceSettingsView.swift, desktop/FishHarnessApp.swift, desktop/ComposerExtras.swift, tests/test_r30_responsive_layout.py, tests/test_r22_workspace_palette_composer.py",
+      "files": [
+        "desktop/Views.swift",
+        "desktop/ShellViews.swift",
+        "desktop/WorkspacePanelViews.swift",
+        "desktop/Views2.swift",
+        "desktop/HermesPages.swift",
+        "desktop/ConnectionsViews.swift",
+        "desktop/AgentsEditor.swift",
+        "desktop/AppearanceSettingsView.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ComposerExtras.swift",
+        "tests/test_r30_responsive_layout.py",
+        "tests/test_r22_workspace_palette_composer.py"
+      ],
+      "checks": [
+        "tests/test_r30_responsive_layout.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T74"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T77",
+      "type": "code",
+      "objective": "r30 文档、TDD/证据/提交与桌面全功能/字体缩放/窄宽 AX 实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r30_responsive_layout.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T76"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T78",
+      "type": "code",
+      "objective": "实现右侧边栏拖拽调宽（持久化/动态 clamp/右键复位）与终端增量 UTF-8、locale、ANSI 清洗；新增 r31 测试并更新旧断言。",
+      "scope": "src/fish_harness/terminals.py, desktop/AppearanceSettingsView.swift, desktop/ShellViews.swift, tests/test_r31_right_sidebar_resize_and_terminal_utf8.py, tests/test_r22_workspace_palette_composer.py, tests/test_r30_responsive_layout.py",
+      "files": [
+        "src/fish_harness/terminals.py",
+        "desktop/AppearanceSettingsView.swift",
+        "desktop/ShellViews.swift",
+        "tests/test_r31_right_sidebar_resize_and_terminal_utf8.py",
+        "tests/test_r22_workspace_palette_composer.py",
+        "tests/test_r30_responsive_layout.py"
+      ],
+      "checks": [
+        "tests/test_r31_right_sidebar_resize_and_terminal_utf8.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T76"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T79",
+      "type": "code",
+      "objective": "r31 文档、TDD/证据/提交与桌面拖拽/中文终端 AX 实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r31_right_sidebar_resize_and_terminal_utf8.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T78"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T80",
+      "type": "code",
+      "objective": "移除窗口顶部标题；实现直接输入终端（TerminalSurfaceView、按键映射、粘贴、PTY resize、链式写入、CR 过滤修复）；更新测试。",
+      "scope": "src/fish_harness/terminals.py, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/WorkspacePanelViews.swift, desktop/TerminalSurfaceView.swift, scripts/build_desktop_app.sh, tests/test_r32_title_and_direct_terminal.py, tests/test_r24_terminal_steer_appearance.py, tests/test_r28_terminal_tabs.py, tests/test_r29_terminal_tabs_extras.py, tests/test_r30_responsive_layout.py",
+      "files": [
+        "src/fish_harness/terminals.py",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ShellViews.swift",
+        "desktop/WorkspacePanelViews.swift",
+        "desktop/TerminalSurfaceView.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r32_title_and_direct_terminal.py",
+        "tests/test_r24_terminal_steer_appearance.py",
+        "tests/test_r28_terminal_tabs.py",
+        "tests/test_r29_terminal_tabs_extras.py",
+        "tests/test_r30_responsive_layout.py"
+      ],
+      "checks": [
+        "tests/test_r32_title_and_direct_terminal.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T78"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T81",
+      "type": "code",
+      "objective": "r32 文档、TDD/证据/提交与桌面标题/直接终端 AX 实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r32_title_and_direct_terminal.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T80"
+      ],
+      "reviewer": "reviewer-1"
+    }
+  ],
+  "verification_scope": {
+    "packages": [
+      {
+        "id": "fish-harness-tests",
+        "command": [
+          "python3.11",
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-v"
+        ],
+        "cwd": "/Users/yuwang/fish_harness",
+        "test_root": "tests"
+      }
+    ],
+    "workspace": {
+      "command": [
+        "python3.11",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        ".",
+        "-t",
+        ".",
+        "-v"
+      ],
+      "cwd": "/Users/yuwang/fish_harness"
+    },
+    "cross_package_checks": []
+  },
+  "next": "r32 complete; candidate frozen after evidence",
+  "revisions": {
+    "r11": {
+      "tasks": [
+        "T35",
+        "T36"
+      ],
+      "status": "in_progress"
+    }
+  }
+}

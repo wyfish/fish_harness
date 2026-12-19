@@ -5,6 +5,7 @@ import AppKit
 
 struct RightOverviewPanel: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var appearance: AppearanceStore
     @Binding var showPanel: Bool
 
     private let tabs: [(id: String, title: String, help: String)] = [
@@ -479,34 +480,24 @@ struct RightOverviewPanel: View {
                 Divider()
             }
             if let id = tabId, let tab = model.terminalTab(id) {
-                ScrollViewReader { proxy in
-                    ScrollView([.horizontal, .vertical]) {
-                        Text(tab.output.isEmpty ? "（等待终端输出…）" : tab.output)
-                            .font(FishFont.mono)
-                            .textSelection(.enabled)
-                            .fixedSize(horizontal: true, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(8)
-                            .id("terminal-bottom-\(id)")
-                    }
+                GeometryReader { geo in
+                    TerminalSurface(
+                        output: tab.output,
+                        alive: tab.alive,
+                        fontScale: appearance.fontScale,
+                        onSend: { keys in model.sendTerminalKeys(keys, tabId: id) }
+                    )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .onChange(of: tab.output) { _ in
-                        proxy.scrollTo("terminal-bottom-\(id)", anchor: .bottom)
+                    .task(id: "\(id)-\(Int(geo.size.width))-\(Int(geo.size.height))-\(appearance.fontScale)") {
+                        try? await Task.sleep(nanoseconds: 120_000_000)
+                        guard !Task.isCancelled else { return }
+                        let scale = max(0.7, appearance.fontScale)
+                        let cols = max(20, min(400, Int((geo.size.width - 20) / (7.4 * scale))))
+                        let rows = max(5, min(200, Int((geo.size.height - 16) / (15.5 * scale))))
+                        await model.resizeTerminal(tabId: id, cols: cols, rows: rows)
                     }
                 }
-                Divider()
-                HStack(spacing: 6) {
-                    TextField("输入命令…", text: terminalInputBinding(id))
-                        .textFieldStyle(.plain)
-                        .font(FishFont.mono)
-                        .onSubmit { Task { await model.sendTerminalInput(tabId: id) } }
-                    Button("发送") { Task { await model.sendTerminalInput(tabId: id) } }
-                        .font(FishFont.meta)
-                        .disabled(!tab.alive || model.terminalInput(for: id).isEmpty)
-                        .help("发送终端输入")
-                        .accessibilityLabel("发送终端输入")
-                }
-                .padding(8)
+                .padding(4)
             } else {
                 VStack(spacing: 8) {
                     Text("选择要并排显示的终端")
@@ -520,11 +511,6 @@ struct RightOverviewPanel: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-    }
-
-    private func terminalInputBinding(_ id: String) -> Binding<String> {
-        Binding(get: { model.terminalInput(for: id) },
-                set: { model.setTerminalInput($0, for: id) })
     }
 
     @ViewBuilder

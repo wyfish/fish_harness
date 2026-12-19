@@ -555,3 +555,18 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-108 | 右侧边栏拖拽：`AppearanceStore.rightPanelWidth`（默认 320，范围 200–760，持久化 `fish.layout.rightPanelWidth`，resetDefaults 复位）；ChatView 注入 appearance；`rightPanelResizeHandle(totalWidth:leftWidth:handleWidth:)` 10pt 命中区 + 3×36 拖拽指示条，悬停 `NSCursor.resizeLeftRight`，`DragGesture` 以按下时宽度为起点，向左拖加宽/向右拖收窄，按窗口与左栏动态 clamp（主区至少 200）；右键 `恢复默认宽度`；help `左右拖拽调整右侧边栏宽度`；宽度实时改变右侧面板与分栏布局。 |
 | AC-109 | 终端 UTF-8 与可读性：`codecs.getincrementaldecoder("utf-8")("replace")` 跨块解码并在 EOF flush；`ensure_utf8_locale` 在 LANG/LC_ALL/LC_CTYPE 为 C/POSIX 时强制 en_US.UTF-8 并设 PYTHONIOENCODING/TERM；`TerminalTextFilter` 跨块剥离 ANSI CSI/OSC、ASCII 括号转义、过滤 C0 控制字符、处理退格、CRLF 归一化、孤立 CR 行替换；`TerminalSession.write` 循环写完整 UTF-8 字节；关闭时读线程安全退出（fd 本地快照，捕获 TypeError）。 |
 | AC-110 | 测试与实测：`tests/test_r31_right_sidebar_resize_and_terminal_utf8.py` 6 项（增量慢速中文分块、LC_ALL=C 下 locale charmap=UTF-8、中文输入回显、ANSI/CR/OSC/退格过滤、拖拽状态/UI 接线、UTF-8 实现源码）；r22/r30 断言更新；全量 448 通过；桌面重建；AX+CGEvent 实测拖拽 handle 改宽（320→443→490 持久化）、终端 `printf '你好，世界'` 输出清晰无替换字符/ESC；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r32 — 移除窗口顶部 Fish Harness 标题 + 右侧终端直接输入（无底部输入框）
+
+## Background
+用户要求：桌面顶部 Fish Harness 标题移除（左侧栏已有品牌 Logo，对齐 Hermes 桌面隐藏窗口标题）；右侧边栏终端改为系统 shell 交互式终端，键盘直接输入，移除底部输入框/发送按钮。
+
+## Acceptance Criteria (r32, material ≤3)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-111 | 顶部标题移除：AppDelegate 设置 `window.titleVisibility = .hidden`、`titlebarAppearsTransparent = true`、`window.title = ""`；ContentView `.navigationTitle("")`；左侧 Sidebar 品牌（logo + Fish Harness + Agent）保留；AX 实测窗口 title 为空。 |
+| AC-112 | 终端直接输入：新增 `desktop/TerminalSurfaceView.swift`（`TerminalKeyEncoder` 映射 Return/Backspace/Tab/Esc/方向/Home/End/PageUp/PageDown/F1-F12/Ctrl 控制键/Option/Shift 修饰；`TerminalKeyTextView: NSTextView` 直接捕获 keyDown、Cmd+V 粘贴、点击聚焦、`NSTextField` 非编辑 NSTextView 显示输出、自动滚底；`TerminalSurfaceRepresentable` + `TerminalSurface` 占位提示与聚焦边框）；WorkspacePanelViews 使用 `TerminalSurface(onSend:)` 与 GeometryReader `.task` 调用 `resizeTerminal` 适配 PTY cols/rows；彻底移除底部 `TextField("输入命令…")`/`发送`/`发送终端输入`/`terminalInputBinding`；AppModel 新增 `sendTerminalKeys` 按 tab 链式保序写入 + 立即轮询，轮询间隔 100ms；工具栏保留新建/切换/分屏/重命名/Ctrl-C/重启/清空/关闭；TerminalTextFilter 修复连续 `\r`（`\r\r\n`）不再误删命令行回显。 |
+| AC-113 | 测试与实测：`tests/test_r32_title_and_direct_terminal.py`（4 项：CR/CRLF/提示符重绘过滤、raw `\r` 直接执行回显与中文/退格、标题隐藏源码、TerminalSurface/无底部输入源码）；更新 r24/r28/r29/r30 断言；全量 453 通过；桌面重建；AX 实测窗口 title 为空、终端 AXTextArea 直接键击 `echo ...`+Enter 执行、粘贴中文 `echo 中文_测试` 正常、无底部输入框、无 `发送终端输入` 按钮；文档/TDD/证据/提交。 |

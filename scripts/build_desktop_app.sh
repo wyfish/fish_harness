@@ -32,6 +32,7 @@ swiftc -O -swift-version 5 -target "$TARGET" -sdk "$SDK_PATH" -parse-as-library 
   "$ROOT/desktop/ConnectionsViews.swift" \
   "$ROOT/desktop/SessionMenuViews.swift" \
   "$ROOT/desktop/WorkspacePanelViews.swift" \
+  "$ROOT/desktop/TerminalSurfaceView.swift" \
   "$ROOT/desktop/CommandPaletteView.swift" \
   "$ROOT/desktop/ComposerExtras.swift" \
   "$ROOT/desktop/AppearanceSettingsView.swift" \

@@ -98,6 +98,7 @@ final class AppModel: ObservableObject {
     @Published var terminalSplit = false
     @Published var splitTerminalId: String?
     private var terminalSequence = 0
+    private var terminalWriteTasks: [String: Task<Void, Never>] = [:]
 
     var terminalPollKey: String { terminalTabs.map { $0.id }.joined(separator: ",") }
     var terminalInput: String {
@@ -681,7 +682,7 @@ final class AppModel: ObservableObject {
     func pollTerminalLoop() async {
         while !Task.isCancelled && !terminalTabs.isEmpty {
             await pollTerminalTabsOnce()
-            try? await Task.sleep(nanoseconds: 250_000_000)
+            try? await Task.sleep(nanoseconds: 100_000_000)
         }
     }
 
@@ -704,6 +705,29 @@ final class AppModel: ObservableObject {
         } catch { terminalError = error.localizedDescription }
     }
 
+    /// Sends raw keystrokes directly from the terminal surface (no bottom input box).
+    /// Writes are chained per tab so fast typing reaches the PTY in order.
+    func sendTerminalKeys(_ text: String, tabId: String) {
+        guard let index = terminalTabs.firstIndex(where: { $0.id == tabId }),
+              terminalTabs[index].alive, !text.isEmpty else { return }
+        let previous = terminalWriteTasks[tabId]
+        let client = self.client
+        terminalWriteTasks[tabId] = Task { [weak self] in
+            _ = await previous?.value
+            do {
+                try await client.terminalInput(tabId, text: text)
+                await self?.pollTerminalTabsOnce()
+            } catch {
+                self?.terminalError = error.localizedDescription
+            }
+        }
+    }
+
+    func resizeTerminal(tabId: String, cols: Int, rows: Int) async {
+        guard terminalTabs.contains(where: { $0.id == tabId && $0.alive }) else { return }
+        try? await client.resizeTerminal(tabId, cols: cols, rows: rows)
+    }
+
     func interruptTerminal() async {
         guard let index = activeTerminalIndex, terminalTabs[index].alive else { return }
         let id = terminalTabs[index].id
@@ -723,6 +747,8 @@ final class AppModel: ObservableObject {
             return
         }
         let title = terminalTabs[index].title
+        terminalWriteTasks[id]?.cancel()
+        terminalWriteTasks[id] = nil
         _ = try? await client.closeTerminal(id)
         do {
             let snapshot = try await client.createTerminal()
@@ -742,6 +768,8 @@ final class AppModel: ObservableObject {
     }
 
     func closeTerminalTab(_ id: String) async {
+        terminalWriteTasks[id]?.cancel()
+        terminalWriteTasks[id] = nil
         _ = try? await client.closeTerminal(id)
         guard let index = terminalTabs.firstIndex(where: { $0.id == id }) else { return }
         let wasActive = activeTerminalId == id
@@ -1123,7 +1151,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         DispatchQueue.main.async {
-            NSApp.windows.first?.makeKeyAndOrderFront(nil)
+            if let window = NSApp.windows.first {
+                window.titleVisibility = .hidden
+                window.titlebarAppearsTransparent = true
+                window.title = ""
+                window.makeKeyAndOrderFront(nil)
+            }
         }
     }
 
