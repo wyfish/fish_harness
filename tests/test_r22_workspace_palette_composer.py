@@ -200,7 +200,7 @@ class DesktopFeatureSourceTests(unittest.TestCase):
                      "当前目录不是 Git 仓库。", "工作区没有未提交的变更。", "查看差异 ",
                      "差异已截断", "filePreview", "changesPane", "filesPane", "NSImage"]:
             self.assertIn(text, self.panel, f"WorkspacePanelViews missing {text}")
-        self.assertIn(".frame(width: 320)", self.shell)
+        self.assertIn(".frame(width: min(320, max(200, geo.size.width * 0.30)))", self.shell)
         self.assertNotIn("struct RightOverviewPanel", self.shell)
 
     @_guarded

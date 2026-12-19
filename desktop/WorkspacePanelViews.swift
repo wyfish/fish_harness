@@ -17,23 +17,26 @@ struct RightOverviewPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                ForEach(tabs, id: \.id) { tab in
-                    Button {
-                        model.selectWorkspaceTab(tab.id)
-                    } label: {
-                        Text(tab.title)
-                            .font(FishFont.ui)
-                            .fontWeight(model.workspacePanelTab == tab.id ? .semibold : .regular)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(RoundedRectangle(cornerRadius: 6)
-                                .fill(model.workspacePanelTab == tab.id ? Color.accentColor.opacity(0.16) : Color.clear))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(tabs, id: \.id) { tab in
+                            Button {
+                                model.selectWorkspaceTab(tab.id)
+                            } label: {
+                                Text(tab.title)
+                                    .font(FishFont.ui)
+                                    .fontWeight(model.workspacePanelTab == tab.id ? .semibold : .regular)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(RoundedRectangle(cornerRadius: 6)
+                                        .fill(model.workspacePanelTab == tab.id ? Color.accentColor.opacity(0.16) : Color.clear))
+                            }
+                            .buttonStyle(.plain)
+                            .help(tab.help)
+                            .accessibilityLabel(tab.help)
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .help(tab.help)
-                    .accessibilityLabel(tab.help)
                 }
-                Spacer()
                 Button {
                     showPanel = false
                 } label: {
@@ -76,7 +79,7 @@ struct RightOverviewPanel: View {
     // MARK: Overview
 
     private var overviewPane: some View {
-        ScrollView {
+        AdaptiveScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("项目").font(FishFont.ui).foregroundStyle(.secondary)
@@ -173,7 +176,7 @@ struct RightOverviewPanel: View {
             if let file = model.workspaceFile {
                 filePreview(file)
             } else {
-                ScrollView {
+                AdaptiveScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
                         if model.workspaceFileLoading {
                             ProgressView().controlSize(.small).padding(10)
@@ -279,6 +282,7 @@ struct RightOverviewPanel: View {
                 }
                 Divider()
             }
+            ResponsiveBar {
             HStack(spacing: 6) {
                 Circle()
                     .fill(model.terminalAlive ? Color.green : Color.secondary.opacity(0.5))
@@ -350,10 +354,12 @@ struct RightOverviewPanel: View {
                 .help("关闭终端")
                 .accessibilityLabel("关闭终端")
             }
+            }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             Divider()
             if model.renameTerminalId != nil {
+                ResponsiveBar {
                 HStack(spacing: 6) {
                     Text("重命名终端").font(FishFont.meta).foregroundStyle(.secondary)
                     TextField("终端名称", text: $model.renameDraft)
@@ -365,6 +371,7 @@ struct RightOverviewPanel: View {
                         .disabled(model.renameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     Button("取消") { model.cancelTerminalRename() }
                         .font(FishFont.meta)
+                }
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
@@ -386,10 +393,21 @@ struct RightOverviewPanel: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.terminalSplit {
-                HStack(spacing: 0) {
-                    terminalColumn(model.activeTerminalId, side: "左侧")
-                    Divider()
-                    terminalColumn(model.splitTerminalId, side: "右侧")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) {
+                        terminalColumn(model.activeTerminalId, side: "左侧")
+                            .frame(minWidth: 220, maxWidth: .infinity, maxHeight: .infinity)
+                        Divider()
+                        terminalColumn(model.splitTerminalId, side: "右侧")
+                            .frame(minWidth: 220, maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    VStack(spacing: 0) {
+                        terminalColumn(model.activeTerminalId, side: "左侧")
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        Divider()
+                        terminalColumn(model.splitTerminalId, side: "右侧")
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -462,10 +480,11 @@ struct RightOverviewPanel: View {
             }
             if let id = tabId, let tab = model.terminalTab(id) {
                 ScrollViewReader { proxy in
-                    ScrollView {
+                    ScrollView([.horizontal, .vertical]) {
                         Text(tab.output.isEmpty ? "（等待终端输出…）" : tab.output)
                             .font(FishFont.mono)
                             .textSelection(.enabled)
+                            .fixedSize(horizontal: true, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(8)
                             .id("terminal-bottom-\(id)")
@@ -527,7 +546,7 @@ struct RightOverviewPanel: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             Divider()
-            ScrollView {
+            AdaptiveScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     if file.kind == "image", let encoded = file.base64, let data = Data(base64Encoded: encoded),
                        let image = NSImage(data: data) {
@@ -543,6 +562,7 @@ struct RightOverviewPanel: View {
                         Text(file.content ?? "")
                             .font(FishFont.mono)
                             .textSelection(.enabled)
+                            .fixedSize(horizontal: true, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if file.truncated == true {
                             Text("（预览已截断）").font(FishFont.meta).foregroundStyle(.secondary)
@@ -582,7 +602,7 @@ struct RightOverviewPanel: View {
                 Text("工作区没有未提交的变更。")
                     .font(FishFont.meta).foregroundStyle(.secondary).padding(12)
             } else {
-                ScrollView {
+                AdaptiveScrollView {
                     VStack(alignment: .leading, spacing: 2) {
                         let files = model.workspaceChanges?.files ?? []
                         ForEach(files) { change in

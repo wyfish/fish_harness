@@ -479,3 +479,12 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - AppModel moveTerminalTab（拖拽重排）、terminalSplit/splitTerminalId/toggleTerminalSplit/assignSplitTerminal（分屏状态与关闭/重启清理）、renameTerminalId/renameDraft/begin/commit/cancelTerminalRename（重命名）。
 - WorkspacePanelViews 标签 .draggable/.dropDestination、内联重命名条、分屏按钮、terminalColumn 左右 pane（独立输出/输入/Menu/关闭右侧）、右键重命名。
 - 测试：tests/test_r29_terminal_tabs_extras.py 2 项 + r24/r28 断言更新；全量 439；TDD valid；AX 实测分屏/重命名。
+
+## v0.30 响应式布局与双向滚动（r30）
+
+- Views.swift：AdaptiveScrollView（GeometryReader + 双向 ScrollView + minWidth 视口）、ResponsiveBar（ViewThatFits 回退横向滚动）、PageHeader 自适应（纵向回退 + trailing 横向滚动）、KeyValueRow 长值横向滚动。
+- 页面/Sheet：全部主要页面 ScrollView -> AdaptiveScrollView；关键工具栏/固定宽行 -> ResponsiveBar。
+- ChatView：顶栏拆两行 + ResponsiveBar；会话侧栏 150–256、右侧面板 200–320 随宽度缩放；Composer 拆输入行/chips 行；状态栏 ResponsiveBar。
+- 终端面板：输出双向滚动、右侧 tab 条横向滚动、终端头部/重命名条 ResponsiveBar、分屏 ViewThatFits 窄宽改上下布局。
+- FishHarnessApp：min 920×620 + windowResizability(.contentMinSize)；ComposerExtras ToolCallCard 参数/结果滚动。
+- 测试：tests/test_r30_responsive_layout.py 3 项 + r22 更新；全量 442；TDD valid；AX 实测 85/100/125% 字体与 920×700 窗口。

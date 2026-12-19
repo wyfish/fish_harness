@@ -162,20 +162,27 @@ struct ToolCallCard: View {
                 Text(statusText).font(FishFont.meta).foregroundStyle(statusColor)
             }
             if !call.arguments.isEmpty {
-                Text(call.arguments)
-                    .font(FishFont.mono)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(4)
-                    .textSelection(.enabled)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    Text(call.arguments)
+                        .font(FishFont.mono)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(4)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
             }
             if let result = call.result, !result.isEmpty {
-                Text(result)
-                    .font(FishFont.meta)
-                    .lineLimit(12)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(6)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
+                ScrollView([.horizontal, .vertical]) {
+                    Text(result)
+                        .font(FishFont.meta)
+                        .lineLimit(12)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: true, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(6)
+                }
+                .frame(maxWidth: .infinity, maxHeight: 180, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
             }
         }
         .padding(8)

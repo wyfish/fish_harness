@@ -48,6 +48,7 @@ struct MarketView: View {
             }
             Divider()
             VStack(alignment: .leading, spacing: 10) {
+                ResponsiveBar {
                 HStack(spacing: 8) {
                     HStack(spacing: 6) {
                         Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -61,7 +62,9 @@ struct MarketView: View {
                         .font(FishFont.meta).foregroundStyle(.secondary)
                     Spacer()
                 }
+                }
                 VStack(alignment: .leading, spacing: 8) {
+                    ResponsiveBar {
                     HStack(spacing: 8) {
                         Picker("安装类型", selection: $state.installKind) {
                             Text("技能").tag("skill")
@@ -79,6 +82,8 @@ struct MarketView: View {
                         .buttonStyle(.borderedProminent)
                         .disabled(state.installSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
+                    }
+                    ResponsiveBar {
                     HStack(spacing: 8) {
                         Button("从文件夹安装技能…") { chooseAndInstall(kind: "skill", directories: true) }
                         Button("从 zip 安装技能…") { chooseAndInstall(kind: "skill", directories: false) }
@@ -87,6 +92,7 @@ struct MarketView: View {
                         Spacer()
                         Button("打开完整技能管理") { model.select(.skills) }.font(FishFont.meta)
                         Button("打开完整插件管理") { model.select(.plugins) }.font(FishFont.meta)
+                    }
                     }
                     Text("从 Git 安装会浅克隆仓库（git clone --depth 1），技能需包含 SKILL.md，插件需包含 plugin.json 或 plugin.yaml。")
                         .font(FishFont.meta).foregroundStyle(.secondary)
@@ -97,7 +103,7 @@ struct MarketView: View {
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
             Divider()
-            ScrollView {
+            AdaptiveScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 8) {
@@ -284,6 +290,7 @@ struct LibraryView: View {
             }
             Divider()
             VStack(alignment: .leading, spacing: 10) {
+                ResponsiveBar {
                 HStack(spacing: 8) {
                     libTab("全部", id: "all", count: allImages.count + allFiles.count + allLinks.count)
                     libTab("图片", id: "images", count: allImages.count)
@@ -299,6 +306,8 @@ struct LibraryView: View {
                     .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))
                     .frame(width: 240)
                 }
+                }
+                ResponsiveBar {
                 HStack(spacing: 8) {
                     if let root = model.library?.root {
                         Text("工作区：\(root)").font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)
@@ -308,11 +317,12 @@ struct LibraryView: View {
                             .font(FishFont.meta).foregroundStyle(.secondary)
                     }
                 }
+                }
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
             Divider()
-            ScrollView {
+            AdaptiveScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     switch state.tab {
                     case "images":
@@ -524,7 +534,7 @@ struct LibraryPreviewSheet: View {
             }
             .padding(16)
             Divider()
-            ScrollView {
+            AdaptiveScrollView {
                 Group {
                     if preview.too_large == true {
                         Text("文件过大，无法预览。").font(FishFont.ui).foregroundStyle(.secondary)
@@ -584,6 +594,7 @@ struct InboxView: View {
                 }
             }
             Divider()
+            ResponsiveBar {
             HStack {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -598,6 +609,7 @@ struct InboxView: View {
                     Badge(text: "\(unread) 条错误未处理", color: .red)
                 }
             }
+            }
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
             Divider()
@@ -610,7 +622,7 @@ struct InboxView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollView {
+                AdaptiveScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {
                         ForEach(items) { item in
                             inboxRow(item)

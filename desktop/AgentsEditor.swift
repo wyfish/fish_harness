@@ -365,7 +365,7 @@ struct AgentEditorSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 12)
             Divider()
-            ScrollView {
+            AdaptiveScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     avatarSection
                     field("名称", hint: "@标识由此生成，例如 inbox-triage。") {

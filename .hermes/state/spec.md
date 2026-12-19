@@ -525,3 +525,18 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-102 | 拖拽排序：`TerminalTab` 新增每标签 `input`；AppModel `moveTerminalTab(draggedId:before:)` 在移除后按 from<target 插入 targetAfter+1、否则 targetAfter；桌面标签条 `.draggable(tab.id)` + `.dropDestination(for: String.self)` 调用 moveTerminalTab，支持拖到任意标签位置（含拖到末尾）。 |
 | AC-103 | 分屏：AppModel `terminalSplit`/`splitTerminalId`/`toggleTerminalSplit`/`assignSplitTerminal`；只有 1 个标签时进入分屏显示右侧占位并可在新建终端时保持左 pane、右侧取新会话；≥2 标签自动选另一标签为右 pane；选择已在右 pane 的标签时交换左右；关闭标签时清理/重选分屏目标，剩 <2 标签自动退出分屏；重启当前标签同步更新 splitTerminalId；面板 `分屏/取消分屏` 按钮（help 切换终端分屏）、左右列 `左侧/右侧 · 标题`、`选择左侧终端`/`选择右侧终端` 菜单、`关闭右侧终端`、独立输出 ScrollView 与输入框（`terminalInputBinding`/`sendTerminalInput(tabId:)`）。 |
 | AC-104 | 重命名：AppModel `renameTerminalId`/`renameDraft`/`beginTerminalRename`/`renameTerminalTab`/`commitTerminalRename`/`cancelTerminalRename`；顶部铅笔按钮（help 重命名当前终端）与标签右键 `重命名 终端 N` 打开内联重命名条（`重命名终端`、`TextField("终端名称", text: $model.renameDraft)`、`保存`、`取消`），空名不保存；关闭/重启/分屏下标题保留；tests/test_r29_terminal_tabs_extras.py（2）全过；r24/r28 断言更新；全量 439 通过；桌面重建 + AX 实测分屏与重命名；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r30 — 桌面端完整测试与响应式布局/双向滚动修复
+
+## Background
+用户反馈：窗口放大缩小时页面与内容不自适应，部分超出内容不支持左右/上下滑动。修复：引入自适应双向滚动容器与响应式工具栏/页头；聊天侧栏与右侧面板随宽度缩放；终端面板/分屏/重命名在窄宽度下自适应；窗口最小尺寸降低并锁定最小尺寸语义；全量桌面 AX 冒烟与字体缩放实测。
+
+## Acceptance Criteria (r30, material ≤3)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-105 | 基础响应式组件：`AdaptiveScrollView`（GeometryReader + `ScrollView([.horizontal, .vertical])`，内容 `minWidth: geo.size.width`，不向窗口传播理想尺寸）；`ResponsiveBar`（`ViewThatFits` 首候选原布局，溢出时回退横向 ScrollView + fixedSize）；`PageHeader` 窄宽回退纵向布局且 trailing 可横向滚动；`KeyValueRow` 长值横向滚动；`ToolCallCard` arguments/result 横向/双向滚动。 |
+| AC-106 | 页面与面板自适应：所有主要页面与 Sheet 的纵向 ScrollView 改为 `AdaptiveScrollView`（Views/Views2/HermesPages/ConnectionsViews/AgentsEditor/Appearance/SettingsHome）；关键工具栏用 ResponsiveBar（技能安装/Taps、市场搜索与安装、资源库 tabs/搜索、收件箱搜索、连接搜索、会话详情操作、终端头部与重命名条）；Models/Config 固定宽行用 ResponsiveBar；聊天顶栏拆两行并包 ResponsiveBar；会话侧栏/右侧面板宽度按窗口比例缩放（150–256 / 200–320）；Composer 拆为输入行与 chips 行；右侧面板 tab 条横向滚动；终端输出 `ScrollView([.horizontal,.vertical])` + fixedSize；分屏在窄宽用 ViewThatFits 切换上下布局；状态栏 ResponsiveBar；窗口最小 920×620 且 `.windowResizability(.contentMinSize)`。 |
+| AC-107 | 测试与实测：`tests/test_r30_responsive_layout.py`（3）通过；r22 断言更新；全量 442 通过；桌面重建；AX 实测 920×700 窗口在 100%/125%/85% 字体下逐页切换尺寸稳定、滚动区域宽度匹配视口、终端分屏/重命名/预览/智能体编辑器 Sheet 可用、echo 会话与终端输入正常；文档/TDD/证据/提交。 |

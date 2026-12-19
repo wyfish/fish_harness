@@ -82,7 +82,7 @@ struct AppearanceSettingsView: View {
                 Button("恢复默认") { appearance.resetDefaults() }
                     .font(FishFont.ui)
             }
-            ScrollView {
+            AdaptiveScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     GroupBox("主题") {
                         VStack(alignment: .leading, spacing: 8) {

@@ -336,7 +336,7 @@ struct ConnectionsWorkspaceView: View {
         if let error = state.error, state.response == nil {
             errorBanner(error)
         } else {
-            ScrollView {
+            AdaptiveScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if let error = state.error {
                         errorBanner(error)
@@ -370,6 +370,7 @@ struct ConnectionsWorkspaceView: View {
     }
 
     private var appsToolbar: some View {
+        ResponsiveBar {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -421,6 +422,7 @@ struct ConnectionsWorkspaceView: View {
             Spacer()
             Button("添加 MCP 服务器") { model.select(.mcp) }
                 .help("添加 MCP 服务器")
+        }
         }
     }
 
@@ -669,7 +671,7 @@ struct ConnectionsWorkspaceView: View {
     // MARK: Messaging tab
 
     @ViewBuilder private var messagingView: some View {
-        ScrollView {
+        AdaptiveScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 if let error = state.error {
                     errorBanner(error)
@@ -857,7 +859,7 @@ struct AppConnectionSheet: View {
             }
             .padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 12)
             Divider()
-            ScrollView {
+            AdaptiveScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(app.description).font(FishFont.ui).foregroundStyle(.secondary)
                     if !connected && !app.isNoSignIn {
@@ -1116,7 +1118,7 @@ struct MessagingPlatformSheet: View {
             }
             .padding(.horizontal, 22).padding(.top, 18).padding(.bottom, 12)
             Divider()
-            ScrollView {
+            AdaptiveScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     Text(state.platform.description).font(FishFont.ui).foregroundStyle(.secondary)
                     Text(state.platform.intro).font(FishFont.meta).foregroundStyle(.secondary)

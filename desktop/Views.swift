@@ -33,17 +33,34 @@ struct PageHeader<Trailing: View>: View {
         self.trailing = trailing
     }
 
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(FishFont.display).bold()
-                if !subtitle.isEmpty { Text(subtitle).font(FishFont.ui).foregroundStyle(.secondary) }
+    @ViewBuilder
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(FishFont.display).bold()
+            if !subtitle.isEmpty {
+                Text(subtitle).font(FishFont.ui).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
-            trailing()
+        }
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 12) {
+                titleBlock
+                Spacer(minLength: 12)
+                trailing()
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                titleBlock
+                ScrollView(.horizontal, showsIndicators: false) {
+                    trailing().fixedSize(horizontal: true, vertical: false)
+                }
+            }
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -81,12 +98,58 @@ struct KeyValueRow: View {
     let value: String
 
     var body: some View {
-        HStack(alignment: .top) {
+        HStack(alignment: .top, spacing: 8) {
             Text(key).foregroundStyle(.secondary).frame(width: 150, alignment: .leading)
-            Text(value).textSelection(.enabled)
-            Spacer()
+            ScrollView(.horizontal, showsIndicators: false) {
+                Text(value)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Spacer(minLength: 0)
         }
         .font(FishFont.body)
+    }
+}
+
+// MARK: - Responsive layout helpers
+
+/// Two-axis scroll container that fills the viewport when content is small and
+/// scrolls both horizontally and vertically when content overflows (window resize
+/// or larger font scale). Content is proposed at least the viewport size.
+struct AdaptiveScrollView<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            ScrollView([.horizontal, .vertical]) {
+                content
+                    .frame(minWidth: geo.size.width, alignment: .topLeading)
+            }
+        }
+    }
+}
+
+/// Toolbar row that stays as-is when it fits and becomes horizontally scrollable
+/// when the window is narrow or the font scale grows.
+struct ResponsiveBar<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            content
+            ScrollView(.horizontal, showsIndicators: true) {
+                content.fixedSize(horizontal: true, vertical: false)
+            }
+        }
     }
 }
 
@@ -105,7 +168,7 @@ struct OverviewView: View {
                 Button("刷新") { Task { await model.refreshAll() } }
             }
             Divider()
-            ScrollView {
+            AdaptiveScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     LazyVGrid(columns: columns, spacing: 12) {
                         StatCard(title: "会话", value: "\(model.overview?.sessions ?? 0)", icon: "clock.arrow.circlepath")
@@ -300,23 +363,25 @@ struct SessionsView: View {
 
                 VStack(alignment: .leading, spacing: 10) {
                     if let sid = selectedId {
-                        HStack {
-                            Button("在对话中打开") { Task { await model.openSession(sid) } }
-                            Button("重命名") {
-                                renameText = model.sessions.first(where: { $0.id == sid })?.title ?? ""
-                                showRename = true
+                        ResponsiveBar {
+                            HStack {
+                                Button("在对话中打开") { Task { await model.openSession(sid) } }
+                                Button("重命名") {
+                                    renameText = model.sessions.first(where: { $0.id == sid })?.title ?? ""
+                                    showRename = true
+                                }
+                                Button("置顶") { Task { await model.pinSession(sid, pinned: true) } }
+                                Button("取消置顶") { Task { await model.pinSession(sid, pinned: false) } }
+                                Button("归档") { Task { await model.archiveSession(sid, archived: true) } }
+                                Button("创建分支副本") { Task { await model.forkCurrentSession(sid) } }
+                                Button("删除", role: .destructive) { Task { await model.deleteSession(sid) } }
                             }
-                            Button("置顶") { Task { await model.pinSession(sid, pinned: true) } }
-                            Button("取消置顶") { Task { await model.pinSession(sid, pinned: false) } }
-                            Button("归档") { Task { await model.archiveSession(sid, archived: true) } }
-                            Button("创建分支副本") { Task { await model.forkCurrentSession(sid) } }
-                            Button("删除", role: .destructive) { Task { await model.deleteSession(sid) } }
                         }
                         if let detail = detail {
                             Text("会话 \(detail.session.id)").font(FishFont.section)
                             Text("\(detail.events.count) 个事件 · 来源 \(detail.session.source ?? "—") · 工作目录 \(detail.session.cwd ?? "—")")
                                 .font(FishFont.ui).foregroundStyle(.secondary)
-                            ScrollView {
+                            AdaptiveScrollView {
                                 LazyVStack(alignment: .leading, spacing: 6) {
                                     ForEach(detail.events) { event in
                                         HStack(alignment: .top) {
@@ -448,7 +513,7 @@ struct AgentsView: View {
                 }
             }
             Divider()
-            ScrollView {
+            AdaptiveScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if model.agents.count >= agentsSearchFrom {
                         searchField

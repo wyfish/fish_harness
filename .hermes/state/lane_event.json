@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r29 closeout: terminal drag reorder, split view, rename, docs, evidence",
-  "task_hash": "0d80c1d1565d",
+  "task": "fish_harness r30: desktop responsive fixes, full test, TDD/evidence",
+  "task_hash": "a444949012b1",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T02:43:17.760451+00:00",
+  "recorded_at": "2026-12-19T03:28:42.421100+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "07719f8c6ed77730",
-  "sig": "0ef46a75c5daa5b31df46d2e8e19b9c690a3e90a92de5d759b87d4563c4c0bba"
+  "router_engagement": "8bc8cd1c7cbbfc43",
+  "sig": "8e35872549d432f7aeea8784ba44a4b85ea9f4025fb47711d6c97bcedac154d9"
 }

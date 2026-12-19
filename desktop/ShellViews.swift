@@ -423,7 +423,7 @@ struct SettingsHomeView: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))
             .padding(.horizontal, 24)
 
-            ScrollView {
+            AdaptiveScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if state.showBanner && state.query.isEmpty {
                         HStack(alignment: .top, spacing: 10) {
@@ -501,24 +501,26 @@ struct StatusBarView: View {
     }
 
     var body: some View {
-        HStack(spacing: 14) {
-            Label(workspaceLabel, systemImage: "folder")
-                .lineLimit(1)
-            Spacer()
-            if let doctor = model.doctor {
-                Text("审批：\(doctor.approval_policy ?? "—")")
-                Text(doctor.permission_mode ?? "—")
+        ResponsiveBar {
+            HStack(spacing: 14) {
+                Label(workspaceLabel, systemImage: "folder")
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                if let doctor = model.doctor {
+                    Text("审批：\(doctor.approval_policy ?? "—")")
+                    Text(doctor.permission_mode ?? "—")
+                }
+                Text("模型：\(model.chatProvider.isEmpty ? "—" : model.chatProvider):\(model.chatModel.isEmpty ? "默认" : model.chatModel)")
+                    .lineLimit(1)
+                Text("v\(model.overview?.version ?? "0.2.0")")
+                Button {
+                    model.selected = .settings
+                } label: {
+                    Label("设置", systemImage: "gearshape")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("设置")
             }
-            Text("模型：\(model.chatProvider.isEmpty ? "—" : model.chatProvider):\(model.chatModel.isEmpty ? "默认" : model.chatModel)")
-                .lineLimit(1)
-            Text("v\(model.overview?.version ?? "0.2.0")")
-            Button {
-                model.selected = .settings
-            } label: {
-                Label("设置", systemImage: "gearshape")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("设置")
         }
         .font(FishFont.meta)
         .foregroundStyle(.secondary)
@@ -638,22 +640,25 @@ struct ChatView: View {
         VStack(spacing: 0) {
             topBar
             Divider()
-            HStack(spacing: 0) {
-                if sessionState.showSidebar {
-                    ChatSessionSidebar(state: sessionState)
-                        .frame(width: 256)
-                    Divider()
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    if sessionState.showSidebar {
+                        ChatSessionSidebar(state: sessionState)
+                            .frame(width: min(256, max(150, geo.size.width * 0.24)))
+                        Divider()
+                    }
+                    VStack(spacing: 0) {
+                        messageList
+                        composer
+                    }
+                    .frame(minWidth: 240, maxWidth: .infinity, maxHeight: .infinity)
+                    if state.showRightPanel {
+                        Divider()
+                        RightOverviewPanel(showPanel: $state.showRightPanel)
+                            .frame(width: min(320, max(200, geo.size.width * 0.30)))
+                    }
                 }
-                VStack(spacing: 0) {
-                    messageList
-                    composer
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if state.showRightPanel {
-                    Divider()
-                    RightOverviewPanel(showPanel: $state.showRightPanel)
-                        .frame(width: 320)
-                }
+                .frame(width: geo.size.width, height: geo.size.height)
             }
         }
         .sheet(isPresented: $state.showLinkSheet) { linkSheet }
@@ -691,100 +696,108 @@ struct ChatView: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: 10) {
-            Button {
-                sessionState.showSidebar.toggle()
-            } label: {
-                Image(systemName: "sidebar.left").font(FishFont.ui)
-            }
-            .buttonStyle(.borderless)
-            .help(sessionState.showSidebar ? "隐藏会话列表" : "显示会话列表")
-            .accessibilityLabel(sessionState.showSidebar ? "隐藏会话列表" : "显示会话列表")
-
-            Menu {
-                Button("新建对话") { model.newChat() }
-                Divider()
-                ForEach(model.sessions.prefix(15)) { session in
-                    Button(session.title ?? "未命名对话") {
-                        Task { await model.openSession(session.id) }
+        VStack(alignment: .leading, spacing: 6) {
+            ResponsiveBar {
+                HStack(spacing: 10) {
+                    Button {
+                        sessionState.showSidebar.toggle()
+                    } label: {
+                        Image(systemName: "sidebar.left").font(FishFont.ui)
                     }
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "bubble.left")
-                    Text(currentTitle).fontWeight(.medium).lineLimit(1)
-                    Image(systemName: "chevron.down").font(FishFont.meta).foregroundStyle(.secondary)
-                }
-                .font(FishFont.ui)
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
+                    .buttonStyle(.borderless)
+                    .help(sessionState.showSidebar ? "隐藏会话列表" : "显示会话列表")
+                    .accessibilityLabel(sessionState.showSidebar ? "隐藏会话列表" : "显示会话列表")
 
-            Button {
-                model.newChat()
-            } label: {
-                Label("新建对话", systemImage: "square.and.pencil").labelStyle(.iconOnly)
-            }
-            .buttonStyle(.borderless)
-            .help("新建对话")
-            .accessibilityLabel("新建对话")
+                    Menu {
+                        Button("新建对话") { model.newChat() }
+                        Divider()
+                        ForEach(model.sessions.prefix(15)) { session in
+                            Button(session.title ?? "未命名对话") {
+                                Task { await model.openSession(session.id) }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "bubble.left")
+                            Text(currentTitle).fontWeight(.medium).lineLimit(1)
+                            Image(systemName: "chevron.down").font(FishFont.meta).foregroundStyle(.secondary)
+                        }
+                        .font(FishFont.ui)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
 
-            if let session = currentSessionRow {
-                Menu {
-                    SessionMenuContent(session: session, state: sessionState)
-                } label: {
-                    Image(systemName: "ellipsis.circle").font(FishFont.ui)
+                    Button {
+                        model.newChat()
+                    } label: {
+                        Label("新建对话", systemImage: "square.and.pencil").labelStyle(.iconOnly)
+                    }
+                    .buttonStyle(.borderless)
+                    .help("新建对话")
+                    .accessibilityLabel("新建对话")
+
+                    if let session = currentSessionRow {
+                        Menu {
+                            SessionMenuContent(session: session, state: sessionState)
+                        } label: {
+                            Image(systemName: "ellipsis.circle").font(FishFont.ui)
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                        .help("会话操作")
+                        .accessibilityLabel("会话操作")
+                    }
+
+                    Spacer(minLength: 8)
+
+                    if model.currentSessionId != nil {
+                        Button {
+                            Task { await model.compactCurrentSession() }
+                        } label: {
+                            Label("压缩", systemImage: "arrow.down.to.line").font(FishFont.ui)
+                        }
+                        .buttonStyle(.borderless)
+                        .help("使用分阶段引擎压缩当前会话上下文")
+                        .accessibilityLabel("压缩")
+                    }
+                    Button {
+                        state.showRightPanel.toggle()
+                    } label: {
+                        Image(systemName: "sidebar.right").font(FishFont.ui)
+                    }
+                    .buttonStyle(.borderless)
+                    .help(state.showRightPanel ? "隐藏右侧栏" : "显示右侧栏")
+                    .accessibilityLabel(state.showRightPanel ? "隐藏右侧栏" : "显示右侧栏")
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help("会话操作")
-                .accessibilityLabel("会话操作")
             }
+            ResponsiveBar {
+                HStack(spacing: 10) {
+                    Menu {
+                        Button("当前目录") { model.chatWorkspace = "" }
+                        ForEach(model.workspaces) { ws in
+                            Button(ws.slug) { model.chatWorkspace = ws.slug }
+                        }
+                    } label: {
+                        Label("工作区：\(workspaceLabel)", systemImage: "folder")
+                            .font(FishFont.ui)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
 
-            Menu {
-                Button("当前目录") { model.chatWorkspace = "" }
-                ForEach(model.workspaces) { ws in
-                    Button(ws.slug) { model.chatWorkspace = ws.slug }
+                    Menu {
+                        Button("默认（不覆盖）") { model.chatAgent = "" }
+                        ForEach(model.agents) { agent in
+                            Button(agent.name) { model.chatAgent = agent.name }
+                        }
+                    } label: {
+                        Label("智能体：\(agentLabel)", systemImage: "person")
+                            .font(FishFont.ui)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    Spacer(minLength: 8)
                 }
-            } label: {
-                Label("工作区：\(workspaceLabel)", systemImage: "folder")
-                    .font(FishFont.ui)
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-
-            Menu {
-                Button("默认（不覆盖）") { model.chatAgent = "" }
-                ForEach(model.agents) { agent in
-                    Button(agent.name) { model.chatAgent = agent.name }
-                }
-            } label: {
-                Label("智能体：\(agentLabel)", systemImage: "person")
-                    .font(FishFont.ui)
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-
-            Spacer()
-
-            if model.currentSessionId != nil {
-                Button {
-                    Task { await model.compactCurrentSession() }
-                } label: {
-                    Label("压缩", systemImage: "arrow.down.to.line").font(FishFont.ui)
-                }
-                .buttonStyle(.borderless)
-                .help("使用分阶段引擎压缩当前会话上下文")
-                .accessibilityLabel("压缩")
-            }
-            Button {
-                state.showRightPanel.toggle()
-            } label: {
-                Image(systemName: "sidebar.right").font(FishFont.ui)
-            }
-            .buttonStyle(.borderless)
-            .help(state.showRightPanel ? "隐藏右侧栏" : "显示右侧栏")
-            .accessibilityLabel(state.showRightPanel ? "隐藏右侧栏" : "显示右侧栏")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -888,81 +901,83 @@ struct ChatView: View {
                 }
             }
             HStack(alignment: .bottom, spacing: 8) {
-            Menu {
-                Button("文件和照片…") { pickFilesOrPhotos() }
-                Button("链接…") { attachLink() }
-                Button("文件夹…") { pickFolder() }
-            } label: {
-                Image(systemName: "plus").font(.system(size: 16, weight: .medium))
-                    .frame(width: 26, height: 26)
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .help("添加文件或链接")
-            .accessibilityLabel("添加文件或链接")
-
-            TextField("给 Fish 发消息…", text: $model.chatInput, axis: .vertical)
-                .lineLimit(1...6)
-                .textFieldStyle(.plain)
-                .font(FishFont.composer)
-                .onSubmit { submitComposer() }
-
-            modelChip
-
-            reasoningChip
-
-            Menu {
-                if model.currentSessionId != nil {
-                    Button("压缩当前会话") { Task { await model.compactCurrentSession() } }
-                }
-                Button("新建对话") { model.newChat() }
-                Divider()
-                Button("模型与提供商") { model.selected = .models }
-                Button("配置") { model.selected = .config }
-            } label: {
-                Image(systemName: "ellipsis.circle").font(.system(size: 15))
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .help("更多选项")
-
-            if model.chatBusy {
-                if !model.chatInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !model.chatAttachments.isEmpty {
-                    Button("排队发送") {
-                        Task { await model.steerChat() }
-                    }
-                    .font(FishFont.meta)
-                    .buttonStyle(.bordered)
-                    .help("排队引导下一步")
-                    .accessibilityLabel("排队发送")
-                }
-                Button {
-                    Task { await model.stopChat() }
+                Menu {
+                    Button("文件和照片…") { pickFilesOrPhotos() }
+                    Button("链接…") { attachLink() }
+                    Button("文件夹…") { pickFolder() }
                 } label: {
-                    Image(systemName: "stop.fill")
+                    Image(systemName: "plus").font(.system(size: 16, weight: .medium))
+                        .frame(width: 26, height: 26)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("添加文件或链接")
+                .accessibilityLabel("添加文件或链接")
+
+                TextField("给 Fish 发消息…", text: $model.chatInput, axis: .vertical)
+                    .lineLimit(1...6)
+                    .textFieldStyle(.plain)
+                    .font(FishFont.composer)
+                    .onSubmit { submitComposer() }
+
+                if model.chatBusy {
+                    if !model.chatInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !model.chatAttachments.isEmpty {
+                        Button("排队发送") {
+                            Task { await model.steerChat() }
+                        }
                         .font(FishFont.meta)
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(Color.red.opacity(0.85)))
-                        .foregroundStyle(Color.white)
+                        .buttonStyle(.bordered)
+                        .help("排队引导下一步")
+                        .accessibilityLabel("排队发送")
+                    }
+                    Button {
+                        Task { await model.stopChat() }
+                    } label: {
+                        Image(systemName: "stop.fill")
+                            .font(FishFont.meta)
+                            .frame(width: 28, height: 28)
+                            .background(Circle().fill(Color.red.opacity(0.85)))
+                            .foregroundStyle(Color.white)
+                    }
+                    .buttonStyle(.plain)
+                    .help("停止生成")
+                    .accessibilityLabel("停止生成")
+                } else {
+                    Button {
+                        submitComposer()
+                    } label: {
+                        Image(systemName: "arrow.up")
+                            .font(FishFont.section)
+                            .frame(width: 28, height: 28)
+                            .background(Circle().fill(Color.accentColor))
+                            .foregroundStyle(Color.white)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.chatInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && model.chatAttachments.isEmpty)
+                    .help("与 Fish 对话")
+                    .accessibilityLabel("发送消息")
                 }
-                .buttonStyle(.plain)
-                .help("停止生成")
-                .accessibilityLabel("停止生成")
-            } else {
-                Button {
-                    submitComposer()
-                } label: {
-                    Image(systemName: "arrow.up")
-                        .font(FishFont.section)
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(Color.accentColor))
-                        .foregroundStyle(Color.white)
-                }
-                .buttonStyle(.plain)
-                .disabled(model.chatInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && model.chatAttachments.isEmpty)
-                .help("与 Fish 对话")
-                .accessibilityLabel("发送消息")
             }
+            ResponsiveBar {
+                HStack(spacing: 8) {
+                    modelChip
+                    reasoningChip
+                    Menu {
+                        if model.currentSessionId != nil {
+                            Button("压缩当前会话") { Task { await model.compactCurrentSession() } }
+                        }
+                        Button("新建对话") { model.newChat() }
+                        Divider()
+                        Button("模型与提供商") { model.selected = .models }
+                        Button("配置") { model.selected = .config }
+                    } label: {
+                        Image(systemName: "ellipsis.circle").font(.system(size: 15))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("更多选项")
+                    Spacer(minLength: 0)
+                }
             }
         }
         .padding(.horizontal, 10)

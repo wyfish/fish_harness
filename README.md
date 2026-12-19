@@ -634,6 +634,21 @@ the fish Desktop shell was restructured to follow the same information architect
   - 重命名后标签、分屏 pane 标题同步更新；右键菜单仍保留 `关闭 终端 N`。
 - **测试**：`tests/test_r29_terminal_tabs_extras.py`（2）；更新 r24/r28 断言；全量 439 通过；桌面重建；AX 实测分屏（左侧·终端 2 / 右侧·终端 1）与重命名（BuildTerm 保存生效）。
 
+### 响应式布局与双向滚动（r30）
+
+- **自适应滚动容器**：
+  - 新增 `AdaptiveScrollView`：`GeometryReader` + `ScrollView([.horizontal, .vertical])`，内容最小宽度跟随视口，溢出时可左右/上下滑动，且不会把内容理想尺寸传播给窗口导致窗口自动变大。
+  - 所有主要页面与 Sheet（概览/会话/智能体/工作区/例行任务/插件/MCP/模型/配置档案/网关/配置/市场/资源库/收件箱/设置首页/外观/连接/智能体编辑器/技能与插件详情/资源库预览等）改用 `AdaptiveScrollView`。
+  - 长值行（KeyValueRow）、工具调用参数/结果、终端输出、文件预览与 SKILL.md/日志等文本区支持横向或双向滚动。
+- **自适应页头与工具栏**：
+  - `PageHeader` 使用 `ViewThatFits`：窄窗口/大字号自动回退纵向布局，操作区可横向滚动。
+  - 新增 `ResponsiveBar`：工具栏空间不足时自动切换横向滚动；用于聊天顶栏（拆分两行：会话/压缩/右侧栏 + 工作区/智能体）、Composer 底部 chips、状态栏、技能安装/Taps、市场搜索/安装、资源库筛选/搜索、收件箱搜索、连接搜索、会话操作、配置/模型固定宽行、终端头部/重命名条。
+- **聊天与终端自适应**：
+  - 聊天会话侧栏宽度 150–256、右侧面板宽度 200–320 随窗口比例缩放；Composer 拆成输入行（+ / 输入框 / 发送）与 chips 行；右侧面板 tab 条可横向滚动。
+  - 终端输出支持双向滚动；终端分屏在窄宽度下用 `ViewThatFits` 自动切为上下布局，宽窗口保持左右并排；重命名条/头部按钮可横向滚动。
+- **窗口**：最小尺寸 920×620，`.windowResizability(.contentMinSize)`；在 920×700 下 100%/85%/125% 字体缩放逐页切换窗口尺寸稳定。
+- **测试**：`tests/test_r30_responsive_layout.py`（3 项）+ r22 断言更新；全量 442 通过；桌面重建；AX 实测全部页面、设置子页、连接/编辑/预览 Sheet、终端分屏/重命名、echo 会话与终端输入。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -696,7 +711,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (439 tests, offline)
+tests/                    unittest suite (442 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

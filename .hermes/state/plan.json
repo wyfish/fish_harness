@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r29",
+  "plan_revision": "r30",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r29",
+  "spec_revision": "r30",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -238,7 +238,10 @@
     "AC-101",
     "AC-102",
     "AC-103",
-    "AC-104"
+    "AC-104",
+    "AC-105",
+    "AC-106",
+    "AC-107"
   ],
   "tasks": [
     {
@@ -2159,6 +2162,60 @@
         "T74"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T76",
+      "type": "code",
+      "objective": "实现 AdaptiveScrollView/ResponsiveBar/PageHeader 自适应与全页面/面板/终端/聊天布局修复；新增 r30 测试并更新 r22。",
+      "scope": "desktop/Views.swift, desktop/ShellViews.swift, desktop/WorkspacePanelViews.swift, desktop/Views2.swift, desktop/HermesPages.swift, desktop/ConnectionsViews.swift, desktop/AgentsEditor.swift, desktop/AppearanceSettingsView.swift, desktop/FishHarnessApp.swift, desktop/ComposerExtras.swift, tests/test_r30_responsive_layout.py, tests/test_r22_workspace_palette_composer.py",
+      "files": [
+        "desktop/Views.swift",
+        "desktop/ShellViews.swift",
+        "desktop/WorkspacePanelViews.swift",
+        "desktop/Views2.swift",
+        "desktop/HermesPages.swift",
+        "desktop/ConnectionsViews.swift",
+        "desktop/AgentsEditor.swift",
+        "desktop/AppearanceSettingsView.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ComposerExtras.swift",
+        "tests/test_r30_responsive_layout.py",
+        "tests/test_r22_workspace_palette_composer.py"
+      ],
+      "checks": [
+        "tests/test_r30_responsive_layout.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T74"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T77",
+      "type": "code",
+      "objective": "r30 文档、TDD/证据/提交与桌面全功能/字体缩放/窄宽 AX 实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r30_responsive_layout.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T76"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2194,7 +2251,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r29 complete; candidate frozen after evidence",
+  "next": "r30 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

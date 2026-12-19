@@ -96,7 +96,7 @@ struct WorkspacesView: View {
                 }
                 .frame(minWidth: 220, idealWidth: 250)
 
-                ScrollView {
+                AdaptiveScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         if let slug = selected, let ws = model.workspaces.first(where: { $0.slug == slug }) {
                             HStack {
@@ -248,7 +248,7 @@ struct CronView: View {
             }
             Divider()
             HSplitView {
-                ScrollView {
+                AdaptiveScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(groupedJobs, id: \.0) { group in
                             VStack(alignment: .leading, spacing: 6) {
@@ -291,7 +291,7 @@ struct CronView: View {
                     loadLogs(id)
                 }
 
-                ScrollView {
+                AdaptiveScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         if let id = selected, let job = model.cronJobs.first(where: { $0.id == id }) {
                             HStack {
@@ -560,6 +560,7 @@ struct SkillsView: View {
             .padding(.vertical, 8)
             Divider()
             if tab == "installed" {
+                ResponsiveBar {
                 HStack(spacing: 10) {
                     Button("从文件夹安装…") {
                         if let path = choosePath(title: "Skill folder") { install(path) }
@@ -590,6 +591,7 @@ struct SkillsView: View {
                             } catch { model.fail(error) }
                         }
                     }
+                }
                 }
                 .padding(.horizontal, 16).padding(.bottom, 8)
                 List {
@@ -644,6 +646,7 @@ struct SkillsView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 10) {
+                    ResponsiveBar {
                     HStack {
                         TextField("技能源名称", text: $state.tapName).textFieldStyle(.roundedBorder).frame(width: 140)
                         TextField("技能源位置（文件夹或索引 URL）", text: $state.tapLocation).textFieldStyle(.roundedBorder)
@@ -657,6 +660,7 @@ struct SkillsView: View {
                                 } catch { model.fail(error) }
                             }
                         }
+                    }
                     }
                     List {
                         ForEach(Array(model.taps.keys.sorted()), id: \.self) { tap in
@@ -752,7 +756,7 @@ struct SkillDetailSheet: View {
             .padding(16)
             Divider()
             HSplitView {
-                ScrollView {
+                AdaptiveScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         KeyValueRow(key: "版本", value: (detail.version?.isEmpty == false) ? "v\(detail.version ?? "")" : "—")
                         KeyValueRow(key: "来源", value: (detail.source?.isEmpty == false) ? (detail.source ?? "—") : "本地/项目技能")
@@ -784,7 +788,7 @@ struct SkillDetailSheet: View {
                     .padding(14)
                 }
                 .frame(minWidth: 280, idealWidth: 320)
-                ScrollView {
+                AdaptiveScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text(state.file?.path ?? "SKILL.md").font(FishFont.ui).fontWeight(.medium)
@@ -896,7 +900,7 @@ struct PluginsView: View {
                         do { detail = try await model.client.pluginDetail(value) } catch { model.fail(error) }
                     }
                 }
-                ScrollView {
+                AdaptiveScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         if let value = selected {
                             Text(value).font(FishFont.section)
@@ -1044,7 +1048,7 @@ struct MCPView: View {
                 }
                 .frame(minWidth: 340, idealWidth: 380)
 
-                ScrollView {
+                AdaptiveScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("添加 MCP 服务器").font(FishFont.section)
                         TextField("名称", text: $state.name).textFieldStyle(.roundedBorder)
@@ -1356,7 +1360,7 @@ struct ModelsView: View {
                 }
             }
             Divider()
-            ScrollView {
+            AdaptiveScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if let summary = state.importSummary { importBanner(summary) }
                     activeModelCard
@@ -1996,7 +2000,7 @@ struct ProfilesView: View {
                     }
                 }
                 .frame(minWidth: 260, idealWidth: 300)
-                ScrollView {
+                AdaptiveScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("配置档案详情").font(FishFont.section)
                         if let details = model.profilesInfo?.details {
@@ -2066,7 +2070,7 @@ struct GatewayView: View {
                 Button("刷新") { Task { await model.refreshAll() } }
             }
             Divider()
-            ScrollView {
+            AdaptiveScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     GroupBox("状态") {
                         VStack(alignment: .leading, spacing: 6) {
@@ -2265,6 +2269,7 @@ struct ConfigView: View {
             VStack(alignment: .leading, spacing: 8) {
                 GroupBox("当前模型") {
                     VStack(alignment: .leading, spacing: 6) {
+                        ResponsiveBar {
                         HStack(spacing: 10) {
                             Text("提供商").foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
                             Picker("提供商", selection: $state.activeProvider) {
@@ -2283,6 +2288,8 @@ struct ConfigView: View {
                             }
                             .frame(width: 170)
                         }
+                        }
+                        ResponsiveBar {
                         HStack(spacing: 10) {
                             Text("已选模型").foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
                             TextField("模型 ID（缺失模型会自动加入提供商）", text: $state.activeModel)
@@ -2292,6 +2299,7 @@ struct ConfigView: View {
                                 .disabled(state.activeModel.trimmingCharacters(in: .whitespaces).isEmpty || state.activeProvider.trimmingCharacters(in: .whitespaces).isEmpty)
                             Text("当前：\(model.modelsInfo?.model ?? "—") @ \(model.modelsInfo?.provider ?? "—") · 上下文 \(model.modelsInfo?.active_context_window ?? 0)")
                                 .font(FishFont.meta).foregroundStyle(.secondary)
+                        }
                         }
                     }
                     .padding(4)
@@ -2307,7 +2315,7 @@ struct ConfigView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
-                ScrollView {
+                AdaptiveScrollView {
                     VStack(alignment: .leading, spacing: 14) {
                         if state.loading { ProgressView("正在加载配置结构…").padding(.vertical, 6) }
                         if filteredGroups.isEmpty && !state.loading {
