@@ -1,0 +1,23 @@
+{
+  "id": "T123",
+  "type": "code",
+  "objective": "r57 文档/证据/提交。",
+  "scope": "apps/desktop, scripts, tests, docs, .github",
+  "files": [
+    "apps/desktop/src/App.tsx"
+  ],
+  "checks": [
+    "tests/test_r57_electron_migration.py",
+    "apps/desktop npm test/smoke"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T120"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r57",
+  "status": "complete"
+}

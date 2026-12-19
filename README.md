@@ -34,7 +34,7 @@ npm run dist:win   # Windows nsis（electron-builder）
 npm run dist:linux # Linux AppImage / deb（electron-builder）
 ```
 
-旧版 SwiftUI 原生应用（`desktop/`）保留为 macOS legacy 参考实现。
+SwiftUI macOS legacy 实现已在 r57 完成 Electron 功能迁移后移除；Electron 是唯一桌面主线（迁移清单见 `docs/ELECTRON_MIGRATION.md`）。
 
 ## Quick start
 
@@ -47,7 +47,7 @@ cd ~/fish_harness
 ./fish app-server --provider echo --cwd .         # JSON-RPC over stdio
 ./fish sessions list
 ./fish skills list
-python3.11 -m unittest discover -s tests -v       # 500 tests
+python3.11 -m unittest discover -s tests -v       # full unittest suite
 ```
 
 Install as a package (optional):
@@ -112,16 +112,16 @@ agent.close()
   project + user discovery, reversible unload, `plugin-data/<name>/` state.
 - MCP: `fish mcp list|add|test|rm|enable|disable` — config-driven stdio and HTTP servers,
   `tools.include/exclude`, failure isolation, `mcp__<server>__<tool>` naming with 64-char cap.
-- **Native macOS Desktop App** (`dist/FishHarness.app`, sources in `desktop/`, built by
-  `scripts/build_desktop_app.sh`): a real SwiftUI/AppKit application — not a web page — that embeds
-  the fish_harness Python backend in `Contents/Resources/fish_harness/src` and spawns it on a
-  loopback port at launch. Sidebar sections: Chat, Overview, Sessions, Agents, Workspaces, Cron,
-  Skills, Plugins, MCP, Models & Providers, Profiles, Gateway, Config. Supports NSOpenPanel folder
-  pickers, session search/pin/archive/fork/rename, agent editor (persona/toolsets/skills/workspace),
-  cron run/pause/resume + logs, skill install/update/uninstall/audit + taps, plugin manifests,
-  MCP add/test/toggle, provider/model config, profiles, gateway pairing approval, config editor +
-  doctor diagnostics, and menu shortcuts (⌘N new chat, ⌘T new session, ⌘R refresh). `--smoke` runs
-  a headless end-to-end check (backend launch + overview + chat). See "Desktop App" below.
+- **Electron Desktop App** (`apps/desktop`): Electron + React/TypeScript renderer + local Python
+  HTTP backend, the only long-term desktop implementation across macOS/Linux/Windows. Sidebar:
+  对话 / 智能体 / 连接 / 技能与插件 / 资源库 / 例行任务 + 工作区浏览器 + 固定设置入口；二级页面
+  概览 / 会话 / 工作区管理 / 模型与 Providers / 配置 / 网关 / MCP / 设置（配置档案、外观与键位、
+  项目信任、诊断）。Chat supports streaming, tool approval, hidden-by-default reasoning
+  (`show_reasoning` config toggle), attachments (files/photos/link/folder), slash commands,
+  session menu, workspace browser, and a right panel with 概览 / 文件 / 变更 / 终端 / 浏览器 /
+  侧栏对话. Native directory/file dialogs via `fishDesktop.selectDirectory` / `selectFiles`.
+  `npm run smoke` drives a headless Electron window (backend + renderer + 14 pages + narrow/wide
+  layout + config schema). `--smoke` legacy Swift runner is retired. See "Desktop App" below.
 - Web console (optional): `fish desktop [--overview] [--host 127.0.0.1] [--port 8765] [--token «redacted-secret» —
   single-page HTML dashboard (titles rendered via textContent) plus JSON API and chat; non-loopback
   binding requires an explicit token (`X-Fish-Token` header or `?token=`); app-server gained
@@ -810,36 +810,44 @@ the fish Desktop shell was restructured to follow the same information architect
 - 本地 CI 等价脚本：`scripts/ci_local.sh` 实跑 compile + 522 tests + CLI/API/Core E2E + desktop core tests + desktop build，结果 `CI_LOCAL_OK`；本机仅 CLT 无 XCTest、且仓库无 remote，因此真实 `swift test` 与 GitHub Actions 仍待在带 Xcode/XCTest 的 CI 环境验证。
 - 测试：tests/test_r46_deepseek_scenarios_desktop_ui_ax.py 4 项；全量 522。
 
-### 跨平台桌面重构：Electron + Web Renderer（r47）
+### 跨平台桌面重构：Electron + Web Renderer（r47；r57 完成全功能迁移并移除 Swift）
 
 - 新的默认桌面实现：`apps/desktop`，架构对齐 Hermes Desktop：Electron 壳（`electron/main.mjs`、`preload.mjs`、`backend.mjs`）+ React/TypeScript/Vite Web 渲染层 + 本地 Python HTTP 后端（`desktop_backend`，127.0.0.1 随机端口，`X-Fish-Token` 认证，contextIsolation=true / nodeIntegration=false）。
 - 跨平台：`electron/backend.mjs` 按 `process.platform` 选择 `Resources/python/bin/python3`（macOS/Linux）或 `python.exe`（Windows），支持 `FISH_PYTHON`、打包内嵌运行时、`PYTHONPATH`、Windows `taskkill` 清理；`electron-builder.config.cjs` 提供 mac dmg/zip、Windows nsis、Linux AppImage/deb 目标，`scripts/stage-backend.mjs` 复制 Python 后端与可选独立运行时。
 - Renderer 功能：概览、流式对话（工具审批 allow/deny）、会话、智能体、工作区、定时任务、技能、插件（内置配置 / CUA 自动电脑操作 / 语音 provider / 插件发现 / 创造模式）、MCP、连接器 OAuth、网关与远程设备/消息、模型、配置、资源库、收件箱、审阅与设置；支持深色/浅色主题。
-- 旧版 SwiftUI 应用（`desktop/`、`scripts/build_desktop_app.sh`、`docs/RELEASE_SIGNING.md`）保留为 macOS legacy 可选实现；Linux/Windows 使用 `apps/desktop`。
+- r57 起 SwiftUI 实现（`desktop/`、`scripts/build_desktop_app.sh`、`scripts/test_desktop.sh`、`dist/FishHarness.app`）已删除；Electron 为唯一桌面主线，功能迁移映射见 `docs/ELECTRON_MIGRATION.md`。
 - 开发/构建：`cd apps/desktop && npm install && npm run build && npm start`；`npm run smoke` 启动隐藏 Electron 窗口并验证 renderer + 后端；`npm run dist:mac|dist:win|dist:linux` 打包；CI 增加 macos-14 / ubuntu-latest / windows-latest 桌面矩阵（typecheck、test、build、stage、macOS Electron smoke）。
 
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
-## Desktop App (macOS)
+## Desktop App (Electron — macOS / Linux / Windows)
 
 ```
-bash scripts/build_desktop_app.sh
-# 自包含构建（内嵌独立 Python 运行时，不依赖系统 Python）：
-FISH_EMBED_PYTHON=/path/to/standalone/python bash scripts/build_desktop_app.sh     # builds dist/FishHarness.app (SwiftUI app + icon + embedded backend)
-open dist/FishHarness.app             # launch the native app (also works from Finder / Dock)
-./dist/FishHarness.app/Contents/MacOS/FishHarness --smoke   # headless end-to-end check
+cd apps/desktop
+ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ npm install   # mirror only needed in CN networks
+npm run typecheck
+npm test
+npm run build
+npm start             # Electron desktop window
+npm run smoke         # headless Electron + backend self-check (14 pages, narrow/wide, config schema, chat)
+npm run dist:mac      # macOS dmg / zip (electron-builder)
+npm run dist:win      # Windows nsis
+npm run dist:linux    # Linux AppImage / deb
 ```
 
-- Zero third-party dependencies: compiled with the system Swift toolchain (`xcrun swiftc`),
-  backend runs on system Python 3.11 (`/opt/homebrew/bin/python3.11`, override with `FISH_PYTHON`).
-- `Info.plist` sets `LSMinimumSystemVersion 13.0`, bundle id `com.fishharness.desktop`, version `0.2.0`.
+- Python backend remains zero-third-party-deps; Electron renderer is React + TypeScript + Vite.
 - Data lives in `~/.fish_harness` (override with `FISH_HARNESS_HOME`); workspace cwd defaults to
-  `~/fish_harness` (override with `FISH_DESKTOP_CWD`).
-- The app starts `python -m fish_harness.desktop_backend --home … --cwd … --port 0`, reads the
-  printed `FISH_CONSOLE_PORT=` line, then drives the REST API at `/api/v1/*`
-  (`src/fish_harness/desktop_api.py`). The backend child is terminated when the app quits.
-- `--smoke` launches the backend, calls `/api/v1/overview` and `/api/v1/chat`, and prints
-  `SMOKE_OK {json}` (provider `echo` in the default offline config).
+  the repo root (override with `FISH_DESKTOP_CWD`).
+- Electron main generates `FISH_CONSOLE_TOKEN`, starts
+  `python -m fish_harness.desktop_backend --home … --cwd … --port 0`, parses `FISH_CONSOLE_PORT=`
+  from stdout, and terminates the backend when the app quits. The renderer talks to the REST API
+  at `/api/v1/*` with `X-Fish-Token`.
+- Native file/folder dialogs are exposed through `window.fishDesktop.selectDirectory` /
+  `selectFiles` / `openExternal` (preload + IPC).
+- `npm run smoke` verifies hidden Electron renderer ready, narrow 400px chat-only layout, wide
+  primary nav + workspace browser + right tabs (no 轨迹/收件箱/审阅), all 14 pages render, config
+  schema contains `show_reasoning` default false, and backend `/overview` + `/chat` work.
+- SwiftUI macOS legacy was retired in r57 (`desktop/` and `dist/FishHarness.app` removed).
 
 ## Layout
 
@@ -880,15 +888,14 @@ src/fish_harness/
   desktop_backend.py      desktop backend entry (prints FISH_CONSOLE_PORT=)
   settings.py models.py profiles.py workspaces.py agents.py conversations.py
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
-desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
-scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (500 tests, offline)
+apps/desktop/             Electron + React/TypeScript desktop (唯一桌面主线; electron-builder mac/win/linux)
+tests/                    unittest suite (offline; Swift legacy UI assertions retired in r57)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 
 ## Security defaults
 
-- Local console/desktop API: `desktop_backend` always generates a high-entropy token when none is provided and enforces `X-Fish-Token` on every request; `ConsoleServer(require_auth=True)` is fail-closed when the token is empty. Host and Origin are restricted to loopback, and POST/PUT/PATCH bodies must be `application/json` (CSRF defense). The Swift desktop app generates `FISH_CONSOLE_TOKEN` and sends it on API and SSE requests; `--smoke` uses the same auth path.
+- Local console/desktop API: `desktop_backend` always generates a high-entropy token when none is provided and enforces `X-Fish-Token` on every request; `ConsoleServer(require_auth=True)` is fail-closed when the token is empty. Host and Origin are restricted to loopback, and POST/PUT/PATCH bodies must be `application/json` (CSRF defense). The Electron main process generates `FISH_CONSOLE_TOKEN` and the renderer sends it on API/SSE requests; `npm run smoke` uses the same auth path.
 - Project trust: project-level `.fish_harness/hooks.json` and `.fish_harness/plugins` are not loaded unless the project is explicitly trusted (`POST /api/v1/trusted-projects`, stored 0600 in `<home>/trusted_projects.json`) or the explicit `trust_project_hooks` / `trust_project_plugins` config flag is set.
 - Worktree operations are confined to the repository parent directory, branch names are validated, and git arguments use `--`. MCP imports reject sensitive paths and files >1 MB; plugin index URLs reject loopback/private/link-local hosts and redirects; remote pairing claims are rate-limited (5 failures/60s → 429).
 - Default permission mode is `workspace-write`; writes outside the workspace are denied.

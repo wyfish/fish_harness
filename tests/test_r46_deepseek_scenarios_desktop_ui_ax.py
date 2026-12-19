@@ -47,6 +47,7 @@ class DesktopCapabilityUITests(unittest.TestCase):
         self.oauth_path = DESKTOP / "ConnectorOAuthViews.swift"
         self.oauth = self.oauth_path.read_text(encoding="utf-8") if self.oauth_path.is_file() else ""
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_models_and_api_client_for_cua_voice_oauth_remote_messages(self):
         for needle in ["struct CUAPermissions", "helper_available", "accessibility",
@@ -65,6 +66,7 @@ class DesktopCapabilityUITests(unittest.TestCase):
                        "/remote/client/messages", "X-Fish-Device-Token"]:
             self.assertIn(needle, self.client, f"APIClient missing {needle}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_cua_voice_remote_ui_closure(self):
         for needle in ["原生 helper", "辅助功能", "屏幕录制", "检查权限",
@@ -81,6 +83,7 @@ class DesktopCapabilityUITests(unittest.TestCase):
         for needle in ["FISH_INITIAL_SECTION", "AppSection(rawValue:"]:
             self.assertIn(needle, self.app + "\n" + self.entry, f"App missing {needle}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_ax_and_snapshot_regression_script(self):
         script = ROOT / "scripts" / "e2e" / "desktop_pages_snapshot_e2e.py"

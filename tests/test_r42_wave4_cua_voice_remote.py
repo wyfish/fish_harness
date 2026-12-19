@@ -143,6 +143,7 @@ class Wave4DesktopSourceTests(unittest.TestCase):
         self.views = (DESKTOP / "Views2.swift").read_text(encoding="utf-8")
         self.app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_cua_voice_remote_client_and_models(self):
         for text in ["func cuaStatus", "func updateCUAConfig", "func saveCUAPermission",
@@ -158,6 +159,7 @@ class Wave4DesktopSourceTests(unittest.TestCase):
                      "struct RemoteDevice", "struct RemoteDevicesResponse"]:
             self.assertIn(text, self.models, f"Models missing {text}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_cua_voice_remote_ui_surface(self):
         for text in ["自动电脑操作", "屏幕录制", "辅助功能", "实时预览", "虚拟指针",

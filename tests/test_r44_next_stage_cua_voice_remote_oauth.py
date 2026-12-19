@@ -304,6 +304,7 @@ class NextStageTests(unittest.TestCase):
             self.assertTrue(linear.get("enabled"))
             self.assertTrue(linear.get("connected"))
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_cua_helper_source_and_app_launch_env(self):
         helper = DESKTOP / "tools" / "cua_helper.swift"

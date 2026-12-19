@@ -1,0 +1,600 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { DesktopConfig, FishAPI } from './api'
+import RightPanel, { type RightTab } from './RightPanel'
+import { Badge, Empty, PageHeader, Pre, confirmDanger, short, useLocalState, type Notify } from './ui'
+
+type Message = {
+  role: 'user' | 'assistant' | 'tool' | 'system'
+  text: string
+  reasoning?: string
+  toolCalls?: any[]
+  name?: string
+  isError?: boolean
+}
+
+type Attachment = { kind: 'file' | 'image' | 'folder' | 'link'; label: string; value: string }
+type ChatProps = {
+  api: FishAPI
+  config: DesktopConfig
+  notify: Notify
+  overview: any
+  doctor: any
+  workspaces: any[]
+  sessions: any[]
+  refreshAll: () => Promise<void>
+  onOpenPage: (page: string) => void
+  openSessionRequest: { id: string; nonce: number } | null
+  newChatNonce?: number
+}
+
+function eventsToMessages(events: any[]): Message[] {
+  const rows: Message[] = []
+  for (const event of events || []) {
+    const data = event.data || {}
+    if (event.type === 'user_message') rows.push({ role: 'user', text: data.text || data.content || '' })
+    else if (event.type === 'reasoning_delta') {
+      const last = [...rows].reverse().find((item) => item.role === 'assistant')
+      if (last) last.reasoning = (last.reasoning || '') + (data.text || '')
+    } else if (event.type === 'assistant_message') {
+      if (data.text || (data.tool_calls || []).length || data.reasoning) {
+        rows.push({ role: 'assistant', text: data.text || '', reasoning: data.reasoning || '', toolCalls: data.tool_calls || [] })
+      }
+    } else if (event.type === 'tool_result') {
+      rows.push({ role: 'tool', text: data.content || '', name: data.name, isError: Boolean(data.is_error) })
+    } else if (event.type === 'compaction') {
+      rows.push({ role: 'system', text: `[上下文压缩] ${data.summary || ''}` })
+    } else if (event.type === 'error') {
+      rows.push({ role: 'system', text: `运行失败：${data.message || data.error || ''}` })
+    }
+  }
+  return rows
+}
+
+function composeText(text: string, attachments: Attachment[]) {
+  const refs = attachments.map((item) => `@${item.kind}:${item.value}`)
+  return [...refs, text].join('\n')
+}
+
+function MessageBubble({ message, showReasoning }: { message: Message; showReasoning: boolean }) {
+  const [openTools, setOpenTools] = useState(false)
+  return (
+    <div className={`bubble ${message.role}`}>
+      <div className="bubble-role">
+        {message.role === 'user' ? '你' : message.role === 'assistant' ? 'Fish' : message.role === 'tool' ? `工具 ${message.name || ''}` : '系统'}
+        {message.isError && <Badge tone="danger">错误</Badge>}
+      </div>
+      {showReasoning && message.reasoning && (
+        <details className="reasoning-block" open>
+          <summary>思考过程</summary>
+          <div className="reasoning-text">{message.reasoning}</div>
+        </details>
+      )}
+      {message.text && <div className="bubble-text">{message.text}</div>}
+      {message.toolCalls?.length ? (
+        <div className="tool-calls">
+          <button className="small secondary" onClick={() => setOpenTools(!openTools)}>{openTools ? '收起工具调用' : `查看工具调用 (${message.toolCalls.length})`}</button>
+          {openTools && <pre className="tool-pre">{short(message.toolCalls, 4000)}</pre>}
+        </div>
+      ) : null}
+      {message.isError && <div className="error small">工具错误</div>}
+    </div>
+  )
+}
+
+export default function Chat(props: ChatProps) {
+  const { api, config, notify, overview, doctor, workspaces, sessions, refreshAll, onOpenPage, openSessionRequest, newChatNonce } = props
+  const [sessionId, setSessionId] = useState<string>(() => localStorage.getItem('fish.currentSession') || '')
+  const [messages, setMessages] = useState<Message[]>([])
+  const [input, setInput] = useState('')
+  const [model, setModel] = useState('')
+  const [provider, setProvider] = useState('')
+  const [reasoningEffort, setReasoningEffort] = useState('')
+  const [agent, setAgent] = useState('')
+  const [workspace, setWorkspace] = useState('')
+  const [mode, setMode] = useState('standard')
+  const [modelsInfo, setModelsInfo] = useState<any>(null)
+  const [agents, setAgents] = useState<any[]>([])
+  const [schema, setSchema] = useState<any>(null)
+  const [attachments, setAttachments] = useState<Attachment[]>([])
+  const [showPlus, setShowPlus] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [runId, setRunId] = useState('')
+  const [pending, setPending] = useState<any[]>([])
+  const [liveText, setLiveText] = useState('')
+  const [liveReasoning, setLiveReasoning] = useState('')
+  const [liveTools, setLiveTools] = useState<any[]>([])
+  const [sessionQuery, setSessionQuery] = useState('')
+  const [error, setError] = useState('')
+  const [rightVisible, setRightVisible] = useState(true)
+  const [rightTab, setRightTab] = useLocalState<RightTab>('fish.rightTab', 'overview')
+  const [rightFullscreen, setRightFullscreen] = useState(false)
+  const [rightWidth, setRightWidth] = useLocalState<number>('fish.rightWidth', 430)
+  const pollRef = useRef<number | null>(null)
+  const streamAbortRef = useRef<AbortController | null>(null)
+  const stopRef = useRef(false)
+  const inputHistoryRef = useRef<string[]>([])
+
+  const showReasoning = Boolean(schema?.values?.show_reasoning ?? schema?.effective?.show_reasoning ?? false)
+
+  const load = async () => {
+    try {
+      const [m, a, sc] = await Promise.all([api.models(), api.agents(), api.configSchema()])
+      setModelsInfo(m)
+      setAgents(a || [])
+      setSchema(sc)
+      if (!model && m?.model) setModel(m.model)
+      if (!provider && m?.provider) setProvider(String(m.provider).replace(/^custom:/, ''))
+    } catch (err: any) { setError(err.message) }
+  }
+  useEffect(() => { void load() }, [])
+
+  useEffect(() => {
+    if (!openSessionRequest) return
+    setSessionId(openSessionRequest.id)
+  }, [openSessionRequest?.nonce])
+
+  useEffect(() => {
+    if (!newChatNonce) return
+    stopPolling()
+    setSessionId('')
+    setMessages([])
+    setError('')
+    setLiveText(''); setLiveReasoning(''); setLiveTools([])
+    localStorage.removeItem('fish.currentSession')
+  }, [newChatNonce])
+
+  useEffect(() => {
+    if (!sessionId) { setMessages([]); return }
+    stopRef.current = false
+    localStorage.setItem('fish.currentSession', sessionId)
+    api.sessionDetail(sessionId).then((detail) => {
+      setMessages(eventsToMessages(detail.events || []))
+      const row = detail.session || {}
+      if (row.workspace_id) setWorkspace((prev) => prev || row.workspace_id)
+      if (row.model) setModel(row.model)
+      if (row.provider) setProvider(String(row.provider).replace(/^custom:/, ''))
+      if (row.agent) setAgent(row.agent)
+      if (row.reasoning_effort !== undefined) setReasoningEffort(row.reasoning_effort || '')
+    }).catch((err: any) => setError(err.message))
+  }, [sessionId])
+
+  useEffect(() => () => { stopRef.current = true; streamAbortRef.current?.abort(); if (pollRef.current) window.clearInterval(pollRef.current) }, [])
+
+  const activeSessions = useMemo(() => {
+    const needle = sessionQuery.trim().toLowerCase()
+    return sessions.filter((row) => !row.archived && (!needle || String(row.title || '').toLowerCase().includes(needle)))
+      .slice().sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
+  }, [sessions, sessionQuery])
+
+  const grouped = useMemo(() => {
+    const map = new Map<string, { label: string; rows: any[] }>()
+    for (const row of activeSessions) {
+      const ws = workspaces.find((item) => item.id === row.workspace_id)
+      const key = ws ? ws.id : 'ungrouped'
+      const label = ws ? ws.name : '当前目录'
+      if (!map.has(key)) map.set(key, { label, rows: [] })
+      map.get(key)!.rows.push(row)
+    }
+    return Array.from(map.entries())
+  }, [activeSessions, workspaces])
+
+  const stopPolling = () => {
+    if (pollRef.current) { window.clearInterval(pollRef.current); pollRef.current = null }
+    stopRef.current = true
+  }
+
+  const reloadDetail = async (sid: string) => {
+    try {
+      const detail = await api.sessionDetail(sid)
+      setMessages(eventsToMessages(detail.events || []))
+      await refreshAll()
+    } catch (err: any) { setError(err.message) }
+  }
+
+  const finishRun = async (sid: string, status: string, errorText = '') => {
+    stopRef.current = true
+    streamAbortRef.current?.abort(); streamAbortRef.current = null
+    if (pollRef.current) { window.clearInterval(pollRef.current); pollRef.current = null }
+    setBusy(false)
+    setRunId('')
+    setPending([])
+    setLiveText('')
+    setLiveReasoning('')
+    setLiveTools([])
+    if (status === 'error' && errorText) setError(errorText)
+    await reloadDetail(sid)
+  }
+
+  const applySnapshot = async (snap: any, sid: string) => {
+    if (stopRef.current && !['completed', 'error', 'aborted', 'timeout'].includes(snap.status)) return
+    const events = snap.events || []
+    let text = ''
+    let reasoning = ''
+    const tools: any[] = []
+    for (const event of events) {
+      if (event.type === 'assistant_delta') text += event.data?.text || ''
+      if (event.type === 'reasoning_delta') reasoning += event.data?.text || ''
+      if (event.type === 'tool_result') tools.push(event.data || {})
+    }
+    setLiveText(text || snap.reply || '')
+    setLiveReasoning(reasoning)
+    setLiveTools(tools)
+    setPending(snap.pending_approvals || [])
+    if (['completed', 'error', 'aborted', 'timeout'].includes(snap.status)) {
+      await finishRun(sid, snap.status, snap.error || '')
+      return true
+    }
+    return false
+  }
+
+  const startStream = async (jobId: string, sid: string) => {
+    stopPolling()
+    stopRef.current = false
+    streamAbortRef.current?.abort()
+    const controller = new AbortController()
+    streamAbortRef.current = controller
+    let finished = false
+    try {
+      await api.streamRunEvents(jobId, 0, (snap) => {
+        if (stopRef.current) return
+        if (['completed', 'error', 'aborted', 'timeout'].includes(snap.status) && !finished) {
+          finished = true
+          void finishRun(sid, snap.status, snap.error || '')
+          controller.abort()
+          return
+        }
+        void applySnapshot(snap, sid)
+      }, controller.signal)
+      if (!finished && !stopRef.current) {
+        const snap = await api.runStatus(jobId, 0)
+        const ended = await applySnapshot(snap, sid)
+        if (!ended) poll(jobId, sid)
+      }
+    } catch {
+      if (controller.signal.aborted || stopRef.current) return
+      poll(jobId, sid)
+    }
+  }
+
+  const poll = (jobId: string, sid: string) => {
+    stopPolling()
+    stopRef.current = false
+    let lastStatus = ''
+    pollRef.current = window.setInterval(async () => {
+      if (stopRef.current) return
+      try {
+        const snap = await api.runStatus(jobId, 0)
+        const events = snap.events || []
+        let text = ''
+        let reasoning = ''
+        const tools: any[] = []
+        for (const event of events) {
+          if (event.type === 'assistant_delta') text += event.data?.text || ''
+          if (event.type === 'reasoning_delta') reasoning += event.data?.text || ''
+          if (event.type === 'tool_result') tools.push(event.data || {})
+        }
+        setLiveText(text || snap.reply || '')
+        setLiveReasoning(reasoning)
+        setLiveTools(tools)
+        setPending(snap.pending_approvals || [])
+        lastStatus = snap.status
+        if (['completed', 'error', 'aborted', 'timeout'].includes(snap.status)) {
+          stopPolling()
+          setBusy(false)
+          setRunId('')
+          setPending([])
+          setLiveText('')
+          setLiveReasoning('')
+          setLiveTools([])
+          if (snap.status === 'error') setError(snap.error || '运行失败')
+          await reloadDetail(sid)
+        }
+      } catch (err: any) {
+        stopPolling(); setBusy(false); setRunId(''); setPending([]); setError(err.message)
+      }
+    }, 300)
+  }
+
+  const newChat = () => {
+    stopPolling()
+    streamAbortRef.current?.abort()
+    setSessionId('')
+    setMessages([])
+    setError('')
+    setLiveText(''); setLiveReasoning(''); setLiveTools([])
+    localStorage.removeItem('fish.currentSession')
+  }
+
+  const send = async () => {
+    const raw = input.trim()
+    if ((!raw && !attachments.length) || busy) return
+    if (raw.startsWith('/') && !attachments.length) {
+      const [command, ...rest] = raw.split(/\s+/)
+      if (command === '/new') { newChat(); setInput(''); return }
+      if (command === '/compact') {
+        setInput('')
+        if (!sessionId) { notify('当前没有会话可压缩'); return }
+        try {
+          const res = await api.compactSession(sessionId, rest.join(' '))
+          notify(`已压缩：${res.tokens_before ?? '?'} → ${res.tokens_after ?? '?'} tokens`)
+          await reloadDetail(sessionId)
+        } catch (err: any) { setError(err.message) }
+        return
+      }
+      if (command === '/side') { setInput(''); setRightVisible(true); setRightTab('side'); return }
+      if (command === '/help') { setInput(''); notify('可用命令：/new 新对话，/compact [聚焦指令] 压缩上下文，/side 打开侧栏对话'); return }
+    }
+    const outgoing = composeText(raw, attachments)
+    if (raw) {
+      inputHistoryRef.current = [...inputHistoryRef.current.slice(-99), raw]
+    }
+    setInput('')
+    setAttachments([])
+    setShowPlus(false)
+    setError('')
+    setLiveText(''); setLiveReasoning(''); setLiveTools([])
+    try {
+      let sid = sessionId
+      if (!sid) {
+        const ws = workspaces.find((item) => item.slug === workspace || item.id === workspace)
+        const row = await api.createSession({
+          title: raw ? raw.slice(0, 40) : '新对话',
+          ...(ws ? { workspace_id: ws.id } : {}),
+          ...(model ? { model } : {}),
+          ...(provider ? { provider } : {}),
+        })
+        sid = row.id
+        setSessionId(sid)
+        await refreshAll()
+      }
+      if (busy) {
+        if (runId) { await api.steerRun(runId, outgoing); notify('已排队，将在下一步生效'); setMessages((prev) => [...prev, { role: 'user', text: outgoing }]); return }
+      }
+      setMessages((prev) => [...prev, { role: 'user', text: outgoing }])
+      setBusy(true)
+      const handle = await api.startSessionChatStream(sid, outgoing, {
+        model: model || undefined,
+        provider: provider || undefined,
+        reasoning_effort: reasoningEffort || undefined,
+        agent: agent || undefined,
+      })
+      setRunId(handle.job_id)
+      void startStream(handle.job_id, sid)
+    } catch (err: any) {
+      setBusy(false); setError(err.message)
+    }
+  }
+
+  const steer = async () => {
+    const raw = input.trim()
+    if (!runId || !raw) return
+    try {
+      const outgoing = composeText(raw, attachments)
+      await api.steerRun(runId, outgoing)
+      setInput(''); setAttachments([]); setShowPlus(false)
+      setMessages((prev) => [...prev, { role: 'user', text: outgoing }])
+      notify('已排队，将在下一步生效')
+    } catch (err: any) { setError(err.message) }
+  }
+
+  const stop = async () => {
+    if (!runId) return
+    try { await api.interruptRun(runId); notify('正在停止生成…') } catch (err: any) { setError(err.message) }
+  }
+
+  const decide = async (requestId: string, allow: boolean) => {
+    if (!runId) return
+    try {
+      await api.runApproval(runId, requestId, allow)
+      setPending((prev) => prev.filter((item) => item.request_id !== requestId))
+      notify(allow ? '已允许工具调用' : '已拒绝工具调用')
+    } catch (err: any) { setError(err.message) }
+  }
+
+  const sessionAction = async (fn: () => Promise<any>, ok: string) => {
+    try { await fn(); notify(ok); await refreshAll() } catch (err: any) { notify(`失败：${err.message}`) }
+  }
+
+  const pickFiles = async (imagesOnly = false) => {
+    setShowPlus(false)
+    if (window.fishDesktop?.selectFiles) {
+      const paths = await window.fishDesktop.selectFiles({
+        title: imagesOnly ? '选择照片' : '选择文件和照片',
+        multiple: true,
+        ...(imagesOnly ? { filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'heic'] }] } : {}),
+      })
+      if (paths?.length) {
+        setAttachments((prev) => [...prev, ...paths.map((value) => ({ kind: (imagesOnly ? 'image' : 'file') as Attachment['kind'], label: value.split('/').pop() || value, value }))])
+      }
+      return
+    }
+    const value = window.prompt(imagesOnly ? '照片路径' : '文件路径（可用逗号分隔多个）')
+    if (!value?.trim()) return
+    setAttachments((prev) => [...prev, ...value.split(',').map((item) => item.trim()).filter(Boolean).map((item) => ({ kind: (imagesOnly ? 'image' : 'file') as Attachment['kind'], label: item.split('/').pop() || item, value: item }))])
+  }
+
+  const pickFolder = async () => {
+    setShowPlus(false)
+    const path = window.fishDesktop?.selectDirectory ? await window.fishDesktop.selectDirectory({ title: '选择文件夹' }) : window.prompt('文件夹路径')
+    if (path) setAttachments((prev) => [...prev, { kind: 'folder', label: path.split('/').pop() || path, value: path }])
+  }
+
+  const attachLink = () => {
+    setShowPlus(false)
+    const url = window.prompt('链接地址（http/https）')
+    if (!url) return
+    if (!/^https?:\/\//i.test(url.trim())) { notify('链接必须以 http:// 或 https:// 开头'); return }
+    setAttachments((prev) => [...prev, { kind: 'link', label: url.trim(), value: url.trim() }])
+  }
+
+  const modelOptions: any[] = modelsInfo?.models_by_provider?.[provider] || []
+  const workspaceValue = workspace || workspaces.find((item) => item.id === (activeSessions.find((row) => row.id === sessionId)?.workspace_id))?.slug || ''
+
+  return (
+    <div className="chat-page page">
+      <PageHeader title="对话" subtitle="流式输出、工具调用、审批与侧栏协作" actions={
+        <>
+          <button onClick={newChat}>新建对话</button>
+          <button className="secondary" onClick={() => void refreshAll()}>刷新</button>
+          {sessionId && <button className="secondary" onClick={() => api.compactSession(sessionId).then((res) => { notify(`已压缩：${res.tokens_before ?? '?'} → ${res.tokens_after ?? '?'} tokens`); return reloadDetail(sessionId) }).catch((err: any) => setError(err.message))}>压缩上下文</button>}
+          {runId && <button className="danger" onClick={stop}>停止</button>}
+          <button className="secondary" onClick={() => setRightVisible(!rightVisible)}>{rightVisible ? '隐藏右侧栏' : '显示右侧栏'}</button>
+        </>
+      } />
+      {error && <div className="error">{error}</div>}
+      <div className={`chat-layout ${rightVisible ? 'with-right' : ''}`}>
+        <aside className="chat-sessions">
+          <div className="row gap">
+            <input placeholder="搜索会话…" value={sessionQuery} onChange={(e) => setSessionQuery(e.target.value)} />
+            <button className="small" onClick={newChat} title="新建对话">＋</button>
+          </div>
+          <div className="session-groups">
+            {grouped.map(([key, group]) => (
+              <div key={key} className="session-group">
+                <div className="session-group-title"><span>{group.label}</span><span>{group.rows.length}</span></div>
+                {group.rows.map((row: any) => (
+                  <SessionRow key={row.id} row={row} active={row.id === sessionId}
+                    workspaces={workspaces} api={api}
+                    onSelect={() => { setSessionId(row.id); setWorkspace(row.workspace_id || '') }}
+                    onAction={sessionAction} />
+                ))}
+              </div>
+            ))}
+            {!grouped.length && <Empty>暂无会话</Empty>}
+          </div>
+        </aside>
+        <section className="chat-main">
+          <div className="chat-controls row gap wrap">
+            <select value={model} onChange={(e) => setModel(e.target.value)} title="模型">
+              <option value="">默认模型</option>
+              {modelOptions.map((opt: any) => <option key={opt.id || opt} value={opt.id || opt}>{opt.id || opt}</option>)}
+              {model && !modelOptions.some((opt: any) => (opt.id || opt) === model) && <option value={model}>{model}</option>}
+            </select>
+            <input className="compact" placeholder="provider" value={provider} onChange={(e) => setProvider(e.target.value)} title="提供商" />
+            <select value={reasoningEffort} onChange={(e) => setReasoningEffort(e.target.value)} title="推理强度">
+              <option value="">推理 · 默认</option><option value="low">推理 · 低</option><option value="medium">推理 · 中</option><option value="high">推理 · 高</option>
+            </select>
+            <select value={agent} onChange={(e) => setAgent(e.target.value)} title="智能体">
+              <option value="">默认智能体</option>
+              {agents.map((item: any) => <option key={item.name} value={item.name}>{item.display_name || item.name}</option>)}
+            </select>
+            <select value={workspaceValue} onChange={(e) => setWorkspace(e.target.value)} title="工作区">
+              <option value="">当前目录</option>
+              {workspaces.map((item: any) => <option key={item.id} value={item.slug || item.id}>{item.name}</option>)}
+            </select>
+            <select value={mode} onChange={(e) => setMode(e.target.value)} title="模式">
+              <option value="standard">标准模式</option><option value="chat">对话模式</option><option value="ptc">PTC 模式</option><option value="minimal">极简模式</option><option value="creator">创造模式</option>
+            </select>
+            <span className="muted small">{sessionId ? `会话 ${sessionId.slice(0, 8)}` : '新对话'}</span>
+          </div>
+          <div className="messages">
+            {messages.map((message, index) => <MessageBubble key={index} message={message} showReasoning={showReasoning} />)}
+            {(liveText || liveReasoning || liveTools.length > 0) && (
+              <MessageBubble message={{ role: 'assistant', text: liveText, reasoning: liveReasoning, toolCalls: liveTools }} showReasoning={showReasoning} />
+            )}
+            {busy && !liveText && !liveReasoning && <div className="muted">正在生成…</div>}
+            {!messages.length && !busy && (
+              <div className="chat-empty">
+                <div className="chat-empty-icon">✦</div>
+                <strong>开始新的对话</strong>
+                <span className="muted">发送消息或使用 + 添加文件、照片、链接和文件夹；/compact 压缩上下文，/side 打开侧栏对话。</span>
+              </div>
+            )}
+          </div>
+          {pending.length > 0 && (
+            <div className="approval-box">
+              <strong>需要审批</strong>
+              {pending.map((item: any) => (
+                <div className="approval-row" key={item.request_id}>
+                  <div><code>{item.tool}</code> {short(item.arguments, 400)}<div className="muted">{item.reason}</div></div>
+                  <div className="row gap">
+                    <button className="small" onClick={() => decide(item.request_id, true)}>允许</button>
+                    <button className="small danger" onClick={() => decide(item.request_id, false)}>拒绝</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="composer-wrap">
+            {attachments.length > 0 && (
+              <div className="attachment-row">
+                {attachments.map((item, index) => (
+                  <span className="attachment-chip" key={`${item.kind}-${item.value}-${index}`}>
+                    {item.kind === 'file' ? '📄' : item.kind === 'image' ? '🖼' : item.kind === 'folder' ? '📁' : '🔗'} {item.label}
+                    <button className="chip-remove" onClick={() => setAttachments((prev) => prev.filter((_, i) => i !== index))} aria-label="移除附件">×</button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <div className="composer">
+              <div className="plus-wrap">
+                <button className="secondary plus-button" onClick={() => setShowPlus(!showPlus)} aria-label="添加附件">＋</button>
+                {showPlus && (
+                  <div className="plus-menu">
+                    <button onClick={() => void pickFiles(false)}>文件和照片…</button>
+                    <button onClick={() => void pickFiles(true)}>照片…</button>
+                    <button onClick={attachLink}>链接…</button>
+                    <button onClick={() => void pickFolder()}>文件夹…</button>
+                  </div>
+                )}
+              </div>
+              <textarea value={input} placeholder="给 Fish 发消息…（Enter 发送，Shift+Enter 换行，/compact 压缩）"
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send() }
+                  if (e.key === 'ArrowUp' && !input && inputHistoryRef.current.length) { e.preventDefault(); setInput(inputHistoryRef.current[inputHistoryRef.current.length - 1]) }
+                }} />
+              {busy ? (
+                <>
+                  <button className="secondary" onClick={() => void steer()} disabled={!input.trim()}>排队</button>
+                  <button className="danger" onClick={stop}>停止</button>
+                </>
+              ) : <button onClick={send} disabled={!input.trim() && !attachments.length}>发送</button>}
+            </div>
+          </div>
+        </section>
+        {rightVisible && (
+          <RightPanel api={api} config={config} notify={notify} sessionId={sessionId} overview={overview} doctor={doctor}
+            tab={rightTab} setTab={setRightTab} fullscreen={rightFullscreen} setFullscreen={setRightFullscreen}
+            width={rightWidth} setWidth={setRightWidth} onOpenPage={onOpenPage} />
+        )}
+      </div>
+    </div>
+  )
+}
+
+function SessionRow({ row, active, workspaces, api, onSelect, onAction }: {
+  row: any; active: boolean; workspaces: any[]; api: FishAPI; onSelect: () => void
+  onAction: (fn: () => Promise<any>, ok: string) => Promise<void>
+}) {
+  const [menu, setMenu] = useState(false)
+  return (
+    <div className={`session-row ${active ? 'active' : ''}`}>
+      <button className="session-open" onClick={onSelect} title={row.title || row.id}>
+        <span className="session-title">{row.pinned ? '📌 ' : ''}{row.title || '未命名会话'}</span>
+        {row.unread && <span className="unread-dot" />}
+      </button>
+      <button className="session-more" onClick={() => setMenu(!menu)} aria-label="会话菜单">…</button>
+      {menu && (
+        <div className="session-menu" onMouseLeave={() => setMenu(false)}>
+          <button onClick={() => { setMenu(false); const title = window.prompt('重命名会话', row.title || ''); if (title?.trim()) void onAction(() => api.renameSession(row.id, title.trim()), '已重命名') }}>重命名</button>
+          <button onClick={() => { setMenu(false); void onAction(() => api.forkSession(row.id), '已分叉会话') }}>分叉会话</button>
+          <button onClick={() => { setMenu(false); void onAction(() => api.pinSession(row.id, !row.pinned), row.pinned ? '已取消置顶' : '已置顶') }}>{row.pinned ? '取消置顶' : '置顶'}</button>
+          <button onClick={() => { setMenu(false); void onAction(() => api.setSessionUnread(row.id, !row.unread), row.unread ? '已标为已读' : '已标为未读') }}>{row.unread ? '标为已读' : '标为未读'}</button>
+          <button onClick={() => { setMenu(false); void onAction(() => api.archiveSession(row.id, !row.archived), '已归档') }}>归档</button>
+          <button onClick={() => { setMenu(false); navigator.clipboard?.writeText(row.id); }}>复制会话 ID</button>
+          <select defaultValue="" onChange={(e) => {
+            const value = e.target.value
+            setMenu(false)
+            void onAction(() => api.moveSessionWorkspace(row.id, value || null), '已移动工作区')
+          }}>
+            <option value="">移动到工作区…</option>
+            <option value="">未分组</option>
+            {workspaces.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+          <button className="danger" onClick={() => { setMenu(false); if (confirmDanger('删除该会话？')) void onAction(() => api.deleteSession(row.id), '已删除会话') }}>删除会话</button>
+        </div>
+      )}
+    </div>
+  )
+}

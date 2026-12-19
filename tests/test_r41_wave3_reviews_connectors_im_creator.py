@@ -202,6 +202,7 @@ class Wave3DesktopSourceTests(unittest.TestCase):
         self.build = BUILD.read_text(encoding="utf-8")
         self.reviews = (DESKTOP / "ReviewWorktreeViews.swift").read_text(encoding="utf-8") if (DESKTOP / "ReviewWorktreeViews.swift").exists() else ""
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_reviews_and_worktree_page_and_build(self):
         for text in ["struct ReviewsView", "代码审阅", "Worktree", "创建 worktree", "刷新",
@@ -212,6 +213,7 @@ class Wave3DesktopSourceTests(unittest.TestCase):
         for text in [".reviews", "ReviewsView()", "审阅"]:
             self.assertIn(text, self.app, f"AppSection missing {text}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_plugin_discover_creator_connectors_and_mcp_import_client_wiring(self):
         for text in ["发现", "插件索引", "添加索引", "创造模式", "生成草稿", "保存草稿",

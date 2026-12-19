@@ -27,6 +27,7 @@ def _guarded(fn):
 
 
 class DesktopModularizationTests(unittest.TestCase):
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_desktop_core_package_and_xctest_run(self):
         package = DESKTOP / "Core" / "Package.swift"
@@ -48,6 +49,7 @@ class DesktopModularizationTests(unittest.TestCase):
         self.assertIn("Executed", result.stdout + result.stderr)
         self.assertIn("0 failures", result.stdout + result.stderr)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_app_uses_core_and_entry_split(self):
         app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
@@ -67,6 +69,7 @@ class DesktopModularizationTests(unittest.TestCase):
         self.assertIn('"$ROOT/desktop/AppEntry.swift"', build)
         self.assertIn("desktop/Core/Sources/FishDesktopCore/DesktopCore.swift", build)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_signing_notarization_pipeline_and_preflight(self):
         entitlements = DESKTOP / "FishHarness.entitlements"

@@ -18,6 +18,7 @@ class GlobalSidebarHistoryRemovalTests(unittest.TestCase):
         end = self.shell.index("// MARK: - Settings home", start)
         return self.shell[start:end]
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_global_sidebar_has_no_chat_history_block(self):
         sidebar = self._sidebar()
         for removed in [
@@ -45,6 +46,7 @@ class GlobalSidebarHistoryRemovalTests(unittest.TestCase):
         ]:
             self.assertIn(kept, sidebar, f"global SidebarView lost piece: {kept}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_r20_rollback_restored_chat_view_session_sidebar(self):
         chat = self.shell[self.shell.index("struct ChatView: View"):]
         for kept in [

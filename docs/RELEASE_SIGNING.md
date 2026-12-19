@@ -1,3 +1,5 @@
+> 历史文档：Swift 签名/公证流水线随 Swift 实现于 r57 移除；Electron 打包签名请使用 electron-builder 配置（apps/desktop/electron-builder.config.cjs）。
+
 # Fish Harness 签名与公证发布指南
 
 ## 前置条件

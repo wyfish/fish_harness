@@ -102,6 +102,7 @@ class DirectTerminalSourceTests(unittest.TestCase):
         self.build = (ROOT / "scripts" / "build_desktop_app.sh").read_text(encoding="utf-8")
         self.terminals = (ROOT / "src" / "fish_harness" / "terminals.py").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_window_title_hidden_like_hermes(self):
         for text in ["window.titleVisibility = .hidden", "window.titlebarAppearsTransparent = true",
@@ -111,6 +112,7 @@ class DirectTerminalSourceTests(unittest.TestCase):
         # The sidebar brand (logo + name) remains; only the top window title is removed.
         self.assertIn('Text("Fish Harness")', self.shell)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_direct_terminal_surface_keyboard_and_paste(self):
         for text in ["enum TerminalKeyEncoder", "final class TerminalKeyTextView: NSTextView",
@@ -127,6 +129,7 @@ class DirectTerminalSourceTests(unittest.TestCase):
             self.assertIn(text, self.surface, f"TerminalSurfaceView missing {text}")
         self.assertIn('"$ROOT/desktop/TerminalSurfaceView.swift"', self.build)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_terminal_pane_types_directly_no_bottom_input(self):
         for text in ["TerminalSurface(", "onSend: { keys in model.sendTerminalKeys(keys, tabId: id) }",

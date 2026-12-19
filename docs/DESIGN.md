@@ -620,3 +620,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 
 - RightOverviewPanel tabs 移除 trajectory/轨迹；trajectoryPane 与 loadTrajectory 触发移除（API/Model 保留）。
 - primarySidebarSections 移除 .inbox；CronView 新增“任务 / 运行结果”切换（CronViewState.pane），嵌入 InboxView(embedded: true) 并支持点击结果回选任务；InboxView 支持 embedded/onSelect。
+
+## v0.57 Electron 单主线（r57）
+
+- Electron + React 页面拆分：App/Chat/RightPanel/ui/pages/{Agents,Workspaces,Cron,Market,Mcp,Connections,Gateway,Models,Config,Library,Settings}。
+- 原生 dialog IPC（selectDirectory/selectFiles/openExternal）；SSE streamRunEvents + abort + polling fallback；配置 schema 驱动。
+- Swift legacy（desktop/、Core、build/test/sign 脚本、dist/FishHarness.app）删除；详见 docs/ELECTRON_MIGRATION.md。

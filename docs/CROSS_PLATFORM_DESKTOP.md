@@ -2,7 +2,7 @@
 
 ## 目标
 
-对齐 Hermes Desktop 的实现方式：**Electron 壳 + Web 渲染层 + 本地 Python HTTP 后端**，以同一套前端代码支持 macOS / Linux / Windows，替代原来的 SwiftUI/AppKit 原生实现路径（Swift 应用保留为 macOS legacy）。
+对齐 Hermes Desktop 的实现方式：**Electron 壳 + Web 渲染层 + 本地 Python HTTP 后端**，以同一套前端代码支持 macOS / Linux / Windows。r57 已完成 Swift 功能全量迁移，**SwiftUI/AppKit 原生实现已删除**，Electron 是唯一桌面主线。迁移映射见 `docs/ELECTRON_MIGRATION.md`。
 
 ## 目录
 
@@ -39,7 +39,7 @@ npm run smoke
 ## 兼容边界
 
 - 当前本机验证环境是 macOS；Linux/Windows 行为通过跨平台 Python 路径解析单测和 CI matrix 配置覆盖，尚未在真实 Linux/Windows 主机实跑。
-- macOS 专属能力（CUA Swift helper、Seatbelt、Swift legacy App）不适用于 Linux/Windows；Electron 版 CUA 页面会如实显示 helper 不可用，Linux/Windows 可使用终端/文件/技能/插件/MCP/网关等核心能力。
+- macOS 专属能力（CUA helper、Seatbelt）不适用于 Linux/Windows；Electron 版 CUA 页面会如实显示 helper 不可用，Linux/Windows 可使用终端/文件/技能/插件/MCP/网关等核心能力。Swift legacy App 已删除。
 - 现有 Python 后端 `terminals.py` 依赖 POSIX PTY；Windows 终端页面需后续接入 ConPTY/平台适配（本重构先完成桌面壳与核心页面跨平台化）。
 
 
@@ -63,3 +63,11 @@ npm run smoke
 - 底部状态条不再出现横向滚动条：`ResponsiveBar` 增加 `fishHideScrollIndicators` 环境开关（状态条置 true，仍保留原有响应式回退能力）；窄窗下状态条只显示工作区、permission_mode 与设置入口，隐藏审批/模型/版本长文本以避免溢出。宽窗仍显示完整信息。
 - 窄窗顶部为折叠按钮保留独立顶栏（约 46px 高），对话标题栏位于其下方，不再与“打开导航”按钮重叠；侧栏浮层打开时覆盖顶栏区域。
 - 重建 `dist/FishHarness.app`；400×620 快照 `/tmp/r50_narrow.png` 视觉确认：按钮不重叠标题栏、状态条无左右滚动条、仍仅对话区域。
+
+## r57 全功能迁移与 Swift 移除
+
+- Electron 侧栏：对话 / 智能体 / 连接 / 技能与插件 / 资源库 / 例行任务 + 工作区浏览器（位于主导航下方）+ 固定设置入口；二级页面：概览 / 会话 / 工作区管理 / 模型 / 配置 / 网关 / MCP / 设置（配置档案、外观与键位、项目信任、诊断）。
+- Chat：SSE/轮询流式事件、工具调用卡片、审批 allow/deny、停止、steer 排队、压缩、斜杠命令（/new /compact /side /help）、推理过程默认隐藏（配置 `show_reasoning` 可开启）、附件（文件/照片/链接/文件夹，原生 dialog IPC）、会话分组与菜单（重命名/分叉/置顶/未读/归档/复制 ID/移动工作区/删除）、右侧栏（概览/文件/变更/终端/浏览器/侧栏对话）。
+- 页面：Agents（分区、人格、模型、工具集、技能、工作区）、Workspaces（目录、附加文件夹、当前工作区、路径解析）、Market（技能安装/编辑/审计/Taps；插件内置/CUA/语音/发现/创造模式/已安装）、MCP（stdio/HTTP、trust、include/exclude、测试、日志、导入）、Connections（应用账号、消息平台、连接器 OAuth）、Gateway（状态/路由/配对/远程设备/消息）、Models（当前模型、模型列表、Providers CRUD、密钥只写、测试、同步、目录搜索、Hermes 导入）、Config（类型化 schema + Raw）、Library（图片/文件/链接预览）、Settings（配置档案、外观/字体缩放、键位、项目信任、诊断）、Sessions/Overview。
+- 删除：`desktop/` 全部 Swift 源、`desktop/Core` SwiftPM、`scripts/build_desktop_app.sh`、`scripts/test_desktop.sh`、`scripts/sign_notarize.sh`、Swift 快照 E2E 脚本与 `dist/FishHarness.app`。
+- CI：Python job 移除 Swift 测试/构建步骤；桌面 matrix 保留 typecheck、vitest、renderer build、stage backend 与 macOS Electron smoke。Electron smoke 实跑：窄窗 400×620 布局、宽窗主导航/工作区区域/右侧 6 标签、14 个页面渲染、`show_reasoning` schema 默认 false、backend overview/chat。

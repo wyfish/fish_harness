@@ -37,4 +37,27 @@ describe('FishAPI', () => {
     expect(cfg.token).toBe('abc')
     expect(cfg.platform).toBe('web')
   })
+
+  it('parses SSE update/done frames for streamed runs', async () => {
+    const encoder = new TextEncoder()
+    const chunks = [
+      'event: update\ndata: {"status":"running","events":[{"type":"assistant_delta","data":{"text":"hi"}}],"pending_approvals":[]}\n\n',
+      'event: done\ndata: {"status":"completed","reply":"hi there","error":""}\n\n',
+    ]
+    const body = new ReadableStream({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(encoder.encode(chunk))
+        controller.close()
+      },
+    })
+    const fetchMock: any = vi.fn(async () => new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }))
+    vi.stubGlobal('fetch', fetchMock)
+    const api = new FishAPI('http://127.0.0.1:9999/api/v1', 'tok-sse')
+    const seen: any[] = []
+    await api.streamRunEvents('job1', 0, (snapshot) => seen.push(snapshot))
+    expect(fetchMock.mock.calls[0][0]).toContain('/runs/job1/stream?since=0')
+    expect(seen.map((item) => item._sse_event)).toEqual(['update', 'done'])
+    expect(seen[0].events[0].data.text).toBe('hi')
+    expect(seen[1].reply).toBe('hi there')
+  })
 })

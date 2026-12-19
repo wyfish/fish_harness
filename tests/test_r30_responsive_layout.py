@@ -34,6 +34,7 @@ class ResponsiveLayoutSourceTests(unittest.TestCase):
         self.agents = (DESKTOP / "AgentsEditor.swift").read_text(encoding="utf-8")
         self.composer = (DESKTOP / "ComposerExtras.swift").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_adaptive_scroll_helpers_and_header(self):
         for text in ["struct AdaptiveScrollView", "GeometryReader { geo in",
@@ -52,6 +53,7 @@ class ResponsiveLayoutSourceTests(unittest.TestCase):
         self.assertIn("ScrollView(.horizontal, showsIndicators: false)", self.views)
         self.assertIn("Text(value)\n                    .textSelection(.enabled)\n                    .fixedSize(horizontal: true, vertical: false)", self.views)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_chat_composer_right_panel_and_terminal_adapt(self):
         for text in ["GeometryReader { geo in", "min(256, max(150, geo.size.width * 0.24))",
@@ -75,6 +77,7 @@ class ResponsiveLayoutSourceTests(unittest.TestCase):
                      "ScrollView([.horizontal, .vertical]) {\n                    Text(result)"]:
             self.assertTrue(text in self.composer, f"ComposerExtras missing {text}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_all_pages_use_adaptive_scroll_and_responsive_toolbars(self):
         for name, text in [("Views2", self.views2), ("HermesPages", self.hermes),

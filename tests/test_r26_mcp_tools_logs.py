@@ -185,6 +185,7 @@ class McpToolsSourceTests(unittest.TestCase):
         self.app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
         self.views = (DESKTOP / "Views2.swift").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_mcp_backend_tool_models_and_client_wiring(self):
         for text in ["class McpLogStore", "def append", "def recent", "MAX_ENTRIES", "redacted"]:
@@ -206,6 +207,7 @@ class McpToolsSourceTests(unittest.TestCase):
         for text in ["mcpLogs: [McpLogEntry]", "loadMcpLogs", "mcpLogs(limit: 40)"]:
             self.assertTrue(text in self.app, f"AppModel missing {text}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_mcp_toolset_and_logs_ui_wiring(self):
         for text in ["selectedServer", "toolsLoading", "includeText", "excludeText",

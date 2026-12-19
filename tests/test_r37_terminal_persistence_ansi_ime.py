@@ -99,6 +99,7 @@ class TerminalPersistenceAndSurfaceSourceTests(unittest.TestCase):
         self.surface = (DESKTOP / "TerminalSurfaceView.swift").read_text(encoding="utf-8")
         self.terminals = (ROOT / "src" / "fish_harness" / "terminals.py").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_layout_is_persisted_restored_and_cleared_on_empty(self):
         for text in ["struct TerminalLayoutEntry", "struct TerminalLayoutState",
@@ -112,6 +113,7 @@ class TerminalPersistenceAndSurfaceSourceTests(unittest.TestCase):
         self.assertIn("saveTerminalLayout()", self.app)
         self.assertIn("if terminalTabs.isEmpty {\n            activeTerminalId = nil", self.app)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_styled_stream_is_wired_end_to_end(self):
         for text in ['"styled"', '"styled_cursor"', "styledSince"]:
@@ -124,6 +126,7 @@ class TerminalPersistenceAndSurfaceSourceTests(unittest.TestCase):
                      "NSFontManager.shared.convert"]:
             self.assertIn(text, self.surface + "\n" + self.panel, f"surface missing {text}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_ime_composition_and_key_routing(self):
         for text in ["override func insertText(_ string: Any, replacementRange: NSRange)",

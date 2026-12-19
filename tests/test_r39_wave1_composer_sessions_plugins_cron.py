@@ -116,6 +116,7 @@ class Wave1DesktopSourceTests(unittest.TestCase):
         self.extras = (DESKTOP / "ComposerExtras.swift").read_text(encoding="utf-8")
         self.models = (DESKTOP / "Models.swift").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_composer_mode_access_token_recall_and_references_wired(self):
         for text in ['@Published var composerMode = "standard"',
@@ -140,6 +141,7 @@ class Wave1DesktopSourceTests(unittest.TestCase):
         self.assertIn("pluginReferences", self.shell + "\n" + self.app)
         self.assertIn("sessionReferences", self.shell + "\n" + self.app)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_session_sidebar_grouping_sorting_and_archive_all(self):
         for text in ["@Published var grouping = \"workspace\"",
@@ -150,6 +152,7 @@ class Wave1DesktopSourceTests(unittest.TestCase):
         for text in ["func archiveAllSessions", "POST", "/sessions/archive-all"]:
             self.assertIn(text, self.client + "\n" + self.app, f"archive-all missing {text}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_builtin_plugin_config_ui_and_api(self):
         for text in ["内置配置", "子智能体最大递归深度", "子智能体并行数量上限",
@@ -159,6 +162,7 @@ class Wave1DesktopSourceTests(unittest.TestCase):
         for text in ["func builtinPlugins()", "func saveBuiltinPlugins", "/plugins/builtin"]:
             self.assertIn(text, self.client, f"APIClient missing {text}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_cron_filter_search_and_recommendations(self):
         for text in ["@Published var statusFilter = \"all\"",

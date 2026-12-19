@@ -39,7 +39,7 @@ class NarrowResponsiveDesktopTests(unittest.TestCase):
                        ".chat-sessions { display: none; }", ".sidebar-reveal", ".sidebar-scrim"]:
             self.assertIn(needle, css, f"styles.css missing {needle}")
         for needle in ["sidebarOpen", "sidebar-reveal", "sidebar-scrim", "打开导航",
-                       "useState<PageId>('chat')", "setSidebarOpen(false)",
+                       "return (localStorage.getItem('fish.page') as PageId) || 'chat'", "setSidebarOpen(false)",
                        "className={`shell ${sidebarOpen ? 'sidebar-open' : ''}`}"]:
             self.assertIn(needle, app, f"App.tsx missing {needle}")
 

@@ -27,12 +27,14 @@ class ChatWindowMinWidthSourceTests(unittest.TestCase):
         self.shell = (DESKTOP / "ShellViews.swift").read_text(encoding="utf-8")
         self.appearance = (DESKTOP / "AppearanceSettingsView.swift").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_window_min_width_is_1200_with_content_min_resizability(self):
         self.assertIn(".frame(minWidth: 1200, minHeight: 620)", self.app)
         self.assertIn(".windowResizability(.contentMinSize)", self.app)
         self.assertNotIn(".frame(minWidth: 920, minHeight: 620)", self.app)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_chat_column_keeps_composer_width_and_right_panel_caps_around_it(self):
         for text in [

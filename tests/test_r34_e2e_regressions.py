@@ -73,6 +73,7 @@ class WorkspaceResolveCLIRegressionTests(unittest.TestCase):
 
 
 class DesktopSettingsShortcutRegressionTests(unittest.TestCase):
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_cmd_comma_is_bound_to_standard_app_settings_command(self):
         app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")

@@ -303,6 +303,7 @@ class ConnectionsUITests(unittest.TestCase):
         self.client = (DESKTOP / "APIClient.swift").read_text(encoding="utf-8")
         self.build = (ROOT / "scripts" / "build_desktop_app.sh").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_connections_tabs_and_hermes_ui_copy(self):
         for text in ["struct ConnectionsView", "ConnectionsWorkspaceView",
@@ -319,6 +320,7 @@ class ConnectionsUITests(unittest.TestCase):
             self.assertIn(text, self.views, f"ConnectionsViews missing {text}")
         self.assertIn('"$ROOT/desktop/ConnectionsViews.swift"', self.build)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_connections_models_api_and_sheet_flows(self):
         for text in ["ConnectorCategory", "ConnectorApp", "ConnectorAccount",

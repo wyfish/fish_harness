@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -54,6 +54,33 @@ function registerConfigHandler(info) {
     home: info.home,
     python: info.python,
   }))
+}
+
+function registerDialogHandlers() {
+  ipcMain.removeHandler('fish:select-directory')
+  ipcMain.handle('fish:select-directory', async (_event, options = {}) => {
+    const result = await dialog.showOpenDialog(mainWindow || undefined, {
+      title: options.title || '选择目录',
+      defaultPath: options.defaultPath || undefined,
+      properties: ['openDirectory', 'createDirectory'],
+    })
+    return result.canceled ? null : (result.filePaths[0] || null)
+  })
+  ipcMain.removeHandler('fish:select-files')
+  ipcMain.handle('fish:select-files', async (_event, options = {}) => {
+    const result = await dialog.showOpenDialog(mainWindow || undefined, {
+      title: options.title || '选择文件',
+      properties: options.multiple === false ? ['openFile'] : ['openFile', 'multiSelections'],
+      filters: Array.isArray(options.filters) ? options.filters : undefined,
+    })
+    return result.canceled ? [] : result.filePaths
+  })
+  ipcMain.removeHandler('fish:open-external')
+  ipcMain.handle('fish:open-external', async (_event, url) => {
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return false
+    await shell.openExternal(url)
+    return true
+  })
 }
 
 function buildMenu() {
@@ -146,6 +173,7 @@ async function runSmoke() {
       provider: 'echo',
     })
     registerConfigHandler(info)
+    registerDialogHandlers()
     const headers = { 'X-Fish-Token': info.token }
     const overviewResp = await fetch(`${info.baseUrl}/overview`, { headers })
     if (!overviewResp.ok) throw new Error(`overview HTTP ${overviewResp.status}`)
@@ -178,6 +206,53 @@ async function runSmoke() {
         || !narrow.composerVisible || narrow.chatMinWidth < 300) {
       throw new Error('narrow layout check failed: ' + JSON.stringify(narrow))
     }
+    win.setSize(1400, 900)
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    const parity = await win.webContents.executeJavaScript(`(() => {
+      const texts = (selector) => Array.from(document.querySelectorAll(selector)).map((node) => (node.textContent || '').trim())
+      const nav = texts('.primary-nav .nav-item')
+      const rightTabs = texts('.right-tabs .tab')
+      const sidebar = document.querySelector('.sidebar')
+      const workspaceBrowser = document.querySelector('.workspace-browser')
+      const plus = document.querySelector('.plus-button')
+      return {
+        width: window.innerWidth,
+        nav,
+        rightTabs,
+        sidebarVisible: Boolean(sidebar && getComputedStyle(sidebar).visibility !== 'hidden'),
+        workspaceBrowser: Boolean(workspaceBrowser),
+        plusButton: Boolean(plus),
+        hasTrajectory: rightTabs.some((item) => item.includes('轨迹')),
+        hasInbox: nav.some((item) => item.includes('收件箱')),
+        hasReviews: nav.some((item) => item.includes('审阅')),
+      }
+    })()`)
+    const requiredNav = ['对话', '智能体', '连接', '技能与插件', '资源库', '例行任务']
+    const requiredRight = ['概览', '文件', '变更', '终端', '浏览器', '侧栏对话']
+    if (!parity.sidebarVisible || !parity.workspaceBrowser || !parity.plusButton || parity.hasTrajectory || parity.hasInbox || parity.hasReviews
+        || requiredNav.some((label) => !parity.nav.some((item) => item.includes(label)))
+        || requiredRight.some((label) => !parity.rightTabs.some((item) => item.includes(label)))) {
+      throw new Error('parity layout check failed: ' + JSON.stringify(parity))
+    }
+    const pageResults = []
+    for (const page of ['overview', 'sessions', 'agents', 'connections', 'market', 'library', 'cron', 'workspaces', 'mcp', 'gateway', 'models', 'config', 'settings', 'chat']) {
+      const target = pathToFileURL(path.join(APP_ROOT, 'dist', 'index.html')).href + `?page=${page}`
+      await win.loadURL(target)
+      await new Promise((resolve) => setTimeout(resolve, 450))
+      const state = await win.webContents.executeJavaScript(`(() => {
+        const main = document.querySelector('.main')
+        const root = document.querySelector('.page')
+        return { page: main ? main.dataset.page : '', text: root ? root.textContent.trim().length : 0 }
+      })()`)
+      pageResults.push({ page, ...state })
+      if (state.page !== page || state.text < 10) throw new Error('page render failed: ' + JSON.stringify({ page, state }))
+    }
+    const schemaResp = await fetch(`${info.baseUrl}/config/schema`, { headers })
+    const schema = await schemaResp.json()
+    const showReasoning = (schema.groups || []).flatMap((group) => group.fields || []).find((field) => field.key === 'show_reasoning')
+    if (!showReasoning || showReasoning.type !== 'bool' || showReasoning.default !== false) {
+      throw new Error('show_reasoning config schema missing')
+    }
     const chatResp = await fetch(`${info.baseUrl}/chat`, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
@@ -194,6 +269,9 @@ async function runSmoke() {
       platform: process.platform,
       baseUrl: info.baseUrl,
       narrow,
+      parity,
+      pages_checked: pageResults.length,
+      show_reasoning_default: showReasoning.default,
     }
     if (result.ok) {
       console.log('ELECTRON_SMOKE_OK ' + JSON.stringify(result))
@@ -230,6 +308,7 @@ if (!gotLock) {
     try {
       const info = await startBackend()
       registerConfigHandler(info)
+      registerDialogHandlers()
       buildMenu()
       createWindow()
     } catch (error) {

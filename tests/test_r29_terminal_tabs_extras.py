@@ -27,6 +27,7 @@ class TerminalExtrasSourceTests(unittest.TestCase):
         self.app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
         self.panel = (DESKTOP / "WorkspacePanelViews.swift").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_drag_reorder_wiring_and_move_logic(self):
         # Per-tab input state keeps split-pane input independent.
@@ -44,6 +45,7 @@ class TerminalExtrasSourceTests(unittest.TestCase):
                      "let dragged = items.first"]:
             self.assertTrue(text in self.panel, f"WorkspacePanelViews missing {text}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_split_view_and_rename_ui_and_state(self):
         for text in ["terminalSplit = false", "splitTerminalId: String?", "renameTerminalId: String?",

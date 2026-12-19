@@ -16,6 +16,7 @@ BUILD = ROOT / "scripts" / "build_desktop_app.sh"
 class DesktopAppTests(unittest.TestCase):
     """T19: native macOS desktop app bundle (SwiftUI) embedding the fish_harness backend."""
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_a_bundle_structure(self):
         self.assertTrue(APP.is_dir(), "dist/FishHarness.app missing — run scripts/build_desktop_app.sh")
         info = plistlib.loads((APP / "Contents" / "Info.plist").read_bytes())
@@ -36,6 +37,7 @@ class DesktopAppTests(unittest.TestCase):
         self.assertTrue((ROOT / "desktop" / "APIClient.swift").is_file())
         self.assertTrue((ROOT / "desktop" / "Info.plist").is_file())
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_b_build_script_reproducible(self):
         self.assertTrue(BUILD.is_file())
         self.assertTrue(os.access(BUILD, os.X_OK))
@@ -45,6 +47,7 @@ class DesktopAppTests(unittest.TestCase):
         self.assertTrue(BINARY.is_file())
         self.assertTrue(os.access(BINARY, os.X_OK))
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_c_smoke_mode_runs_backend_and_chat(self):
         self.assertTrue(BINARY.is_file(), "app binary missing")
         tmp = tempfile.mkdtemp(prefix="fishapp-")

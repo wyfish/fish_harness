@@ -127,6 +127,7 @@ class TelegramAdapterTests(unittest.TestCase):
 
 
 class SnapshotCapabilitySourceTests(unittest.TestCase):
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_in_app_snapshot_hook_and_telegram_cli_wiring(self):
         app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")

@@ -173,6 +173,7 @@ class DesktopFeatureSourceTests(unittest.TestCase):
         self.composer = (DESKTOP / "ComposerExtras.swift").read_text(encoding="utf-8")
         self.build = (ROOT / "scripts" / "build_desktop_app.sh").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_models_client_and_app_wiring(self):
         for text in ["struct WorkspaceEntry", "struct WorkspaceFilesResponse", "struct WorkspaceFileContent",
@@ -192,6 +193,7 @@ class DesktopFeatureSourceTests(unittest.TestCase):
         self.assertIn("$model.showCommandPalette", self.shell)
         self.assertIn("KeyEquivalent(Character(appearance.commandPaletteKey))", self.app)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_right_panel_tabs_files_preview_and_changes(self):
         for text in ["struct RightOverviewPanel", "切换到概览", "切换到文件", "切换到变更",
@@ -204,6 +206,7 @@ class DesktopFeatureSourceTests(unittest.TestCase):
         self.assertIn(".frame(width: rightWidth)", self.shell)
         self.assertNotIn("struct RightOverviewPanel", self.shell)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_command_palette_and_composer_extras(self):
         for text in ["struct CommandPaletteView", "搜索页面、会话、设置或命令…",

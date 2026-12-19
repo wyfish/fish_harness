@@ -104,6 +104,7 @@ class Wave2DesktopSourceTests(unittest.TestCase):
         self.build = BUILD.read_text(encoding="utf-8")
         self.browser = (DESKTOP / "BrowserPanelView.swift").read_text(encoding="utf-8") if (DESKTOP / "BrowserPanelView.swift").exists() else ""
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_browser_panel_webkit_and_right_panel_tabs_fullscreen_split(self):
         for text in ["import WebKit", "WKWebView", "struct BrowserPanelView", "NSViewRepresentable",
@@ -117,6 +118,7 @@ class Wave2DesktopSourceTests(unittest.TestCase):
         self.assertNotIn('("trajectory", "轨迹"', self.panel, "右侧边栏不应再提供轨迹标签")
         self.assertNotIn("trajectoryPane", self.panel, "右侧边栏轨迹面板已移除")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_side_chat_slash_command_and_drag_session_to_right_panel(self):
         for text in ["/side", "侧栏对话", "runSlash"]:

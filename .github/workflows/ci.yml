@@ -22,10 +22,6 @@ jobs:
         run: python3.11 -B scripts/e2e/api_e2e.py
       - name: Core E2E
         run: python3.11 -B scripts/e2e/core_e2e.py
-      - name: Desktop core tests
-        run: bash scripts/test_desktop.sh
-      - name: Build desktop app
-        run: bash scripts/build_desktop_app.sh
 
   desktop:
     strategy:

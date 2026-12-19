@@ -290,6 +290,7 @@ class StreamingUIDesktopSourceTests(unittest.TestCase):
         self.jobs = (ROOT / "src/fish_harness/stream_jobs.py").read_text(encoding="utf-8")
         self.api = (ROOT / "src/fish_harness/desktop_api.py").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_stream_models_client_and_app_wiring(self):
         for text in ["struct ChatToolCall", "var reasoning: String?", "var toolCalls: [ChatToolCall]",
@@ -316,6 +317,7 @@ class StreamingUIDesktopSourceTests(unittest.TestCase):
                      'segs[2] == "approvals"', 'segs[2] == "interrupt"', 'segs[2] == "steer"']:
             self.assertTrue(text in self.api, f"desktop_api.py missing {text}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_stream_ui_tool_cards_approval_and_stop(self):
         for text in ["struct ApprovalCard", "struct ToolCallCard", "需要审批", "允许", "拒绝",

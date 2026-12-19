@@ -396,3 +396,9 @@
 
 - primarySidebarSections 移除 .reviews；ReviewsView 页面、路由与后端 API 保留为休眠能力。
 - 538 tests；重建桌面端并快照确认左侧无“审阅”。
+
+## r57 — Electron 全功能迁移，Swift 实现退场
+
+- Electron 侧栏/工作区浏览器/命令面板/状态条、Chat（SSE+fallback、审批、附件、斜杠命令、隐藏推理默认）、右侧栏 6 标签、Agents/Workspaces/Cron+运行结果/Market/MCP/Connections/Gateway/Models/Config/Library/Settings/Sessions/Overview 全量迁移。
+- 删除 desktop/ 全部 Swift 源码、Core、构建/签名脚本、Swift 快照脚本与 dist/FishHarness.app；CI 移除 Swift 步骤。
+- 测试：`npm run typecheck`、vitest 9、`npm run smoke`（窄窗/宽窗/14 页面/show_reasoning/chat）通过；Python 全量 542 tests OK（skipped=94 旧 Swift 源码断言退役）。

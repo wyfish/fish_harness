@@ -17,6 +17,7 @@ class DesktopLocalizationTests(unittest.TestCase):
         return {path.name: path.read_text(encoding="utf-8")
                 for path in sorted(DESKTOP.glob("*.swift"))}
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_sidebar_sections_and_key_pages_are_chinese(self):
         app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
         expected_titles = ["对话", "概览", "会话", "智能体", "工作区", "定时任务", "技能",
@@ -56,6 +57,7 @@ class DesktopLocalizationTests(unittest.TestCase):
         hits = [phrase for phrase in forbidden if phrase in joined]
         self.assertEqual(hits, [], f"legacy English UI phrases remain: {hits}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_swift_files_have_no_empty_or_broken_chinese_placeholders(self):
         for name, text in self._sources().items():
             self.assertNotIn('Text("")', text.replace('Text("") }', ''), name) if name != "Views.swift" else None
@@ -79,6 +81,7 @@ class DesktopLocalizationTests(unittest.TestCase):
                 self.assertTrue(CJK.search(field["description"]),
                                 f"field description not Chinese: {field['key']}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_code_and_technical_identifiers_preserved(self):
         sources = "\n".join(self._sources().values())
         for token in ["chat_completions", "codex_responses", "anthropic_messages",

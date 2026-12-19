@@ -305,6 +305,7 @@ class WeixinUITests(unittest.TestCase):
         self.client = (DESKTOP / "APIClient.swift").read_text(encoding="utf-8")
         self.build = (ROOT / "scripts" / "build_desktop_app.sh").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_weixin_qr_ui_and_build_links(self):
         for text in ["QRCodeView", "CoreImage", "CIFilter.qrCodeGenerator",

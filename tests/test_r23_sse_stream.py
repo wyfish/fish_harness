@@ -133,22 +133,18 @@ class SSEStreamTests(unittest.TestCase):
 
     @_guarded
     def test_desktop_client_uses_sse_not_polling_loop(self):
-        client = (DESKTOP / "APIClient.swift").read_text(encoding="utf-8")
-        app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
-        webui = (ROOT / "src/fish_harness/webui.py").read_text(encoding="utf-8")
-        jobs = (ROOT / "src/fish_harness/stream_jobs.py").read_text(encoding="utf-8")
-        api = (ROOT / "src/fish_harness/desktop_api.py").read_text(encoding="utf-8")
+        api_client = (ROOT / "apps" / "desktop" / "src" / "api.ts").read_text(encoding="utf-8")
+        chat = (ROOT / "apps" / "desktop" / "src" / "Chat.tsx").read_text(encoding="utf-8")
+        webui = (ROOT / "src" / "fish_harness" / "webui.py").read_text(encoding="utf-8")
+        jobs = (ROOT / "src" / "fish_harness" / "stream_jobs.py").read_text(encoding="utf-8")
+        api = (ROOT / "src" / "fish_harness" / "desktop_api.py").read_text(encoding="utf-8")
 
-        for text in ["func streamRunEvents", "AsyncThrowingStream<RunStatusResponse, Error>",
-                     "session.bytes(for: request)", "bytes.lines", 'hasPrefix("data:")',
-                     'hasPrefix(":")', 'hasPrefix("event:")', "/stream?since=", "continuation.yield(status)",
-                     "continuation.finish()", "onTermination"]:
-            self.assertTrue(text in client, f"APIClient missing SSE piece: {text}")
-        for text in ["for try await status in client.streamRunEvents(handle.job_id, since: 0)",
-                     "sawTerminal", "流式连接已中断"]:
-            self.assertTrue(text in app, f"FishHarnessApp missing SSE piece: {text}")
-        self.assertNotIn("Task.sleep(nanoseconds: 120_000_000)", app,
-                         "desktop chat must not poll with a 120ms sleep anymore")
+        for text in ["async streamRunEvents", "streamRunEvents(jobId", "response.body.getReader()",
+                     "TextDecoder", "event:", "data:", "/stream?since=", "AbortSignal", "onUpdate"]:
+            self.assertTrue(text in api_client, f"Electron api.ts missing SSE piece: {text}")
+        for text in ["startStream", "api.streamRunEvents(jobId", "finishRun", "AbortController",
+                     "controller.abort()"]:
+            self.assertTrue(text in chat, f"Electron Chat.tsx missing SSE piece: {text}")
         for text in ["_stream_run", "text/event-stream; charset=utf-8", "Cache-Control",
                      "X-Accel-Buffering", "run_event_stream", "/api/v1/runs/", 'endswith("/stream")']:
             self.assertTrue(text in webui, f"webui missing SSE piece: {text}")
@@ -156,7 +152,6 @@ class SSEStreamTests(unittest.TestCase):
             self.assertTrue(text in jobs, f"stream_jobs missing SSE waiter: {text}")
         for text in ["def run_event_stream", "event: update", "event: done", ": keepalive"]:
             self.assertTrue(text in api, f"desktop_api missing SSE generator: {text}")
-
 
 if __name__ == "__main__":
     unittest.main()

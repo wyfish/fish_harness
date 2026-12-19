@@ -1,1 +1,1 @@
-{"nonce": "d0335d66b853acc75dbdf17aa2a10ee8", "route": "full", "task": "remove reviews from sidebar", "created_at": "1797681308", "consumed": true, "sig": "c3d0f26b53c72f36bec275c98c4d4382", "consumed_at": "1797681309"}
+{"nonce": "87435d5235af084880a6b1af677bd12f", "route": "full", "task": "migrate Swift desktop to Electron and remove Swift", "created_at": "1797683104", "consumed": true, "sig": "d0fc061cd41a4feffe3844034beb7f08", "consumed_at": "1797683106"}

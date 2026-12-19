@@ -12,14 +12,14 @@ model set to echo-model
 provider added: local
 provider removed: local
 hello
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpcdc5pgc7/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpq5_ivfd3/profiles/work
 active profile: work
 paused
 scheduled
 my-skill
 tap-skill
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmppkj9v2al/profiles/work
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpsr3340d8/profiles/q
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmp7qi56qud/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpzie9gnwp/profiles/q
 active profile: q
 cli-ws
 test_cli_agent_commands (test_agents.AgentStoreTests.test_cli_agent_commands) ... cannot delete the active agent; switch or clear first
@@ -98,9 +98,9 @@ test_skills_install_audit_update_uninstall (test_desktop_api.DesktopApiTests.tes
 test_skills_taps_add_search_install_remove (test_desktop_api.DesktopApiTests.test_skills_taps_add_search_install_remove) ... ok
 test_workspace_active_and_delete (test_desktop_api.DesktopApiTests.test_workspace_active_and_delete) ... ok
 test_workspaces_crud_folders_resolve (test_desktop_api.DesktopApiTests.test_workspaces_crud_folders_resolve) ... ok
-test_a_bundle_structure (test_desktop_app.DesktopAppTests.test_a_bundle_structure) ... ok
-test_b_build_script_reproducible (test_desktop_app.DesktopAppTests.test_b_build_script_reproducible) ... ok
-test_c_smoke_mode_runs_backend_and_chat (test_desktop_app.DesktopAppTests.test_c_smoke_mode_runs_backend_and_chat) ... ok
+test_a_bundle_structure (test_desktop_app.DesktopAppTests.test_a_bundle_structure) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_b_build_script_reproducible (test_desktop_app.DesktopAppTests.test_b_build_script_reproducible) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_c_smoke_mode_runs_backend_and_chat (test_desktop_app.DesktopAppTests.test_c_smoke_mode_runs_backend_and_chat) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_background_delegate_injects_result_into_parent (test_fixes.RuntimeFixTests.test_background_delegate_injects_result_into_parent) ... ok
 test_mcp_servers_are_wired_into_runtime (test_fixes.RuntimeFixTests.test_mcp_servers_are_wired_into_runtime) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:410: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='UTF-8'>
   client.close()
@@ -161,23 +161,23 @@ test_provider_error_produces_error_event (test_loop.LoopTests.test_provider_erro
 test_provider_sees_system_prompt_and_tools (test_loop.LoopTests.test_provider_sees_system_prompt_and_tools) ... ok
 test_steering_is_injected_before_next_step (test_loop.LoopTests.test_steering_is_injected_before_next_step) ... ok
 test_stop_hook_blocks_completion (test_loop.LoopTests.test_stop_hook_blocks_completion) ... ok
-test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
+test_client_initialize_list_and_call (test_mcp.McpTests.test_client_initialize_list_and_call) ... /Users/yuwang/fish_harness/tests/test_mcp.py:28: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:410: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
+test_manager_registers_prefixed_tools_and_pipeline_calls_them (test_mcp.McpTests.test_manager_registers_prefixed_tools_and_pipeline_calls_them) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:410: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_cli_mcp_commands (test_mcp_manager.McpManagerTests.test_cli_mcp_commands) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:403: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='UTF-8'>
+test_cli_mcp_commands (test_mcp_manager.McpManagerTests.test_cli_mcp_commands) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:403: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_config_driven_enabled_and_filters (test_mcp_manager.McpManagerTests.test_config_driven_enabled_and_filters) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:410: ResourceWarning: unclosed file <_io.TextIOWrapper name=5 encoding='UTF-8'>
+test_config_driven_enabled_and_filters (test_mcp_manager.McpManagerTests.test_config_driven_enabled_and_filters) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:410: ResourceWarning: unclosed file <_io.TextIOWrapper name=7 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_failure_isolation_and_test_server (test_mcp_manager.McpManagerTests.test_failure_isolation_and_test_server) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:403: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
+test_failure_isolation_and_test_server (test_mcp_manager.McpManagerTests.test_failure_isolation_and_test_server) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:403: ResourceWarning: unclosed file <_io.TextIOWrapper name=9 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -233,35 +233,35 @@ test_project_instructions_layered (test_prompt.PromptTests.test_project_instruct
 test_section_variables_resolved_at_render (test_prompt.PromptTests.test_section_variables_resolved_at_render) ... ok
 test_sections_render_in_priority_order (test_prompt.PromptTests.test_sections_render_in_priority_order) ... ok
 test_variable_substitution_and_unknown_failure (test_prompt.PromptTests.test_variable_substitution_and_unknown_failure) ... ok
-test_build_script_includes_shell_file (test_r10_shell.HermesShellTests.test_build_script_includes_shell_file) ... ok
-test_fish_features_preserved (test_r10_shell.HermesShellTests.test_fish_features_preserved) ... ok
-test_hermes_style_composer_and_model_picker (test_r10_shell.HermesShellTests.test_hermes_style_composer_and_model_picker) ... ok
-test_settings_section_and_home_groups (test_r10_shell.HermesShellTests.test_settings_section_and_home_groups) ... ok
-test_sidebar_hermes_navigation_and_sessions (test_r10_shell.HermesShellTests.test_sidebar_hermes_navigation_and_sessions) ... ok
-test_composer_and_message_body_match_hermes_sizes (test_r11_typography.TypographyParityTests.test_composer_and_message_body_match_hermes_sizes) ... ok
-test_hermes_type_scale_defined (test_r11_typography.TypographyParityTests.test_hermes_type_scale_defined) ... ok
-test_meta_and_status_bar_are_twelve_point (test_r11_typography.TypographyParityTests.test_meta_and_status_bar_are_twelve_point) ... ok
-test_no_legacy_macos_small_text_styles (test_r11_typography.TypographyParityTests.test_no_legacy_macos_small_text_styles) ... ok
-test_sidebar_settings_and_titles_use_hermes_scale (test_r11_typography.TypographyParityTests.test_sidebar_settings_and_titles_use_hermes_scale) ... ok
-test_attachment_chips_and_send_refs (test_r12_hermes_parity.ComposerPlusMenuTests.test_attachment_chips_and_send_refs) ... ok
-test_link_sheet_validates_http_urls (test_r12_hermes_parity.ComposerPlusMenuTests.test_link_sheet_validates_http_urls) ... ok
-test_plus_menu_offers_files_photos_link_folder (test_r12_hermes_parity.ComposerPlusMenuTests.test_plus_menu_offers_files_photos_link_folder) ... ok
+test_build_script_includes_shell_file (test_r10_shell.HermesShellTests.test_build_script_includes_shell_file) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_fish_features_preserved (test_r10_shell.HermesShellTests.test_fish_features_preserved) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_hermes_style_composer_and_model_picker (test_r10_shell.HermesShellTests.test_hermes_style_composer_and_model_picker) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_settings_section_and_home_groups (test_r10_shell.HermesShellTests.test_settings_section_and_home_groups) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_sidebar_hermes_navigation_and_sessions (test_r10_shell.HermesShellTests.test_sidebar_hermes_navigation_and_sessions) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_composer_and_message_body_match_hermes_sizes (test_r11_typography.TypographyParityTests.test_composer_and_message_body_match_hermes_sizes) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_hermes_type_scale_defined (test_r11_typography.TypographyParityTests.test_hermes_type_scale_defined) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_meta_and_status_bar_are_twelve_point (test_r11_typography.TypographyParityTests.test_meta_and_status_bar_are_twelve_point) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_no_legacy_macos_small_text_styles (test_r11_typography.TypographyParityTests.test_no_legacy_macos_small_text_styles) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_sidebar_settings_and_titles_use_hermes_scale (test_r11_typography.TypographyParityTests.test_sidebar_settings_and_titles_use_hermes_scale) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_attachment_chips_and_send_refs (test_r12_hermes_parity.ComposerPlusMenuTests.test_attachment_chips_and_send_refs) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_link_sheet_validates_http_urls (test_r12_hermes_parity.ComposerPlusMenuTests.test_link_sheet_validates_http_urls) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_plus_menu_offers_files_photos_link_folder (test_r12_hermes_parity.ComposerPlusMenuTests.test_plus_menu_offers_files_photos_link_folder) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_inbox_endpoint_lists_cron_runs_with_unread_errors (test_r12_hermes_parity.LibraryInboxAPITests.test_inbox_endpoint_lists_cron_runs_with_unread_errors) ... ok
 test_library_endpoint_scans_images_files_and_session_links (test_r12_hermes_parity.LibraryInboxAPITests.test_library_endpoint_scans_images_files_and_session_links) ... ok
-test_agents_page_reflects_hermes_copy_search_import (test_r12_hermes_parity.NavigationAndPagesTests.test_agents_page_reflects_hermes_copy_search_import) ... ok
-test_cron_page_reflects_hermes_heading_and_groups (test_r12_hermes_parity.NavigationAndPagesTests.test_cron_page_reflects_hermes_heading_and_groups) ... ok
-test_detail_switch_routes_new_sections (test_r12_hermes_parity.NavigationAndPagesTests.test_detail_switch_routes_new_sections) ... ok
-test_hermes_pages_exist_and_build_includes_file (test_r12_hermes_parity.NavigationAndPagesTests.test_hermes_pages_exist_and_build_includes_file) ... ok
-test_library_and_inbox_client_endpoints (test_r12_hermes_parity.NavigationAndPagesTests.test_library_and_inbox_client_endpoints) ... ok
-test_primary_navigation_matches_hermes_order (test_r12_hermes_parity.NavigationAndPagesTests.test_primary_navigation_matches_hermes_order) ... ok
+test_agents_page_reflects_hermes_copy_search_import (test_r12_hermes_parity.NavigationAndPagesTests.test_agents_page_reflects_hermes_copy_search_import) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_cron_page_reflects_hermes_heading_and_groups (test_r12_hermes_parity.NavigationAndPagesTests.test_cron_page_reflects_hermes_heading_and_groups) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_detail_switch_routes_new_sections (test_r12_hermes_parity.NavigationAndPagesTests.test_detail_switch_routes_new_sections) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_hermes_pages_exist_and_build_includes_file (test_r12_hermes_parity.NavigationAndPagesTests.test_hermes_pages_exist_and_build_includes_file) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_library_and_inbox_client_endpoints (test_r12_hermes_parity.NavigationAndPagesTests.test_library_and_inbox_client_endpoints) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_primary_navigation_matches_hermes_order (test_r12_hermes_parity.NavigationAndPagesTests.test_primary_navigation_matches_hermes_order) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_desktop_api_git_install_skill_and_plugin (test_r13_skills_plugins.GitInstallTests.test_desktop_api_git_install_skill_and_plugin) ... ok
 test_git_source_detection (test_r13_skills_plugins.GitInstallTests.test_git_source_detection) ... ok
 test_install_plugin_from_git_repo (test_r13_skills_plugins.GitInstallTests.test_install_plugin_from_git_repo) ... ok
 test_install_skill_from_git_repo_and_update (test_r13_skills_plugins.GitInstallTests.test_install_skill_from_git_repo_and_update) ... ok
-test_git_install_skill_plugin_and_local_install_controls (test_r13_skills_plugins.SkillsPluginsPageTests.test_git_install_skill_plugin_and_local_install_controls) ... ok
-test_lists_installed_skills_and_plugins_together (test_r13_skills_plugins.SkillsPluginsPageTests.test_lists_installed_skills_and_plugins_together) ... ok
-test_no_market_tabs_language_remains (test_r13_skills_plugins.SkillsPluginsPageTests.test_no_market_tabs_language_remains) ... ok
-test_renamed_to_skills_and_plugins_everywhere (test_r13_skills_plugins.SkillsPluginsPageTests.test_renamed_to_skills_and_plugins_everywhere) ... ok
+test_git_install_skill_plugin_and_local_install_controls (test_r13_skills_plugins.SkillsPluginsPageTests.test_git_install_skill_plugin_and_local_install_controls) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_lists_installed_skills_and_plugins_together (test_r13_skills_plugins.SkillsPluginsPageTests.test_lists_installed_skills_and_plugins_together) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_no_market_tabs_language_remains (test_r13_skills_plugins.SkillsPluginsPageTests.test_no_market_tabs_language_remains) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_renamed_to_skills_and_plugins_everywhere (test_r13_skills_plugins.SkillsPluginsPageTests.test_renamed_to_skills_and_plugins_everywhere) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_app_server_thread_resume_after_runtime_restart (test_r14_context_recovery.ContextRecoveryTests.test_app_server_thread_resume_after_runtime_restart) ... ok
 test_auto_compaction_persists_and_resumes_with_summary_and_tail (test_r14_context_recovery.ContextRecoveryTests.test_auto_compaction_persists_and_resumes_with_summary_and_tail) ... ok
 test_desktop_api_compact_context_report_and_resume_after_restart (test_r14_context_recovery.ContextRecoveryTests.test_desktop_api_compact_context_report_and_resume_after_restart) ... ok
@@ -272,8 +272,8 @@ test_long_context_triggers_compaction_pruning_artifact_reference_and_fallback_su
 test_repo_map_signature_context_present_and_rebuilt_at_compaction_boundary (test_r15_cursor_long_context.CursorLikeLongContextTests.test_repo_map_signature_context_present_and_rebuilt_at_compaction_boundary) ... ok
 test_tool_output_artifact_spill_threshold_pointer_and_model_readback (test_r15_cursor_long_context.CursorLikeLongContextTests.test_tool_output_artifact_spill_threshold_pointer_and_model_readback) ... ok
 test_mcp_server_and_plugin_filters (test_r16_agent_sections_create.AgentCapabilityFilterTests.test_mcp_server_and_plugin_filters) ... ok
-test_agents_directory_sections_ui (test_r16_agent_sections_create.AgentCreateAndSectionsUITests.test_agents_directory_sections_ui) ... ok
-test_create_agent_dialog_references_hermes_flow (test_r16_agent_sections_create.AgentCreateAndSectionsUITests.test_create_agent_dialog_references_hermes_flow) ... ok
+test_agents_directory_sections_ui (test_r16_agent_sections_create.AgentCreateAndSectionsUITests.test_agents_directory_sections_ui) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_create_agent_dialog_references_hermes_flow (test_r16_agent_sections_create.AgentCreateAndSectionsUITests.test_create_agent_dialog_references_hermes_flow) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_create_agent_accepts_hermes_fields_and_update_clears (test_r16_agent_sections_create.AgentSectionAPITests.test_create_agent_accepts_hermes_fields_and_update_clears) ... ok
 test_sections_api_and_agent_assignment (test_r16_agent_sections_create.AgentSectionAPITests.test_sections_api_and_agent_assignment) ... ok
 test_section_validation_and_new_agent_fields (test_r16_agent_sections_create.AgentSectionStoreTests.test_section_validation_and_new_agent_fields) ... ok
@@ -282,24 +282,24 @@ test_catalog_has_hermes_categories_and_apps (test_r17_connections_apps_messaging
 test_connect_accounts_aliases_secrets_and_persistence (test_r17_connections_apps_messaging.AppConnectorStoreTests.test_connect_accounts_aliases_secrets_and_persistence) ... ok
 test_apps_api_connect_rename_disconnect_masks_tokens (test_r17_connections_apps_messaging.ConnectionsAPITests.test_apps_api_connect_rename_disconnect_masks_tokens) ... ok
 test_messaging_api_save_toggle_clear_and_pairing (test_r17_connections_apps_messaging.ConnectionsAPITests.test_messaging_api_save_toggle_clear_and_pairing) ... ok
-test_connections_models_api_and_sheet_flows (test_r17_connections_apps_messaging.ConnectionsUITests.test_connections_models_api_and_sheet_flows) ... ok
-test_connections_tabs_and_hermes_ui_copy (test_r17_connections_apps_messaging.ConnectionsUITests.test_connections_tabs_and_hermes_ui_copy) ... ok
+test_connections_models_api_and_sheet_flows (test_r17_connections_apps_messaging.ConnectionsUITests.test_connections_models_api_and_sheet_flows) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_connections_tabs_and_hermes_ui_copy (test_r17_connections_apps_messaging.ConnectionsUITests.test_connections_tabs_and_hermes_ui_copy) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_messaging_pairing_approve_and_revoke (test_r17_connections_apps_messaging.MessagingStoreTests.test_messaging_pairing_approve_and_revoke) ... ok
 test_platform_catalog_fields_and_state_transitions (test_r17_connections_apps_messaging.MessagingStoreTests.test_platform_catalog_fields_and_state_transitions) ... ok
 test_weixin_qr_api_endpoints_and_secret_mask (test_r18_wechat_connection.WeixinAPITests.test_weixin_qr_api_endpoints_and_secret_mask) ... ok
 test_weixin_adapter_poll_send_and_context_tokens (test_r18_wechat_connection.WeixinPlatformTests.test_weixin_adapter_poll_send_and_context_tokens) ... ok
 test_weixin_and_wecom_catalog_fields (test_r18_wechat_connection.WeixinPlatformTests.test_weixin_and_wecom_catalog_fields) ... ok
 test_weixin_qr_flow_saves_credentials_without_echo (test_r18_wechat_connection.WeixinPlatformTests.test_weixin_qr_flow_saves_credentials_without_echo) ... ok
-test_weixin_qr_ui_and_build_links (test_r18_wechat_connection.WeixinUITests.test_weixin_qr_ui_and_build_links) ... ok
+test_weixin_qr_ui_and_build_links (test_r18_wechat_connection.WeixinUITests.test_weixin_qr_ui_and_build_links) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_session_menu_api_unread_color_workspace_export_and_clear_rename (test_r19_chat_menu.SessionMenuAPITests.test_session_menu_api_unread_color_workspace_export_and_clear_rename) ... ok
 test_unread_color_workspace_persist_and_export_markdown (test_r19_chat_menu.SessionMenuIndexTests.test_unread_color_workspace_persist_and_export_markdown) ... ok
-test_session_menu_copy_and_sidebar_controls (test_r19_chat_menu.SessionMenuUITests.test_session_menu_copy_and_sidebar_controls) ... ok
-test_session_menu_models_api_and_app_actions (test_r19_chat_menu.SessionMenuUITests.test_session_menu_models_api_and_app_actions) ... ok
-test_global_sidebar_has_no_chat_history_block (test_r21_remove_global_sidebar_history.GlobalSidebarHistoryRemovalTests.test_global_sidebar_has_no_chat_history_block) ... ok
-test_r20_rollback_restored_chat_view_session_sidebar (test_r21_remove_global_sidebar_history.GlobalSidebarHistoryRemovalTests.test_r20_rollback_restored_chat_view_session_sidebar) ... ok
-test_command_palette_and_composer_extras (test_r22_workspace_palette_composer.DesktopFeatureSourceTests.test_command_palette_and_composer_extras) ... ok
-test_models_client_and_app_wiring (test_r22_workspace_palette_composer.DesktopFeatureSourceTests.test_models_client_and_app_wiring) ... ok
-test_right_panel_tabs_files_preview_and_changes (test_r22_workspace_palette_composer.DesktopFeatureSourceTests.test_right_panel_tabs_files_preview_and_changes) ... ok
+test_session_menu_copy_and_sidebar_controls (test_r19_chat_menu.SessionMenuUITests.test_session_menu_copy_and_sidebar_controls) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_session_menu_models_api_and_app_actions (test_r19_chat_menu.SessionMenuUITests.test_session_menu_models_api_and_app_actions) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_global_sidebar_has_no_chat_history_block (test_r21_remove_global_sidebar_history.GlobalSidebarHistoryRemovalTests.test_global_sidebar_has_no_chat_history_block) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_r20_rollback_restored_chat_view_session_sidebar (test_r21_remove_global_sidebar_history.GlobalSidebarHistoryRemovalTests.test_r20_rollback_restored_chat_view_session_sidebar) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_command_palette_and_composer_extras (test_r22_workspace_palette_composer.DesktopFeatureSourceTests.test_command_palette_and_composer_extras) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_models_client_and_app_wiring (test_r22_workspace_palette_composer.DesktopFeatureSourceTests.test_models_client_and_app_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_right_panel_tabs_files_preview_and_changes (test_r22_workspace_palette_composer.DesktopFeatureSourceTests.test_right_panel_tabs_files_preview_and_changes) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_workspace_files_file_preview_and_path_safety (test_r22_workspace_palette_composer.WorkspacePanelAPITests.test_workspace_files_file_preview_and_path_safety) ... ok
 test_workspace_git_changes_and_diff (test_r22_workspace_palette_composer.WorkspacePanelAPITests.test_workspace_git_changes_and_diff) ... ok
 test_desktop_client_uses_sse_not_polling_loop (test_r23_sse_stream.SSEStreamTests.test_desktop_client_uses_sse_not_polling_loop) ... ok
@@ -309,145 +309,145 @@ test_openai_provider_stream_deltas_and_tool_calls (test_r23_streaming_tools_appr
 test_approval_allow_and_deny_flow (test_r23_streaming_tools_approval.StreamJobAPITests.test_approval_allow_and_deny_flow) ... ok
 test_stream_chat_job_events_reply_and_errors (test_r23_streaming_tools_approval.StreamJobAPITests.test_stream_chat_job_events_reply_and_errors) ... ok
 test_stream_interrupt_aborts_running_turn (test_r23_streaming_tools_approval.StreamJobAPITests.test_stream_interrupt_aborts_running_turn) ... ok
-test_stream_models_client_and_app_wiring (test_r23_streaming_tools_approval.StreamingUIDesktopSourceTests.test_stream_models_client_and_app_wiring) ... ok
-test_stream_ui_tool_cards_approval_and_stop (test_r23_streaming_tools_approval.StreamingUIDesktopSourceTests.test_stream_ui_tool_cards_approval_and_stop) ... ok
-test_terminal_persistent_io_resize_close_and_guards (test_r24_terminal_steer_appearance.TerminalAPITests.test_terminal_persistent_io_resize_close_and_guards) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 9706 is still running
+test_stream_models_client_and_app_wiring (test_r23_streaming_tools_approval.StreamingUIDesktopSourceTests.test_stream_models_client_and_app_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_stream_ui_tool_cards_approval_and_stop (test_r23_streaming_tools_approval.StreamingUIDesktopSourceTests.test_stream_ui_tool_cards_approval_and_stop) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_terminal_persistent_io_resize_close_and_guards (test_r24_terminal_steer_appearance.TerminalAPITests.test_terminal_persistent_io_resize_close_and_guards) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 26400 is still running
   _warn("subprocess %s is still running" % self.pid,
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_appearance_and_keybindings_settings (test_r24_terminal_steer_appearance.TerminalAndSettingsSourceTests.test_appearance_and_keybindings_settings) ... ok
-test_composer_steer_queue_wiring (test_r24_terminal_steer_appearance.TerminalAndSettingsSourceTests.test_composer_steer_queue_wiring) ... ok
-test_terminal_models_client_and_ui (test_r24_terminal_steer_appearance.TerminalAndSettingsSourceTests.test_terminal_models_client_and_ui) ... ok
+test_appearance_and_keybindings_settings (test_r24_terminal_steer_appearance.TerminalAndSettingsSourceTests.test_appearance_and_keybindings_settings) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_composer_steer_queue_wiring (test_r24_terminal_steer_appearance.TerminalAndSettingsSourceTests.test_composer_steer_queue_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_terminal_models_client_and_ui (test_r24_terminal_steer_appearance.TerminalAndSettingsSourceTests.test_terminal_models_client_and_ui) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_library_search_preview_and_path_guards (test_r25_routines_library.LibraryAPITests.test_library_search_preview_and_path_guards) ... ok
 test_routine_templates_from_template_and_log_details (test_r25_routines_library.RoutinesAPITests.test_routine_templates_from_template_and_log_details) ... ok
-test_library_backend_and_ui_wiring (test_r25_routines_library.RoutinesLibrarySourceTests.test_library_backend_and_ui_wiring) ... ok
-test_routines_backend_and_ui_wiring (test_r25_routines_library.RoutinesLibrarySourceTests.test_routines_backend_and_ui_wiring) ... ok
-test_mcp_toolset_discovery_filters_and_logs (test_r26_mcp_tools_logs.McpToolsAndLogsTests.test_mcp_toolset_discovery_filters_and_logs) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:380: ResourceWarning: unclosed file <_io.TextIOWrapper name=12 encoding='UTF-8'>
+test_library_backend_and_ui_wiring (test_r25_routines_library.RoutinesLibrarySourceTests.test_library_backend_and_ui_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_routines_backend_and_ui_wiring (test_r25_routines_library.RoutinesLibrarySourceTests.test_routines_backend_and_ui_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_mcp_toolset_discovery_filters_and_logs (test_r26_mcp_tools_logs.McpToolsAndLogsTests.test_mcp_toolset_discovery_filters_and_logs) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:380: ResourceWarning: unclosed file <_io.TextIOWrapper name=19 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/Users/yuwang/fish_harness/src/fish_harness/mcp.py:403: ResourceWarning: unclosed file <_io.TextIOWrapper name=12 encoding='UTF-8'>
+/Users/yuwang/fish_harness/src/fish_harness/mcp.py:403: ResourceWarning: unclosed file <_io.TextIOWrapper name=19 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/Users/yuwang/fish_harness/src/fish_harness/mcp.py:410: ResourceWarning: unclosed file <_io.TextIOWrapper name=12 encoding='UTF-8'>
+/Users/yuwang/fish_harness/src/fish_harness/mcp.py:410: ResourceWarning: unclosed file <_io.TextIOWrapper name=19 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_mcp_backend_tool_models_and_client_wiring (test_r26_mcp_tools_logs.McpToolsSourceTests.test_mcp_backend_tool_models_and_client_wiring) ... ok
-test_mcp_toolset_and_logs_ui_wiring (test_r26_mcp_tools_logs.McpToolsSourceTests.test_mcp_toolset_and_logs_ui_wiring) ... ok
+test_mcp_backend_tool_models_and_client_wiring (test_r26_mcp_tools_logs.McpToolsSourceTests.test_mcp_backend_tool_models_and_client_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_mcp_toolset_and_logs_ui_wiring (test_r26_mcp_tools_logs.McpToolsSourceTests.test_mcp_toolset_and_logs_ui_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_skill_install_detail_list_and_file_preview (test_r27_skills_detail.SkillDetailAPITests.test_skill_install_detail_list_and_file_preview) ... ok
-test_skill_detail_backend_models_client_and_ui_wiring (test_r27_skills_detail.SkillDetailSourceTests.test_skill_detail_backend_models_client_and_ui_wiring) ... ok
-test_two_terminals_are_independent_and_can_be_closed_individually (test_r28_terminal_tabs.MultiTerminalAPITests.test_two_terminals_are_independent_and_can_be_closed_individually) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 9719 is still running
+test_skill_detail_backend_models_client_and_ui_wiring (test_r27_skills_detail.SkillDetailSourceTests.test_skill_detail_backend_models_client_and_ui_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_two_terminals_are_independent_and_can_be_closed_individually (test_r28_terminal_tabs.MultiTerminalAPITests.test_two_terminals_are_independent_and_can_be_closed_individually) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 26462 is still running
   _warn("subprocess %s is still running" % self.pid,
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 9720 is still running
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 26463 is still running
   _warn("subprocess %s is still running" % self.pid,
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_terminal_panel_tabs_ui (test_r28_terminal_tabs.MultiTerminalSourceTests.test_terminal_panel_tabs_ui) ... ok
-test_terminal_tab_model_and_app_state (test_r28_terminal_tabs.MultiTerminalSourceTests.test_terminal_tab_model_and_app_state) ... ok
-test_drag_reorder_wiring_and_move_logic (test_r29_terminal_tabs_extras.TerminalExtrasSourceTests.test_drag_reorder_wiring_and_move_logic) ... ok
-test_split_view_and_rename_ui_and_state (test_r29_terminal_tabs_extras.TerminalExtrasSourceTests.test_split_view_and_rename_ui_and_state) ... ok
-test_adaptive_scroll_helpers_and_header (test_r30_responsive_layout.ResponsiveLayoutSourceTests.test_adaptive_scroll_helpers_and_header) ... ok
-test_all_pages_use_adaptive_scroll_and_responsive_toolbars (test_r30_responsive_layout.ResponsiveLayoutSourceTests.test_all_pages_use_adaptive_scroll_and_responsive_toolbars) ... ok
-test_chat_composer_right_panel_and_terminal_adapt (test_r30_responsive_layout.ResponsiveLayoutSourceTests.test_chat_composer_right_panel_and_terminal_adapt) ... ok
-test_drag_handle_resize_ui_wiring (test_r31_right_sidebar_resize_and_terminal_utf8.RightSidebarResizeSourceTests.test_drag_handle_resize_ui_wiring) ... ok
-test_right_panel_width_state_persist_and_reset (test_r31_right_sidebar_resize_and_terminal_utf8.RightSidebarResizeSourceTests.test_right_panel_width_state_persist_and_reset) ... ok
-test_terminal_utf8_and_ansi_filter_implementation (test_r31_right_sidebar_resize_and_terminal_utf8.RightSidebarResizeSourceTests.test_terminal_utf8_and_ansi_filter_implementation) ... ok
+test_terminal_panel_tabs_ui (test_r28_terminal_tabs.MultiTerminalSourceTests.test_terminal_panel_tabs_ui) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_terminal_tab_model_and_app_state (test_r28_terminal_tabs.MultiTerminalSourceTests.test_terminal_tab_model_and_app_state) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_drag_reorder_wiring_and_move_logic (test_r29_terminal_tabs_extras.TerminalExtrasSourceTests.test_drag_reorder_wiring_and_move_logic) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_split_view_and_rename_ui_and_state (test_r29_terminal_tabs_extras.TerminalExtrasSourceTests.test_split_view_and_rename_ui_and_state) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_adaptive_scroll_helpers_and_header (test_r30_responsive_layout.ResponsiveLayoutSourceTests.test_adaptive_scroll_helpers_and_header) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_all_pages_use_adaptive_scroll_and_responsive_toolbars (test_r30_responsive_layout.ResponsiveLayoutSourceTests.test_all_pages_use_adaptive_scroll_and_responsive_toolbars) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_chat_composer_right_panel_and_terminal_adapt (test_r30_responsive_layout.ResponsiveLayoutSourceTests.test_chat_composer_right_panel_and_terminal_adapt) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_drag_handle_resize_ui_wiring (test_r31_right_sidebar_resize_and_terminal_utf8.RightSidebarResizeSourceTests.test_drag_handle_resize_ui_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_right_panel_width_state_persist_and_reset (test_r31_right_sidebar_resize_and_terminal_utf8.RightSidebarResizeSourceTests.test_right_panel_width_state_persist_and_reset) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_terminal_utf8_and_ansi_filter_implementation (test_r31_right_sidebar_resize_and_terminal_utf8.RightSidebarResizeSourceTests.test_terminal_utf8_and_ansi_filter_implementation) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_ensure_utf8_locale_overrides_c_and_preserves_utf8 (test_r31_right_sidebar_resize_and_terminal_utf8.TerminalTextUtf8Tests.test_ensure_utf8_locale_overrides_c_and_preserves_utf8) ... ok
 test_filter_strips_ansi_and_handles_cr_crlf_backspace_osc (test_r31_right_sidebar_resize_and_terminal_utf8.TerminalTextUtf8Tests.test_filter_strips_ansi_and_handles_cr_crlf_backspace_osc) ... ok
-test_terminal_chinese_survives_split_utf8_chunks_and_ansi (test_r31_right_sidebar_resize_and_terminal_utf8.TerminalTextUtf8Tests.test_terminal_chinese_survives_split_utf8_chunks_and_ansi) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 9738 is still running
+test_terminal_chinese_survives_split_utf8_chunks_and_ansi (test_r31_right_sidebar_resize_and_terminal_utf8.TerminalTextUtf8Tests.test_terminal_chinese_survives_split_utf8_chunks_and_ansi) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 26464 is still running
   _warn("subprocess %s is still running" % self.pid,
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_direct_raw_enter_echoes_command_and_runs_it (test_r32_title_and_direct_terminal.DirectTerminalBackendTests.test_direct_raw_enter_echoes_command_and_runs_it) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 9745 is still running
+test_direct_raw_enter_echoes_command_and_runs_it (test_r32_title_and_direct_terminal.DirectTerminalBackendTests.test_direct_raw_enter_echoes_command_and_runs_it) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 26488 is still running
   _warn("subprocess %s is still running" % self.pid,
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
 test_filter_cr_crlf_echo_and_prompt_redraw (test_r32_title_and_direct_terminal.DirectTerminalBackendTests.test_filter_cr_crlf_echo_and_prompt_redraw) ... ok
-test_direct_terminal_surface_keyboard_and_paste (test_r32_title_and_direct_terminal.DirectTerminalSourceTests.test_direct_terminal_surface_keyboard_and_paste) ... ok
-test_terminal_pane_types_directly_no_bottom_input (test_r32_title_and_direct_terminal.DirectTerminalSourceTests.test_terminal_pane_types_directly_no_bottom_input) ... ok
-test_window_title_hidden_like_hermes (test_r32_title_and_direct_terminal.DirectTerminalSourceTests.test_window_title_hidden_like_hermes) ... ok
-test_chat_header_actions_and_menus_preserved (test_r33_chat_title_header_alignment.ChatHeaderAlignmentTests.test_chat_header_actions_and_menus_preserved) ... ok
-test_chat_title_uses_same_display_typography_and_header_padding (test_r33_chat_title_header_alignment.ChatHeaderAlignmentTests.test_chat_title_uses_same_display_typography_and_header_padding) ... ok
-test_page_header_typography_reference (test_r33_chat_title_header_alignment.ChatHeaderAlignmentTests.test_page_header_typography_reference) ... ok
-test_cmd_comma_is_bound_to_standard_app_settings_command (test_r34_e2e_regressions.DesktopSettingsShortcutRegressionTests.test_cmd_comma_is_bound_to_standard_app_settings_command) ... ok
+test_direct_terminal_surface_keyboard_and_paste (test_r32_title_and_direct_terminal.DirectTerminalSourceTests.test_direct_terminal_surface_keyboard_and_paste) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_terminal_pane_types_directly_no_bottom_input (test_r32_title_and_direct_terminal.DirectTerminalSourceTests.test_terminal_pane_types_directly_no_bottom_input) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_window_title_hidden_like_hermes (test_r32_title_and_direct_terminal.DirectTerminalSourceTests.test_window_title_hidden_like_hermes) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_chat_header_actions_and_menus_preserved (test_r33_chat_title_header_alignment.ChatHeaderAlignmentTests.test_chat_header_actions_and_menus_preserved) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_chat_title_uses_same_display_typography_and_header_padding (test_r33_chat_title_header_alignment.ChatHeaderAlignmentTests.test_chat_title_uses_same_display_typography_and_header_padding) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_page_header_typography_reference (test_r33_chat_title_header_alignment.ChatHeaderAlignmentTests.test_page_header_typography_reference) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_cmd_comma_is_bound_to_standard_app_settings_command (test_r34_e2e_regressions.DesktopSettingsShortcutRegressionTests.test_cmd_comma_is_bound_to_standard_app_settings_command) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_resolve_accepts_single_path_positional (test_r34_e2e_regressions.WorkspaceResolveCLIRegressionTests.test_resolve_accepts_single_path_positional) ... ok
 test_resolve_accepts_two_positional_form_and_reports_unknown (test_r34_e2e_regressions.WorkspaceResolveCLIRegressionTests.test_resolve_accepts_two_positional_form_and_reports_unknown) ... ok
-test_chat_column_keeps_composer_width_and_right_panel_caps_around_it (test_r35_chat_min_width.ChatWindowMinWidthSourceTests.test_chat_column_keeps_composer_width_and_right_panel_caps_around_it) ... ok
-test_window_min_width_is_1200_with_content_min_resizability (test_r35_chat_min_width.ChatWindowMinWidthSourceTests.test_window_min_width_is_1200_with_content_min_resizability) ... ok
+test_chat_column_keeps_composer_width_and_right_panel_caps_around_it (test_r35_chat_min_width.ChatWindowMinWidthSourceTests.test_chat_column_keeps_composer_width_and_right_panel_caps_around_it) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_window_min_width_is_1200_with_content_min_resizability (test_r35_chat_min_width.ChatWindowMinWidthSourceTests.test_window_min_width_is_1200_with_content_min_resizability) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_create_edit_search_and_conflicts_over_api (test_r36_skills_library.DesktopSkillAuthoringAPITests.test_create_edit_search_and_conflicts_over_api) ... ok
-test_desktop_ui_exposes_new_edit_and_full_text_controls (test_r36_skills_library.DesktopSkillAuthoringAPITests.test_desktop_ui_exposes_new_edit_and_full_text_controls) ... ok
+test_desktop_ui_exposes_new_edit_and_full_text_controls (test_r36_skills_library.DesktopSkillAuthoringAPITests.test_desktop_ui_exposes_new_edit_and_full_text_controls) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_english_synonym_and_metadata_queries_still_work (test_r36_skills_library.LibrarySemanticSearchTests.test_english_synonym_and_metadata_queries_still_work) ... ok
 test_semantic_query_matches_related_terms_and_ranks (test_r36_skills_library.LibrarySemanticSearchTests.test_semantic_query_matches_related_terms_and_ranks) ... ok
 test_create_edit_and_full_text_search_in_body_and_files (test_r36_skills_library.SkillAuthoringAndFullTextTests.test_create_edit_and_full_text_search_in_body_and_files) ... ok
 test_create_rejects_duplicate_invalid_and_secrets (test_r36_skills_library.SkillAuthoringAndFullTextTests.test_create_rejects_duplicate_invalid_and_secrets) ... ok
 test_edit_installed_skill_updates_lock_and_audit_stays_ok (test_r36_skills_library.SkillAuthoringAndFullTextTests.test_edit_installed_skill_updates_lock_and_audit_stays_ok) ... ok
 test_filter_preserves_sgr_only_when_requested (test_r37_terminal_persistence_ansi_ime.TerminalLimitAndStyledOutputTests.test_filter_preserves_sgr_only_when_requested) ... ok
-test_max_sessions_default_extended_and_configurable (test_r37_terminal_persistence_ansi_ime.TerminalLimitAndStyledOutputTests.test_max_sessions_default_extended_and_configurable) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 9764 is still running
+test_max_sessions_default_extended_and_configurable (test_r37_terminal_persistence_ansi_ime.TerminalLimitAndStyledOutputTests.test_max_sessions_default_extended_and_configurable) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 26490 is still running
   _warn("subprocess %s is still running" % self.pid,
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_snapshot_exposes_styled_stream_without_polluting_plain_output (test_r37_terminal_persistence_ansi_ime.TerminalLimitAndStyledOutputTests.test_snapshot_exposes_styled_stream_without_polluting_plain_output) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 9801 is still running
+test_snapshot_exposes_styled_stream_without_polluting_plain_output (test_r37_terminal_persistence_ansi_ime.TerminalLimitAndStyledOutputTests.test_snapshot_exposes_styled_stream_without_polluting_plain_output) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 26491 is still running
   _warn("subprocess %s is still running" % self.pid,
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_ime_composition_and_key_routing (test_r37_terminal_persistence_ansi_ime.TerminalPersistenceAndSurfaceSourceTests.test_ime_composition_and_key_routing) ... ok
-test_layout_is_persisted_restored_and_cleared_on_empty (test_r37_terminal_persistence_ansi_ime.TerminalPersistenceAndSurfaceSourceTests.test_layout_is_persisted_restored_and_cleared_on_empty) ... ok
-test_styled_stream_is_wired_end_to_end (test_r37_terminal_persistence_ansi_ime.TerminalPersistenceAndSurfaceSourceTests.test_styled_stream_is_wired_end_to_end) ... ok
-test_in_app_snapshot_hook_and_telegram_cli_wiring (test_r38_telegram_snapshot_external.SnapshotCapabilitySourceTests.test_in_app_snapshot_hook_and_telegram_cli_wiring) ... ok
+test_ime_composition_and_key_routing (test_r37_terminal_persistence_ansi_ime.TerminalPersistenceAndSurfaceSourceTests.test_ime_composition_and_key_routing) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_layout_is_persisted_restored_and_cleared_on_empty (test_r37_terminal_persistence_ansi_ime.TerminalPersistenceAndSurfaceSourceTests.test_layout_is_persisted_restored_and_cleared_on_empty) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_styled_stream_is_wired_end_to_end (test_r37_terminal_persistence_ansi_ime.TerminalPersistenceAndSurfaceSourceTests.test_styled_stream_is_wired_end_to_end) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_in_app_snapshot_hook_and_telegram_cli_wiring (test_r38_telegram_snapshot_external.SnapshotCapabilitySourceTests.test_in_app_snapshot_hook_and_telegram_cli_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_error_response_is_reported_not_silently_swallowed (test_r38_telegram_snapshot_external.TelegramAdapterTests.test_error_response_is_reported_not_silently_swallowed) ... ok
 test_poll_send_and_gateway_roundtrip_through_bot_api (test_r38_telegram_snapshot_external.TelegramAdapterTests.test_poll_send_and_gateway_roundtrip_through_bot_api) ... ok
 test_builtin_plugin_config_roundtrip_and_validation (test_r39_wave1_composer_sessions_plugins_cron.Wave1BackendTests.test_builtin_plugin_config_roundtrip_and_validation) ... ok
 test_chat_modes_and_at_references_expansion (test_r39_wave1_composer_sessions_plugins_cron.Wave1BackendTests.test_chat_modes_and_at_references_expansion) ... ok
 test_session_archive_all_endpoint (test_r39_wave1_composer_sessions_plugins_cron.Wave1BackendTests.test_session_archive_all_endpoint) ... ok
-test_builtin_plugin_config_ui_and_api (test_r39_wave1_composer_sessions_plugins_cron.Wave1DesktopSourceTests.test_builtin_plugin_config_ui_and_api) ... ok
-test_composer_mode_access_token_recall_and_references_wired (test_r39_wave1_composer_sessions_plugins_cron.Wave1DesktopSourceTests.test_composer_mode_access_token_recall_and_references_wired) ... ok
-test_cron_filter_search_and_recommendations (test_r39_wave1_composer_sessions_plugins_cron.Wave1DesktopSourceTests.test_cron_filter_search_and_recommendations) ... ok
-test_session_sidebar_grouping_sorting_and_archive_all (test_r39_wave1_composer_sessions_plugins_cron.Wave1DesktopSourceTests.test_session_sidebar_grouping_sorting_and_archive_all) ... ok
+test_builtin_plugin_config_ui_and_api (test_r39_wave1_composer_sessions_plugins_cron.Wave1DesktopSourceTests.test_builtin_plugin_config_ui_and_api) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_composer_mode_access_token_recall_and_references_wired (test_r39_wave1_composer_sessions_plugins_cron.Wave1DesktopSourceTests.test_composer_mode_access_token_recall_and_references_wired) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_cron_filter_search_and_recommendations (test_r39_wave1_composer_sessions_plugins_cron.Wave1DesktopSourceTests.test_cron_filter_search_and_recommendations) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_session_sidebar_grouping_sorting_and_archive_all (test_r39_wave1_composer_sessions_plugins_cron.Wave1DesktopSourceTests.test_session_sidebar_grouping_sorting_and_archive_all) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_side_session_endpoint_derives_from_current_session (test_r40_wave2_browser_trajectory_sidechat.Wave2BackendTests.test_side_session_endpoint_derives_from_current_session) ... ok
 test_trajectory_and_compaction_summary_endpoints (test_r40_wave2_browser_trajectory_sidechat.Wave2BackendTests.test_trajectory_and_compaction_summary_endpoints) ... ok
-test_browser_panel_webkit_and_right_panel_tabs_fullscreen_split (test_r40_wave2_browser_trajectory_sidechat.Wave2DesktopSourceTests.test_browser_panel_webkit_and_right_panel_tabs_fullscreen_split) ... ok
-test_side_chat_slash_command_and_drag_session_to_right_panel (test_r40_wave2_browser_trajectory_sidechat.Wave2DesktopSourceTests.test_side_chat_slash_command_and_drag_session_to_right_panel) ... ok
+test_browser_panel_webkit_and_right_panel_tabs_fullscreen_split (test_r40_wave2_browser_trajectory_sidechat.Wave2DesktopSourceTests.test_browser_panel_webkit_and_right_panel_tabs_fullscreen_split) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_side_chat_slash_command_and_drag_session_to_right_panel (test_r40_wave2_browser_trajectory_sidechat.Wave2DesktopSourceTests.test_side_chat_slash_command_and_drag_session_to_right_panel) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_creator_draft_and_save_skill (test_r41_wave3_reviews_connectors_im_creator.Wave3BackendTests.test_creator_draft_and_save_skill) ... ok
 test_feishu_lark_and_qq_adapters_send_over_http (test_r41_wave3_reviews_connectors_im_creator.Wave3BackendTests.test_feishu_lark_and_qq_adapters_send_over_http) ... ok
 test_mcp_import_and_connector_catalog (test_r41_wave3_reviews_connectors_im_creator.Wave3BackendTests.test_mcp_import_and_connector_catalog) ... ok
 test_plugin_index_discover_and_install (test_r41_wave3_reviews_connectors_im_creator.Wave3BackendTests.test_plugin_index_discover_and_install) ... ok
 test_worktree_create_list_remove_and_review_endpoint (test_r41_wave3_reviews_connectors_im_creator.Wave3BackendTests.test_worktree_create_list_remove_and_review_endpoint) ... ok
-test_plugin_discover_creator_connectors_and_mcp_import_client_wiring (test_r41_wave3_reviews_connectors_im_creator.Wave3DesktopSourceTests.test_plugin_discover_creator_connectors_and_mcp_import_client_wiring) ... ok
-test_reviews_and_worktree_page_and_build (test_r41_wave3_reviews_connectors_im_creator.Wave3DesktopSourceTests.test_reviews_and_worktree_page_and_build) ... ok
+test_plugin_discover_creator_connectors_and_mcp_import_client_wiring (test_r41_wave3_reviews_connectors_im_creator.Wave3DesktopSourceTests.test_plugin_discover_creator_connectors_and_mcp_import_client_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_reviews_and_worktree_page_and_build (test_r41_wave3_reviews_connectors_im_creator.Wave3DesktopSourceTests.test_reviews_and_worktree_page_and_build) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_cua_is_opt_in_and_requires_per_app_approval (test_r42_wave4_cua_voice_remote.Wave4BackendTests.test_cua_is_opt_in_and_requires_per_app_approval) ... ok
 test_remote_device_pairing_start_claim_list_and_revoke (test_r42_wave4_cua_voice_remote.Wave4BackendTests.test_remote_device_pairing_start_claim_list_and_revoke) ... ok
 test_voice_transcribe_and_tts_command_hooks (test_r42_wave4_cua_voice_remote.Wave4BackendTests.test_voice_transcribe_and_tts_command_hooks) ... ok
-test_cua_voice_remote_client_and_models (test_r42_wave4_cua_voice_remote.Wave4DesktopSourceTests.test_cua_voice_remote_client_and_models) ... ok
-test_cua_voice_remote_ui_surface (test_r42_wave4_cua_voice_remote.Wave4DesktopSourceTests.test_cua_voice_remote_ui_surface) ... ok
-test_desktop_token_wiring_and_embedded_python_path (test_r43_p0_p1_hardening.ReleaseHygieneTests.test_desktop_token_wiring_and_embedded_python_path) ... ok
-test_version_license_readme_and_ci_hygiene (test_r43_p0_p1_hardening.ReleaseHygieneTests.test_version_license_readme_and_ci_hygiene) ... ok
+test_cua_voice_remote_client_and_models (test_r42_wave4_cua_voice_remote.Wave4DesktopSourceTests.test_cua_voice_remote_client_and_models) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_cua_voice_remote_ui_surface (test_r42_wave4_cua_voice_remote.Wave4DesktopSourceTests.test_cua_voice_remote_ui_surface) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_desktop_token_wiring_and_embedded_python_path (test_r43_p0_p1_hardening.ReleaseHygieneTests.test_desktop_token_wiring_and_embedded_python_path) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_version_license_readme_and_ci_hygiene (test_r43_p0_p1_hardening.ReleaseHygieneTests.test_version_license_readme_and_ci_hygiene) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_console_requires_token_rejects_cross_origin_and_non_json (test_r43_p0_p1_hardening.SecurityHardeningTests.test_console_requires_token_rejects_cross_origin_and_non_json) ... ok
 test_desktop_backend_generates_token_and_enforces_auth (test_r43_p0_p1_hardening.SecurityHardeningTests.test_desktop_backend_generates_token_and_enforces_auth) ... ok
 test_mcp_import_blocks_sensitive_and_oversized_files (test_r43_p0_p1_hardening.SecurityHardeningTests.test_mcp_import_blocks_sensitive_and_oversized_files) ... ok
 test_plugin_index_rejects_private_network_urls (test_r43_p0_p1_hardening.SecurityHardeningTests.test_plugin_index_rejects_private_network_urls) ... ok
-test_project_hooks_and_plugins_require_trust (test_r43_p0_p1_hardening.SecurityHardeningTests.test_project_hooks_and_plugins_require_trust) ... /private/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpprdd0h8s/work/.fish_harness/plugins/projplug/__init__.py:1: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpprdd0h8s/plugin-imported.txt' mode='w' encoding='UTF-8'>
-  open(r'/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpprdd0h8s/plugin-imported.txt','w').write('imported')
+test_project_hooks_and_plugins_require_trust (test_r43_p0_p1_hardening.SecurityHardeningTests.test_project_hooks_and_plugins_require_trust) ... /private/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmps38lu6g8/work/.fish_harness/plugins/projplug/__init__.py:1: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmps38lu6g8/plugin-imported.txt' mode='w' encoding='UTF-8'>
+  open(r'/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmps38lu6g8/plugin-imported.txt','w').write('imported')
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpprdd0h8s/work/.fish_harness/plugins/projplug/__init__.py:1: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpprdd0h8s/plugin-imported.txt' mode='w' encoding='UTF-8'>
-  open(r'/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpprdd0h8s/plugin-imported.txt','w').write('imported')
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmps38lu6g8/work/.fish_harness/plugins/projplug/__init__.py:1: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmps38lu6g8/plugin-imported.txt' mode='w' encoding='UTF-8'>
+  open(r'/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmps38lu6g8/plugin-imported.txt','w').write('imported')
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
 test_remote_pair_claim_rate_limit (test_r43_p0_p1_hardening.SecurityHardeningTests.test_remote_pair_claim_rate_limit) ... ok
 test_trust_api_endpoint (test_r43_p0_p1_hardening.SecurityHardeningTests.test_trust_api_endpoint) ... ok
 test_worktree_path_and_branch_are_confined (test_r43_p0_p1_hardening.SecurityHardeningTests.test_worktree_path_and_branch_are_confined) ... ok
 test_connector_oauth_start_callback_state_and_token_not_echoed (test_r44_next_stage_cua_voice_remote_oauth.NextStageTests.test_connector_oauth_start_callback_state_and_token_not_echoed) ... ok
-test_cua_helper_source_and_app_launch_env (test_r44_next_stage_cua_voice_remote_oauth.NextStageTests.test_cua_helper_source_and_app_launch_env) ... ok
+test_cua_helper_source_and_app_launch_env (test_r44_next_stage_cua_voice_remote_oauth.NextStageTests.test_cua_helper_source_and_app_launch_env) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_cua_native_helper_executes_with_audit_and_tcc_check (test_r44_next_stage_cua_voice_remote_oauth.NextStageTests.test_cua_native_helper_executes_with_audit_and_tcc_check) ... ok
 test_remote_client_device_token_transport_over_http (test_r44_next_stage_cua_voice_remote_oauth.NextStageTests.test_remote_client_device_token_transport_over_http) ... ok
 test_voice_openai_compatible_provider_stt_tts_without_echoing_key (test_r44_next_stage_cua_voice_remote_oauth.NextStageTests.test_voice_openai_compatible_provider_stt_tts_without_echoing_key) ... ok
-test_app_uses_core_and_entry_split (test_r45_desktop_modules_xctest_notarize.DesktopModularizationTests.test_app_uses_core_and_entry_split) ... ok
-test_desktop_core_package_and_xctest_run (test_r45_desktop_modules_xctest_notarize.DesktopModularizationTests.test_desktop_core_package_and_xctest_run) ... ok
-test_signing_notarization_pipeline_and_preflight (test_r45_desktop_modules_xctest_notarize.DesktopModularizationTests.test_signing_notarization_pipeline_and_preflight) ... ok
+test_app_uses_core_and_entry_split (test_r45_desktop_modules_xctest_notarize.DesktopModularizationTests.test_app_uses_core_and_entry_split) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_desktop_core_package_and_xctest_run (test_r45_desktop_modules_xctest_notarize.DesktopModularizationTests.test_desktop_core_package_and_xctest_run) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_signing_notarization_pipeline_and_preflight (test_r45_desktop_modules_xctest_notarize.DesktopModularizationTests.test_signing_notarization_pipeline_and_preflight) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_deepseek_scenarios_script_covers_required_paths (test_r46_deepseek_scenarios_desktop_ui_ax.DeepSeekScenarioScriptTests.test_deepseek_scenarios_script_covers_required_paths) ... ok
-test_ax_and_snapshot_regression_script (test_r46_deepseek_scenarios_desktop_ui_ax.DesktopCapabilityUITests.test_ax_and_snapshot_regression_script) ... ok
-test_cua_voice_remote_ui_closure (test_r46_deepseek_scenarios_desktop_ui_ax.DesktopCapabilityUITests.test_cua_voice_remote_ui_closure) ... ok
-test_models_and_api_client_for_cua_voice_oauth_remote_messages (test_r46_deepseek_scenarios_desktop_ui_ax.DesktopCapabilityUITests.test_models_and_api_client_for_cua_voice_oauth_remote_messages) ... ok
+test_ax_and_snapshot_regression_script (test_r46_deepseek_scenarios_desktop_ui_ax.DesktopCapabilityUITests.test_ax_and_snapshot_regression_script) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_cua_voice_remote_ui_closure (test_r46_deepseek_scenarios_desktop_ui_ax.DesktopCapabilityUITests.test_cua_voice_remote_ui_closure) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_models_and_api_client_for_cua_voice_oauth_remote_messages (test_r46_deepseek_scenarios_desktop_ui_ax.DesktopCapabilityUITests.test_models_and_api_client_for_cua_voice_oauth_remote_messages) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_electron_shell_and_backend_process (test_r47_cross_platform_desktop.CrossPlatformDesktopTests.test_electron_shell_and_backend_process) ... ok
 test_packaging_targets_and_ci_matrix (test_r47_cross_platform_desktop.CrossPlatformDesktopTests.test_packaging_targets_and_ci_matrix) ... ok
 test_web_renderer_pages_and_api_client (test_r47_cross_platform_desktop.CrossPlatformDesktopTests.test_web_renderer_pages_and_api_client) ... ok
@@ -458,12 +458,16 @@ test_model_and_client_wire_workspaces (test_r51_workspace_sidebar.WorkspaceSideb
 test_sidebar_contains_workspace_browser (test_r51_workspace_sidebar.WorkspaceSidebarTests.test_sidebar_contains_workspace_browser) ... ok
 test_workspace_store_and_api_support_rename (test_r51_workspace_sidebar.WorkspaceSidebarTests.test_workspace_store_and_api_support_rename) ... ok
 test_config_default_and_schema_field (test_r54_reasoning_visibility.ReasoningVisibilityTests.test_config_default_and_schema_field) ... ok
-test_swift_bubble_hides_reasoning_by_default (test_r54_reasoning_visibility.ReasoningVisibilityTests.test_swift_bubble_hides_reasoning_by_default) ... ok
+test_electron_bubble_hides_reasoning_by_default (test_r54_reasoning_visibility.ReasoningVisibilityTests.test_electron_bubble_hides_reasoning_by_default) ... ok
 test_right_panel_has_no_trajectory_tab (test_r55_merge_inbox_remove_trajectory.MergeInboxRemoveTrajectoryTests.test_right_panel_has_no_trajectory_tab) ... ok
 test_routines_page_embeds_inbox_results (test_r55_merge_inbox_remove_trajectory.MergeInboxRemoveTrajectoryTests.test_routines_page_embeds_inbox_results) ... ok
 test_sidebar_has_no_inbox_entry (test_r55_merge_inbox_remove_trajectory.MergeInboxRemoveTrajectoryTests.test_sidebar_has_no_inbox_entry) ... ok
 test_primary_sidebar_excludes_reviews (test_r56_remove_reviews_sidebar.RemoveReviewsSidebarTests.test_primary_sidebar_excludes_reviews) ... ok
-test_reviews_page_and_route_remain_available (test_r56_remove_reviews_sidebar.RemoveReviewsSidebarTests.test_reviews_page_and_route_remain_available) ... ok
+test_reviews_backend_route_remains_available (test_r56_remove_reviews_sidebar.RemoveReviewsSidebarTests.test_reviews_backend_route_remains_available) ... ok
+test_docs_and_config_state (test_r57_electron_migration.ElectronMigrationTests.test_docs_and_config_state) ... ok
+test_electron_pages_and_navigation_cover_swift_parity (test_r57_electron_migration.ElectronMigrationTests.test_electron_pages_and_navigation_cover_swift_parity) ... ok
+test_electron_shell_dialogs_and_smoke (test_r57_electron_migration.ElectronMigrationTests.test_electron_shell_dialogs_and_smoke) ... ok
+test_swift_implementation_removed (test_r57_electron_migration.ElectronMigrationTests.test_swift_implementation_removed) ... ok
 test_large_tool_output_spills_to_artifact_with_pointer (test_r5_context.ArtifactSpillTests.test_large_tool_output_spills_to_artifact_with_pointer) ... ok
 test_post_session_compact_and_get_context (test_r5_context.DesktopCompactApiTests.test_post_session_compact_and_get_context) ... ok
 test_git_status_snapshot_repo_and_non_repo (test_r5_context.GitStatusTests.test_git_status_snapshot_repo_and_non_repo) ... ok
@@ -492,7 +496,7 @@ test_bundled_catalog_providers_and_models (test_r6_desktop_config.HermesCatalogT
 test_import_hermes_cli_json (test_r6_desktop_config.HermesImportTests.test_import_hermes_cli_json) ... ok
 test_import_hermes_config_providers_model_and_keys (test_r6_desktop_config.HermesImportTests.test_import_hermes_config_providers_model_and_keys) ... ok
 test_dotenv_keys_resolve_and_set (test_r6_desktop_config.ProviderKeyAndResolverTests.test_dotenv_keys_resolve_and_set) ... ok
-test_test_provider_offline_and_local_http (test_r6_desktop_config.ProviderKeyAndResolverTests.test_test_provider_offline_and_local_http) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 52545)>
+test_test_provider_offline_and_local_http (test_r6_desktop_config.ProviderKeyAndResolverTests.test_test_provider_offline_and_local_http) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 56612)>
   function, args, kwargs = self._cleanups.pop()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -502,30 +506,30 @@ test_bulk_add_models_skips_duplicates (test_r7_models.ModelCrudApiTests.test_bul
 test_missing_provider_or_model_errors (test_r7_models.ModelCrudApiTests.test_missing_provider_or_model_errors) ... ok
 test_models_endpoint_metadata (test_r7_models.ModelCrudApiTests.test_models_endpoint_metadata) ... ok
 test_set_model_adds_missing_model_to_provider (test_r7_models.ModelCrudApiTests.test_set_model_adds_missing_model_to_provider) ... ok
-test_fetch_provider_models_and_sync_endpoint (test_r7_models.ModelImportMergeTests.test_fetch_provider_models_and_sync_endpoint) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 52563)>
+test_fetch_provider_models_and_sync_endpoint (test_r7_models.ModelImportMergeTests.test_fetch_provider_models_and_sync_endpoint) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 56631)>
   function, args, kwargs = self._cleanups.pop()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
 test_import_merges_catalog_models_for_known_provider (test_r7_models.ModelImportMergeTests.test_import_merges_catalog_models_for_known_provider) ... ok
 test_reasoning_effort_and_model_in_payload (test_r8_chat_model.ProviderReasoningPayloadTests.test_reasoning_effort_and_model_in_payload) ... ok
-/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 52568)>
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 56636)>
   return self.run(*args, **kwds)
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 test_chat_uses_session_model_and_reasoning (test_r8_chat_model.SessionModelApiTests.test_chat_uses_session_model_and_reasoning) ... ok
-/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:107: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 52574)>
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:107: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 56640)>
   for index, test in enumerate(self):
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 test_session_settings_endpoint_validation_and_roundtrip (test_r8_chat_model.SessionModelApiTests.test_session_settings_endpoint_validation_and_roundtrip) ... ok
-/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 52583)>
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=3, family=2, type=1, proto=0, laddr=('127.0.0.1', 56651)>
   return self.run(*args, **kwds)
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 test_create_accepts_reasoning_effort (test_r8_chat_model.SessionSettingsStorageTests.test_create_accepts_reasoning_effort) ... ok
 test_update_settings_persists_and_fork_copies (test_r8_chat_model.SessionSettingsStorageTests.test_update_settings_persists_and_fork_copies) ... ok
-test_code_and_technical_identifiers_preserved (test_r9_localization.DesktopLocalizationTests.test_code_and_technical_identifiers_preserved) ... ok
+test_code_and_technical_identifiers_preserved (test_r9_localization.DesktopLocalizationTests.test_code_and_technical_identifiers_preserved) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_config_schema_labels_are_chinese (test_r9_localization.DesktopLocalizationTests.test_config_schema_labels_are_chinese) ... ok
 test_no_legacy_english_ui_phrases (test_r9_localization.DesktopLocalizationTests.test_no_legacy_english_ui_phrases) ... ok
-test_sidebar_sections_and_key_pages_are_chinese (test_r9_localization.DesktopLocalizationTests.test_sidebar_sections_and_key_pages_are_chinese) ... ok
-test_swift_files_have_no_empty_or_broken_chinese_placeholders (test_r9_localization.DesktopLocalizationTests.test_swift_files_have_no_empty_or_broken_chinese_placeholders) ... ok
+test_sidebar_sections_and_key_pages_are_chinese (test_r9_localization.DesktopLocalizationTests.test_sidebar_sections_and_key_pages_are_chinese) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
+test_swift_files_have_no_empty_or_broken_chinese_placeholders (test_r9_localization.DesktopLocalizationTests.test_swift_files_have_no_empty_or_broken_chinese_placeholders) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_compute_next_run (test_scheduler.ScheduleTests.test_compute_next_run) ... ok
 test_parse_schedule_kinds (test_scheduler.ScheduleTests.test_parse_schedule_kinds) ... ok
 test_cli_cron_commands (test_scheduler.SchedulerTests.test_cli_cron_commands) ... ok
@@ -645,6 +649,6 @@ test_create_list_get_and_resolve_longest_prefix (test_workspaces.WorkspaceTests.
 test_partitions_active_archive_delete (test_workspaces.WorkspaceTests.test_partitions_active_archive_delete) ... ok
 
 ----------------------------------------------------------------------
-Ran 538 tests in 92.369s
+Ran 542 tests in 48.815s
 
-OK
+OK (skipped=94)

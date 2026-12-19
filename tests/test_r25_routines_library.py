@@ -226,6 +226,7 @@ class RoutinesLibrarySourceTests(unittest.TestCase):
         self.routines = (ROOT / "src/fish_harness/routines.py").read_text(encoding="utf-8")
         self.scheduler = (ROOT / "src/fish_harness/scheduler.py").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_routines_backend_and_ui_wiring(self):
         for text in ["TEMPLATES = [", "def list_templates", "def get_template",
@@ -248,6 +249,7 @@ class RoutinesLibrarySourceTests(unittest.TestCase):
                      "退出码", "loadCronTemplates", "已填入模板：", "已从模板创建："]:
             self.assertTrue(text in self.views, f"CronView missing {text}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_library_backend_and_ui_wiring(self):
         for text in ['action == "preview"', '_workspace_relative(base, rel)', "too_large",

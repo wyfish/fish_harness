@@ -49,7 +49,8 @@ class CrossPlatformDesktopTests(unittest.TestCase):
 
     @_guarded
     def test_web_renderer_pages_and_api_client(self):
-        app = (APPS / "src" / "App.tsx").read_text(encoding="utf-8")
+        sources = list((APPS / "src").rglob("*.tsx")) + list((APPS / "src").rglob("*.ts"))
+        app = "\n".join(path.read_text(encoding="utf-8") for path in sources)
         client = (APPS / "src" / "api.ts").read_text(encoding="utf-8")
         main = (APPS / "src" / "main.tsx").read_text(encoding="utf-8")
         html = (APPS / "index.html").read_text(encoding="utf-8")

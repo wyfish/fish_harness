@@ -131,6 +131,7 @@ class MultiTerminalSourceTests(unittest.TestCase):
         self.app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
         self.panel = (DESKTOP / "WorkspacePanelViews.swift").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_terminal_tab_model_and_app_state(self):
         for text in ["struct TerminalTab", "var title: String", "var output: String",
@@ -148,6 +149,7 @@ class MultiTerminalSourceTests(unittest.TestCase):
         # The old single-session polling loop is replaced by all-tab polling.
         self.assertTrue("for id in terminalTabs.map" in self.app)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_terminal_panel_tabs_ui(self):
         for text in ["model.terminalTabs", "model.activeTerminalId == tab.id",

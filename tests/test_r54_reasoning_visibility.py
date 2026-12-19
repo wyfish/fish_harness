@@ -38,18 +38,15 @@ class ReasoningVisibilityTests(unittest.TestCase):
         self.assertIn("显示思考过程", field["label"])
 
     @_guarded
-    def test_swift_bubble_hides_reasoning_by_default(self):
-        views = (DESKTOP / "Views.swift").read_text(encoding="utf-8")
-        shell = (DESKTOP / "ShellViews.swift").read_text(encoding="utf-8")
-        app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
-        bubble = views[views.index("struct MessageBubble"):]
-        bubble = bubble[:bubble.index("final class ChatViewState")]
-        self.assertIn("var showReasoning: Bool = false", bubble)
-        self.assertIn("if showReasoning, let reasoning = message.reasoning, !reasoning.isEmpty", bubble)
-        self.assertIn("showReasoning: model.showReasoning", shell)
-        self.assertIn('configValues["show_reasoning"]?.boolValue ?? false', app)
-        self.assertIn("var showReasoning: Bool", app)
-
+    def test_electron_bubble_hides_reasoning_by_default(self):
+        chat = (ROOT / "apps" / "desktop" / "src" / "Chat.tsx").read_text(encoding="utf-8")
+        config_page = (ROOT / "apps" / "desktop" / "src" / "pages" / "Config.tsx").read_text(encoding="utf-8")
+        self.assertIn("function MessageBubble({ message, showReasoning }", chat)
+        self.assertIn("showReasoning && message.reasoning", chat)
+        self.assertIn("schema?.values?.show_reasoning", chat)
+        self.assertIn("configSchema()", chat)
+        self.assertIn("configSchema()", config_page)
+        self.assertTrue("show_reasoning" in chat or "show_reasoning" in config_page)
 
 if __name__ == "__main__":
     unittest.main()

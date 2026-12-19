@@ -135,6 +135,7 @@ class SkillDetailSourceTests(unittest.TestCase):
         self.client = (DESKTOP / "APIClient.swift").read_text(encoding="utf-8")
         self.views = (DESKTOP / "Views2.swift").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_skill_detail_backend_models_client_and_ui_wiring(self):
         for text in ["def skill_detail", "def skill_file", "skill_md", "content_hash",

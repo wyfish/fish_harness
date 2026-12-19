@@ -134,6 +134,7 @@ class SkillsPluginsPageTests(unittest.TestCase):
         else:
             self.market = self.pages
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_renamed_to_skills_and_plugins_everywhere(self):
         self.assertNotIn("Hermes 市场", self.all_swift)
         self.assertIn('case .market: return "技能与插件"', self.app)
@@ -141,6 +142,7 @@ class SkillsPluginsPageTests(unittest.TestCase):
         self.assertIn('PageHeader("技能与插件"', self.market)
         self.assertIn('title: "技能与插件"', self.shell)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_lists_installed_skills_and_plugins_together(self):
         self.assertIn("已安装技能", self.market)
         self.assertIn("已安装插件", self.market)
@@ -150,6 +152,7 @@ class SkillsPluginsPageTests(unittest.TestCase):
         self.assertIn("尚未安装技能", self.market)
         self.assertIn("尚未安装插件", self.market)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_git_install_skill_plugin_and_local_install_controls(self):
         for needle in [
             "从 Git 安装技能", "从 Git 安装插件",
@@ -162,6 +165,7 @@ class SkillsPluginsPageTests(unittest.TestCase):
         self.assertIn("client.installSkill(source:", self.market)
         self.assertIn("client.installPlugin(source:", self.market)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_no_market_tabs_language_remains(self):
         self.assertNotIn('tabButton("插件"', self.market)
         self.assertNotIn('tabButton("技能"', self.market)

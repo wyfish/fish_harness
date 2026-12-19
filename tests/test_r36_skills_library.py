@@ -118,6 +118,7 @@ class DesktopSkillAuthoringAPITests(unittest.TestCase):
         status, err = self.call("POST", "/skills", {"name": "bad name", "description": "x", "content": "y"})
         self.assertEqual(status, 400)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_desktop_ui_exposes_new_edit_and_full_text_controls(self):
         views = (DESKTOP / "Views2.swift").read_text(encoding="utf-8")

@@ -233,6 +233,7 @@ class AgentCreateAndSectionsUITests(unittest.TestCase):
         self.app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
         self.build = (ROOT / "scripts" / "build_desktop_app.sh").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_agents_directory_sections_ui(self):
         for text in [
@@ -251,6 +252,7 @@ class AgentCreateAndSectionsUITests(unittest.TestCase):
         self.assertIn("agentSections", self.app)
         self.assertIn("activeAgentName", self.app)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_create_agent_dialog_references_hermes_flow(self):
         for text in [

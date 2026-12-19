@@ -136,6 +136,7 @@ class TerminalAndSettingsSourceTests(unittest.TestCase):
         self.terminals = (ROOT / "src/fish_harness/terminals.py").read_text(encoding="utf-8")
         self.build = (ROOT / "scripts/build_desktop_app.sh").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_terminal_models_client_and_ui(self):
         for text in ["struct TerminalSnapshot", "struct TerminalListResponse", "var cursor: Int?",
@@ -161,6 +162,7 @@ class TerminalAndSettingsSourceTests(unittest.TestCase):
                      "terminal is not running", "unknown terminal:"]:
             self.assertTrue(text in self.api, f"desktop_api.py missing {text}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_composer_steer_queue_wiring(self):
         for text in ["func steerChat", "steerRun(jobId", "已排队，将在下一步生效",
@@ -173,6 +175,7 @@ class TerminalAndSettingsSourceTests(unittest.TestCase):
             self.assertIn(text, self.client)
         self.assertIn('segs[2] == "steer"', self.api)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_appearance_and_keybindings_settings(self):
         for text in ["final class AppearanceStore", "static let shared",

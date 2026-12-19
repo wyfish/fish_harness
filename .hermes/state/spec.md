@@ -829,3 +829,15 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 |---|---|
 | AC-165 | 左侧主导航移除“审阅”；ReviewView 页面/路由与后端能力保留为休眠能力（不删除文件/API），便于以后恢复。 |
 | AC-166 | 更新 test_r12 断言 + 新增 test_r56；全量测试；重建 FishHarness.app；文档；TDD valid；提交。 |
+
+---
+
+# Spec Revision r57 — Electron 唯一主线，完整迁移 Swift 功能并删除 Swift 实现
+
+| ID | 可观察结果 |
+|---|---|
+| AC-167 | Electron 侧栏与 Swift 最终版对齐：主导航 对话/智能体/连接/技能与插件/资源库/例行任务 + 工作区浏览器（主导航下方，可折叠/新建/重命名/删除/添加）+ 固定设置；窄窗 400×620 仅对话区；宽窗右侧 6 标签（无轨迹）；状态条；⌘K 命令面板。 |
+| AC-168 | Chat 迁移：SSE 流式 + polling 回退、工具调用/审批/停止/排队 steer、压缩、斜杠命令、附件（文件和照片/照片/链接/文件夹，原生 dialog IPC）、会话分组与菜单、推理过程默认隐藏（show_reasoning 配置开启）、侧栏对话。 |
+| AC-169 | 页面迁移：Agents（分区/编辑器）、Workspaces（文件夹/解析/当前）、Cron+运行结果、Market（技能/插件/CUA/语音/发现/创造模式）、MCP、Connections（应用/消息平台/OAuth）、Gateway/远程、Models/Providers/目录、Config schema+Raw、Library、Settings（档案/外观/信任/诊断）、Sessions/Overview。 |
+| AC-170 | 删除 Swift：desktop/、desktop/Core、Swift 构建/测试/签名脚本、Swift E2E 快照脚本、dist/FishHarness.app；CI 移除 Swift 步骤；文档更新；旧 Swift 源码断言测试标记退役（skipped）并由 Electron smoke/typecheck/r57 测试覆盖。 |
+| AC-171 | 验证：npm typecheck、vitest 9、npm run smoke（14 页面/窄宽布局/无轨迹收件箱审阅/show_reasoning/chat）通过；Python 全量 542 tests OK（skipped=94）；ci_local OK；TDD valid；evidence commit。 |

@@ -1,3 +1,5 @@
+> 历史研究文档：其中 Swift/desktop/ 映射记录为当时阶段；r57 起 Swift 实现已删除，当前桌面为 Electron（见 docs/CROSS_PLATFORM_DESKTOP.md 与 docs/ELECTRON_MIGRATION.md）。
+
 # Hermes Agent 深度研究与 fish_harness 映射（第二阶段）
 
 本文件记录对真实安装的 Hermes Agent（`~/.hermes/hermes-agent` 与运行态 `~/.hermes`）源码级调研的结论，以及 fish_harness 第二阶段（v0.2）逐项实现的等价物与取舍。

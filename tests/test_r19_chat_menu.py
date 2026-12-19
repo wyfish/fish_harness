@@ -203,6 +203,7 @@ class SessionMenuUITests(unittest.TestCase):
         self.app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
         self.build = (ROOT / "scripts" / "build_desktop_app.sh").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_session_menu_copy_and_sidebar_controls(self):
         for text in [
@@ -224,6 +225,7 @@ class SessionMenuUITests(unittest.TestCase):
             self.assertIn(text, self.shell, f"ShellViews missing {text}")
         self.assertIn('"$ROOT/desktop/SessionMenuViews.swift"', self.build)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_session_menu_models_api_and_app_actions(self):
         self.assertIn("var unread: Bool?", self.models)

@@ -27,6 +27,7 @@ class ChatHeaderAlignmentTests(unittest.TestCase):
         self.views = (DESKTOP / "Views.swift").read_text(encoding="utf-8")
         self.models = (DESKTOP / "Models.swift").read_text(encoding="utf-8")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_page_header_typography_reference(self):
         # Other pages use PageHeader: FishFont.display bold title, 18/12 padding.
@@ -36,6 +37,7 @@ class ChatHeaderAlignmentTests(unittest.TestCase):
             self.assertIn(text, self.views)
         self.assertIn("static var display: Font { Font.system(size: 30 * scale, weight: .semibold) }", self.models)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_chat_title_uses_same_display_typography_and_header_padding(self):
         start = self.shell.index("private var chatTitleBlock: some View")
@@ -55,6 +57,7 @@ class ChatHeaderAlignmentTests(unittest.TestCase):
         # The old small ui-font title in the menu label is gone.
         self.assertNotIn('Text(currentTitle).fontWeight(.medium).lineLimit(1)', self.shell)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     @_guarded
     def test_chat_header_actions_and_menus_preserved(self):
         start = self.shell.index("private var chatTitleBlock: some View")

@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r56",
+  "plan_revision": "r57",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r56",
+  "spec_revision": "r57",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -300,7 +300,12 @@
     "AC-163",
     "AC-164",
     "AC-165",
-    "AC-166"
+    "AC-166",
+    "AC-167",
+    "AC-168",
+    "AC-169",
+    "AC-170",
+    "AC-171"
   ],
   "tasks": [
     {
@@ -3449,6 +3454,48 @@
       "parallel_eligible": false,
       "depends_on": [
         "T118"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T122",
+      "type": "code",
+      "objective": "完整迁移 Swift 桌面功能到 Electron 并删除 Swift 实现，验证与文档。",
+      "scope": "apps/desktop, scripts, tests, docs, .github",
+      "files": [
+        "apps/desktop/src/App.tsx"
+      ],
+      "checks": [
+        "tests/test_r57_electron_migration.py",
+        "apps/desktop npm test/smoke"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T120"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T123",
+      "type": "code",
+      "objective": "r57 文档/证据/提交。",
+      "scope": "apps/desktop, scripts, tests, docs, .github",
+      "files": [
+        "apps/desktop/src/App.tsx"
+      ],
+      "checks": [
+        "tests/test_r57_electron_migration.py",
+        "apps/desktop npm test/smoke"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T120"
       ],
       "reviewer": "reviewer-1"
     }

@@ -17,6 +17,7 @@ class TypographyParityTests(unittest.TestCase):
             p.read_text() for p in sorted(DESKTOP.glob("*.swift"))
         )
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_hermes_type_scale_defined(self):
         # Hermes tokens: body/ui 14, meta/caption 12, composer 15,
         # compact 13, section 14 semibold, display 30 (page title), mono 12.
@@ -34,6 +35,7 @@ class TypographyParityTests(unittest.TestCase):
         ]:
             self.assertIn(snippet, self.models, f"missing FishFont token: {snippet}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_no_legacy_macos_small_text_styles(self):
         for legacy in [
             ".font(.caption2)",
@@ -51,6 +53,7 @@ class TypographyParityTests(unittest.TestCase):
         ]:
             self.assertNotIn(legacy, self.all_swift, f"legacy small text style remains: {legacy}")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_composer_and_message_body_match_hermes_sizes(self):
         self.assertRegex(
             self.shell,
@@ -62,6 +65,7 @@ class TypographyParityTests(unittest.TestCase):
         bubble = bubble[:bubble.index("\n}\n")]
         self.assertIn(".font(FishFont.body)", bubble, "chat message body must be 14pt")
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_sidebar_settings_and_titles_use_hermes_scale(self):
         # Sidebar nav rows / settings rows: 14pt UI step; brand 20pt; settings H1 30pt.
         self.assertIn("Text(sidebarTitle(section))", self.shell)
@@ -77,6 +81,7 @@ class TypographyParityTests(unittest.TestCase):
         # Composer chips stay compact 13pt like Hermes sub-row pills.
         self.assertIn(".font(FishFont.compact)", self.shell)
 
+    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
     def test_meta_and_status_bar_are_twelve_point(self):
         status = self.shell[self.shell.index("struct StatusBarView"):]
         status = status[:status.index("// MARK: - Chat")]
