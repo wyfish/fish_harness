@@ -16,6 +16,8 @@ import re
 import secrets
 import threading
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from dataclasses import dataclass, field
@@ -242,6 +244,110 @@ class WebhookAdapter(BaseAdapter):
     def send(self, chat_id: str, text: str, reply_to: str | None = None,
              metadata: dict | None = None) -> SendResult:
         return SendResult(ok=True, message_id="webhook")
+
+
+class TelegramAdapter(BaseAdapter):
+    """Telegram Bot API adapter (stdlib): getUpdates polling + sendMessage."""
+
+    platform = "telegram"
+    max_message_length = 4096
+
+    def __init__(self, platform: str | None = None, token: str = "",
+                 base_url: str = "https://api.telegram.org", timeout: float = 15.0):
+        super().__init__(platform or "telegram")
+        self.token = str(token or "")
+        self.base_url = str(base_url or "https://api.telegram.org").rstrip("/")
+        self.timeout = timeout
+        self.offset = 0
+
+    def _url(self, method: str) -> str:
+        return f"{self.base_url}/bot{self.token}/{method}"
+
+    @staticmethod
+    def _decode(response) -> dict:
+        raw = response.read().decode("utf-8", errors="replace") or "{}"
+        data = json.loads(raw)
+        return data if isinstance(data, dict) else {}
+
+    def get_me(self) -> dict:
+        request = urllib.request.Request(self._url("getMe"), method="GET")
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                data = self._decode(response)
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(f"telegram getMe failed: HTTP {exc.code}") from exc
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            raise RuntimeError(f"telegram getMe failed: {exc}") from exc
+        if not data.get("ok"):
+            raise RuntimeError(str(data.get("description") or "telegram getMe rejected"))
+        return data.get("result") or {}
+
+    def poll(self) -> list[Message]:
+        query = urllib.parse.urlencode({"offset": self.offset, "timeout": 0})
+        request = urllib.request.Request(self._url("getUpdates") + "?" + query, method="GET")
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                data = self._decode(response)
+        except (urllib.error.URLError, urllib.error.HTTPError, OSError, ValueError):
+            return []
+        if not data.get("ok"):
+            return []
+        out: list[Message] = []
+        for update in data.get("result") or []:
+            if not isinstance(update, dict):
+                continue
+            try:
+                self.offset = max(self.offset, int(update.get("update_id") or 0) + 1)
+            except (TypeError, ValueError):
+                pass
+            msg = update.get("message") or update.get("edited_message") or {}
+            if not isinstance(msg, dict):
+                continue
+            chat = msg.get("chat") or {}
+            sender = msg.get("from") or {}
+            text = msg.get("text") or msg.get("caption") or ""
+            if not text or not chat.get("id"):
+                continue
+            chat_type = "dm" if str(chat.get("type") or "private") == "private" else "group"
+            out.append(Message(
+                platform=self.platform, chat_id=str(chat.get("id")),
+                user_id=str(sender.get("id") or ""), text=str(text),
+                chat_type=chat_type,
+                reply_to=str(msg.get("message_id")) if msg.get("message_id") is not None else None,
+                metadata={"message_id": msg.get("message_id")},
+            ))
+        return out
+
+    def send(self, chat_id: str, text: str, reply_to: str | None = None,
+             metadata: dict | None = None) -> SendResult:
+        payload: dict = {"chat_id": str(chat_id), "text": str(text)}
+        if reply_to:
+            try:
+                payload["reply_to_message_id"] = int(reply_to)
+            except (TypeError, ValueError):
+                pass
+        request = urllib.request.Request(
+            self._url("sendMessage"),
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                data = self._decode(response)
+        except urllib.error.HTTPError as exc:
+            try:
+                body = json.loads(exc.read().decode("utf-8", errors="replace") or "{}")
+                description = str(body.get("description") or f"HTTP {exc.code}")
+            except Exception:
+                description = f"HTTP {exc.code}"
+            return SendResult(ok=False, error=f"telegram send failed: {description}")
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            return SendResult(ok=False, error=f"telegram send failed: {exc}")
+        if not data.get("ok"):
+            return SendResult(ok=False, error=str(data.get("description") or "telegram send rejected"))
+        result = data.get("result") or {}
+        return SendResult(ok=True, message_id=str(result.get("message_id") or ""))
 
 
 class PairingStore:

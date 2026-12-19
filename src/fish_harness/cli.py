@@ -897,7 +897,8 @@ def cmd_cron(args) -> int:
 
 
 def cmd_gateway(args) -> int:
-    from .im import BUILTIN_ADAPTERS, FileQueueAdapter, Gateway, MemoryAdapter, PairingStore, WebhookAdapter
+    from .im import (BUILTIN_ADAPTERS, FileQueueAdapter, Gateway, MemoryAdapter, PairingStore,
+                     TelegramAdapter, WebhookAdapter)
     config, cwd, home = _resolve(args)
     action = getattr(args, "action", None) or "status"
     as_json = bool(getattr(args, "json", False))
@@ -946,6 +947,13 @@ def cmd_gateway(args) -> int:
                 gateway.register_adapter(adapter)
             elif kind == "memory":
                 gateway.register_adapter(MemoryAdapter(name))
+            elif kind == "telegram":
+                spec_dict = spec if isinstance(spec, dict) else {}
+                token_env = str(spec_dict.get("token_env") or "TELEGRAM_BOT_TOKEN")
+                token = str(spec_dict.get("token") or os.environ.get(token_env, "") or "")
+                if token:
+                    base_url = str(spec_dict.get("base_url") or "https://api.telegram.org")
+                    gateway.register_adapter(TelegramAdapter(name, token=token, base_url=base_url))
         if not gateway.adapters:
             print("no adapters configured; set gateway.adapters in config", file=sys.stderr)
             return 1

@@ -534,3 +534,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - terminals.py: max_sessions()（默认 16、env 1–64）；TerminalTextFilter(preserve_sgr)；TerminalSession 双流 plain/styled；snapshot(since, styled_since) 返回 styled/styled_cursor；desktop_api 透传 styled_since。
 - Swift: Models TerminalTab styled/styledCursor + TerminalLayoutEntry/State；APIClient styledSince；AppModel save/restoreTerminalLayoutIfNeeded（fish.layout.terminalLayout）；WorkspacePanelViews 传 styled；TerminalSurfaceView AnsiTextRenderer SGR 解析 + NSAttributedString；TerminalKeyTextView IME NSTextInputClient 回调。
 - 测试：tests/test_r37_terminal_persistence_ansi_ime.py 6 项；全量 474；AX 恢复布局实测。
+
+## v0.38 Telegram 适配器 + 进程内像素快照 + 外部 E2E（r38）
+
+- im.py TelegramAdapter（getUpdates/sendMessage/错误返回）；cli gateway run kind=telegram。
+- FishHarnessApp AppDelegate FISH_SNAPSHOT_PATH 进程内 PNG 快照；scripts/e2e/desktop_snapshot_e2e.py + png_diff.swift + docs/e2e_baseline/desktop_chat.png。
+- scripts/e2e/mcp_external_e2e.py（npx server-everything 13 tools PASS）；live_openai_e2e.py（真实外网 403 记录）；E2E_REPORT 更新边界闭环。
+- 测试：tests/test_r38_telegram_snapshot_external.py 3 项；全量 477。

@@ -97,3 +97,27 @@
 - 终端标签、分屏不跨应用重启持久化；后端终端上限 8。
 - 任务模板仅内置；技能不能在线编辑/新建/全文搜索；资源库无语义搜索；MCP 无真实外部服务器 E2E；消息平台除微信（未扫码）外仅配置/状态。
 - 测试脚本仅用于本地隔离环境，默认使用 `/tmp/fish_e2e_*_r34`，会清理自身临时目录。
+
+---
+
+## 8. r36–r38 边界闭环更新（2026-12-19）
+
+原 §7“未覆盖 / 已知边界”逐项推进结果：
+
+| 边界 | 状态 | 证据 |
+|---|---|---|
+| 真实外部 LLM/OpenAI 兼容网络请求 | 部分：协议路径已覆盖；真实外网实测 403 | 本地 HTTP/SSE/tool 单测（test_r23_streaming_tools_approval / test_r8_chat_model）；`scripts/e2e/live_openai_e2e.py` 以 `AZURE_OPENAI_API_KEY` 请求 `https://api-cn.omnimaas.cn/v1`（model gpt-5.6-luna）返回 `HTTPError: HTTP Error 403: Forbidden`，需要有效凭据/模型/端点，未伪造 PASS |
+| Telegram 真实平台网络 | 适配器与 Bot API 协议 E2E 已实现；真实 bot 账号待 token | `TelegramAdapter`（getUpdates/sendMessage）+ 本地模拟 Bot API 全链路（入站→runner→出站/路由/ledger）通过；无真实 `TELEGRAM_BOT_TOKEN`，未做真实账号 E2E |
+| OAuth 登录弹窗 | 未实现真实 OAuth 弹窗流程 | 无第三方 OAuth client id/secret；连接页仍为配置/状态；需真实凭据后补 OAuth loopback |
+| 微信扫码真实消息收发 | 未做（需用户扫码） | iLink QR 流程已有；等待用户微信扫码确认 |
+| 像素级截图对比 | 已实现（进程内快照，无需录屏） | `FISH_SNAPSHOT_PATH` 导出 PNG 2400×1712；`docs/e2e_baseline/desktop_chat.png`；`scripts/e2e/desktop_snapshot_e2e.py` 与 `png_diff.swift` 对比 changed_ratio≈0.0020 通过；已人工视觉核对布局/输入框/双侧栏/右侧栏渲染正常 |
+| 终端 ANSI 彩色 | 已实现 | SGR 16/256/真彩色/加粗/斜体/下划线/背景，独立 styled 流 + Swift AnsiTextRenderer；单测通过 |
+| 终端光标定位/全屏 TUI | 未完整实现 | 仍清洗光标控制；仅支持行编辑/CR/退格与颜色；全屏网格/alternate screen 尚未实现 |
+| 终端输入法逐字组合 | 已接入 | TerminalKeyTextView NSTextInputClient 回调（interpretKeyEvents/insertText/setMarkedText/markedRange/firstRect）；特殊键仍 raw 字节 |
+| 终端标签/分屏持久化 | 已实现 | `fish.layout.terminalLayout` 保存/启动恢复；AX 实测恢复 `R37恢复终端` |
+| 终端上限 8 | 已放宽且可配 | 默认 16，`FISH_TERMINAL_MAX_SESSIONS` 1–64；超限测试通过 |
+| 技能在线新建/编辑/全文搜索 | 已实现 | SkillHub create/save/search 全文 + CLI/API/桌面新建与编辑保存；7 项测试通过 |
+| 资源库语义搜索 | 已实现（本地零依赖） | `GET /library?q=` semantic=true + score/snippet；部署说明/英文同义词测试通过 |
+| MCP 真实外部服务器 E2E | 已实现 | `npx @modelcontextprotocol/server-everything` 真实 stdio 服务器：add/test 成功，13 个工具（echo/get-sum 等） |
+
+仍为真实外部条件缺失（非代码可伪造）：有效外部 LLM 凭据/端点、OAuth 客户端凭据、Telegram bot token、用户微信扫码；终端全屏 TUI 为产品功能边界。

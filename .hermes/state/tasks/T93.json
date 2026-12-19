@@ -1,0 +1,31 @@
+{
+  "id": "T93",
+  "type": "code",
+  "objective": "r38 实测（Telegram mock + 桌面 PNG 快照）、外部 MCP/真实网络 E2E 脚本与文档、证据、提交。",
+  "scope": "src/fish_harness/im.py, src/fish_harness/cli.py, desktop/FishHarnessApp.swift, tests/test_r38_telegram_snapshot_external.py, scripts/e2e/mcp_external_e2e.py, scripts/e2e/live_openai_e2e.py, docs/E2E_REPORT_R34.md, README.md, docs/DESIGN.md, docs/REVIEW.md",
+  "files": [
+    "src/fish_harness/im.py",
+    "src/fish_harness/cli.py",
+    "desktop/FishHarnessApp.swift",
+    "tests/test_r38_telegram_snapshot_external.py",
+    "scripts/e2e/mcp_external_e2e.py",
+    "scripts/e2e/live_openai_e2e.py",
+    "docs/E2E_REPORT_R34.md",
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r38_telegram_snapshot_external.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T92"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r38",
+  "status": "complete"
+}

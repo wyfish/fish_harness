@@ -718,6 +718,14 @@ the fish Desktop shell was restructured to follow the same information architect
 - 实测：AX 启动恢复 `R37恢复终端` 成功（默认 layout 注入后启动）；全量 474 测试通过。
 - 仍有限制：未实现 VT100 全屏网格/光标定位（全屏 TUI 如 vim/top 的 alternate screen 不完整，ANSI 颜色/基础行编辑可用）。
 
+### 边界闭环：Telegram/像素快照/外部 MCP（r38）
+
+- Telegram：`TelegramAdapter` 实现 Bot API `getUpdates` 轮询与 `sendMessage`（超长分片、错误返回 `SendResult(ok=false)`）；`Gateway.run_once` 入站→runner→出站/路由/ledger 通过本地模拟 Bot API 全链路测试；`fish gateway run` 支持 `kind=telegram`（`spec.token` / `spec.token_env` / `TELEGRAM_BOT_TOKEN`，可配 `base_url`）。
+- 像素快照：设置 `FISH_SNAPSHOT_PATH=<png>` 启动桌面 App，AppDelegate 3.5s 后用 `bitmapImageRepForCachingDisplay` + `cacheDisplay` 进程内导出 PNG 并退出（无需屏幕录制权限）；`scripts/e2e/desktop_snapshot_e2e.py` + `png_diff.swift` 做基线像素对比（默认基线 `docs/e2e_baseline/desktop_chat.png`，本次 changed_ratio≈0.002）。
+- 外部 MCP：`scripts/e2e/mcp_external_e2e.py` 以 `npx @modelcontextprotocol/server-everything` 真实外部 stdio MCP 服务器完成 add/test，发现 13 个工具（echo/get-sum 等）。
+- 真实外部 LLM：`scripts/e2e/live_openai_e2e.py`（不落/不打印密钥，仅传 env 名）。本机用 `AZURE_OPENAI_API_KEY` 对 `https://api-cn.omnimaas.cn/v1` 实测返回 HTTP 403（凭据/端点不可用，不伪造 PASS）；OpenAI 兼容 HTTP/SSE/tool 解析已有本地 HTTP 服务器单测覆盖。
+- 仍然需要外部条件：OAuth 第三方真实账号弹窗、微信扫码真实收发、Telegram 真实 bot token 收发；终端全屏 TUI/VT 光标网格尚未实现（ANSI 颜色/基础行编辑/IME 组合已支持）。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -780,7 +788,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (474 tests, offline)
+tests/                    unittest suite (477 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

@@ -640,3 +640,17 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 |---|---|
 | AC-122 | terminals.py `max_sessions()` 默认 ≥16、支持 FISH_TERMINAL_MAX_SESSIONS、非法值回退；TerminalTextFilter(preserve_sgr=True) 保留 SGR 并继续剥离光标/清屏等 CSI；snapshot 输出 plain `output`（无 ESC）与独立 `styled`/`styled_cursor`；`GET /terminals/{id}` 传递 styled_since；桌面 TerminalTab/TerminalSnapshot/APIClient 接线 styled；TerminalSurfaceView AnsiTextRenderer 解析 SGR 并 setAttributedString 渲染。 |
 | AC-123 | AppModel 持久化 fish.layout.terminalLayout（TerminalLayoutEntry/State，title/cwd/activeIndex/splitIndex/split），启动 boot 调用 restoreTerminalLayoutIfNeeded 重建标签与分屏，关闭清空；TerminalKeyTextView 实现 insertText/setMarkedText/unmarkText/hasMarkedText/markedRange/selectedRange/firstRect/interpretKeyEvents 支持输入法组合；新增 tests/test_r37_terminal_persistence_ansi_ime.py 6 项全过，全量测试通过，桌面构建/文档/证据/提交。 |
+
+---
+
+# Spec Revision r38 — Telegram Bot API 适配器与进程内像素快照
+
+## Background
+继续补齐边界：Telegram 仅有配置/状态，无真实协议适配器；桌面无屏幕录制权限无法做像素快照对比。新增 TelegramAdapter（getUpdates 轮询 / sendMessage 发送，支持 base_url 本地模拟 Bot API 与 gateway 路由/ledger），CLI gateway run 支持 kind=telegram（token/token_env/TELEGRAM_BOT_TOKEN）；新增进程内窗口快照（FISH_SNAPSHOT_PATH 环境变量触发 NSView bitmapImageRepForCachingDisplay + cacheDisplay 输出 PNG，不依赖屏幕录制权限）。
+
+## Acceptance Criteria (r38, material ≤2)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-124 | `TelegramAdapter` 实现 poll()/send()，通过本地模拟 Bot API 验证 getUpdates 解析、sendMessage 参数、错误返回；Gateway.run_once() 完成入站→runner→出站+路由+ledger delivered；CLI `gateway run` 识别 kind=telegram 并从 spec.token/spec.token_env/TELEGRAM_BOT_TOKEN 读取令牌与 base_url。 |
+| AC-125 | AppDelegate 在 FISH_SNAPSHOT_PATH 设置时延迟捕获首个窗口 contentView 为 PNG（bitmapImageRepForCachingDisplay/cacheDisplay/representation(using: .png)）并退出；新增 tests/test_r38_telegram_snapshot_external.py 3 项通过；实测生成的 PNG 非空可读；全量测试/桌面构建/文档/证据/提交。 |

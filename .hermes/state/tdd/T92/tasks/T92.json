@@ -1,0 +1,25 @@
+{
+  "id": "T92",
+  "type": "code",
+  "objective": "实现 TelegramAdapter、gateway CLI telegram 分支、桌面进程内 PNG 快照并新增 r38 测试。",
+  "scope": "src/fish_harness/im.py, src/fish_harness/cli.py, desktop/FishHarnessApp.swift, tests/test_r38_telegram_snapshot_external.py",
+  "files": [
+    "src/fish_harness/im.py",
+    "src/fish_harness/cli.py",
+    "desktop/FishHarnessApp.swift",
+    "tests/test_r38_telegram_snapshot_external.py"
+  ],
+  "checks": [
+    "tests/test_r38_telegram_snapshot_external.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T90"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r38",
+  "status": "complete"
+}

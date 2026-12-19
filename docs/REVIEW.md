@@ -304,3 +304,10 @@
 - 终端上限 16 可配置；styled 流保留 SGR 不改 plain 输出；Swift AnsiTextRenderer 着色；IKE 组合输入回调；terminal layout 持久化并在 boot 恢复（AX 实测 R37恢复终端）。
 - 限制：全屏 TUI/光标网格仍未实现。
 - 测试 6 项新增；RED 6 失败 0 错误 → GREEN 474/474；TDD valid。
+
+## r38 — Telegram/Bot API + 进程内像素快照 + 外部 MCP/真实 LLM 边界（T92–T93）
+
+- TelegramAdapter 本地模拟 Bot API 全链路通过；CLI telegram 分支接线。
+- FISH_SNAPSHOT_PATH 导出 PNG 2400×1712，基线差分 changed_ratio 0.0020 PASS；视觉核对正常。
+- MCP 外部真实服务器（npx server-everything）13 tools PASS；live OpenAI 实测 403，诚实记录未通过。
+- 测试 3 项新增；RED 3 失败 0 错误 → GREEN 477/477；TDD valid。

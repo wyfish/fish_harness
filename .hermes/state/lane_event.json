@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r37: terminal persistence/ANSI/IME + close remaining E2E boundaries (r36 commit first)",
-  "task_hash": "908139a18ea6",
+  "task": "fish_harness r38: commit Telegram/snapshot/external E2E boundary closure",
+  "task_hash": "0cbb9ee3a54f",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T06:39:27.592774+00:00",
+  "recorded_at": "2026-12-19T06:56:48.271410+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "9fa3e08d17e1f041",
-  "sig": "18dee0206b1f56c1fecd9625e15cb609e5ee938368ccf9a1762add2a28ec86d7"
+  "router_engagement": "6cc3f0049a0453db",
+  "sig": "fc37fb46dbca76844197b26f05cd30ca05f31ed4fd00705ac9cf1fb371c989d7"
 }

@@ -1238,6 +1238,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 window.title = ""
                 window.makeKeyAndOrderFront(nil)
             }
+            self.captureSnapshotIfRequested()
+        }
+    }
+
+    func captureSnapshotIfRequested() {
+        guard let path = ProcessInfo.processInfo.environment["FISH_SNAPSHOT_PATH"], !path.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
+            if let window = NSApp.windows.first, let view = window.contentView {
+                view.layoutSubtreeIfNeeded()
+                let bounds = view.bounds
+                if bounds.width > 0, bounds.height > 0,
+                   let rep = view.bitmapImageRepForCachingDisplay(in: bounds) {
+                    view.cacheDisplay(in: bounds, to: rep)
+                    if let data = rep.representation(using: .png, properties: [:]) {
+                        try? data.write(to: URL(fileURLWithPath: path))
+                    }
+                }
+            }
+            DispatchQueue.main.async { NSApp.terminate(nil) }
         }
     }
 
