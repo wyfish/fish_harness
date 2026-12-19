@@ -504,3 +504,8 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - FishHarnessApp：AppModel sendTerminalKeys 按 tab 链式写入 + 轮询；resizeTerminal；轮询 100ms；close/restart 取消写入任务。
 - terminals.py：TerminalTextFilter 连续 \r 合并处理，\r\r\n 保留命令行回显；普通 \r 行覆盖仍保留。
 - 测试：test_r32 4 项 + r24/r28/r29/r30 更新；全量 453；TDD valid。
+
+## v0.33 对话标题对齐（r33）
+
+- ShellViews ChatView：拆出 chatTitleBlock / chatHeaderActions；标题 Menu 使用 FishFont.display + bold；工作区/智能体菜单放入副标题行；topBar 用 ViewThatFits + 18/12 内边距 + 横向滚动兜底，与 PageHeader 对齐；保留全部会话操作按钮。
+- 测试：test_r33 3 项 + r30 更新；全量 456；TDD valid；AX 实测标题位置与高度同其它页面 PageHeader。

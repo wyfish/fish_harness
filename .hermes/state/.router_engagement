@@ -1,1 +1,1 @@
-{"nonce": "20644c62fc740ce62814f55d4a78aae8", "route": "full", "task": "fish_harness r32: hide window title + direct interactive terminal surface (no bottom input)", "created_at": "1797654264", "consumed": true, "sig": "938baa504801225b88fa1f6a0e789c33", "consumed_at": "1797654265"}
+{"nonce": "aa8d28ef3c3c4c6e8dc68e850ee26134", "route": "full", "task": "fish_harness r33: align chat page header title with other PageHeaders", "created_at": "1797655068", "consumed": true, "sig": "18b280447623d91770b24d401b6251ed", "consumed_at": "1797655069"}

@@ -758,112 +758,134 @@ struct ChatView: View {
         .accessibilityValue("\(Int(appearance.rightPanelWidth)) 点")
     }
 
-    private var topBar: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ResponsiveBar {
-                HStack(spacing: 10) {
-                    Button {
-                        sessionState.showSidebar.toggle()
-                    } label: {
-                        Image(systemName: "sidebar.left").font(FishFont.ui)
+    @ViewBuilder
+    private var chatTitleBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Menu {
+                Button("新建对话") { model.newChat() }
+                Divider()
+                ForEach(model.sessions.prefix(15)) { session in
+                    Button(session.title ?? "未命名对话") {
+                        Task { await model.openSession(session.id) }
                     }
-                    .buttonStyle(.borderless)
-                    .help(sessionState.showSidebar ? "隐藏会话列表" : "显示会话列表")
-                    .accessibilityLabel(sessionState.showSidebar ? "隐藏会话列表" : "显示会话列表")
-
-                    Menu {
-                        Button("新建对话") { model.newChat() }
-                        Divider()
-                        ForEach(model.sessions.prefix(15)) { session in
-                            Button(session.title ?? "未命名对话") {
-                                Task { await model.openSession(session.id) }
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "bubble.left")
-                            Text(currentTitle).fontWeight(.medium).lineLimit(1)
-                            Image(systemName: "chevron.down").font(FishFont.meta).foregroundStyle(.secondary)
-                        }
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Text(currentTitle)
+                        .font(FishFont.display)
+                        .fontWeight(.bold)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
                         .font(FishFont.ui)
-                    }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
-
-                    Button {
-                        model.newChat()
-                    } label: {
-                        Label("新建对话", systemImage: "square.and.pencil").labelStyle(.iconOnly)
-                    }
-                    .buttonStyle(.borderless)
-                    .help("新建对话")
-                    .accessibilityLabel("新建对话")
-
-                    if let session = currentSessionRow {
-                        Menu {
-                            SessionMenuContent(session: session, state: sessionState)
-                        } label: {
-                            Image(systemName: "ellipsis.circle").font(FishFont.ui)
-                        }
-                        .menuStyle(.borderlessButton)
-                        .fixedSize()
-                        .help("会话操作")
-                        .accessibilityLabel("会话操作")
-                    }
-
-                    Spacer(minLength: 8)
-
-                    if model.currentSessionId != nil {
-                        Button {
-                            Task { await model.compactCurrentSession() }
-                        } label: {
-                            Label("压缩", systemImage: "arrow.down.to.line").font(FishFont.ui)
-                        }
-                        .buttonStyle(.borderless)
-                        .help("使用分阶段引擎压缩当前会话上下文")
-                        .accessibilityLabel("压缩")
-                    }
-                    Button {
-                        state.showRightPanel.toggle()
-                    } label: {
-                        Image(systemName: "sidebar.right").font(FishFont.ui)
-                    }
-                    .buttonStyle(.borderless)
-                    .help(state.showRightPanel ? "隐藏右侧栏" : "显示右侧栏")
-                    .accessibilityLabel(state.showRightPanel ? "隐藏右侧栏" : "显示右侧栏")
+                        .foregroundStyle(.secondary)
                 }
             }
-            ResponsiveBar {
-                HStack(spacing: 10) {
-                    Menu {
-                        Button("当前目录") { model.chatWorkspace = "" }
-                        ForEach(model.workspaces) { ws in
-                            Button(ws.slug) { model.chatWorkspace = ws.slug }
-                        }
-                    } label: {
-                        Label("工作区：\(workspaceLabel)", systemImage: "folder")
-                            .font(FishFont.ui)
-                    }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
+            .menuStyle(.borderlessButton)
+            .fixedSize(horizontal: true, vertical: false)
+            .help("切换会话")
+            .accessibilityLabel("当前对话：\(currentTitle)，切换会话")
 
+            HStack(spacing: 12) {
+                Menu {
+                    Button("当前目录") { model.chatWorkspace = "" }
+                    ForEach(model.workspaces) { ws in
+                        Button(ws.slug) { model.chatWorkspace = ws.slug }
+                    }
+                } label: {
+                    Label("工作区：\(workspaceLabel)", systemImage: "folder")
+                        .font(FishFont.ui)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+
+                Menu {
+                    Button("默认（不覆盖）") { model.chatAgent = "" }
+                    ForEach(model.agents) { agent in
+                        Button(agent.name) { model.chatAgent = agent.name }
+                    }
+                } label: {
+                    Label("智能体：\(agentLabel)", systemImage: "person")
+                        .font(FishFont.ui)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+        }
+    }
+
+    private var chatHeaderActions: some View {
+        ResponsiveBar {
+            HStack(spacing: 10) {
+                Button {
+                    sessionState.showSidebar.toggle()
+                } label: {
+                    Image(systemName: "sidebar.left").font(FishFont.ui)
+                }
+                .buttonStyle(.borderless)
+                .help(sessionState.showSidebar ? "隐藏会话列表" : "显示会话列表")
+                .accessibilityLabel(sessionState.showSidebar ? "隐藏会话列表" : "显示会话列表")
+
+                Button {
+                    model.newChat()
+                } label: {
+                    Label("新建对话", systemImage: "square.and.pencil").labelStyle(.iconOnly)
+                }
+                .buttonStyle(.borderless)
+                .help("新建对话")
+                .accessibilityLabel("新建对话")
+
+                if let session = currentSessionRow {
                     Menu {
-                        Button("默认（不覆盖）") { model.chatAgent = "" }
-                        ForEach(model.agents) { agent in
-                            Button(agent.name) { model.chatAgent = agent.name }
-                        }
+                        SessionMenuContent(session: session, state: sessionState)
                     } label: {
-                        Label("智能体：\(agentLabel)", systemImage: "person")
-                            .font(FishFont.ui)
+                        Image(systemName: "ellipsis.circle").font(FishFont.ui)
                     }
                     .menuStyle(.borderlessButton)
                     .fixedSize()
-                    Spacer(minLength: 8)
+                    .help("会话操作")
+                    .accessibilityLabel("会话操作")
+                }
+
+                if model.currentSessionId != nil {
+                    Button {
+                        Task { await model.compactCurrentSession() }
+                    } label: {
+                        Label("压缩", systemImage: "arrow.down.to.line").font(FishFont.ui)
+                    }
+                    .buttonStyle(.borderless)
+                    .help("使用分阶段引擎压缩当前会话上下文")
+                    .accessibilityLabel("压缩")
+                }
+
+                Button {
+                    state.showRightPanel.toggle()
+                } label: {
+                    Image(systemName: "sidebar.right").font(FishFont.ui)
+                }
+                .buttonStyle(.borderless)
+                .help(state.showRightPanel ? "隐藏右侧栏" : "显示右侧栏")
+                .accessibilityLabel(state.showRightPanel ? "隐藏右侧栏" : "显示右侧栏")
+            }
+        }
+    }
+
+    private var topBar: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 12) {
+                chatTitleBlock
+                Spacer(minLength: 12)
+                chatHeaderActions
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                chatTitleBlock
+                ScrollView(.horizontal, showsIndicators: false) {
+                    chatHeaderActions.fixedSize(horizontal: true, vertical: false)
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var messageList: some View {

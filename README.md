@@ -676,6 +676,16 @@ the fish Desktop shell was restructured to follow the same information architect
   - 后端 `TerminalTextFilter` 修复连续 `\r`（`\r\r\n`）不再误删命令回显；直接 Enter 的 `\r` 执行后命令行与输出完整清晰。
 - **测试**：`tests/test_r32_title_and_direct_terminal.py`（4 项）；更新 r24/r28/r29/r30 断言；全量 453 通过；桌面重建；AX 实测窗口 title 为空、终端 AXTextArea 直接输入 `echo ...`+Enter 执行、粘贴中文 `echo 中文_测试` 正常、无底部输入框/无 `发送终端输入` 按钮。
 
+### 对话页标题对齐 PageHeader（r33）
+
+- ChatView 顶部重构为与其它页面一致的 PageHeader 风格：
+  - 对话标题菜单使用 `FishFont.display`（30pt 粗体）替代原来的 14pt ui 小字；标题本身可点击切换会话，带下拉箭头与 `切换会话` 提示。
+  - 工作区 / 智能体菜单放在标题下方副标题行，字号与 PageHeader subtitle 一致。
+  - 侧栏切换、新建对话、会话操作菜单、压缩、右侧栏切换保留在右侧 `chatHeaderActions`（ResponsiveBar 可横向滚动）。
+  - 顶部使用与 PageHeader 相同的 `ViewThatFits(in: .horizontal)` 自适应布局和 18/12 内边距；窄宽自动堆叠并横向滚动操作区。
+- AX 实测对话标题菜单位置 `x=861,y=94`、高度 35，与“智能体”“例行任务”等页面 PageHeader 标题位置和高度一致；工作区/智能体行位于副标题基线。
+- 测试：`tests/test_r33_chat_title_header_alignment.py`（3 项）+ r30 更新；全量 456 通过。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -738,7 +748,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (453 tests, offline)
+tests/                    unittest suite (456 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

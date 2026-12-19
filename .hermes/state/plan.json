@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r32",
+  "plan_revision": "r33",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r32",
+  "spec_revision": "r33",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -247,7 +247,9 @@
     "AC-110",
     "AC-111",
     "AC-112",
-    "AC-113"
+    "AC-113",
+    "AC-114",
+    "AC-115"
   ],
   "tasks": [
     {
@@ -2323,6 +2325,51 @@
         "T80"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T82",
+      "type": "code",
+      "objective": "重构 ChatView 顶部为对齐 PageHeader 的大标题 + 副标题行 + ResponsiveBar 操作区；新增 r33 测试并更新 r30。",
+      "scope": "desktop/ShellViews.swift, tests/test_r33_chat_title_header_alignment.py, tests/test_r30_responsive_layout.py",
+      "files": [
+        "desktop/ShellViews.swift",
+        "tests/test_r33_chat_title_header_alignment.py",
+        "tests/test_r30_responsive_layout.py"
+      ],
+      "checks": [
+        "tests/test_r33_chat_title_header_alignment.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T80"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T83",
+      "type": "code",
+      "objective": "r33 文档、TDD/证据/提交与 AX 标题对齐实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r33_chat_title_header_alignment.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T82"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2358,7 +2405,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r32 complete; candidate frozen after evidence",
+  "next": "r33 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

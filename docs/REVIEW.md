@@ -274,3 +274,9 @@
 - 标题：AppDelegate hidden/transparent/empty title + ContentView navigationTitle("")；AX 窗口 title=[]；Sidebar 品牌保留。
 - 终端：TerminalSurfaceView（终端键位编码、NSTextView 直接键盘/粘贴、只读输出、自动滚底）；WorkspacePanelViews 无底部输入/发送按钮；GeometryReader PTY resize；AppModel 链式写入/100ms 轮询；TerminalTextFilter \r\r\n 修复。
 - 实测：直接键击 `echo DIRECT_OK` + Enter 执行、粘贴 `echo 中文_测试` 输出正确、无底部输入框；RED 8 失败 0 错误 → GREEN 453/453；TDD valid。
+
+## r33 — 对话页标题对齐 PageHeader（T82–T83）
+
+- ChatView chatTitleBlock 使用 FishFont.display bold 标题菜单 + 副标题行工作区/智能体；chatHeaderActions 保留全部操作；topBar 同 PageHeader ViewThatFits/18/12 padding。
+- AX 实测对话标题菜单 x=861 y=94 高 35，与智能体/例行任务标题一致。
+- 测试：test_r33 3 项；RED 3 失败 0 错误 → GREEN 456/456；TDD valid。

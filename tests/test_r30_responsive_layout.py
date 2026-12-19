@@ -57,7 +57,7 @@ class ResponsiveLayoutSourceTests(unittest.TestCase):
         for text in ["GeometryReader { geo in", "min(256, max(150, geo.size.width * 0.24))",
                      "let maxRightWidth: CGFloat = min(", "rightPanelDragStart: CGFloat?",
                      "rightPanelResizeHandle(totalWidth: geo.size.width", ".frame(width: rightWidth)",
-                     "ResponsiveBar {\n                HStack(spacing: 10) {\n                    Button {\n                        sessionState.showSidebar.toggle()",
+                     "ResponsiveBar {\n            HStack(spacing: 10) {\n                Button {\n                    sessionState.showSidebar.toggle()",
                      "Label(\"工作区：\\(workspaceLabel)\", systemImage: \"folder\")",
                      "ResponsiveBar {\n                HStack(spacing: 8) {\n                    modelChip\n                    reasoningChip"]:
             self.assertTrue(text in self.shell, f"ShellViews missing {text}")

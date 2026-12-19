@@ -570,3 +570,17 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-111 | 顶部标题移除：AppDelegate 设置 `window.titleVisibility = .hidden`、`titlebarAppearsTransparent = true`、`window.title = ""`；ContentView `.navigationTitle("")`；左侧 Sidebar 品牌（logo + Fish Harness + Agent）保留；AX 实测窗口 title 为空。 |
 | AC-112 | 终端直接输入：新增 `desktop/TerminalSurfaceView.swift`（`TerminalKeyEncoder` 映射 Return/Backspace/Tab/Esc/方向/Home/End/PageUp/PageDown/F1-F12/Ctrl 控制键/Option/Shift 修饰；`TerminalKeyTextView: NSTextView` 直接捕获 keyDown、Cmd+V 粘贴、点击聚焦、`NSTextField` 非编辑 NSTextView 显示输出、自动滚底；`TerminalSurfaceRepresentable` + `TerminalSurface` 占位提示与聚焦边框）；WorkspacePanelViews 使用 `TerminalSurface(onSend:)` 与 GeometryReader `.task` 调用 `resizeTerminal` 适配 PTY cols/rows；彻底移除底部 `TextField("输入命令…")`/`发送`/`发送终端输入`/`terminalInputBinding`；AppModel 新增 `sendTerminalKeys` 按 tab 链式保序写入 + 立即轮询，轮询间隔 100ms；工具栏保留新建/切换/分屏/重命名/Ctrl-C/重启/清空/关闭；TerminalTextFilter 修复连续 `\r`（`\r\r\n`）不再误删命令行回显。 |
 | AC-113 | 测试与实测：`tests/test_r32_title_and_direct_terminal.py`（4 项：CR/CRLF/提示符重绘过滤、raw `\r` 直接执行回显与中文/退格、标题隐藏源码、TerminalSurface/无底部输入源码）；更新 r24/r28/r29/r30 断言；全量 453 通过；桌面重建；AX 实测窗口 title 为空、终端 AXTextArea 直接键击 `echo ...`+Enter 执行、粘贴中文 `echo 中文_测试` 正常、无底部输入框、无 `发送终端输入` 按钮；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r33 — 对话页主区域标题与其它 PageHeader 对齐
+
+## Background
+左侧栏其它页面主区域标题都已统一为 PageHeader 大标题；对话页标题仍在顶部小号 ui 字体的会话菜单里。将对话页标题改为 FishFont.display 粗体，复用 PageHeader 的 18/12 内边距与 ViewThatFits 自适应布局，工作区/智能体菜单作为副标题行，保留标题切换会话、新建、会话操作、压缩、右侧栏按钮。
+
+## Acceptance Criteria (r33, material ≤2)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-114 | ChatView 头部重构：`chatTitleBlock` 标题 Menu 使用 `Text(currentTitle).font(FishFont.display).fontWeight(.bold).lineLimit(1)` + chevron，help `切换会话`，accessibilityLabel `当前对话：\(currentTitle)，切换会话`；第二行工作区/智能体菜单样式与 subtitle 一致；`chatHeaderActions` 保留侧栏切换/新建对话/会话操作菜单/压缩/右侧栏切换，包 ResponsiveBar；`topBar` 用 `ViewThatFits(in: .horizontal)` + 横向滚动兜底，`padding(.horizontal, 18)` + `padding(.vertical, 12)` + maxWidth infinity leading，对齐 PageHeader；旧小号 `Text(currentTitle).fontWeight(.medium)` 移除。 |
+| AC-115 | 测试与实测：`tests/test_r33_chat_title_header_alignment.py`（3 项）；r30 断言更新；全量 456 通过；桌面重建；AX 实测对话标题菜单 x=861,y=94,高度 35 与 智能体/例行任务页 PageHeader 标题同位置同高度（30pt display 字重 bold），工作区/智能体行位于 y=131 副标题位；文档/TDD/证据/提交。 |

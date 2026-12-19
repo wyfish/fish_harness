@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r32: hide window title + direct interactive terminal surface (no bottom input)",
-  "task_hash": "864a8ecd0078",
+  "task": "fish_harness r33: align chat page header title with other PageHeaders",
+  "task_hash": "35a893b529e7",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T04:24:25.949990+00:00",
+  "recorded_at": "2026-12-19T04:37:49.681527+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "20644c62fc740ce6",
-  "sig": "be897299a29b130d82d09d15423c36d1561e5eb364a20424a1b22e57141afe9b"
+  "router_engagement": "aa8d28ef3c3c4c6e",
+  "sig": "0450223ad52d7670750150880acd73a76e1dcd45c0d46c1735f9f6604dc46402"
 }

@@ -227,3 +227,8 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 - 对齐 Hermes 桌面隐藏标题栏：macOS 窗口 title 隐藏/透明/空字符串 + SwiftUI navigationTitle("")；左侧品牌保留。
 - 右侧终端直接输入：NSTextView 交互式终端面板、完整键位映射（Enter/Backspace/Tab/Esc/方向/Page/Home/End/F 键/Ctrl-C 等）、粘贴、自动滚底、PTY resize；移除底部输入框与发送按钮。
 - 尚未实现：完整 ANSI 彩色/光标定位渲染（当前输出为清洗后的纯文本）、输入法逐字组合（可粘贴中文）、全屏 TUI（vim/top 等）原生渲染、终端会话跨重启恢复。
+
+## 30. r33 对话页标题对齐
+
+- 其它页面主区域标题使用 PageHeader（FishFont.display 30pt bold + 18/12 padding + ViewThatFits）；对话页标题统一为同字号/字重/内边距和位置，标题菜单保留切换会话；工作区/智能体菜单作为副标题行。
+- 未做额外交互变化，仅视觉与布局对齐。
