@@ -19,6 +19,7 @@ import re
 from dataclasses import dataclass, replace
 
 from .compaction import estimate_tokens
+from .context_summary import sanitize_summary, validate_summary_structure
 from .types import Message
 
 SUMMARY_PREFIX = "[compaction summary]"
@@ -93,7 +94,14 @@ def resolve_route_policy(config: dict | None, provider: str = "", model: str = "
             break
     merged = dict(cfg)
     merged.update(chosen)
-    window = int(merged.get("context_window") or chosen.get("context_window") or 128000)
+    if cfg.get("use_model_catalog") and not chosen.get("context_window"):
+        from .model_catalog import resolve_model_limits
+        window = int(resolve_model_limits(provider, model,
+                                          override_window=cfg.get("context_window_override"),
+                                          default_window=merged.get("context_window") or 128000)
+                     .get("context_window") or 128000)
+    else:
+        window = int(merged.get("context_window") or chosen.get("context_window") or 128000)
     output_reserve = int(merged.get("output_reserve_tokens") or 0)
     headroom = int(merged.get("headroom_tokens") or 0)
     try:
@@ -156,6 +164,9 @@ class ContextPolicy:
     idle_compaction_seconds: float = 0.0
     prune_head_chars: int = 0
     prune_tail_chars: int = 0
+    cache_stable_prefix: int = 0
+    summary_schema_required: bool = False
+    summary_required_sections: list = None
 
     @classmethod
     def from_config(cls, config: dict | None) -> "ContextPolicy":
@@ -180,6 +191,7 @@ class ContextPolicy:
                           ("max_input_chars", "max_input_chars"),
                           ("prune_head_chars", "prune_head_chars"),
                           ("prune_tail_chars", "prune_tail_chars"),
+                          ("cache_stable_prefix", "cache_stable_prefix"),
                           ("max_compactions_per_turn", "max_compactions_per_turn")):
             if config.get(key) is not None:
                 try:
@@ -193,12 +205,20 @@ class ContextPolicy:
             except (TypeError, ValueError):
                 pass
         for key, attr in (("typed_summary_input", "typed_summary_input"),
+                          ("summary_schema_required", "summary_schema_required"),
                           ("protect_skill_outputs", "protect_skill_outputs")):
             if config.get(key) is not None:
                 value = config[key]
                 if isinstance(value, str):
                     value = value.strip().lower() in ("1", "true", "yes", "on")
                 setattr(policy, attr, bool(value))
+        required_sections = config.get("summary_required_sections")
+        if isinstance(required_sections, (list, tuple)):
+            policy.summary_required_sections = [str(item) for item in required_sections]
+        elif isinstance(required_sections, str) and required_sections.strip():
+            policy.summary_required_sections = [item.strip() for item in required_sections.split(",") if item.strip()]
+        else:
+            policy.summary_required_sections = []
         for key, attr in (("post_tool_prune_threshold", "post_tool_prune_threshold"),
                           ("summary_timeout_seconds", "summary_timeout_seconds"),
                           ("idle_compaction_seconds", "idle_compaction_seconds")):
@@ -232,6 +252,9 @@ class ContextPolicy:
             "idle_compaction_seconds": self.idle_compaction_seconds,
             "prune_head_chars": self.prune_head_chars,
             "prune_tail_chars": self.prune_tail_chars,
+            "cache_stable_prefix": self.cache_stable_prefix,
+            "summary_schema_required": self.summary_schema_required,
+            "summary_required_sections": list(self.summary_required_sections or []),
         }
 
 
@@ -267,6 +290,10 @@ class CompactionOutcome:
     summary_truncated: bool = False
     summary_finish_reason: str = ""
     ledger_verified: int = 0
+    tools_sent: bool = False
+    cache_alignment: bool = False
+    summary_schema_ok: bool = True
+    summary_sanitized: bool = False
 
     def __post_init__(self):
         if self.tail is None:
@@ -289,6 +316,10 @@ class SummaryOutcome:
     deterministic: bool = False
     truncated: bool = False
     finish_reason: str = ""
+    tools_sent: bool = False
+    cache_alignment: bool = False
+    schema_ok: bool = True
+    sanitized: bool = False
 
     def __post_init__(self):
         if self.attempts is None:
@@ -343,7 +374,8 @@ def _already_pruned(content: str) -> bool:
 def prune_tool_outputs_with_meta(messages, min_chars: int = 400, keep_recent: int = 2, *,
                                  archive=None, session_id: str = "",
                                  protect_skills: bool = True,
-                                 head_chars: int = 0, tail_chars: int = 0):
+                                 head_chars: int = 0, tail_chars: int = 0,
+                                 cache_stable_prefix: int = 0):
     """Replace older long tool outputs with deterministic stubs.
 
     The most recent ``keep_recent`` tool messages and ``skill_view`` bodies stay
@@ -355,6 +387,8 @@ def prune_tool_outputs_with_meta(messages, min_chars: int = 400, keep_recent: in
     messages = list(messages)
     tool_positions = [i for i, m in enumerate(messages) if m.role == "tool"]
     protected = set(tool_positions[-keep_recent:]) if keep_recent > 0 else set()
+    if cache_stable_prefix and cache_stable_prefix > 0:
+        protected.update(i for i in range(min(len(messages), int(cache_stable_prefix))))
     if protect_skills:
         protected.update(i for i, m in enumerate(messages)
                          if m.role == "tool" and (m.name or "") == "skill_view")
@@ -417,12 +451,13 @@ def prune_tool_outputs_with_meta(messages, min_chars: int = 400, keep_recent: in
 def prune_tool_outputs(messages, min_chars: int = 400, keep_recent: int = 2, *,
                        archive=None, session_id: str = "",
                        protect_skills: bool = True, head_chars: int = 0,
-                       tail_chars: int = 0):
+                       tail_chars: int = 0, cache_stable_prefix: int = 0):
     """Backward-compatible ``(out, count)`` wrapper around the metadata variant."""
     out, pruned, _ = prune_tool_outputs_with_meta(
         messages, min_chars=min_chars, keep_recent=keep_recent, archive=archive,
         session_id=session_id, protect_skills=protect_skills,
-        head_chars=head_chars, tail_chars=tail_chars)
+        head_chars=head_chars, tail_chars=tail_chars,
+        cache_stable_prefix=cache_stable_prefix)
     return out, pruned
 
 
@@ -825,7 +860,10 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                              max_summary_chars: int = 6000, max_input_chars: int = 24000,
                              current_request: str = "", *, typed_input: bool = False,
                              router=None, system_prompt: str = "",
-                             cache_aligned: bool = False) -> SummaryOutcome:
+                             cache_aligned: bool = False, tools=None,
+                             send_tools: bool = False,
+                             required_sections=None, schema_strict: bool = False,
+                             strip_tool_markers: bool = False) -> SummaryOutcome:
     """Summarize older history with telemetry, typed input and route resilience."""
     outcome = SummaryOutcome()
     summary = ""
@@ -837,13 +875,16 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                                          current_request=current_request,
                                          system_prompt=system_prompt,
                                          cache_aligned=cache_aligned)
-        result = router.complete(builder, max_input_chars=max_input_chars)
+        result = router.complete(builder, max_input_chars=max_input_chars,
+                                 tools=tools, send_tools=send_tools)
         summary = (result.text or "").strip()
         outcome.attempts = [attempt.to_dict() for attempt in result.attempts]
         outcome.route = result.route
         outcome.fallback_used = result.fallback_used
         outcome.fallback_reason = result.fallback_reason
         outcome.finish_reason = str(getattr(result, "finish_reason", "") or "")
+        outcome.tools_sent = bool(getattr(result, "tools_sent", False))
+        outcome.cache_alignment = bool(getattr(result, "cache_alignment", False))
         outcome.deterministic = not bool(summary)
     elif provider is not None:
         prompt = _build_summary_prompt(older, typed_input=typed_input,
@@ -853,7 +894,13 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                                        system_prompt=system_prompt,
                                        cache_aligned=cache_aligned)
         try:
-            response = provider.complete(prompt, [])
+            supports_tools = bool(getattr(provider, "supports_tools", False))
+            tool_payload = list(tools or []) if (send_tools and tools and supports_tools) else []
+            response = provider.complete(prompt, tool_payload)
+            outcome.tools_sent = bool(tool_payload)
+            outcome.cache_alignment = bool(
+                send_tools and (not tools or (outcome.tools_sent and bool(
+                    getattr(provider, "supports_tool_choice_none", False)))))
             summary = (getattr(response, "text", "") or "").strip()
             outcome.finish_reason = str(getattr(response, "finish_reason", "") or "")
             if summary:
@@ -868,7 +915,7 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                         older, typed_input=typed_input, instructions=instructions,
                         max_input_chars=retry_chars, current_request=current_request,
                         system_prompt=system_prompt, cache_aligned=cache_aligned)
-                    response = provider.complete(retry_prompt, [])
+                    response = provider.complete(retry_prompt, tool_payload)
                     summary = (getattr(response, "text", "") or "").strip()
                     if summary:
                         outcome.attempts = [
@@ -884,6 +931,14 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
         summary = _deterministic_digest(older, instructions=instructions,
                                         current_request=current_request)
         outcome.deterministic = True
+    sanitized = sanitize_summary(summary, strip_tool_markers=strip_tool_markers)
+    if sanitized.get("redacted"):
+        outcome.sanitized = True
+    summary = sanitized.get("text", summary)
+    structure = validate_summary_structure(summary, required_sections)
+    if schema_strict and sanitized.get("tool_calls"):
+        structure["ok"] = False
+    outcome.schema_ok = bool(structure.get("ok"))
     marker = skill_safety_marker(collect_skill_names(older))
     if marker and marker not in summary:
         summary = (summary + "\n\n" + marker).strip()
@@ -937,7 +992,8 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
         keep_recent=policy.prune_keep_recent_tools,
         archive=archive, session_id=session_id,
         protect_skills=policy.protect_skill_outputs,
-        head_chars=policy.prune_head_chars, tail_chars=policy.prune_tail_chars)
+        head_chars=policy.prune_head_chars, tail_chars=policy.prune_tail_chars,
+        cache_stable_prefix=policy.cache_stable_prefix)
     current_request = ""
     for message in reversed(tail):
         if message.role == "user" and not is_summary_message(message):
@@ -949,7 +1005,11 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
         max_summary_chars=policy.max_summary_chars,
         max_input_chars=policy.max_input_chars,
         current_request=current_request, typed_input=use_typed, router=router,
-        system_prompt=system_prompt, cache_aligned=cache_aligned_summary)
+        system_prompt=system_prompt, cache_aligned=cache_aligned_summary,
+        tools=tools, send_tools=cache_aligned_summary,
+        required_sections=policy.summary_required_sections or [],
+        schema_strict=policy.summary_schema_required,
+        strip_tool_markers=policy.summary_schema_required)
     summary = summary_outcome.summary
     ledger_verified = 0
     if ledger is not None:
@@ -972,7 +1032,11 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
                              archived_tool_outputs=archived,
                              summary_truncated=summary_outcome.truncated,
                              summary_finish_reason=summary_outcome.finish_reason,
-                             ledger_verified=ledger_verified)
+                             ledger_verified=ledger_verified,
+                             tools_sent=summary_outcome.tools_sent,
+                             cache_alignment=summary_outcome.cache_alignment,
+                             summary_schema_ok=summary_outcome.schema_ok,
+                             summary_sanitized=summary_outcome.sanitized)
 
 
 _CATEGORY_BY_SECTION = {
@@ -1073,6 +1137,8 @@ def context_report(history, sections=None, prompt_text: str = "", skills_index: 
     health = {"orphan_start_count": len(active_starts),
               "degraded_count": degraded_count,
               "compaction_count": len(timeline)}
+    from .context_metrics import compute_context_metrics
+    metrics = compute_context_metrics(events)
     return {
         "policy": policy.to_dict(),
         "history_messages": len(history),
@@ -1093,4 +1159,5 @@ def context_report(history, sections=None, prompt_text: str = "", skills_index: 
         "tokens_source": tokens_source,
         "compaction_timeline": timeline,
         "health": health,
+        "metrics": metrics,
     }

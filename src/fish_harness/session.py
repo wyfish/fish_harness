@@ -76,9 +76,14 @@ class SessionLog:
             return None
         owner = start.data.get("owner")
         pid = owner.get("pid") if isinstance(owner, dict) else owner
+        if isinstance(pid, int) and pid > 0 and pid == current_pid:
+            return None
+        from .context_runtime import boot_id
+        if isinstance(owner, dict) and owner.get("boot_id"):
+            if owner.get("boot_id") != boot_id():
+                # Previous boot: owner cannot still be alive even if pid was reused.
+                pid = None
         if isinstance(pid, int) and pid > 0:
-            if pid == current_pid:
-                return None
             try:
                 os.kill(pid, 0)
             except ProcessLookupError:

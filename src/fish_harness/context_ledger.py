@@ -162,3 +162,40 @@ class ContextFactLedger:
                 "conflict_count": len(conflict), "missing_pinned": [f.fact_id for f in missing],
                 "conflicts": conflict,
                 "drift": bool(conflict or missing)}
+
+    def verify_provenance(self, events) -> dict:
+        """Check that every fact's provenance seq exists and its text is grounded."""
+        by_seq = {}
+        for event in events or []:
+            seq = getattr(event, "seq", None)
+            if isinstance(seq, int):
+                data = getattr(event, "data", {}) or {}
+                haystack = " ".join(str(data.get(k, "")) for k in ("text", "content"))
+                by_seq[seq] = haystack
+        invalid = []
+        valid = []
+        for fact in self._facts.values():
+            if not fact.provenance:
+                invalid.append(fact.fact_id)
+                continue
+            ok = True
+            for seq in fact.provenance:
+                haystack = by_seq.get(seq)
+                if haystack is None:
+                    ok = False
+                    break
+                probe = fact.text[:40]
+                if probe and probe not in haystack:
+                    ok = False
+                    break
+            (valid if ok else invalid).append(fact.fact_id)
+        return {"valid": len(valid), "invalid": len(invalid),
+                "invalid_ids": invalid, "ok": not invalid}
+
+    def prune_unverified(self, events) -> int:
+        report = self.verify_provenance(events)
+        removed = 0
+        for fact_id in report.get("invalid_ids") or []:
+            if self._facts.pop(fact_id, None) is not None:
+                removed += 1
+        return removed

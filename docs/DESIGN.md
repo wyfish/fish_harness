@@ -742,3 +742,7 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - Phase 3 cache-aligned 摘要、head/tail pruner、工具输出归档、context_images offload 投影。
 - Phase 4 ContextFactLedger/DriftGuard、staged_compact ledger 回填、checkpoint restore branch/inline、compaction timeline/health report。
 - Phase 5 scripts/context_eval.py 长程 deterministic eval；618 tests。
+
+## v0.71 上下文管理 v2 加固（r71）
+
+- meter/route/catalog 接入 loop、ledger 持久化+provenance、answered-route 摘要路由、summary capability/cache 标注、摘要脱敏+schema 校验、thrash 冷却、cache-aware prune、archive index/retention、checkpoint 脱敏+保留、boot_id 锁、section 预算、图片 token 计量、metrics、CLI restore/list-checkpoints、session_search archived。

@@ -472,3 +472,9 @@
 - 实现 ContextMeter/route policy/model-switch compaction、cache-aligned summary、head/tail pruner+archive、image offload 投影接口、FactLedger/DriftGuard、checkpoint restore branch/inline、timeline/health report、long-horizon eval。
 - 新增 tests/test_r70_context_phases.py（11 tests）；全量 618 tests OK（skipped 94）。
 - 默认关闭新策略开关以保持兼容；多模态 offload 为接口层；CLI restore/桌面时间线为展示层后续。
+
+## r71 — 上下文管理 v2 加固
+
+- 覆盖 16 项加固：meter/route/ledger 全链路、summary capability/schema/sanitize、retention/archive index、cache-aware prune、boot_id 锁、section 预算、图片 token、metrics、CLI restore、session_search archived。
+- 新增 tests/test_r71_context_hardening.py（11 tests）；全量 629 tests OK。
+- 剩余展示层：桌面 UI 时间线/恢复按钮、多模态 provider 自动 offload、shadow/真实 provider 评测门禁。

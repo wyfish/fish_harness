@@ -929,3 +929,10 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 - AC-202: cache-aligned 摘要回放会话 system 前缀 + typed 历史 + 最终 checkpoint 指令；图片 offload 纯投影接口。
 - AC-203: ContextFactLedger 确定性抽取带 provenance、pinned 校验/回填 Verified facts、预算/冲突；staged_compact 集成 ledger；checkpoint restore 支持 branch/inline 且不重写原始日志；context_report 提供 compaction_timeline/health/fact_ledger/drift_report。
 - AC-204: long-horizon eval 脚本 deterministic 运行 10 轮压缩，pinned fact retention >=0.99，618+ 测试全部通过。
+
+## r71 — 上下文管理 v2 加固
+
+- AC-205: loop 启用 ContextMeter/route threshold/retain、ledger 持久化与 provenance、summary_version/parent_id、answered-route 摘要选择。
+- AC-206: summary capability tools gate、cache alignment 标注、secret 脱敏、schema 校验 fail-closed、thrash 冷却。
+- AC-207: retention/archive index+search、checkpoint redact/prune、boot_id 锁+wait、cache-aware prefix prune、section budgets、image tokens、metrics、CLI restore/list-checkpoints。
+- AC-208: 629 tests OK，T140 RED assertion failures only -> GREEN。

@@ -704,6 +704,33 @@ def cmd_learning(args) -> int:
 
 def cmd_context(args) -> int:
     config, cwd, home = _resolve(args)
+    if getattr(args, "restore_checkpoint", None):
+        from .context_checkpoint import ContextCheckpointStore, restore_checkpoint
+        from .session import SessionStore
+        session_id = getattr(args, "session", None)
+        if not session_id:
+            print(json.dumps({"error": "session required for restore"}, ensure_ascii=False))
+            return 2
+        ckpt_root = pathlib.Path(home) / "context_checkpoints"
+        try:
+            result = restore_checkpoint(
+                ContextCheckpointStore(ckpt_root), SessionStore(pathlib.Path(home) / "sessions"),
+                str(session_id), getattr(args, "restore_checkpoint"), mode=getattr(args, "restore_mode", "branch"))
+        except Exception as exc:
+            print(json.dumps({"error": f"{type(exc).__name__}: {exc}"}, ensure_ascii=False))
+            return 1
+        print(json.dumps(result, ensure_ascii=False))
+        return 0
+    if getattr(args, "list_checkpoints", False):
+        from .context_checkpoint import ContextCheckpointStore
+        session_id = getattr(args, "session", None)
+        store = ContextCheckpointStore(pathlib.Path(home) / "context_checkpoints")
+        if session_id:
+            files = store.list(str(session_id))
+        else:
+            files = sorted((pathlib.Path(home) / "context_checkpoints").glob("*/*.json"))
+        print(json.dumps({"checkpoints": [str(p) for p in files]}, ensure_ascii=False))
+        return 0
     runtime = FishRuntime(cwd=cwd, config=config, home=home)
     report = runtime.context_report(getattr(args, "session", None))
     if getattr(args, "json", False):
@@ -1580,6 +1607,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     context_p = sub.add_parser("context", help="report context window usage, prompt sections and last compaction")
     context_p.add_argument("--session", default=None)
+    context_p.add_argument("--restore-checkpoint", default=None)
+    context_p.add_argument("--restore-mode", default="branch", choices=["branch", "inline"])
+    context_p.add_argument("--list-checkpoints", action="store_true")
     context_p.add_argument("--json", action="store_true")
     common(context_p)
     context_p.set_defaults(func=cmd_context)

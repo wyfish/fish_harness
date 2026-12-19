@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "r70 context v2 phases 2-5: meter/policy, cache-aligned summaries, pruner/archive, ledger/restore/observability, eval",
-  "task_hash": "9ec1b526218e",
+  "task": "r71 context v2 hardening: meter/route/ledger wiring, summary safety, retention/archive, section budgets, locks, metrics, CLI restore",
+  "task_hash": "fabfef746dbd",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T15:38:14.643393+00:00",
+  "recorded_at": "2026-12-19T15:51:06.690158+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "9b193901083a4650",
-  "sig": "9f0542ad20e181738c89915622aded5ec0bff4ca95a2b70811970c14fc9b2bee"
+  "router_engagement": "d879ec744af98d6d",
+  "sig": "36ebb5330accb21ece5914a60af2ff82979b4c793e3d7ab691d6950615871afa"
 }

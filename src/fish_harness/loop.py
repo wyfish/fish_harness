@@ -16,10 +16,17 @@ skill-body protection and recovery pointers for pruned tool outputs.
 """
 from __future__ import annotations
 
+import json
 import os
 import pathlib
+import time
 import uuid
 from datetime import datetime, timezone
+
+from .context_runtime import owner_record
+from .context_ledger import ContextFactLedger
+from .context_meter import ContextMeter
+from .context_retention import index_archive, prune_tree
 
 from .compaction import compact, estimate_tokens, should_compact
 from .context import (ContextPolicy, prune_tool_outputs_with_meta,
@@ -50,8 +57,19 @@ DEFAULT_CONFIG = {
     "model_switch_compaction": False,
     "route_policies": [],
     "cache_aligned_summary": False,
+    "context_meter_v2": False,
+    "summary_schema_required": False,
+    "summary_required_sections": [],
+    "summary_use_answered_route": True,
     "prune_head_chars": 0,
     "prune_tail_chars": 0,
+    "cache_stable_prefix": 0,
+    "compaction_thrash_cooldown_seconds": 0.0,
+    "context_checkpoint_redact": False,
+    "context_checkpoint_max_age_seconds": 0.0,
+    "context_checkpoint_max_bytes": 0,
+    "artifact_retention_seconds": 0.0,
+    "artifact_max_total_bytes": 0,
     "context_checkpoint_keep": 20,
     "compression_lock_stale_seconds": 600.0,
     "dynamic_token_accounting": True,
@@ -223,6 +241,7 @@ class AgentLoop:
             self._record_usage(thread, response, estimated_prompt)
             try:
                 setattr(thread, "_answered_route", self._route_signature())
+                setattr(thread, "_answered_route_provider", self.provider)
             except Exception:
                 pass
             calls = list(getattr(response, "tool_calls", None) or [])
@@ -314,7 +333,18 @@ class AgentLoop:
 
     def _estimate_prompt_tokens(self, thread) -> int:
         history = thread.log.messages() if getattr(thread, "log", None) is not None else []
-        return estimate_tokens(history) + len(self.prompt_builder.render(self.variables)) // 4
+        prompt_text = self.prompt_builder.render(self.variables)
+        if self.config.get("context_meter_v2", False):
+            try:
+                meter = ContextMeter(self.config)
+                measured = meter.measure(
+                    history, prompt_text=prompt_text,
+                    provider=str(self.config.get("provider") or type(self.provider).__name__),
+                    model=str(self.config.get("model") or ""))
+                return int(measured.get("current_tokens") or 0)
+            except Exception:
+                pass
+        return estimate_tokens(history) + len(prompt_text) // 4
 
     def _current_tokens(self, thread) -> int:
         estimate = self._estimate_prompt_tokens(thread)
@@ -391,10 +421,25 @@ class AgentLoop:
                        for ch in str(getattr(message, "name", "tool") or "tool"))
         path = base / f"{seq if seq is not None else 'x'}-{name}.txt"
         try:
-            path.write_text(str(getattr(message, "content", "") or ""), encoding="utf-8")
+            content = str(getattr(message, "content", "") or "")
+            path.write_text(content, encoding="utf-8")
             try:
                 os.chmod(path, 0o600)
             except OSError:
+                pass
+            root = pathlib.Path(home) / "artifacts"
+            try:
+                index_archive(root, session_id, seq=seq, name=name,
+                              path=path, chars=len(content))
+            except OSError:
+                pass
+            try:
+                prune_tree(pathlib.Path(home) / "artifacts", keep_files=0,
+                           max_age_seconds=float(self.config.get(
+                               "artifact_retention_seconds", 0.0) or 0.0),
+                           max_total_bytes=int(self.config.get(
+                               "artifact_max_total_bytes", 0) or 0))
+            except Exception:
                 pass
             return str(path)
         except OSError:
@@ -403,9 +448,16 @@ class AgentLoop:
     def _maybe_auto_compact(self, thread) -> bool:
         if getattr(thread, "_context_compaction_blocked", None):
             return False
-        window = ContextPolicy.from_config(self.config).context_window
+        cooldown_until = self._thrash_cooldown_until(thread)
+        if cooldown_until and time.time() < cooldown_until:
+            return False
+        provider_name = str(self.config.get("provider") or type(self.provider).__name__)
+        route = resolve_route_policy(self.config, provider_name,
+                                     str(self.config.get("model") or ""))
+        window = int(route.get("context_window") or 128000)
+        threshold = resolve_threshold_tokens(route, window, route.get("output_reserve_tokens", 0))
         tokens = self._current_tokens(thread)
-        if should_compact(tokens, window, float(self.config.get("auto_compact_threshold", 0.8))):
+        if tokens >= threshold:
             event = self.do_compact(thread, auto_reason="auto")
             return bool(event is not None and getattr(event, "type", "") == "compaction")
         return False
@@ -456,6 +508,7 @@ class AgentLoop:
             keep_recent=policy.prune_keep_recent_tools, session_id=session_id,
             protect_skills=policy.protect_skill_outputs,
             head_chars=policy.prune_head_chars, tail_chars=policy.prune_tail_chars,
+            cache_stable_prefix=policy.cache_stable_prefix,
             archive=lambda message: self._archive_tool_output(thread, message))
         if pruned <= 0:
             return False
@@ -484,9 +537,7 @@ class AgentLoop:
             return (base + "\n" if base else "") + configured
         return base
 
-    def _summary_router(self) -> SummaryRouter:
-        if self._summary_router_obj is not None:
-            return self._summary_router_obj
+    def _summary_router(self, thread=None) -> SummaryRouter:
         routes = []
         source = self.compaction_provider
         if source is not None:
@@ -494,6 +545,10 @@ class AgentLoop:
                 routes.extend(p for p in source if p is not None)
             else:
                 routes.append(source)
+        elif (thread is not None and self.config.get("summary_use_answered_route", True)):
+            answered = getattr(thread, "_answered_route_provider", None)
+            if answered is not None:
+                routes.append(answered)
         if (not routes) or self.config.get("summary_fallback_to_main", True):
             if not any(provider is self.provider for provider in routes):
                 routes.append(self.provider)
@@ -504,11 +559,16 @@ class AgentLoop:
                 continue
             seen.add(id(provider))
             unique.append(provider)
+        key = tuple(id(provider) for provider in unique)
+        if (self._summary_router_obj is not None
+                and getattr(self, "_summary_router_key", None) == key):
+            return self._summary_router_obj
         self._summary_router_obj = SummaryRouter(
             unique,
             timeout_seconds=float(self.config.get("summary_timeout_seconds", 90.0) or 0.0),
             max_timeout_streak=int(self.config.get("summary_max_timeout_streak", 2) or 2),
             cooldown_seconds=float(self.config.get("summary_cooldown_seconds", 120.0) or 0.0))
+        self._summary_router_key = key
         return self._summary_router_obj
 
     def _fail_compaction(self, thread, *, compaction_id: str, auto_reason: str,
@@ -529,6 +589,86 @@ class AgentLoop:
                                  compaction_id=compaction_id, stage=stage,
                                  remediation=remediation)
 
+    def _thrash_cooldown_until(self, thread) -> float:
+        until = float(getattr(thread, "_compaction_thrash_until", 0.0) or 0.0)
+        if until:
+            return until
+        home = self._home()
+        session_id = getattr(thread, "session_id", None) or ""
+        if home and session_id:
+            path = pathlib.Path(home) / "context_cooldowns" / f"{session_id}.json"
+            try:
+                until = float(json.loads(path.read_text(encoding="utf-8")).get("until", 0.0))
+            except Exception:
+                until = 0.0
+            if until:
+                try:
+                    setattr(thread, "_compaction_thrash_until", until)
+                except Exception:
+                    pass
+        return until
+
+    def _set_thrash_cooldown(self, thread) -> float:
+        seconds = float(self.config.get("compaction_thrash_cooldown_seconds", 0.0) or 0.0)
+        if seconds <= 0:
+            return 0.0
+        until = time.time() + seconds
+        try:
+            setattr(thread, "_compaction_thrash_until", until)
+        except Exception:
+            pass
+        home = self._home()
+        session_id = getattr(thread, "session_id", None) or ""
+        if home and session_id:
+            try:
+                path = pathlib.Path(home) / "context_cooldowns" / f"{session_id}.json"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(json.dumps({"until": until, "created_at": time.time()}),
+                                encoding="utf-8")
+                os.chmod(path, 0o600)
+            except OSError:
+                pass
+        return until
+
+    def _session_ledger(self, thread, history):
+        ledger = getattr(thread, "_fact_ledger", None)
+        home = self._home()
+        session_id = getattr(thread, "session_id", None) or ""
+        if ledger is None and home and session_id:
+            path = pathlib.Path(home) / "context_ledgers" / f"{session_id}.json"
+            try:
+                ledger = ContextFactLedger.from_dict(json.loads(path.read_text(encoding="utf-8")))
+            except Exception:
+                ledger = None
+        if ledger is None:
+            ledger = ContextFactLedger()
+        ledger.ingest(history)
+        log = getattr(thread, "log", None)
+        if log is not None and hasattr(log, "events"):
+            try:
+                ledger.prune_unverified(log.events)
+            except Exception:
+                pass
+        try:
+            setattr(thread, "_fact_ledger", ledger)
+        except Exception:
+            pass
+        return ledger
+
+    def _persist_ledger(self, thread, ledger) -> None:
+        home = self._home()
+        session_id = getattr(thread, "session_id", None) or ""
+        if not (home and session_id and ledger is not None):
+            return
+        try:
+            path = pathlib.Path(home) / "context_ledgers" / f"{session_id}.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(ledger.to_dict(), ensure_ascii=False, indent=2),
+                            encoding="utf-8")
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+
     def do_compact(self, thread, instructions: str = "", force: bool = False,
                    auto_reason: str = "manual"):
         instructions = self._merged_instructions(instructions)
@@ -540,7 +680,8 @@ class AgentLoop:
         if home and session_id:
             lock = CompressionLock(pathlib.Path(home) / "context_locks")
             stale_after = float(self.config.get("compression_lock_stale_seconds", 600.0) or 600.0)
-            if not lock.acquire(session_id, stale_after=stale_after, timeout=0.0):
+            wait = float(self.config.get("compression_lock_wait_seconds", 0.0) or 0.0)
+            if not lock.acquire(session_id, stale_after=stale_after, timeout=wait):
                 return thread.emit_event("compaction_skipped", reason="locked",
                                          session_id=session_id, auto_reason=auto_reason,
                                          trigger=trigger)
@@ -570,8 +711,12 @@ class AgentLoop:
                     before = estimate_tokens(history)
                     ratio = float(self.config.get("compact_force_tail_ratio", 0.3) or 0.3)
                     tail_override = max(32, int(before * ratio))
+                provider_name = str(self.config.get("provider") or type(self.provider).__name__)
+                route = resolve_route_policy(self.config, provider_name,
+                                             str(self.config.get("model") or ""))
+                route_budget = max(64, int(route.get("retain_tokens") or 0))
                 budget = (tail_override if tail_override is not None
-                          else policy.tail_budget_tokens())
+                          else (route_budget or policy.tail_budget_tokens()))
                 older, _tail = split_tail(history, budget, policy.min_tail_messages)
                 if not older or all(message.content.startswith("[compaction summary]") for message in older):
                     try:
@@ -596,11 +741,16 @@ class AgentLoop:
                         model=str(self.config.get("model") or ""),
                         tokens_before=estimate_tokens(history),
                         metadata={"instructions": instructions, "force": bool(force),
-                                  "trigger": trigger})
+                                  "trigger": trigger},
+                        redact=bool(self.config.get("context_checkpoint_redact", False)))
                     checkpoint = str(ckpt_path)
                     try:
                         store.prune(session_id, keep=int(
-                            self.config.get("context_checkpoint_keep", 20) or 20))
+                            self.config.get("context_checkpoint_keep", 20) or 20),
+                            max_age_seconds=float(self.config.get(
+                                "context_checkpoint_max_age_seconds", 0.0) or 0.0),
+                            max_total_bytes=int(self.config.get(
+                                "context_checkpoint_max_bytes", 0) or 0))
                     except Exception:
                         pass
                 except Exception as exc:
@@ -618,7 +768,7 @@ class AgentLoop:
             start_event = thread.emit_event(
                 "compaction/start", compaction_id=compaction_id, trigger=trigger,
                 auto_reason=auto_reason, base_generation=base_generation,
-                base_seq=base_seq, owner={"pid": os.getpid()},
+                base_seq=base_seq,                    owner=owner_record(),
                 checkpoint=checkpoint, engine="staged" if staged else "legacy",
                 policy=policy.to_dict() if policy is not None else {},
                 instructions=instructions)
@@ -631,7 +781,16 @@ class AgentLoop:
                        if hasattr(log, "surface_generation") else base_generation)
                 return last_seq != start_event.seq or gen != base_generation
 
-            provider = self.compaction_provider if self.compaction_provider is not None else self.provider
+            if self.compaction_provider is not None:
+                provider = self.compaction_provider
+                summary_source = "explicit"
+            elif (self.config.get("summary_use_answered_route", True)
+                  and getattr(thread, "_answered_route_provider", None) is not None):
+                provider = getattr(thread, "_answered_route_provider")
+                summary_source = "answered_route"
+            else:
+                provider = self.provider
+                summary_source = "main"
             if isinstance(provider, (list, tuple)):
                 provider = provider[0] if provider else self.provider
             tracker = self._tracker(thread)
@@ -641,6 +800,7 @@ class AgentLoop:
             degraded_allowed = bool(self.config.get("context_degraded_fallback", False))
 
             if staged:
+                ledger = self._session_ledger(thread, history)
                 try:
                     schemas = self.pipeline.registry.schemas(
                         toolsets=self.config.get("toolsets"),
@@ -650,11 +810,12 @@ class AgentLoop:
                 outcome = staged_compact(
                     history, provider=provider, policy=policy, instructions=instructions,
                     tail_override_tokens=tail_override, session_id=session_id,
-                    router=self._summary_router(),
+                    router=self._summary_router(thread),
                     system_prompt=self.prompt_builder.render(self.variables),
                     tools=schemas,
                     cache_aligned_summary=bool(self.config.get("cache_aligned_summary", False)),
-                    archive=lambda message: self._archive_tool_output(thread, message))
+                    archive=lambda message: self._archive_tool_output(thread, message),
+                    ledger=self._session_ledger(thread, history))
                 summary = outcome.summary or ""
                 error_code = ""
                 error_message = ""
@@ -668,6 +829,9 @@ class AgentLoop:
                 elif outcome.summary_truncated:
                     error_code = "summary_truncated"
                     error_message = "summarization hit max tokens/content cap; incomplete checkpoint rejected"
+                elif (policy.summary_schema_required and not outcome.summary_schema_ok):
+                    error_code = "summary_invalid_schema"
+                    error_message = "summary failed required schema/section validation"
                 elif outcome.deterministic_fallback and not degraded_allowed:
                     error_code = "deterministic_fallback"
                     error_message = "summary model failed; deterministic digest requires context_degraded_fallback=true"
@@ -715,9 +879,19 @@ class AgentLoop:
                     forgotten_seqs=list(outcome.forgotten_seqs),
                     reduction=round(reduction, 4), thrashed=thrashed,
                     checkpoint=checkpoint, auto_reason=auto_reason, trigger=trigger,
-                    summary_route_source=("explicit" if self.compaction_provider is not None
-                                          else ("answered_route" if getattr(thread, "_answered_route", None)
-                                                else "main")),
+                    summary_route_source=summary_source,
+                    cache_alignment=bool(outcome.cache_alignment),
+                    summary_tools_sent=bool(outcome.tools_sent),
+                    summary_schema_ok=bool(outcome.summary_schema_ok),
+                    summary_sanitized=bool(outcome.summary_sanitized),
+                    summary_version=(sum(1 for e in (log.events if log is not None else [])
+                                         if e.type == "compaction") + 1),
+                    summary_parent_id=(next((str(e.data.get("compaction_id") or "")
+                                             for e in reversed(log.events) if e.type == "compaction"),
+                                            "") if log is not None else ""),
+                    ledger_facts=len(ledger.all()) if ledger is not None else 0,
+                    ledger_pinned=len(ledger.pinned()) if ledger is not None else 0,
+                    ledger_verified=int(getattr(outcome, "ledger_verified", 0) or 0),
                     compaction_id=compaction_id, base_generation=base_generation,
                     surface_generation=base_generation + 1, base_seq=base_seq,
                     start_seq=start_event.seq, shadowed_seqs=shadowed_seqs,
@@ -742,6 +916,9 @@ class AgentLoop:
                                       tokens_before=outcome.tokens_before,
                                       tokens_after=outcome.tokens_after,
                                       reduction=round(reduction, 4))
+                self._persist_ledger(thread, ledger)
+                if thrashed:
+                    self._set_thrash_cooldown(thread)
                 tracker.reset_after_compaction(outcome.tokens_after)
                 self._persist_usage(thread)
                 if hasattr(self.prompt_builder, "rebuild"):

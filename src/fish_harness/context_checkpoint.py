@@ -51,7 +51,7 @@ class ContextCheckpointStore:
 
     def save(self, session_id: str, messages: Iterable, *, reason: str = "",
              model: str = "", tokens_before: int = 0,
-             metadata: dict | None = None) -> pathlib.Path:
+             metadata: dict | None = None, redact: bool = False) -> pathlib.Path:
         directory = self._dir(session_id)
         directory.mkdir(parents=True, exist_ok=True)
         try:
@@ -59,6 +59,10 @@ class ContextCheckpointStore:
         except OSError:
             pass
         rows = [_message_dict(m) for m in messages]
+        redacted = 0
+        if redact:
+            from .context_retention import redact_messages
+            rows, redacted = redact_messages(rows)
         encoded = json.dumps(rows, ensure_ascii=False, sort_keys=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
         path = directory / f"{stamp}-{uuid.uuid4().hex[:8]}.json"
@@ -71,7 +75,7 @@ class ContextCheckpointStore:
             "tokens_before": max(0, int(tokens_before or 0)),
             "message_count": len(rows),
             "checksum": hashlib.sha256(encoded.encode("utf-8")).hexdigest(),
-            "metadata": dict(metadata or {}),
+            "metadata": {**dict(metadata or {}), "redacted_count": redacted},
             "messages": rows,
         }
         tmp = path.with_suffix(".json.tmp")
@@ -107,7 +111,8 @@ class ContextCheckpointStore:
         data = self.load(path)
         return [Message.from_dict(row) for row in data.get("messages") or []]
 
-    def prune(self, session_id: str, keep: int = 20) -> int:
+    def prune(self, session_id: str, keep: int = 20, *,
+              max_age_seconds: float = 0.0, max_total_bytes: int = 0) -> int:
         keep = max(1, int(keep or 1))
         files = self.list(session_id)
         removed = 0
@@ -117,6 +122,12 @@ class ContextCheckpointStore:
                 removed += 1
             except OSError:
                 pass
+        if max_age_seconds or max_total_bytes:
+            from .context_retention import prune_tree
+            report = prune_tree(self._dir(session_id), keep_files=keep,
+                                max_age_seconds=max_age_seconds,
+                                max_total_bytes=max_total_bytes)
+            removed += int(report.get("removed") or 0)
         return removed
 
 
@@ -138,8 +149,11 @@ class CompressionLock:
             try:
                 fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
                 try:
+                    from .context_runtime import owner_record
+                    owner = owner_record()
                     with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                        json.dump({"pid": os.getpid(), "session_id": session_id,
+                        json.dump({"pid": owner["pid"], "boot_id": owner["boot_id"],
+                                   "host": owner["host"], "session_id": session_id,
                                    "acquired_at": _now_iso()}, fh)
                 finally:
                     pass
@@ -147,7 +161,16 @@ class CompressionLock:
             except FileExistsError:
                 try:
                     age = time.time() - path.stat().st_mtime
-                    if stale_after and age > float(stale_after):
+                    stale = bool(stale_after and age > float(stale_after))
+                    if not stale:
+                        try:
+                            from .context_runtime import boot_id
+                            meta = json.loads(path.read_text(encoding="utf-8"))
+                            if meta.get("boot_id") and meta.get("boot_id") != boot_id():
+                                stale = True
+                        except Exception:
+                            pass
+                    if stale:
                         path.unlink(missing_ok=True)
                         continue
                 except OSError:

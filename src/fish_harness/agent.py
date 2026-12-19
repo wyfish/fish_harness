@@ -443,6 +443,14 @@ class FishRuntime:
                     limit = max(1, min(50, int(args.get("limit") or 10)))
                 except (TypeError, ValueError):
                     limit = 10
+                if args.get("archived"):
+                    from .context_retention import search_archives
+                    rows = search_archives(runtime.home / "artifacts", query,
+                                           session_id=str(sid) if sid else None,
+                                           limit=limit)
+                    return json.dumps({"archived": True, "query": query,
+                                       "hits": rows, "total": len(rows)},
+                                      ensure_ascii=False)
                 if sid:
                     log = runtime.sessions.open(str(sid))
                     role_filter = str(args.get("role_filter") or "").strip().lower()
@@ -504,6 +512,7 @@ class FishRuntime:
                     "query": {"type": "string"}, "session_id": {"type": "string"},
                     "role_filter": {"type": "string"},
                     "detail": {"type": "string"},
+                    "archived": {"type": "boolean"},
                     "limit": {"type": "integer"}}},
                 "handler": session_search})
 

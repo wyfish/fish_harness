@@ -51,6 +51,8 @@ class SummaryCallResult:
     fallback_reason: str = ""
     deterministic_pin: bool = False
     finish_reason: str = ""
+    tools_sent: bool = False
+    cache_alignment: bool = False
 
 
 def route_name(provider) -> str:
@@ -153,7 +155,7 @@ class SummaryRouter:
         state["cooldown_until"] = 0.0
 
     def complete(self, prompt_builder: Callable[[int], list], *, max_input_chars: int = 24000,
-                 min_input_chars: int = 128) -> SummaryCallResult:
+                 min_input_chars: int = 128, tools=None, send_tools: bool = False) -> SummaryCallResult:
         """Run the summary call.
 
         ``prompt_builder(chars)`` returns the messages for a given input budget;
@@ -177,8 +179,10 @@ class SummaryRouter:
                 started = time.monotonic()
                 try:
                     messages = prompt_builder(budget)
+                    supports_tools = bool(getattr(provider, "supports_tools", False))
+                    tool_payload = list(tools or []) if (send_tools and tools and supports_tools) else []
                     response = call_with_timeout(
-                        lambda: provider.complete(messages, []), self.timeout_seconds)
+                        lambda: provider.complete(messages, tool_payload), self.timeout_seconds)
                     if isinstance(response, dict):
                         raw_text = response.get("text", "")
                         finish_reason = str(response.get("finish_reason") or "")
@@ -203,6 +207,10 @@ class SummaryRouter:
                         result.text = text
                         result.route = name
                         result.finish_reason = finish_reason
+                        result.tools_sent = bool(tool_payload)
+                        result.cache_alignment = bool(
+                            send_tools and (not tools or (result.tools_sent and bool(
+                                getattr(provider, "supports_tool_choice_none", False)))))
                         result.fallback_used = bool(attempts[:-1])
                         if attempts[:-1]:
                             result.fallback_reason = attempts[-2].kind

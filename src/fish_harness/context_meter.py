@@ -24,6 +24,18 @@ def estimate_text_tokens(text: str) -> int:
     return max(1, int(math.ceil(tokens)))
 
 
+def image_blocks_tokens(history, default_image_tokens: int = 765) -> int:
+    total = 0
+    for message in history or []:
+        content = (message.get("content") if isinstance(message, dict)
+                   else getattr(message, "content", None))
+        if isinstance(content, list):
+            for block in content:
+                if isinstance(block, dict) and block.get("type") == "image":
+                    total += int(block.get("tokens") or default_image_tokens)
+    return total
+
+
 def estimate_dict_tokens(value) -> int:
     try:
         return estimate_text_tokens(json.dumps(value, ensure_ascii=False, sort_keys=True))
@@ -89,9 +101,14 @@ class ContextMeter:
         history = list(history or [])
         system_tokens = estimate_text_tokens(prompt_text)
         tool_tokens = estimate_dict_tokens(tools) if tools else 0
-        history_tokens = sum(estimate_text_tokens(getattr(m, "content", "") or "")
+        history_tokens = sum(estimate_text_tokens(
+                                 getattr(m, "content", "") if not isinstance(
+                                     getattr(m, "content", None), list) else "")
                              + 4 + estimate_dict_tokens(getattr(m, "tool_calls", None) or [])
                              for m in history)
+        image_tokens = image_blocks_tokens(
+            history, int(self.config.get("image_tokens_default", 765) or 765))
+        history_tokens += image_tokens
         surface = system_tokens + tool_tokens + history_tokens
         current_envelope = envelope or envelope_fingerprint(
             provider, model, prompt_text, tools, history)
@@ -117,7 +134,7 @@ class ContextMeter:
             ratio=round(current / window, 4) if window else 0.0,
             source=source,
             breakdown={"system": system_tokens, "tools": tool_tokens,
-                       "history": history_tokens,
+                       "history": history_tokens, "images": image_tokens,
                        "total": system_tokens + tool_tokens + history_tokens},
             envelope=current_envelope,
         ).to_dict()

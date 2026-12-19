@@ -3880,6 +3880,28 @@
       "reviewer": "reviewer-1",
       "plan_revision": "r70",
       "status": "complete"
+    },
+    {
+      "id": "T140",
+      "type": "code",
+      "objective": "上下文 v2 加固 16 项：meter/route/ledger 全链路、summary capability/schema/sanitize、retention/archive index、cache-aware prune、boot_id 锁、section 预算、图片 token、metrics、CLI restore、session_search archived。",
+      "scope": "src/fish_harness/{context_meter.py,context_ledger.py,context_retention.py,context_metrics.py,context_sections.py,context_summary.py,context_runtime.py,model_catalog.py,context.py,context_checkpoint.py,context_resilience.py,loop.py,agent.py,session.py,config.py,cli.py}, tests/",
+      "files": [
+        "src/fish_harness/context_retention.py"
+      ],
+      "checks": [
+        "tests/test_r71_context_hardening.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T139"
+      ],
+      "reviewer": "reviewer-1",
+      "plan_revision": "r71",
+      "status": "complete"
     }
   ],
   "verification_scope": {
