@@ -670,14 +670,15 @@ struct SidebarView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    WorkspaceBrowserSection()
-                    Divider().padding(.vertical, 4)
+                    // DeepSeek Harness sidebar order: brand row → global nav rows → workspace browser below → fixed Settings.
                     ForEach(visiblePrimary) { section in
                         SidebarNavRow(section: section, active: model.selected == section,
                                       count: count(for: section)) {
                             model.select(section)
                         }
                     }
+                    WorkspaceBrowserSection()
+                        .padding(.top, 8)
                 }
                 .padding(.horizontal, 6)
                 .padding(.vertical, 4)

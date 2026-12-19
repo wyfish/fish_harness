@@ -26,3 +26,10 @@
 - 测试 `tests/test_r51_workspace_sidebar.py`（3 项）：WorkspaceStore/API rename、Sidebar source、APIClient/AppModel 接线。
 - 全量 531 tests OK；重建 `dist/FishHarness.app`。
 - 用临时 home 预置 Fish Harness / 文档项目两个工作区、工作区会话、置顶会话、未分组会话，1200×820 快照 `/tmp/r51_wide2.png` 视觉确认“工作区/未分组/添加工作区…”与嵌套会话显示正常。
+
+
+## 侧栏顺序（对齐 DeepSeek Harness，r52）
+
+DeepSeek Harness 侧栏结构为：品牌行 → 全局导航行 → 工作区区块 → 底部固定设置。
+Fish 已调整为相同顺序：品牌行 → 主导航（对话/智能体/连接/技能与插件/资源库/例行任务/收件箱/审阅）→ 工作区浏览器（8px 间距）→ 底部固定设置。
+1200×820 快照 `/tmp/r52_wide.png` 视觉确认工作区位于主导航下方。
