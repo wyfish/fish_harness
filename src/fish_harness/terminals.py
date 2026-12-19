@@ -6,6 +6,7 @@ SwiftUI panel can poll for new bytes without losing scrollback.
 """
 from __future__ import annotations
 
+import codecs
 import fcntl
 import os
 import pathlib
@@ -23,6 +24,102 @@ MAX_SESSIONS = 8
 ALLOWED_SHELLS = ("/bin/zsh", "/bin/bash", "/bin/sh")
 
 
+def _is_utf8(value: str | None) -> bool:
+    text = str(value or "").lower().replace("-", "")
+    return "utf8" in text
+
+
+def ensure_utf8_locale(env: dict) -> dict:
+    """Make the shell emit UTF-8 (Chinese/emoji) even when the parent env is C/POSIX."""
+    out = dict(env)
+    if out.get("LC_ALL") and not _is_utf8(out.get("LC_ALL")):
+        out["LC_ALL"] = "en_US.UTF-8"
+    if out.get("LC_CTYPE") and not _is_utf8(out.get("LC_CTYPE")):
+        out["LC_CTYPE"] = "en_US.UTF-8"
+    if not _is_utf8(out.get("LANG")):
+        out["LANG"] = "en_US.UTF-8"
+    out.setdefault("PYTHONIOENCODING", "utf-8")
+    out.setdefault("TERM", "xterm-256color")
+    return out
+
+
+class TerminalTextFilter:
+    """Turn PTY output into readable plain text.
+
+    Strips ANSI CSI/OSC escape sequences (stateful across read chunks), removes
+    other control characters, handles backspace, and implements carriage-return
+    line replacement so zsh prompts / progress bars do not leave garbage.
+    """
+
+    def __init__(self) -> None:
+        self._state = "normal"
+        self._pending_cr = False
+
+    @staticmethod
+    def _erase_current_line(buffer: str) -> str:
+        idx = buffer.rfind("\n")
+        return buffer[:idx + 1] if idx >= 0 else ""
+
+    def feed(self, text: str, buffer: str) -> str:
+        out: list[str] = []
+        for ch in text:
+            if self._pending_cr:
+                self._pending_cr = False
+                if ch == "\n":
+                    out.append("\n")
+                    continue
+                if "\n" in out:
+                    last_nl = len(out) - 1 - out[::-1].index("\n")
+                    del out[last_nl + 1:]
+                else:
+                    out.clear()
+                    buffer = self._erase_current_line(buffer)
+            state = self._state
+            if state == "normal":
+                if ch == "\x1b":
+                    self._state = "esc"
+                elif ch == "\r":
+                    self._pending_cr = True
+                elif ch == "\x08":
+                    if out:
+                        out.pop()
+                    elif buffer:
+                        buffer = buffer[:-1]
+                elif ch == "\n":
+                    out.append("\n")
+                elif ch == "\t":
+                    out.append("\t")
+                elif ord(ch) < 32 or ord(ch) == 127:
+                    continue
+                else:
+                    out.append(ch)
+            elif state == "esc":
+                if ch == "[":
+                    self._state = "csi"
+                elif ch == "]":
+                    self._state = "osc"
+                elif ch in "()*+#%":
+                    self._state = "skip"
+                else:
+                    self._state = "normal"
+            elif state == "skip":
+                self._state = "normal"
+            elif state == "csi":
+                if "@" <= ch <= "~":
+                    self._state = "normal"
+            elif state == "osc":
+                if ch == "\x07":
+                    self._state = "normal"
+                elif ch == "\x1b":
+                    self._state = "osc_esc"
+            elif state == "osc_esc":
+                if ch == "\\":
+                    self._state = "normal"
+                else:
+                    self._state = "osc"
+        return buffer + "".join(out)
+
+
 class TerminalSession:
     def __init__(self, session_id: str, cwd: str, shell: str,
                  env: dict | None = None, cols: int = 100, rows: int = 30):
@@ -35,6 +132,7 @@ class TerminalSession:
         self._buffer = ""
         self._base = 0
         self._total = 0
+        self._text_filter = TerminalTextFilter()
         self._alive = True
         self._exit_code: int | None = None
         self._closed = False
@@ -44,9 +142,7 @@ class TerminalSession:
             self._resize_locked(self.cols, self.rows)
         except OSError:
             pass
-        run_env = dict(env or os.environ)
-        run_env.setdefault("TERM", "xterm-256color")
-        run_env.setdefault("LANG", "en_US.UTF-8")
+        run_env = ensure_utf8_locale(dict(env or os.environ))
         try:
             self._proc = subprocess.Popen(
                 [shell],
@@ -77,32 +173,44 @@ class TerminalSession:
         fcntl.ioctl(self._master_fd, termios.TIOCSWINSZ,
                     struct.pack("HHHH", int(rows), int(cols), 0, 0))
 
-    def _append_locked(self, text: str) -> None:
+    def _feed_locked(self, text: str) -> None:
         if not text:
             return
-        self._buffer += text
-        self._total += len(text)
+        old_len = len(self._buffer)
+        merged = self._text_filter.feed(text, self._buffer)
+        self._total = max(0, self._total + len(merged) - old_len)
+        self._buffer = merged
         if len(self._buffer) > MAX_BUFFER_CHARS:
-            drop = len(self._buffer) - MAX_BUFFER_CHARS
-            self._buffer = self._buffer[drop:]
-            self._base += drop
+            self._buffer = self._buffer[-MAX_BUFFER_CHARS:]
+        self._base = max(0, self._total - len(self._buffer))
 
     def _read_loop(self) -> None:
+        decoder = codecs.getincrementaldecoder("utf-8")("replace")
         try:
             while True:
+                fd = self._master_fd
+                if fd is None:
+                    break
                 try:
-                    chunk = os.read(self._master_fd, 4096)
+                    chunk = os.read(fd, 4096)
                 except BlockingIOError:
                     time.sleep(0.02)
                     continue
-                except OSError:
+                except (OSError, TypeError):
                     break
                 if not chunk:
                     break
-                with self._lock:
-                    self._append_locked(chunk.decode("utf-8", errors="replace"))
+                text = decoder.decode(chunk)
+                if text:
+                    with self._lock:
+                        if self._master_fd is None:
+                            break
+                        self._feed_locked(text)
         finally:
+            tail = decoder.decode(b"", final=True)
             with self._lock:
+                if tail:
+                    self._feed_locked(tail)
                 self._alive = False
                 try:
                     self._exit_code = self._proc.poll()
@@ -117,8 +225,14 @@ class TerminalSession:
             if not self._alive or self._master_fd is None:
                 return False
             fd = self._master_fd
+        view = memoryview(data)
+        sent = 0
         try:
-            os.write(fd, data)
+            while sent < len(view):
+                n = os.write(fd, view[sent:])
+                if n <= 0:
+                    return False
+                sent += n
             return True
         except OSError:
             return False

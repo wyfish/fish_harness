@@ -649,6 +649,20 @@ the fish Desktop shell was restructured to follow the same information architect
 - **窗口**：最小尺寸 920×620，`.windowResizability(.contentMinSize)`；在 920×700 下 100%/85%/125% 字体缩放逐页切换窗口尺寸稳定。
 - **测试**：`tests/test_r30_responsive_layout.py`（3 项）+ r22 断言更新；全量 442 通过；桌面重建；AX 实测全部页面、设置子页、连接/编辑/预览 Sheet、终端分屏/重命名、echo 会话与终端输入。
 
+### 右侧边栏拖拽调宽与终端中文输出（r31）
+
+- **右侧边栏左右拖拽**：
+  - `AppearanceStore.rightPanelWidth`：默认 320，范围 200–760，持久化到 `fish.layout.rightPanelWidth`，`恢复默认` 会复位到 320。
+  - 聊天右侧面板与主内容之间新增 10pt 拖拽命中区（3×36 指示条）：悬停变色与 `NSCursor.resizeLeftRight`，向左拖加宽、向右拖收窄；宽度按窗口宽度和左会话栏动态 clamp，主内容至少保留 200pt。
+  - 右键拖拽条 `恢复默认宽度`；help `左右拖拽调整右侧边栏宽度`；调节结果实时作用于右侧面板（终端/文件/变更/概览）和终端分屏布局。
+- **终端中文/UTF-8 可读性**：
+  - 终端读取线程改用 `codecs.getincrementaldecoder("utf-8")("replace")` 增量解码，跨 read 分块的多字节中文不再变成 `�`；EOF 做 final flush。
+  - `ensure_utf8_locale` 在 `LC_ALL/LANG/LC_CTYPE` 为 `C/POSIX` 等非 UTF-8 值时强制 `en_US.UTF-8`，并设置 `PYTHONIOENCODING=utf-8` 与 `TERM=xterm-256color`。
+  - `TerminalTextFilter` 跨块剥离 ANSI CSI/OSC 与 ESC 序列、过滤 C0 控制字符、处理退格、`
+` 归一化、孤立 `` 做行覆盖，避免 zsh 提示符/进度条留下乱码与控制码。
+  - `write` 循环写完整 UTF-8 字节；读线程关闭时使用本地 fd 快照并捕获 `TypeError`，避免关闭终端时线程异常。
+- **测试**：`tests/test_r31_right_sidebar_resize_and_terminal_utf8.py`（6 项：慢速逐字节中文分块、LC_ALL=C 下 locale= UTF-8、中文输入回显、ANSI/CR/OSC/退格过滤、宽度持久化/拖拽 UI 接线、UTF-8 实现）；r22/r30 断言更新；全量 448 通过；桌面重建；AX+CGEvent 实测拖拽改宽并持久化（320→443→490）、终端 `printf '你好，世界'` 输出清晰无替换字符/ESC。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -711,7 +725,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (442 tests, offline)
+tests/                    unittest suite (448 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

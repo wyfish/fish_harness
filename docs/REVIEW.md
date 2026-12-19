@@ -262,3 +262,9 @@
 
 - 修复：窗口内容理想尺寸传播导致变大；页头/工具栏溢出无滚动；页面仅纵向滚动；右侧面板 tab/终端头部/重命名条窄宽溢出；终端分屏窄宽过窄；Composer 单行过挤。
 - 测试：test_r30_responsive_layout.py 3 项 + r22 断言更新；RED 4 失败 0 错误 → GREEN 442/442；TDD valid；AX 实测 920×700 在 85/100/125% 字体下逐页稳定、滚动区域匹配视口、终端分屏/重命名/连接 Sheet/资源库预览/智能体编辑器 Sheet/echo 会话/终端输入正常。
+
+## r31 — 右侧边栏拖拽调宽 + 终端中文 UTF-8 修复（T78–T79）
+
+- 拖拽：rightPanelWidth 持久化（默认 320，200–760）、10pt handle + DragGesture 动态 clamp、右键恢复默认；AX+CGEvent 实测 320→443→490 并写入 defaults。
+- 终端：incremental UTF-8 decoder + final flush、ensure_utf8_locale、TerminalTextFilter（CSI/OSC/ESC/C0/退格/CR/CRLF）、完整字节写、关闭线程安全；实测 `printf '你好，世界'` 输出清晰无 �/ESC，locale charmap=UTF-8（父环境 LC_ALL=C）。
+- 测试：test_r31 6 项；RED 8 失败 0 错误 → GREEN 448/448；TDD valid。

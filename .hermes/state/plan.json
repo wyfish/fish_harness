@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r30",
+  "plan_revision": "r31",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r30",
+  "spec_revision": "r31",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -241,7 +241,10 @@
     "AC-104",
     "AC-105",
     "AC-106",
-    "AC-107"
+    "AC-107",
+    "AC-108",
+    "AC-109",
+    "AC-110"
   ],
   "tasks": [
     {
@@ -2216,6 +2219,54 @@
         "T76"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T78",
+      "type": "code",
+      "objective": "实现右侧边栏拖拽调宽（持久化/动态 clamp/右键复位）与终端增量 UTF-8、locale、ANSI 清洗；新增 r31 测试并更新旧断言。",
+      "scope": "src/fish_harness/terminals.py, desktop/AppearanceSettingsView.swift, desktop/ShellViews.swift, tests/test_r31_right_sidebar_resize_and_terminal_utf8.py, tests/test_r22_workspace_palette_composer.py, tests/test_r30_responsive_layout.py",
+      "files": [
+        "src/fish_harness/terminals.py",
+        "desktop/AppearanceSettingsView.swift",
+        "desktop/ShellViews.swift",
+        "tests/test_r31_right_sidebar_resize_and_terminal_utf8.py",
+        "tests/test_r22_workspace_palette_composer.py",
+        "tests/test_r30_responsive_layout.py"
+      ],
+      "checks": [
+        "tests/test_r31_right_sidebar_resize_and_terminal_utf8.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T76"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T79",
+      "type": "code",
+      "objective": "r31 文档、TDD/证据/提交与桌面拖拽/中文终端 AX 实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r31_right_sidebar_resize_and_terminal_utf8.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T78"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2251,7 +2302,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r30 complete; candidate frozen after evidence",
+  "next": "r31 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

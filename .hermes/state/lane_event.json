@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r30: desktop responsive fixes, full test, TDD/evidence",
-  "task_hash": "a444949012b1",
+  "task": "fish_harness r31: resizable right sidebar drag handle + terminal Chinese/UTF-8 decoding fix",
+  "task_hash": "f2fe485e05e1",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T03:28:42.421100+00:00",
+  "recorded_at": "2026-12-19T03:36:23.945626+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "8bc8cd1c7cbbfc43",
-  "sig": "8e35872549d432f7aeea8784ba44a4b85ea9f4025fb47711d6c97bcedac154d9"
+  "router_engagement": "716224d5689e2812",
+  "sig": "7827c301926681ef23722ff2e7b1852f516b658541509fe9d261ed859acadd0f"
 }

@@ -488,3 +488,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 终端面板：输出双向滚动、右侧 tab 条横向滚动、终端头部/重命名条 ResponsiveBar、分屏 ViewThatFits 窄宽改上下布局。
 - FishHarnessApp：min 920×620 + windowResizability(.contentMinSize)；ComposerExtras ToolCallCard 参数/结果滚动。
 - 测试：tests/test_r30_responsive_layout.py 3 项 + r22 更新；全量 442；TDD valid；AX 实测 85/100/125% 字体与 920×700 窗口。
+
+## v0.31 右侧边栏拖拽与终端 UTF-8（r31）
+
+- AppearanceSettingsView：AppearanceStore 新增 rightPanelWidth（默认 320，200–760，持久化 fish.layout.rightPanelWidth，resetDefaults 复位）。
+- ShellViews：ChatView 注入 appearance；rightPanelResizeHandle（10pt 命中区、3×36 指示条、hover 变色+Cursor、DragGesture 起点宽度、动态 maxRightWidth/min main 200、clamp、右键恢复默认、help/accessibility）；右侧面板 .frame(width: rightWidth)。
+- terminals.py：TerminalTextFilter（跨块 ANSI CSI/OSC/ESC 过滤、C0 过滤、退格、CRLF、孤立 CR 行覆盖）；ensure_utf8_locale；incremental UTF-8 decoder + EOF flush；完整写循环；读线程 fd 安全与 TypeError 捕获。
+- 测试：test_r31 6 项 + r22/r30 更新；全量 448；TDD valid；AX+CGEvent 拖拽实测与中文终端实测。

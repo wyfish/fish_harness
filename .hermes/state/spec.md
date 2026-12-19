@@ -540,3 +540,18 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-105 | 基础响应式组件：`AdaptiveScrollView`（GeometryReader + `ScrollView([.horizontal, .vertical])`，内容 `minWidth: geo.size.width`，不向窗口传播理想尺寸）；`ResponsiveBar`（`ViewThatFits` 首候选原布局，溢出时回退横向 ScrollView + fixedSize）；`PageHeader` 窄宽回退纵向布局且 trailing 可横向滚动；`KeyValueRow` 长值横向滚动；`ToolCallCard` arguments/result 横向/双向滚动。 |
 | AC-106 | 页面与面板自适应：所有主要页面与 Sheet 的纵向 ScrollView 改为 `AdaptiveScrollView`（Views/Views2/HermesPages/ConnectionsViews/AgentsEditor/Appearance/SettingsHome）；关键工具栏用 ResponsiveBar（技能安装/Taps、市场搜索与安装、资源库 tabs/搜索、收件箱搜索、连接搜索、会话详情操作、终端头部与重命名条）；Models/Config 固定宽行用 ResponsiveBar；聊天顶栏拆两行并包 ResponsiveBar；会话侧栏/右侧面板宽度按窗口比例缩放（150–256 / 200–320）；Composer 拆为输入行与 chips 行；右侧面板 tab 条横向滚动；终端输出 `ScrollView([.horizontal,.vertical])` + fixedSize；分屏在窄宽用 ViewThatFits 切换上下布局；状态栏 ResponsiveBar；窗口最小 920×620 且 `.windowResizability(.contentMinSize)`。 |
 | AC-107 | 测试与实测：`tests/test_r30_responsive_layout.py`（3）通过；r22 断言更新；全量 442 通过；桌面重建；AX 实测 920×700 窗口在 100%/125%/85% 字体下逐页切换尺寸稳定、滚动区域宽度匹配视口、终端分屏/重命名/预览/智能体编辑器 Sheet 可用、echo 会话与终端输入正常；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r31 — 右侧边栏左右拖拽调宽 + 终端中文/UTF-8 清晰输出
+
+## Background
+用户反馈右侧边栏不支持左右拖拽导致内容看不清；终端打开时出现乱码/控制码，对中文支持不好。实现拖拽分割条调宽并持久化；终端增量 UTF-8 解码 + UTF-8 locale 强制 + ANSI/控制码过滤。
+
+## Acceptance Criteria (r31, material ≤3)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-108 | 右侧边栏拖拽：`AppearanceStore.rightPanelWidth`（默认 320，范围 200–760，持久化 `fish.layout.rightPanelWidth`，resetDefaults 复位）；ChatView 注入 appearance；`rightPanelResizeHandle(totalWidth:leftWidth:handleWidth:)` 10pt 命中区 + 3×36 拖拽指示条，悬停 `NSCursor.resizeLeftRight`，`DragGesture` 以按下时宽度为起点，向左拖加宽/向右拖收窄，按窗口与左栏动态 clamp（主区至少 200）；右键 `恢复默认宽度`；help `左右拖拽调整右侧边栏宽度`；宽度实时改变右侧面板与分栏布局。 |
+| AC-109 | 终端 UTF-8 与可读性：`codecs.getincrementaldecoder("utf-8")("replace")` 跨块解码并在 EOF flush；`ensure_utf8_locale` 在 LANG/LC_ALL/LC_CTYPE 为 C/POSIX 时强制 en_US.UTF-8 并设 PYTHONIOENCODING/TERM；`TerminalTextFilter` 跨块剥离 ANSI CSI/OSC、ASCII 括号转义、过滤 C0 控制字符、处理退格、CRLF 归一化、孤立 CR 行替换；`TerminalSession.write` 循环写完整 UTF-8 字节；关闭时读线程安全退出（fd 本地快照，捕获 TypeError）。 |
+| AC-110 | 测试与实测：`tests/test_r31_right_sidebar_resize_and_terminal_utf8.py` 6 项（增量慢速中文分块、LC_ALL=C 下 locale charmap=UTF-8、中文输入回显、ANSI/CR/OSC/退格过滤、拖拽状态/UI 接线、UTF-8 实现源码）；r22/r30 断言更新；全量 448 通过；桌面重建；AX+CGEvent 实测拖拽 handle 改宽（320→443→490 持久化）、终端 `printf '你好，世界'` 输出清晰无替换字符/ESC；文档/TDD/证据/提交。 |

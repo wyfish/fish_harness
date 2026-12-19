@@ -1,0 +1,25 @@
+{
+  "id": "T79",
+  "type": "code",
+  "objective": "r31 文档、TDD/证据/提交与桌面拖拽/中文终端 AX 实测。",
+  "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+  "files": [
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/HERMES_STUDY.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r31_right_sidebar_resize_and_terminal_utf8.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T78"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r31",
+  "status": "complete"
+}

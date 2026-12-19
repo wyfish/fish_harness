@@ -19,6 +19,9 @@ final class ChatShellState: ObservableObject {
     @Published var showLinkSheet = false
     @Published var linkInput = ""
     @Published var dropTargeted = false
+    @Published var resizingRightPanel = false
+    @Published var hoverRightHandle = false
+    var rightPanelDragStart: CGFloat?
 }
 
 final class ModelPickerState: ObservableObject {
@@ -534,6 +537,7 @@ struct StatusBarView: View {
 
 struct ChatView: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var appearance: AppearanceStore
     @StateObject private var state = ChatShellState()
     @StateObject private var sessionState = SessionSidebarState()
 
@@ -641,21 +645,32 @@ struct ChatView: View {
             topBar
             Divider()
             GeometryReader { geo in
+                let handleWidth: CGFloat = 10
+                let leftWidth: CGFloat = sessionState.showSidebar
+                    ? min(256, max(150, geo.size.width * 0.24)) : 0
+                let maxRightWidth: CGFloat = min(
+                    CGFloat(AppearanceStore.maxRightPanelWidth),
+                    max(CGFloat(AppearanceStore.minRightPanelWidth),
+                        geo.size.width - leftWidth - 200 - handleWidth)
+                )
+                let rightWidth: CGFloat = state.showRightPanel
+                    ? min(max(CGFloat(appearance.rightPanelWidth), CGFloat(AppearanceStore.minRightPanelWidth)), maxRightWidth)
+                    : 0
                 HStack(spacing: 0) {
                     if sessionState.showSidebar {
                         ChatSessionSidebar(state: sessionState)
-                            .frame(width: min(256, max(150, geo.size.width * 0.24)))
+                            .frame(width: leftWidth)
                         Divider()
                     }
                     VStack(spacing: 0) {
                         messageList
                         composer
                     }
-                    .frame(minWidth: 240, maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(minWidth: 200, maxWidth: .infinity, maxHeight: .infinity)
                     if state.showRightPanel {
-                        Divider()
+                        rightPanelResizeHandle(totalWidth: geo.size.width, leftWidth: leftWidth, handleWidth: handleWidth)
                         RightOverviewPanel(showPanel: $state.showRightPanel)
-                            .frame(width: min(320, max(200, geo.size.width * 0.30)))
+                            .frame(width: rightWidth)
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
@@ -693,6 +708,53 @@ struct ChatView: View {
         } message: {
             Text("这将永久删除“\(deleteAlertTitle)”，且无法撤销。")
         }
+    }
+
+    private func rightPanelResizeHandle(totalWidth: CGFloat, leftWidth: CGFloat, handleWidth: CGFloat) -> some View {
+        let maxWidth = min(
+            CGFloat(AppearanceStore.maxRightPanelWidth),
+            max(CGFloat(AppearanceStore.minRightPanelWidth),
+                totalWidth - leftWidth - 200 - handleWidth)
+        )
+        return ZStack {
+            Color.clear
+            RoundedRectangle(cornerRadius: 1.5)
+                .fill(state.resizingRightPanel || state.hoverRightHandle
+                      ? Color.accentColor : Color.secondary.opacity(0.35))
+                .frame(width: 3, height: 36)
+        }
+        .frame(width: handleWidth)
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onHover { hovering in
+            state.hoverRightHandle = hovering
+            if hovering { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
+        }
+        .gesture(
+            DragGesture(minimumDistance: 1)
+                .onChanged { value in
+                    if state.rightPanelDragStart == nil {
+                        state.rightPanelDragStart = CGFloat(appearance.rightPanelWidth)
+                    }
+                    state.resizingRightPanel = true
+                    let start = state.rightPanelDragStart ?? CGFloat(appearance.rightPanelWidth)
+                    let proposed = start - value.translation.width
+                    let clamped = min(max(proposed, CGFloat(AppearanceStore.minRightPanelWidth)), maxWidth)
+                    appearance.rightPanelWidth = Double(clamped)
+                }
+                .onEnded { _ in
+                    state.resizingRightPanel = false
+                    state.rightPanelDragStart = nil
+                }
+        )
+        .contextMenu {
+            Button("恢复默认宽度") {
+                appearance.rightPanelWidth = AppearanceStore.defaultRightPanelWidth
+            }
+        }
+        .help("左右拖拽调整右侧边栏宽度")
+        .accessibilityLabel("调整右侧边栏宽度")
+        .accessibilityValue("\(Int(appearance.rightPanelWidth)) 点")
     }
 
     private var topBar: some View {

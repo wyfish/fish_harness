@@ -17,6 +17,13 @@ final class AppearanceStore: ObservableObject {
     @Published var commandPaletteKey: String {
         didSet { persist() }
     }
+    @Published var rightPanelWidth: Double {
+        didSet { persist() }
+    }
+
+    static let defaultRightPanelWidth: Double = 320
+    static let minRightPanelWidth: Double = 200
+    static let maxRightPanelWidth: Double = 760
 
     private init() {
         let defaults = UserDefaults.standard
@@ -28,6 +35,8 @@ final class AppearanceStore: ObservableObject {
         interfaceMode = ["standard", "simple"].contains(savedMode) ? savedMode : "standard"
         let savedKey = defaults.string(forKey: "fish.appearance.commandPaletteKey") ?? "k"
         commandPaletteKey = ["k", "p"].contains(savedKey.lowercased()) ? savedKey.lowercased() : "k"
+        let savedRight = defaults.object(forKey: "fish.layout.rightPanelWidth") as? Double ?? Self.defaultRightPanelWidth
+        rightPanelWidth = min(Self.maxRightPanelWidth, max(Self.minRightPanelWidth, savedRight))
     }
 
     private func persist() {
@@ -36,6 +45,7 @@ final class AppearanceStore: ObservableObject {
         defaults.set(fontScale, forKey: "fish.appearance.fontScale")
         defaults.set(interfaceMode, forKey: "fish.appearance.interfaceMode")
         defaults.set(commandPaletteKey, forKey: "fish.appearance.commandPaletteKey")
+        defaults.set(rightPanelWidth, forKey: "fish.layout.rightPanelWidth")
     }
 
     var colorScheme: ColorScheme? {
@@ -67,6 +77,7 @@ final class AppearanceStore: ObservableObject {
         fontScale = 1.0
         interfaceMode = "standard"
         commandPaletteKey = "k"
+        rightPanelWidth = Self.defaultRightPanelWidth
     }
 }
 

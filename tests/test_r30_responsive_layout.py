@@ -55,10 +55,13 @@ class ResponsiveLayoutSourceTests(unittest.TestCase):
     @_guarded
     def test_chat_composer_right_panel_and_terminal_adapt(self):
         for text in ["GeometryReader { geo in", "min(256, max(150, geo.size.width * 0.24))",
-                     "min(320, max(200, geo.size.width * 0.30))", "ResponsiveBar {\n                HStack(spacing: 10) {\n                    Button {\n                        sessionState.showSidebar.toggle()",
+                     "let maxRightWidth: CGFloat = min(", "rightPanelDragStart: CGFloat?",
+                     "rightPanelResizeHandle(totalWidth: geo.size.width", ".frame(width: rightWidth)",
+                     "ResponsiveBar {\n                HStack(spacing: 10) {\n                    Button {\n                        sessionState.showSidebar.toggle()",
                      "Label(\"工作区：\\(workspaceLabel)\", systemImage: \"folder\")",
                      "ResponsiveBar {\n                HStack(spacing: 8) {\n                    modelChip\n                    reasoningChip"]:
             self.assertTrue(text in self.shell, f"ShellViews missing {text}")
+        self.assertIn("@Published var rightPanelWidth: Double", self.appearance)
         self.assertNotIn("geo.size.width >= 640", self.shell)
         self.assertNotIn("geo.size.width >= 720", self.shell)
         for text in ["AdaptiveScrollView {", "filePreview", "changesPane", "filesPane",
