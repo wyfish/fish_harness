@@ -453,3 +453,9 @@
 
 - 新增 context_refs.py（file/folder/image/link 有界展开、敏感路径与私网链接拦截、预算截断），AgentLoop 接线并发出 context_references 事件。
 - TDD T137：RED 4 assertion failures → GREEN 595 tests OK。
+
+## r68 — 上下文管理增强方案 v2 设计与专家评审（PROPOSED，未实现）
+
+- 设计稿：`docs/CONTEXT_MANAGEMENT_V2_DESIGN.md`（基线 r67，对标 Hermes/DSH/Claude Code；统一 ContextMeter、事务化 compaction/start-commit-end、surface projector、fail-closed + 恢复阶梯、cache-aligned summary、ContextFactLedger + drift re-ground、head/tail pruner/archive、checkpoint restore/branch、observability、长程评测与分期计划）。
+- 评审稿：`docs/CONTEXT_MANAGEMENT_V2_REVIEW.md`（Conditional Approval；P0：单提交事件、fail-closed 恢复阶梯、summary tools/cache 能力处理、FactLedger provenance/预算/冲突、ContextMeter 增量性能；P1：tool pairing、模型切换路由、安全脱敏、队列取消、restore 分支、v1 兼容；评分约 7.7/10，修订后预期 8.5+）。
+- 状态：待用户批准后再进入 task-planning/实施；本次仅设计与评审，未修改运行时代码。
