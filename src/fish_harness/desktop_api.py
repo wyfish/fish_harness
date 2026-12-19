@@ -24,6 +24,7 @@ from .conversations import ConversationIndex
 from .im import Gateway, PairingStore
 from .mcp import McpManager
 from .pluginsys import PluginManager, load_manifest
+from . import wave3_api as wave3
 from .sandbox import sandbox_available
 from .scheduler import CronStore, Scheduler, parse_schedule
 from .skillhub import SkillHub
@@ -761,6 +762,16 @@ def _skills(console, home, query, method, segs, body):
 def _plugins(console, home, query, method, segs, body):
     cfg = effective_config(console, home)
     manager = PluginManager(home, cwd=str(console.cwd), config=cfg)
+    if len(segs) >= 2 and segs[1] == "indexes":
+        result = wave3.plugin_indexes(home, query, method, segs, body)
+        if result is not None:
+            return result
+    if len(segs) >= 2 and segs[1] == "discover":
+        if len(segs) >= 3 and segs[2] == "install" and method == "POST":
+            return wave3.install_discovered_plugin(console, home, body)
+        if method == "GET" and len(segs) == 2:
+            return wave3.discover_plugins(home, query, body)
+        return None
     if len(segs) >= 2 and segs[1] == "builtin":
         import copy
         data = settings.load_home_config(home)
@@ -851,6 +862,8 @@ def _mcp(console, home, query, method, segs, body):
 
     cfg = effective_config(console, home)
     manager = McpManager(cfg, cwd=str(console.cwd))
+    if len(segs) == 2 and segs[1] == "import" and method == "POST":
+        return wave3.mcp_import(home, body)
     data = settings.load_home_config(home)
     servers = data.setdefault("mcp_servers", {})
     log_store = McpLogStore(home)
@@ -2054,7 +2067,9 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
                    "config": _config, "gateway": _gateway, "catalog": _catalog,
                    "connections": _connections, "import": _import, "library": _library,
                    "inbox": _inbox, "workspace": _workspace_panel, "runs": _runs,
-                   "terminals": _terminals}.get(head)
+                   "terminals": _terminals, "worktrees": wave3._worktrees,
+                   "reviews": wave3._reviews, "connectors": wave3._connectors,
+                   "creator": wave3._creator}.get(head)
         if handler is None:
             return 404, {"error": "not found"}
         result = handler(console, home, query, method, segs, body)

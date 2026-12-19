@@ -350,6 +350,75 @@ class TelegramAdapter(BaseAdapter):
         return SendResult(ok=True, message_id=str(result.get("message_id") or ""))
 
 
+class FeishuAdapter(BaseAdapter):
+    """Feishu/Lark custom bot webhook adapter (text messages)."""
+
+    platform = "feishu"
+
+    def __init__(self, platform: str | None = None, webhook_url: str = "", timeout: float = 10.0):
+        super().__init__(platform or "feishu")
+        self.webhook_url = str(webhook_url or "")
+        self.timeout = timeout
+
+    def send(self, chat_id: str, text: str, reply_to: str | None = None,
+             metadata: dict | None = None) -> SendResult:
+        if not self.webhook_url:
+            return SendResult(ok=False, error="feishu webhook_url is not configured")
+        payload = {"msg_type": "text", "content": {"text": str(text)}}
+        request = urllib.request.Request(
+            self.webhook_url, data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                data = json.loads(response.read().decode("utf-8", errors="replace") or "{}")
+        except Exception as exc:
+            return SendResult(ok=False, error=f"feishu send failed: {exc}")
+        if not isinstance(data, dict):
+            return SendResult(ok=False, error="feishu send returned invalid response")
+        code = data.get("code", data.get("StatusCode"))
+        if code not in (0, None) or data.get("status") not in (None, "ok", "success"):
+            return SendResult(ok=False, error=str(data.get("msg") or data.get("StatusMessage") or data))
+        result = data.get("data") if isinstance(data.get("data"), dict) else {}
+        return SendResult(ok=True, message_id=str(result.get("message_id") or ""))
+
+
+class QQAdapter(BaseAdapter):
+    """OneBot v11 HTTP adapter (send private/group messages)."""
+
+    platform = "qq"
+
+    def __init__(self, platform: str | None = None, base_url: str = "http://127.0.0.1:5700",
+                 access_token: str = "", timeout: float = 10.0):
+        super().__init__(platform or "qq")
+        self.base_url = str(base_url or "http://127.0.0.1:5700").rstrip("/")
+        self.access_token = str(access_token or "")
+        self.timeout = timeout
+
+    def send(self, chat_id: str, text: str, reply_to: str | None = None,
+             metadata: dict | None = None) -> SendResult:
+        group = bool((metadata or {}).get("group"))
+        endpoint = "/send_group_msg" if group else "/send_private_msg"
+        payload = {"message": str(text)}
+        payload["group_id" if group else "user_id"] = str(chat_id)
+        headers = {"Content-Type": "application/json"}
+        if self.access_token:
+            headers["Authorization"] = f"Bearer {self.access_token}"
+        request = urllib.request.Request(
+            self.base_url + endpoint, data=json.dumps(payload).encode("utf-8"),
+            headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                data = json.loads(response.read().decode("utf-8", errors="replace") or "{}")
+        except Exception as exc:
+            return SendResult(ok=False, error=f"qq send failed: {exc}")
+        if not isinstance(data, dict):
+            return SendResult(ok=False, error="qq send returned invalid response")
+        if data.get("status") not in (None, "ok", "success") or data.get("retcode") not in (0, None):
+            return SendResult(ok=False, error=str(data.get("message") or data.get("wording") or data))
+        result = data.get("data") if isinstance(data.get("data"), dict) else {}
+        return SendResult(ok=True, message_id=str(result.get("message_id") or ""))
+
+
 class PairingStore:
     """Pairing codes stored as salted hashes with TTL and attempt limits."""
 

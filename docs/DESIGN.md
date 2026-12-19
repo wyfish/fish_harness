@@ -553,3 +553,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - desktop_api: _build_trajectory/_event_to_dict；GET /sessions/{id}/trajectory、/compaction；POST /sessions/{id}/side（fork+重命名）。
 - Swift: BrowserPanelView（WebKit）；WorkspacePanelViews 浏览器/侧栏对话/轨迹 pane、分屏/全屏、dropDestination、压缩摘要；AppModel side*/trajectory/openSideChat/openSessionInRightPanel/sendSideMessage/loadTrajectory/rightPanelFullScreen；/side slash；会话行 draggable；APIClient 三个接口；build 链接 WebKit。
 - 测试 tests/test_r40_* 4 项；全量 488。
+
+## v0.41 第三波（r41）
+
+- wave3_api.py: worktrees/reviews/connectors/creator/mcp_import/plugin indexes+discover+install；desktop_api 路由集成。
+- im.py FeishuAdapter/QQAdapter；ReviewWorktreeViews.swift + AppSection.reviews；PluginsView 发现/连接器/创造模式；APIClient/Models 扩展；build 加入新文件。
+- 测试 tests/test_r41_* 7 项；全量 495。

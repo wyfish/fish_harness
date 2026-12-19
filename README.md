@@ -741,6 +741,15 @@ the fish Desktop shell was restructured to follow the same information architect
 - Composer `/side` 命令；会话行 `.draggable(session.id)`，右侧栏 `.dropDestination(for: String.self)` 打开会话。
 - 测试：tests/test_r40_wave2_browser_trajectory_sidechat.py 4 项；全量 488。
 
+### 第三波：审阅/Worktree、连接器/MCP 导入、插件发现、IM、创造模式（r41）
+
+- 代码审阅/Worktree：`GET /reviews`（gh/glab 检测与 PR/MR 列表）、`GET/POST/DELETE /worktrees` 真实 git worktree 创建/列表/移除；桌面新增“审阅”页面（ReviewsView）。
+- 连接器与 MCP 导入：`GET /connectors`（Linear、Notion、飞书/Lark、企业微信、腾讯文档/会议、钉钉）、`POST /connectors/{id}` 持久化；`POST /mcp/import` 从 Claude/Codex 配置导入 mcpServers。
+- 插件发现：`GET/POST/DELETE /plugins/indexes`、`GET /plugins/discover`、`POST /plugins/discover/install`；桌面插件页新增“发现”与“连接器”标签。
+- IM：`FeishuAdapter`（飞书/Lark webhook）、`QQAdapter`（OneBot HTTP 私聊/群聊发送）；本地模拟服务器 E2E 通过。
+- 创造模式：`POST /creator/draft` 预览技能/插件文件，`POST /creator/save` 落盘技能或插件；桌面插件页“创造模式”草稿/保存。
+- 测试：tests/test_r41_wave3_reviews_connectors_im_creator.py 7 项；全量 495。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -803,7 +812,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (488 tests, offline)
+tests/                    unittest suite (495 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r40",
+  "plan_revision": "r41",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r40",
+  "spec_revision": "r41",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -263,7 +263,9 @@
     "AC-126",
     "AC-127",
     "AC-128",
-    "AC-129"
+    "AC-129",
+    "AC-130",
+    "AC-131"
   ],
   "tasks": [
     {
@@ -2758,6 +2760,65 @@
         "T96"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T98",
+      "type": "code",
+      "objective": "实现第三波后端（worktree/reviews、MCP导入/连接器、插件发现、IM适配、creator草稿）与桌面接线。",
+      "scope": "src/fish_harness/desktop_api.py, src/fish_harness/im.py, desktop/ReviewWorktreeViews.swift, desktop/Views2.swift, desktop/APIClient.swift, desktop/Models.swift, desktop/FishHarnessApp.swift, scripts/build_desktop_app.sh, tests/test_r41_wave3_reviews_connectors_im_creator.py",
+      "files": [
+        "src/fish_harness/desktop_api.py",
+        "src/fish_harness/im.py",
+        "desktop/ReviewWorktreeViews.swift",
+        "desktop/Views2.swift",
+        "desktop/APIClient.swift",
+        "desktop/Models.swift",
+        "desktop/FishHarnessApp.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r41_wave3_reviews_connectors_im_creator.py"
+      ],
+      "checks": [
+        "tests/test_r41_wave3_reviews_connectors_im_creator.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T96"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T99",
+      "type": "code",
+      "objective": "第三波测试、构建、文档、证据与提交。",
+      "scope": "src/fish_harness/desktop_api.py, src/fish_harness/im.py, desktop/ReviewWorktreeViews.swift, desktop/Views2.swift, desktop/APIClient.swift, desktop/Models.swift, desktop/FishHarnessApp.swift, scripts/build_desktop_app.sh, tests/test_r41_wave3_reviews_connectors_im_creator.py, README.md, docs/DESIGN.md, docs/REVIEW.md",
+      "files": [
+        "src/fish_harness/desktop_api.py",
+        "src/fish_harness/im.py",
+        "desktop/ReviewWorktreeViews.swift",
+        "desktop/Views2.swift",
+        "desktop/APIClient.swift",
+        "desktop/Models.swift",
+        "desktop/FishHarnessApp.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r41_wave3_reviews_connectors_im_creator.py",
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r41_wave3_reviews_connectors_im_creator.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T98"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2793,7 +2854,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "wave 2 complete; wave 3 next",
+  "next": "wave 3 complete; wave 4 next",
   "revisions": {
     "r11": {
       "tasks": [

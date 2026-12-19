@@ -321,3 +321,8 @@
 
 - 轨迹/压缩摘要/侧栏会话 API；WebKit 浏览器、全屏/分屏、/side + 拖拽会话、轨迹只读视图。
 - 测试 4 项；RED 4 失败 0 错误 → GREEN 488/488；TDD valid。
+
+## r41 — 四波第三波（T98–T99）
+
+- PR/MR + worktree、连接器目录/MCP 导入、插件 Discover 索引、Feishu/Lark/QQ 适配器、Creator 草稿；桌面审阅页与插件页 UI。
+- 测试 7 项；RED 7 失败 0 错误 → GREEN 495/495；TDD valid。

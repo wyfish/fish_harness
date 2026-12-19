@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r41: commit r40 then wave3 PR/worktree, MCP import/connectors, plugin discover, IM adapters, creator drafts",
-  "task_hash": "0b88a978c983",
+  "task": "fish_harness r41: implement wave3 backend and desktop",
+  "task_hash": "c917fd672ff7",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T07:32:42.410572+00:00",
+  "recorded_at": "2026-12-19T07:36:21.234839+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "c463d3f129934738",
-  "sig": "a39bfa096e7e4a07a85a697f52981c614085a86f5d166589b762e3d64dd8e51d"
+  "router_engagement": "a40a4a90de47c844",
+  "sig": "471eb1e2312039663de3da08c3098563f28492ef81f9ede3782e48686d629281"
 }

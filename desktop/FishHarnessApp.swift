@@ -3,9 +3,11 @@ import AppKit
 
 enum AppSection: String, CaseIterable, Identifiable {
     case chat, overview, sessions, agents, workspaces, cron, skills, plugins, mcp, models, profiles, gateway, config
-    case connections, market, library, inbox
+    case connections, market, library, inbox, reviews
     case appearance, settings
     var id: String { rawValue }
+    static let reviewsSection: AppSection = .reviews
+    static func reviewsViewFactory() -> some View { ReviewsView() }
 
     var title: String {
         switch self {
@@ -26,6 +28,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .market: return "技能与插件"
         case .library: return "资源库"
         case .inbox: return "收件箱"
+        case .reviews: return "审阅"
         case .appearance: return "外观与键位"
         case .settings: return "设置"
         }
@@ -50,6 +53,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .market: return "storefront"
         case .library: return "photo.on.rectangle.angled"
         case .inbox: return "tray"
+        case .reviews: return "arrow.triangle.pull"
         case .appearance: return "paintbrush"
         case .settings: return "gearshape"
         }

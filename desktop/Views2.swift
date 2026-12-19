@@ -971,6 +971,17 @@ final class PluginsViewState: ObservableObject {
     @Published var terminalMax = "16"
     @Published var terminalTimeout = "120"
     @Published var autoReview = false
+    @Published var showCreator = false
+    @Published var creatorKind = "skill"
+    @Published var creatorName = ""
+    @Published var creatorDescription = ""
+    @Published var creatorInstructions = ""
+    @Published var creatorDraft: CreatorDraftResponse?
+    @Published var discoverQuery = ""
+    @Published var discovered: [PluginDiscoverItem] = []
+    @Published var indexName = ""
+    @Published var indexLocation = ""
+    @Published var connectorItems: [ConnectorItem] = []
 
     func loadBuiltin(_ cfg: BuiltinPluginsConfig) {
         maxDepth = String(cfg.subagents?.max_depth ?? 3)
@@ -1004,6 +1015,17 @@ struct PluginsView: View {
                     Button("从 zip 安装…") {
                         if let path = choosePath(title: "Plugin zip", directories: false, extensions: ["zip"]) { install(path) }
                     }
+                    Button("创造模式") { state.showCreator = true }
+                        .help("对话式生成技能草稿")
+                    Button("导入 MCP 配置") {
+                        Task {
+                            do {
+                                let result = try await model.client.importMcpConfig(source: "claude")
+                                model.flash("已导入 \(result.imported?.count ?? 0) 个 MCP 服务器")
+                                await model.refreshAll()
+                            } catch { model.fail(error) }
+                        }
+                    }
                     Button("刷新") { Task { await model.refreshAll() } }
                 }
             }
@@ -1011,10 +1033,12 @@ struct PluginsView: View {
             Picker("", selection: $state.tab) {
                 Text("已安装").tag("installed")
                 Text("内置配置").tag("builtin")
+                Text("发现").tag("discover")
+                Text("连接器").tag("connectors")
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 260)
+            .frame(width: 460)
             .padding(.vertical, 8)
             .onAppear { state.loadBuiltin(model.builtinPlugins) }
             Divider()
@@ -1058,6 +1082,80 @@ struct PluginsView: View {
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+            } else if state.tab == "discover" {
+                AdaptiveScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("插件索引").font(FishFont.section)
+                        HStack(spacing: 6) {
+                            TextField("索引名称", text: $state.indexName).textFieldStyle(.roundedBorder).frame(width: 140)
+                            TextField("索引地址或本地路径", text: $state.indexLocation).textFieldStyle(.roundedBorder)
+                            Button("添加索引") {
+                                Task {
+                                    do {
+                                        try await model.client.addPluginIndex(name: state.indexName, location: state.indexLocation)
+                                        state.indexName = ""; state.indexLocation = ""
+                                        model.flash("已添加插件索引")
+                                    } catch { model.fail(error) }
+                                }
+                            }
+                        }
+                        HStack(spacing: 6) {
+                            TextField("搜索发现插件", text: $state.discoverQuery).textFieldStyle(.roundedBorder)
+                            Button("搜索") { Task { state.discovered = (try? await model.client.discoverPlugins(query: state.discoverQuery)) ?? [] } }
+                        }
+                        ForEach(state.discovered) { item in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.title ?? item.name).fontWeight(.medium)
+                                    Text(item.description ?? "").font(FishFont.meta).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("安装") {
+                                    Task {
+                                        do {
+                                            try await model.client.installDiscoveredPlugin(name: item.name)
+                                            await model.refreshAll()
+                                            model.flash("已安装 \(item.name)")
+                                        } catch { model.fail(error) }
+                                    }
+                                }
+                            }
+                            .padding(6)
+                            .background(RoundedRectangle(cornerRadius: 7).fill(Color.secondary.opacity(0.06)))
+                        }
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else if state.tab == "connectors" {
+                AdaptiveScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("连接器").font(FishFont.section)
+                        ForEach(state.connectorItems) { item in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.name ?? item.id).fontWeight(.medium)
+                                    Text(item.description ?? "").font(FishFont.meta).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Toggle("", isOn: Binding(
+                                    get: { item.enabled ?? false },
+                                    set: { on in
+                                        Task {
+                                            _ = try? await model.client.toggleConnector(item.id, enabled: on)
+                                            state.connectorItems = (try? await model.client.connectorCatalog()) ?? []
+                                        }
+                                    }))
+                                    .labelsHidden().toggleStyle(.switch)
+                            }
+                            .padding(6)
+                            .background(RoundedRectangle(cornerRadius: 7).fill(Color.secondary.opacity(0.06)))
+                        }
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .task { state.connectorItems = (try? await model.client.connectorCatalog()) ?? [] }
             } else {
             HSplitView {
                 List(selection: $state.selected) {
@@ -1117,6 +1215,53 @@ struct PluginsView: View {
                 }
             }
             }
+        }
+        .sheet(isPresented: $state.showCreator) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("创造模式").font(FishFont.section)
+                Picker("类型", selection: $state.creatorKind) {
+                    Text("技能").tag("skill")
+                    Text("插件").tag("plugin")
+                }.pickerStyle(.segmented).labelsHidden().frame(width: 200)
+                TextField("名称（小写字母/数字/-/_）", text: $state.creatorName).textFieldStyle(.roundedBorder)
+                TextField("描述", text: $state.creatorDescription).textFieldStyle(.roundedBorder)
+                Text("指令").font(FishFont.meta).foregroundStyle(.secondary)
+                TextEditor(text: $state.creatorInstructions).font(FishFont.mono).frame(minHeight: 120)
+                if let draft = state.creatorDraft, let files = draft.files {
+                    ForEach(Array(files.keys.sorted()), id: \.self) { key in
+                        Text("--- \(key) ---").font(FishFont.meta).foregroundStyle(.secondary)
+                        Text(files[key] ?? "").font(FishFont.mono).textSelection(.enabled)
+                    }
+                }
+                HStack {
+                    Spacer()
+                    Button("取消") { state.showCreator = false }
+                    Button("生成草稿") {
+                        Task {
+                            state.creatorDraft = try? await model.client.creatorDraft(
+                                kind: state.creatorKind, name: state.creatorName,
+                                description: state.creatorDescription, instructions: state.creatorInstructions)
+                        }
+                    }
+                    .disabled(state.creatorName.isEmpty)
+                    Button("保存草稿") {
+                        Task {
+                            do {
+                                _ = try await model.client.creatorSave(
+                                    kind: state.creatorKind, name: state.creatorName,
+                                    description: state.creatorDescription, instructions: state.creatorInstructions)
+                                state.showCreator = false
+                                await model.refreshAll()
+                                model.flash("已保存创造模式草稿")
+                            } catch { model.fail(error) }
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(state.creatorDraft == nil)
+                }
+            }
+            .padding(16)
+            .frame(minWidth: 560, minHeight: 420)
         }
     }
 

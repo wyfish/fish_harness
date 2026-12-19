@@ -447,6 +447,47 @@ final class APIClient {
     func builtinPlugins() async throws -> BuiltinPluginsConfig {
         try await get("/plugins/builtin")
     }
+    func pluginIndexes() async throws -> [String: JSONValue] {
+        let res = try await get("/plugins/indexes") as PluginIndexesResponse
+        return res.indexes ?? [:]
+    }
+    func addPluginIndex(name: String, location: String) async throws {
+        _ = try await send("POST", "/plugins/indexes",
+                           body: ["name": name, "location": location], as: OkResponse.self)
+    }
+    func discoverPlugins(query: String = "") async throws -> [PluginDiscoverItem] {
+        let path = query.isEmpty ? "/plugins/discover" : "/plugins/discover?q=" + APIClient.enc(query)
+        let res = try await get(path) as PluginDiscoverResponse
+        return res.plugins ?? []
+    }
+    func installDiscoveredPlugin(name: String) async throws {
+        _ = try await send("POST", "/plugins/discover/install", body: ["name": name], as: OkResponse.self)
+    }
+    func creatorDraft(kind: String, name: String, description: String,
+                      instructions: String) async throws -> CreatorDraftResponse {
+        try await send("POST", "/creator/draft",
+                       body: ["kind": kind, "name": name, "description": description,
+                              "instructions": instructions], as: CreatorDraftResponse.self)
+    }
+    func creatorSave(kind: String, name: String, description: String,
+                     instructions: String) async throws -> CreatorDraftResponse {
+        try await send("POST", "/creator/save",
+                       body: ["kind": kind, "name": name, "description": description,
+                              "instructions": instructions], as: CreatorDraftResponse.self)
+    }
+    func connectorCatalog() async throws -> [ConnectorItem] {
+        let res = try await get("/connectors") as ConnectorCatalogResponse
+        return res.connectors ?? []
+    }
+    func toggleConnector(_ id: String, enabled: Bool) async throws -> ConnectorItem {
+        try await send("POST", "/connectors/\(APIClient.enc(id))",
+                       body: ["enabled": enabled], as: ConnectorItem.self)
+    }
+    func importMcpConfig(source: String = "claude", path: String? = nil) async throws -> McpImportResponse {
+        var body: [String: Any] = ["source": source]
+        if let path = path, !path.isEmpty { body["path"] = path }
+        return try await send("POST", "/mcp/import", body: body, as: McpImportResponse.self)
+    }
     func saveBuiltinPlugins(subagents: BuiltinSubagentConfig, terminal: BuiltinTerminalConfig,
                             autoApprovalReview: Bool) async throws -> BuiltinPluginsConfig {
         let body: [String: Any] = [
@@ -631,6 +672,19 @@ final class APIClient {
     }
     func workspaceDiff(path: String) async throws -> WorkspaceDiffResponse {
         try await get("/workspace/diff?path=" + APIClient.enc(path))
+    }
+    func reviews() async throws -> JSONValue {
+        try await get("/reviews")
+    }
+    func worktrees() async throws -> JSONValue {
+        try await get("/worktrees")
+    }
+    func createWorktree(branch: String, path: String) async throws -> JSONValue {
+        try await send("POST", "/worktrees", body: ["branch": branch, "path": path], as: JSONValue.self)
+    }
+    func removeWorktree(path: String) async throws {
+        let encoded = APIClient.enc(path)
+        _ = try await send("DELETE", "/worktrees?path=" + encoded, body: [:], as: OkResponse.self)
     }
 
     func createTerminal(cwd: String? = nil) async throws -> TerminalSnapshot {

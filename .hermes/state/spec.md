@@ -682,3 +682,17 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 |---|---|
 | AC-128 | 后端 `GET /sessions/{id}/trajectory` 返回按事件生成的 items（user/assistant/tool/compaction 等含 seq/kind/title/detail/ts）；`GET /sessions/{id}/compaction` 返回 summaries；`POST /sessions/{id}/side` 派生带“侧栏”标题与 parent_id 的新会话；未知会话 404。 |
 | AC-129 | Swift BrowserPanelView（WKWebView）与 build 脚本 WebKit 链接；RightOverviewPanel 增加 浏览器/侧栏对话/轨迹 tabs、全屏/分屏按钮、压缩摘要；/side slash 命令；会话行 .draggable(session.id) + 右侧栏 dropDestination；AppModel sideSessionId/sideMessages/openSideChat/openSessionInRightPanel/sendSideMessage/trajectory/compactionSummaries；APIClient createSideSession/sessionTrajectory/sessionCompaction；新增测试 4 项全过，全量/构建/证据/提交。 |
+
+---
+
+# Spec Revision r41 — 四波第三波（PR/Worktree、连接器/MCP导入、插件发现、IM 适配、创造模式草稿）
+
+## Background
+第三波：代码审阅与 worktree 隔离；官方连接器目录与从 Claude/Codex 导入 MCP；插件索引 Discover；飞书/Lark/QQ 发送适配器；Creator 对话式技能草稿预览/保存。
+
+## Acceptance Criteria (r41, material ≤2)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-130 | 后端 worktree 创建/列表/删除（真实 git worktree）与 GET /reviews（provider/available/items）；POST /mcp/import 解析 mcpServers 并写入 home mcp_servers；GET /connectors（linear/notion/feishu/wecom/dingtalk 等）与 POST /connectors/{id} 启用持久化；插件索引 POST/GET /plugins/indexes、GET /plugins/discover、POST /plugins/discover/install（真实安装）；POST /creator/draft 返回 skill/plugin 预览不落盘、/creator/save 落盘；FeishuAdapter/QQAdapter 通过本地 HTTP 验证发送。 |
+| AC-131 | Swift 新增 ReviewWorktreeViews.swift（代码审阅/PR/MR/worktree UI）与 .reviews 页面；PluginsView 增加 发现/插件索引/连接器/导入 MCP/创造模式 草稿 UI；APIClient/Models 对应方法/结构；构建包含新文件；新增测试 7 项全过，全量/构建/证据/提交。 |

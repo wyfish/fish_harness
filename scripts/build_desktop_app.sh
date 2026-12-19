@@ -37,7 +37,8 @@ swiftc -O -swift-version 5 -target "$TARGET" -sdk "$SDK_PATH" -parse-as-library 
   "$ROOT/desktop/ComposerExtras.swift" \
   "$ROOT/desktop/AppearanceSettingsView.swift" \
   "$ROOT/desktop/HermesPages.swift" \
-  "$ROOT/desktop/BrowserPanelView.swift"
+  "$ROOT/desktop/BrowserPanelView.swift" \
+  "$ROOT/desktop/ReviewWorktreeViews.swift"
 
 echo "[3/4] bundle metadata + embedded backend" >&2
 cp "$ROOT/desktop/Info.plist" "$APP/Contents/Info.plist"

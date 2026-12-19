@@ -1,1 +1,1 @@
-{"nonce": "c463d3f1299347388fae7d5666e19530", "route": "full", "task": "fish_harness r41: commit r40 then wave3 PR/worktree, MCP import/connectors, plugin discover, IM adapters, creator drafts", "created_at": "1797665560", "consumed": true, "sig": "6fc3a238a769503443ad2e08321e462a", "consumed_at": "1797665562"}
+{"nonce": "a40a4a90de47c844798ef3259acaaac2", "route": "full", "task": "fish_harness r41: implement wave3 backend and desktop", "created_at": "1797665779", "consumed": true, "sig": "9969d95b4af41ca08b05ecaef54775f0", "consumed_at": "1797665781"}

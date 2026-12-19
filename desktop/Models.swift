@@ -20,6 +20,13 @@ enum FishFont {
 
 // MARK: - Flexible JSON value
 
+extension JSONValue {
+    subscript(key: String) -> JSONValue? {
+        if case .object(let dict) = self { return dict[key] }
+        return nil
+    }
+}
+
 enum JSONValue: Codable {
     case string(String)
     case number(Double)
@@ -200,6 +207,56 @@ struct CompactionSummary: Codable, Identifiable, Hashable {
 struct CompactionResponse: Codable {
     var session_id: String?
     var summaries: [CompactionSummary]
+    var count: Int?
+}
+
+struct PluginIndexRequest: Codable {
+    var name: String?
+    var location: String?
+}
+
+struct PluginDiscoverItem: Codable, Identifiable, Hashable {
+    var name: String
+    var title: String?
+    var description: String?
+    var version: String?
+    var index: String?
+    var id: String { name }
+}
+
+struct CreatorDraftResponse: Codable {
+    var kind: String?
+    var name: String?
+    var description: String?
+    var files: [String: String]?
+    var written: Bool?
+}
+
+struct ConnectorItem: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String?
+    var description: String?
+    var auth: String?
+    var enabled: Bool?
+}
+
+struct McpImportResponse: Codable {
+    var imported: [String]?
+    var skipped: [String]?
+    var count: Int?
+}
+
+struct PluginIndexesResponse: Codable {
+    var indexes: [String: JSONValue]?
+}
+
+struct PluginDiscoverResponse: Codable {
+    var plugins: [PluginDiscoverItem]?
+    var count: Int?
+}
+
+struct ConnectorCatalogResponse: Codable {
+    var connectors: [ConnectorItem]?
     var count: Int?
 }
 
