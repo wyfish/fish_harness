@@ -173,3 +173,34 @@ class CompressionLock:
 
     def __exit__(self, exc_type, exc, tb):
         return False
+
+
+def restore_checkpoint(checkpoint_store, session_store, session_id: str,
+                       checkpoint_path, mode: str = "branch") -> dict:
+    """Restore a verified checkpoint without rewriting raw history.
+
+    ``branch`` creates a new child session (parent_id=session_id);
+    ``inline`` appends a checkpoint/restore event that resets the projection.
+    """
+    data = checkpoint_store.load(checkpoint_path)
+    if str(data.get("session_id") or "") != str(session_id):
+        raise ValueError("checkpoint session does not match target session")
+    messages = checkpoint_store.restore_messages(checkpoint_path)
+    rows = [message.to_dict() for message in messages]
+    if mode == "branch":
+        child = session_store.create(parent_id=session_id, extra={"model": data.get("model") or "mock-model"})
+        child.append("checkpoint/restore", checkpoint_ref=str(checkpoint_path),
+                     source_session_id=session_id, mode="branch",
+                     messages=rows, restored_tokens=data.get("tokens_before"))
+        return {"mode": "branch", "session_id": child.session_id,
+                "parent_id": session_id, "messages": len(rows),
+                "checkpoint_ref": str(checkpoint_path)}
+    if mode == "inline":
+        log = session_store.open(session_id)
+        log.append("checkpoint/restore", checkpoint_ref=str(checkpoint_path),
+                   source_session_id=session_id, mode="inline",
+                   messages=rows, restored_tokens=data.get("tokens_before"))
+        return {"mode": "inline", "session_id": session_id,
+                "parent_id": log.parent_id, "messages": len(rows),
+                "checkpoint_ref": str(checkpoint_path)}
+    raise ValueError(f"unknown restore mode: {mode!r}")

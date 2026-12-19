@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "r69 phase1 transactional fail-closed context compaction with recovery ladder and fault-injection tests",
-  "task_hash": "a7be28d18b92",
+  "task": "r70 context v2 phases 2-5: meter/policy, cache-aligned summaries, pruner/archive, ledger/restore/observability, eval",
+  "task_hash": "9ec1b526218e",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T15:30:19.108710+00:00",
+  "recorded_at": "2026-12-19T15:38:14.643393+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "1037869067d09d74",
-  "sig": "0097c9efdee4c9f8c4e797d94893cc7adf3504aaa4d59353d1633762ee6df9b9"
+  "router_engagement": "9b193901083a4650",
+  "sig": "9f0542ad20e181738c89915622aded5ec0bff4ca95a2b70811970c14fc9b2bee"
 }

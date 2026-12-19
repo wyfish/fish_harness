@@ -1,0 +1,24 @@
+{
+  "id": "T139",
+  "type": "code",
+  "objective": "上下文管理 v2 Phase 2-5 核心：ContextMeter/route policy/模型切换压缩、cache-aligned 摘要、head/tail pruner+归档、图片 offload 接口、FactLedger/DriftGuard、checkpoint restore/branch、压缩时间线与健康报告、长程 eval。",
+  "scope": "src/fish_harness/{context_meter.py,context_policy in context.py,context_images.py,context_ledger.py,context.py,context_checkpoint.py,loop.py,agent.py,session.py,config.py,configschema.py}, scripts/context_eval.py, tests/",
+  "files": [
+    "src/fish_harness/context_meter.py",
+    "src/fish_harness/context_ledger.py",
+    "src/fish_harness/context_images.py"
+  ],
+  "checks": [
+    "tests/test_r70_context_phases.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T138"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r70",
+  "status": "complete"
+}

@@ -920,3 +920,12 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 - AC-196: 摘要截断或 finish_reason=length、确定性回退（默认）、摘要不小于被选范围时默认 fail-closed，不替换历史；`context_degraded_fallback=true` 时 deterministic/truncated 才可显式降级提交并标记 degraded。
 - AC-197: 自动压缩失败发出 compaction_blocked 并停止本回合重复尝试，请求继续；provider overflow 且压缩阻塞时发出 context_overflow_unrecoverable。
 - AC-198: 崩溃遗留的未闭合 compaction/start 在打开 session 时可恢复为 compaction/end(error=orphan_start)；旧 compaction/tool_prune 事件继续兼容投影；现有 595 测试全部通过。
+
+## r70 — 上下文管理 v2 Phase 2-5 核心
+
+- AC-199: ContextMeter 统一估算（CJK 分档、envelope 指纹、provider usage 仅同 envelope 复用、分类 breakdown）。
+- AC-200: route policy 支持 headroom/output reserve/retain/threshold 公式；模型切换时按目标容量自动触发 compaction 并记录 answered_route 来源。
+- AC-201: head/tail 工具裁剪（middle pruned）+ 压缩时归档原始工具输出到 artifacts/<session>/pruned 且 stub 指向 archive/session_search。
+- AC-202: cache-aligned 摘要回放会话 system 前缀 + typed 历史 + 最终 checkpoint 指令；图片 offload 纯投影接口。
+- AC-203: ContextFactLedger 确定性抽取带 provenance、pinned 校验/回填 Verified facts、预算/冲突；staged_compact 集成 ledger；checkpoint restore 支持 branch/inline 且不重写原始日志；context_report 提供 compaction_timeline/health/fact_ledger/drift_report。
+- AC-204: long-horizon eval 脚本 deterministic 运行 10 轮压缩，pinned fact retention >=0.99，618+ 测试全部通过。

@@ -238,10 +238,12 @@ class FishRuntime:
         policy = ContextPolicy.from_config(self.config)
         history = []
         last_compaction = None
+        log_events = []
         if session_id:
             try:
                 log = self.sessions.open(session_id)
                 history = log.messages()
+                log_events = list(log.events)
                 for event in reversed(log.events):
                     if event.type == "compaction":
                         last_compaction = dict(event.data)
@@ -284,7 +286,16 @@ class FishRuntime:
         report = build_context_report(
             history, sections=pairs, skills_index=self.skills.index_text(),
             memory_snapshot=self.memory.snapshot(), policy=policy,
-            last_compaction=last_compaction, tools=tool_schemas, usage=usage_snapshot)
+            last_compaction=last_compaction, tools=tool_schemas, usage=usage_snapshot,
+            events=log_events)
+        try:
+            from .context_ledger import ContextFactLedger
+            ledger = ContextFactLedger()
+            ledger.ingest(history)
+            report["fact_ledger"] = ledger.to_dict()
+            report["drift_report"] = ledger.drift_report()
+        except Exception:
+            pass
         report["session_id"] = session_id
         return report
 

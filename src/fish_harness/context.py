@@ -80,6 +80,63 @@ def resolve_context_window(config: dict | None = None, model: str | None = None)
     return chosen or 128000
 
 
+def resolve_route_policy(config: dict | None, provider: str = "", model: str = "") -> dict:
+    """Resolve per-provider/model compaction policy (headroom, output reserve, retain)."""
+    cfg = config or {}
+    chosen = {}
+    for item in cfg.get("route_policies") or []:
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("provider") or "") == str(provider or "") and \
+                str(item.get("model") or "") == str(model or ""):
+            chosen = dict(item)
+            break
+    merged = dict(cfg)
+    merged.update(chosen)
+    window = int(merged.get("context_window") or chosen.get("context_window") or 128000)
+    output_reserve = int(merged.get("output_reserve_tokens") or 0)
+    headroom = int(merged.get("headroom_tokens") or 0)
+    try:
+        threshold_ratio = float(merged.get("threshold_ratio",
+                                           merged.get("auto_compact_threshold", 0.8)))
+    except (TypeError, ValueError):
+        threshold_ratio = 0.8
+    try:
+        retain_ratio = float(merged.get("retain_ratio", merged.get("context_tail_ratio", 0.25)))
+    except (TypeError, ValueError):
+        retain_ratio = 0.25
+    retain_tokens = chosen.get("retain_tokens")
+    if retain_tokens is None:
+        retain_tokens = int(max(0, window - output_reserve) * retain_ratio)
+    else:
+        retain_tokens = int(retain_tokens)
+    return {"provider": str(provider or ""), "model": str(model or ""),
+            "context_window": window, "output_reserve_tokens": output_reserve,
+            "headroom_tokens": headroom, "threshold_ratio": threshold_ratio,
+            "retain_ratio": retain_ratio, "retain_tokens": retain_tokens,
+            "summary_provider": str(chosen.get("summarization_provider")
+                                    or chosen.get("summary_provider") or ""),
+            "summary_model": str(chosen.get("summarization_model")
+                                 or chosen.get("summary_model") or "")}
+
+
+def resolve_threshold_tokens(policy: dict | None, window: int | None = None,
+                             output_reserve: int | None = None) -> int:
+    policy = policy or {}
+    window = int(window if window is not None else policy.get("context_window") or 128000)
+    output = int(output_reserve if output_reserve is not None
+                 else policy.get("output_reserve_tokens") or 0)
+    headroom = int(policy.get("headroom_tokens") or 0)
+    try:
+        ratio = float(policy.get("threshold_ratio", policy.get("threshold", 0.8)))
+    except (TypeError, ValueError):
+        ratio = 0.8
+    raw = window * ratio
+    if headroom or output:
+        return max(32, int(min(raw, window - output - headroom)))
+    return int(raw)
+
+
 @dataclass
 class ContextPolicy:
     context_window: int = 128000
@@ -97,6 +154,8 @@ class ContextPolicy:
     post_tool_prune_threshold: float = 0.75
     summary_timeout_seconds: float = 0.0
     idle_compaction_seconds: float = 0.0
+    prune_head_chars: int = 0
+    prune_tail_chars: int = 0
 
     @classmethod
     def from_config(cls, config: dict | None) -> "ContextPolicy":
@@ -119,6 +178,8 @@ class ContextPolicy:
                           ("prune_keep_recent_tools", "prune_keep_recent_tools"),
                           ("max_summary_chars", "max_summary_chars"),
                           ("max_input_chars", "max_input_chars"),
+                          ("prune_head_chars", "prune_head_chars"),
+                          ("prune_tail_chars", "prune_tail_chars"),
                           ("max_compactions_per_turn", "max_compactions_per_turn")):
             if config.get(key) is not None:
                 try:
@@ -169,6 +230,8 @@ class ContextPolicy:
             "post_tool_prune_threshold": self.post_tool_prune_threshold,
             "summary_timeout_seconds": self.summary_timeout_seconds,
             "idle_compaction_seconds": self.idle_compaction_seconds,
+            "prune_head_chars": self.prune_head_chars,
+            "prune_tail_chars": self.prune_tail_chars,
         }
 
 
@@ -203,6 +266,7 @@ class CompactionOutcome:
     archived_tool_outputs: list = None
     summary_truncated: bool = False
     summary_finish_reason: str = ""
+    ledger_verified: int = 0
 
     def __post_init__(self):
         if self.tail is None:
@@ -278,7 +342,8 @@ def _already_pruned(content: str) -> bool:
 
 def prune_tool_outputs_with_meta(messages, min_chars: int = 400, keep_recent: int = 2, *,
                                  archive=None, session_id: str = "",
-                                 protect_skills: bool = True):
+                                 protect_skills: bool = True,
+                                 head_chars: int = 0, tail_chars: int = 0):
     """Replace older long tool outputs with deterministic stubs.
 
     The most recent ``keep_recent`` tool messages and ``skill_view`` bodies stay
@@ -301,7 +366,11 @@ def prune_tool_outputs_with_meta(messages, min_chars: int = 400, keep_recent: in
                 and not _already_pruned(message.content)
                 and len(message.content) >= max(1, int(min_chars))):
             name = message.name or "tool"
-            head = message.content[:160].strip().replace("\n", " ")
+            head_len = int(head_chars) if int(head_chars or 0) > 0 else 160
+            tail_len = max(0, int(tail_chars or 0))
+            head = message.content[:max(1, head_len)].strip().replace("\n", " ")
+            tail = (message.content[-tail_len:].strip().replace("\n", " ")
+                    if tail_len > 0 else "")
             stub = f"[pruned {name} output: {len(message.content)} chars; head: {head}]"
             saved = re.search(r"\[output saved to ([^\s]+)", message.content)
             meta: dict = {"seq": getattr(message, "seq", None), "name": name,
@@ -328,9 +397,14 @@ def prune_tool_outputs_with_meta(messages, min_chars: int = 400, keep_recent: in
                 details.append(
                     f"recover with session_search(session_id='{session_id}', "
                     f"role_filter='tool', detail='full')")
+            middle = "; middle pruned" if tail_len > 0 else ""
+            tail_text = f"; tail: {tail}" if tail_len > 0 else ""
             if details:
                 stub = (f"[pruned {name} output: {len(message.content)} chars; "
-                        + "; ".join(details) + f"; head: {head}]")
+                        + "; ".join(details) + middle + f"; head: {head}" + tail_text + "]")
+            elif tail_len > 0:
+                stub = (f"[pruned {name} output: {len(message.content)} chars; "
+                        f"head: {head}" + middle + tail_text + "]")
             if meta.get("seq") is not None or ref:
                 archived.append(meta)
             out.append(replace(message, content=stub))
@@ -342,11 +416,13 @@ def prune_tool_outputs_with_meta(messages, min_chars: int = 400, keep_recent: in
 
 def prune_tool_outputs(messages, min_chars: int = 400, keep_recent: int = 2, *,
                        archive=None, session_id: str = "",
-                       protect_skills: bool = True):
+                       protect_skills: bool = True, head_chars: int = 0,
+                       tail_chars: int = 0):
     """Backward-compatible ``(out, count)`` wrapper around the metadata variant."""
     out, pruned, _ = prune_tool_outputs_with_meta(
         messages, min_chars=min_chars, keep_recent=keep_recent, archive=archive,
-        session_id=session_id, protect_skills=protect_skills)
+        session_id=session_id, protect_skills=protect_skills,
+        head_chars=head_chars, tail_chars=tail_chars)
     return out, pruned
 
 
@@ -652,6 +728,31 @@ def build_typed_summary_messages(older, instructions: str = "", max_input_chars:
     return messages
 
 
+def build_cache_aligned_summary_messages(older, system_prompt: str, instructions: str = "",
+                                         max_input_chars: int = 24000,
+                                         current_request: str = "") -> list[dict]:
+    """Replay the conversation's own system prompt + typed history, then append
+    the checkpoint compaction instruction as the final user message (KV-cache aligned)."""
+    body = [m for m in older if not is_summary_message(m)]
+    transcript = _typed_messages(body)
+    transcript, truncated = _shrink_typed_messages(transcript, max(200, int(max_input_chars or 0)))
+    instruction = (
+        "You are performing a CONTEXT CHECKPOINT COMPACTION. Create a handoff summary for "
+        "another LLM that will resume the task.\n"
+        "Include: Current progress and key decisions; Important context, constraints, or "
+        "user preferences; What remains to be done; Critical data, examples, or references.\n"
+        "Use these section headings when useful: Goal, Constraints & Preferences, Decisions, "
+        "Files & Paths, Commands & Results, Errors & Fixes, Open Tasks, Verbatim User Requests.\n"
+        "Output only the checkpoint text; do not call any tool. Merge an earlier "
+        "<compacted-summary> if present.\n\n"
+        + _summary_instruction(older, instructions=instructions,
+                               current_request=current_request))
+    if truncated:
+        instruction += "\n\n[transcript truncated]"
+    return [{"role": "system", "content": system_prompt}, *transcript,
+            {"role": "user", "content": instruction}]
+
+
 def _deterministic_digest(older, instructions: str = "", current_request: str = "") -> str:
     lines = ["Summary of earlier conversation (deterministic fallback):"]
     if current_request:
@@ -705,7 +806,12 @@ def _cap_summary(summary: str, max_chars: int, instructions: str = "") -> str:
 
 
 def _build_summary_prompt(older, *, typed_input: bool, instructions: str,
-                          max_input_chars: int, current_request: str) -> list[dict]:
+                          max_input_chars: int, current_request: str,
+                          system_prompt: str = "", cache_aligned: bool = False) -> list[dict]:
+    if cache_aligned and system_prompt:
+        return build_cache_aligned_summary_messages(
+            older, system_prompt, instructions=instructions,
+            max_input_chars=max_input_chars, current_request=current_request)
     if typed_input:
         return build_typed_summary_messages(older, instructions=instructions,
                                             max_input_chars=max_input_chars,
@@ -718,7 +824,8 @@ def _build_summary_prompt(older, *, typed_input: bool, instructions: str,
 def summarize_older_detailed(older, provider=None, instructions: str = "",
                              max_summary_chars: int = 6000, max_input_chars: int = 24000,
                              current_request: str = "", *, typed_input: bool = False,
-                             router=None) -> SummaryOutcome:
+                             router=None, system_prompt: str = "",
+                             cache_aligned: bool = False) -> SummaryOutcome:
     """Summarize older history with telemetry, typed input and route resilience."""
     outcome = SummaryOutcome()
     summary = ""
@@ -727,7 +834,9 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
             return _build_summary_prompt(older, typed_input=typed_input,
                                          instructions=instructions,
                                          max_input_chars=chars,
-                                         current_request=current_request)
+                                         current_request=current_request,
+                                         system_prompt=system_prompt,
+                                         cache_aligned=cache_aligned)
         result = router.complete(builder, max_input_chars=max_input_chars)
         summary = (result.text or "").strip()
         outcome.attempts = [attempt.to_dict() for attempt in result.attempts]
@@ -740,7 +849,9 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
         prompt = _build_summary_prompt(older, typed_input=typed_input,
                                        instructions=instructions,
                                        max_input_chars=max_input_chars,
-                                       current_request=current_request)
+                                       current_request=current_request,
+                                       system_prompt=system_prompt,
+                                       cache_aligned=cache_aligned)
         try:
             response = provider.complete(prompt, [])
             summary = (getattr(response, "text", "") or "").strip()
@@ -755,7 +866,8 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                 try:
                     retry_prompt = _build_summary_prompt(
                         older, typed_input=typed_input, instructions=instructions,
-                        max_input_chars=retry_chars, current_request=current_request)
+                        max_input_chars=retry_chars, current_request=current_request,
+                        system_prompt=system_prompt, cache_aligned=cache_aligned)
                     response = provider.complete(retry_prompt, [])
                     summary = (getattr(response, "text", "") or "").strip()
                     if summary:
@@ -800,7 +912,9 @@ def summarize_older(older, provider=None, instructions: str = "", max_summary_ch
 def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
                    instructions: str = "", tail_override_tokens: int | None = None, *,
                    session_id: str = "", archive=None, router=None,
-                   typed_input: bool | None = None) -> CompactionOutcome:
+                   typed_input: bool | None = None, system_prompt: str = "",
+                   tools=None, cache_aligned_summary: bool = False,
+                   ledger=None) -> CompactionOutcome:
     policy = policy or ContextPolicy()
     messages = list(messages)
     tokens_before = estimate_tokens(messages)
@@ -822,7 +936,8 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
         older, min_chars=policy.prune_tool_min_chars,
         keep_recent=policy.prune_keep_recent_tools,
         archive=archive, session_id=session_id,
-        protect_skills=policy.protect_skill_outputs)
+        protect_skills=policy.protect_skill_outputs,
+        head_chars=policy.prune_head_chars, tail_chars=policy.prune_tail_chars)
     current_request = ""
     for message in reversed(tail):
         if message.role == "user" and not is_summary_message(message):
@@ -833,8 +948,13 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
         pruned_older, provider=provider, instructions=instructions,
         max_summary_chars=policy.max_summary_chars,
         max_input_chars=policy.max_input_chars,
-        current_request=current_request, typed_input=use_typed, router=router)
+        current_request=current_request, typed_input=use_typed, router=router,
+        system_prompt=system_prompt, cache_aligned=cache_aligned_summary)
     summary = summary_outcome.summary
+    ledger_verified = 0
+    if ledger is not None:
+        summary = ledger.ensure_pinned(summary)
+        ledger_verified = len([f for f in ledger.pinned() if f.text in summary])
     summary_message = Message(role="user", content=SUMMARY_PREFIX + "\n" + summary)
     tokens_after = estimate_tokens([summary_message]) + estimate_tokens(tail)
     summarized = sum(1 for m in older if not is_summary_message(m))
@@ -851,7 +971,8 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
                              typed_input=use_typed,
                              archived_tool_outputs=archived,
                              summary_truncated=summary_outcome.truncated,
-                             summary_finish_reason=summary_outcome.finish_reason)
+                             summary_finish_reason=summary_outcome.finish_reason,
+                             ledger_verified=ledger_verified)
 
 
 _CATEGORY_BY_SECTION = {
@@ -872,7 +993,7 @@ _CATEGORY_LABELS = {
 def context_report(history, sections=None, prompt_text: str = "", skills_index: str = "",
                    memory_snapshot: str = "", policy: ContextPolicy | None = None,
                    last_compaction: dict | None = None, tools=None,
-                   usage: dict | None = None) -> dict:
+                   usage: dict | None = None, events=None) -> dict:
     policy = policy or ContextPolicy()
     history = list(history or [])
     sections = list(sections or [])
@@ -922,6 +1043,36 @@ def context_report(history, sections=None, prompt_text: str = "", skills_index: 
     usage_snapshot = dict(usage or {})
     tokens_source = str(usage_snapshot.get("source") or "estimate")
     threshold_tokens = int(window * policy.threshold) if window else 0
+    timeline = []
+    active_starts = set()
+    degraded_count = 0
+    for event in list(events or []):
+        etype = getattr(event, "type", "")
+        data = getattr(event, "data", {}) or {}
+        if etype == "compaction/start":
+            active_starts.add(str(data.get("compaction_id") or getattr(event, "seq", "")))
+        elif etype == "compaction/end":
+            active_starts.discard(str(data.get("compaction_id") or ""))
+        elif etype == "compaction":
+            row = {"compaction_id": data.get("compaction_id", ""),
+                   "trigger": data.get("trigger", data.get("auto_reason", "manual")),
+                   "tokens_before": data.get("tokens_before"),
+                   "tokens_after": data.get("tokens_after"),
+                   "degraded": bool(data.get("degraded")),
+                   "summary_chars": len(str(data.get("summary") or "")),
+                   "error": None}
+            timeline.append(row)
+            if row["degraded"]:
+                degraded_count += 1
+        elif etype == "compaction_blocked":
+            timeline.append({"compaction_id": data.get("compaction_id", ""),
+                             "trigger": data.get("trigger", data.get("auto_reason", "")),
+                             "tokens_before": None, "tokens_after": None,
+                             "degraded": False, "summary_chars": 0,
+                             "error": data.get("reason", "blocked")})
+    health = {"orphan_start_count": len(active_starts),
+              "degraded_count": degraded_count,
+              "compaction_count": len(timeline)}
     return {
         "policy": policy.to_dict(),
         "history_messages": len(history),
@@ -940,4 +1091,6 @@ def context_report(history, sections=None, prompt_text: str = "", skills_index: 
         "remaining_tokens": max(0, window - total) if window else 0,
         "usage": usage_snapshot,
         "tokens_source": tokens_source,
+        "compaction_timeline": timeline,
+        "health": health,
     }

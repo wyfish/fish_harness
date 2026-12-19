@@ -135,6 +135,9 @@ class SessionLog:
                         out.append(Message.from_dict(item))
                     elif isinstance(item, Message):
                         out.append(item)
+            elif event.type == "checkpoint/restore":
+                out = [Message.from_dict(item) for item in event.data.get("messages") or []
+                       if isinstance(item, dict)]
         return out
 
     SETTING_KEYS = ("model", "provider", "reasoning_effort")

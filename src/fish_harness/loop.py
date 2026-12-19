@@ -22,7 +22,8 @@ import uuid
 from datetime import datetime, timezone
 
 from .compaction import compact, estimate_tokens, should_compact
-from .context import (ContextPolicy, prune_tool_outputs_with_meta, split_tail,
+from .context import (ContextPolicy, prune_tool_outputs_with_meta,
+                      resolve_route_policy, resolve_threshold_tokens, split_tail,
                       staged_compact)
 from .context_accounting import ContextUsageStore, ContextUsageTracker
 from .context_checkpoint import CompressionLock, ContextCheckpointStore
@@ -46,6 +47,11 @@ DEFAULT_CONFIG = {
     "context_checkpoint_before_compress": True,
     "context_checkpoint_required": False,
     "context_degraded_fallback": False,
+    "model_switch_compaction": False,
+    "route_policies": [],
+    "cache_aligned_summary": False,
+    "prune_head_chars": 0,
+    "prune_tail_chars": 0,
     "context_checkpoint_keep": 20,
     "compression_lock_stale_seconds": 600.0,
     "dynamic_token_accounting": True,
@@ -147,6 +153,7 @@ class AgentLoop:
             pass
         if idle_last_ts:
             self._maybe_idle_compact(thread, idle_last_ts)
+        self._maybe_model_switch_compact(thread)
         thread.emit_event("user_message", text=text)
         steps = 0
         max_steps = int(self.config.get("max_steps", 50))
@@ -214,6 +221,10 @@ class AgentLoop:
                 return
 
             self._record_usage(thread, response, estimated_prompt)
+            try:
+                setattr(thread, "_answered_route", self._route_signature())
+            except Exception:
+                pass
             calls = list(getattr(response, "tool_calls", None) or [])
             thread.emit_event(
                 "assistant_message", text=getattr(response, "text", "") or "",
@@ -338,6 +349,57 @@ class AgentLoop:
                                   tokens=tokens, context_window=window)
 
     # -- compaction -------------------------------------------------------
+    def _route_signature(self) -> str:
+        provider_name = str(self.config.get("provider")
+                            or type(self.provider).__name__)
+        return f"{provider_name}/{self.config.get('model', '')}"
+
+    def _maybe_model_switch_compact(self, thread):
+        signature = self._route_signature()
+        previous = getattr(thread, "_last_route_signature", None)
+        try:
+            setattr(thread, "_last_route_signature", signature)
+        except Exception:
+            pass
+        if not self.config.get("model_switch_compaction", False):
+            return None
+        if not previous or previous == signature:
+            return None
+        log = getattr(thread, "log", None)
+        if log is None or not log.messages():
+            return None
+        provider_name = str(self.config.get("provider") or type(self.provider).__name__)
+        route = resolve_route_policy(self.config, provider_name,
+                                     str(self.config.get("model") or ""))
+        threshold = resolve_threshold_tokens(
+            route, route.get("context_window"), route.get("output_reserve_tokens"))
+        if self._estimate_prompt_tokens(thread) < threshold:
+            return None
+        return self.do_compact(
+            thread, instructions="model switch compaction for target route capacity",
+            auto_reason="model_switch")
+
+    def _archive_tool_output(self, thread, message) -> str:
+        home = self._home()
+        session_id = getattr(thread, "session_id", None) or ""
+        if not home or not session_id:
+            return ""
+        base = pathlib.Path(home) / "artifacts" / session_id / "pruned"
+        base.mkdir(parents=True, exist_ok=True)
+        seq = getattr(message, "seq", None)
+        name = "".join(ch if ch.isalnum() or ch in ("-", "_", ".") else "_"
+                       for ch in str(getattr(message, "name", "tool") or "tool"))
+        path = base / f"{seq if seq is not None else 'x'}-{name}.txt"
+        try:
+            path.write_text(str(getattr(message, "content", "") or ""), encoding="utf-8")
+            try:
+                os.chmod(path, 0o600)
+            except OSError:
+                pass
+            return str(path)
+        except OSError:
+            return ""
+
     def _maybe_auto_compact(self, thread) -> bool:
         if getattr(thread, "_context_compaction_blocked", None):
             return False
@@ -392,7 +454,9 @@ class AgentLoop:
         pruned_history, pruned, archived = prune_tool_outputs_with_meta(
             history, min_chars=policy.prune_tool_min_chars,
             keep_recent=policy.prune_keep_recent_tools, session_id=session_id,
-            protect_skills=policy.protect_skill_outputs)
+            protect_skills=policy.protect_skill_outputs,
+            head_chars=policy.prune_head_chars, tail_chars=policy.prune_tail_chars,
+            archive=lambda message: self._archive_tool_output(thread, message))
         if pruned <= 0:
             return False
         replacements = []
@@ -577,10 +641,20 @@ class AgentLoop:
             degraded_allowed = bool(self.config.get("context_degraded_fallback", False))
 
             if staged:
+                try:
+                    schemas = self.pipeline.registry.schemas(
+                        toolsets=self.config.get("toolsets"),
+                        denied=self.config.get("denied_tools"))
+                except Exception:
+                    schemas = []
                 outcome = staged_compact(
                     history, provider=provider, policy=policy, instructions=instructions,
                     tail_override_tokens=tail_override, session_id=session_id,
-                    router=self._summary_router())
+                    router=self._summary_router(),
+                    system_prompt=self.prompt_builder.render(self.variables),
+                    tools=schemas,
+                    cache_aligned_summary=bool(self.config.get("cache_aligned_summary", False)),
+                    archive=lambda message: self._archive_tool_output(thread, message))
                 summary = outcome.summary or ""
                 error_code = ""
                 error_message = ""
@@ -641,6 +715,9 @@ class AgentLoop:
                     forgotten_seqs=list(outcome.forgotten_seqs),
                     reduction=round(reduction, 4), thrashed=thrashed,
                     checkpoint=checkpoint, auto_reason=auto_reason, trigger=trigger,
+                    summary_route_source=("explicit" if self.compaction_provider is not None
+                                          else ("answered_route" if getattr(thread, "_answered_route", None)
+                                                else "main")),
                     compaction_id=compaction_id, base_generation=base_generation,
                     surface_generation=base_generation + 1, base_seq=base_seq,
                     start_seq=start_event.seq, shadowed_seqs=shadowed_seqs,

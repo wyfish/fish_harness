@@ -735,3 +735,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 配置：DEFAULTS/configschema 新增 `context_degraded_fallback`（默认 false）及中文说明。
 - 兼容：旧 `compaction`/`tool_prune` 日志与投影继续工作；CLI/Desktop 旧 API 返回字段保持。
 - 测试：tests/test_r69_context_transaction.py（12 tests）+ 更新 r15/r5 中依赖默认确定性回退的旧测试（显式 context_degraded_fallback=true / 为 overflow 测试提供可压缩历史）。
+
+## v0.70 上下文管理 v2 Phase 2-5 核心（r70）
+
+- Phase 2 ContextMeter / route policy / threshold 公式 / model_switch compaction / answered route 来源。
+- Phase 3 cache-aligned 摘要、head/tail pruner、工具输出归档、context_images offload 投影。
+- Phase 4 ContextFactLedger/DriftGuard、staged_compact ledger 回填、checkpoint restore branch/inline、compaction timeline/health report。
+- Phase 5 scripts/context_eval.py 长程 deterministic eval；618 tests。

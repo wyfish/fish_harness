@@ -466,3 +466,9 @@
 - 新增 tests/test_r69_context_transaction.py（12 tests，故障注入/兼容/恢复/降级覆盖）。
 - 全量 607 tests OK（skipped 94）。
 - 行为变更：默认确定性摘要回退改为 fail-closed；旧 r15/r5 测试改为显式启用 context_degraded_fallback 或提供可压缩历史。
+
+## r70 — 上下文管理 v2 Phase 2-5 核心
+
+- 实现 ContextMeter/route policy/model-switch compaction、cache-aligned summary、head/tail pruner+archive、image offload 投影接口、FactLedger/DriftGuard、checkpoint restore branch/inline、timeline/health report、long-horizon eval。
+- 新增 tests/test_r70_context_phases.py（11 tests）；全量 618 tests OK（skipped 94）。
+- 默认关闭新策略开关以保持兼容；多模态 offload 为接口层；CLI restore/桌面时间线为展示层后续。
