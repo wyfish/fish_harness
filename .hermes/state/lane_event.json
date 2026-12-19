@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "r72 context v2 productization: desktop context UI/API, live eval, provider-aware image offload",
-  "task_hash": "6ef629319872",
+  "task": "r73 desktop context settings smoke regression",
+  "task_hash": "e26f12c4acc7",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T15:57:23.092881+00:00",
+  "recorded_at": "2026-12-19T16:04:33.819616+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "d166c960527b2352",
-  "sig": "baf9f3d14a772ccab2ce17450162e51836f18f890c6d99fc019e278ccecc1b3a"
+  "router_engagement": "d8570eb2a08d57fc",
+  "sig": "54ee3e09e56c959d9c507e6e610e32abf19cb7da0f104be224a232fcf4ec0d6d"
 }

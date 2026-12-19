@@ -943,3 +943,8 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 - AC-210: provider-aware image offload 接入 loop（文本全 offload/视觉预算保留最新/可关闭/事件记录）。
 - AC-211: scripts/context_eval.py --live 真实 provider 评测；deepseek-flash rounds=1 通过；密钥不输出。
 - AC-212: Python 635 tests OK；桌面 typecheck + vitest 15 OK；live eval 实测通过。
+
+## r73 — 桌面上下文管理页 Smoke 回归
+
+- AC-213: Electron smoke 进入设置→上下文管理，确认 tab 选中、会话选择器存在、上下文指标/压缩时间线/检查点与恢复/上下文报告渲染、无 alert、a11y_issues=0。
+- AC-214: smoke 结果包含 settings_context 字段；npm run smoke 实跑 ELECTRON_SMOKE_OK，14 页渲染通过，a11y_issues=0。

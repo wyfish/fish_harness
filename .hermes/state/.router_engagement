@@ -1,1 +1,1 @@
-{"nonce": "d166c960527b23525e27356b05c73722", "route": "full", "task": "r72 context v2 productization: desktop context UI/API, live eval, provider-aware image offload", "created_at": "1797695841", "consumed": true, "sig": "512e176bf6c77e40e633762fc27d6fc8", "consumed_at": "1797695843"}
+{"nonce": "d8570eb2a08d57fc579671ffb14b333a", "route": "full", "task": "r73 desktop context settings smoke regression", "created_at": "1797696272", "consumed": true, "sig": "6e1113374a32b3a5801d98fb734666f5", "consumed_at": "1797696273"}

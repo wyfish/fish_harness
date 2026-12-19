@@ -411,6 +411,45 @@ async function checkLibraryLayout(win) {
   return result
 }
 
+async function checkSettingsContext(win) {
+  await win.webContents.executeJavaScript(`(() => {
+    const tab = document.querySelector('#settings-tab-context')
+    if (tab) tab.click()
+  })()`)
+  let state = null
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    state = await win.webContents.executeJavaScript(`(() => {
+      const tab = document.querySelector('#settings-tab-context')
+      const panel = document.querySelector('#settings-tabpanel')
+      const text = panel ? (panel.textContent || '') : ''
+      const select = document.querySelector('#context-session')
+      const alertNode = panel ? panel.querySelector('[role="alert"]') : null
+      return {
+        tabActive: tab ? tab.getAttribute('aria-selected') : null,
+        hasSessionSelect: Boolean(select),
+        sessionValue: select ? select.value : '',
+        hasMetrics: text.includes('上下文指标'),
+        hasTimeline: text.includes('压缩时间线'),
+        hasCheckpoints: text.includes('检查点与恢复'),
+        hasReport: text.includes('上下文报告'),
+        alert: alertNode ? (alertNode.textContent || '').trim() : '',
+      }
+    })()`)
+    if (state.tabActive === 'true' && state.hasSessionSelect && state.hasMetrics
+        && state.hasTimeline && state.hasCheckpoints && !state.alert) break
+  }
+  if (!state || state.tabActive !== 'true' || !state.hasSessionSelect || !state.hasMetrics
+      || !state.hasTimeline || !state.hasCheckpoints || !state.hasReport || state.alert) {
+    throw new Error('settings context tab check failed: ' + JSON.stringify(state))
+  }
+  const audit = await a11yAudit(win)
+  if (audit.issueCount > 0) {
+    throw new Error('settings context tab a11y issues: ' + JSON.stringify(audit))
+  }
+  return { ...state, a11y_issues: audit.issueCount }
+}
+
 async function runSmoke() {
   let code = 1
   try {
@@ -513,6 +552,7 @@ async function runSmoke() {
     const pageResults = []
     let pageA11yIssues = 0
     let libraryAudit = null
+    let settingsAudit = null
     for (const page of ['overview', 'sessions', 'agents', 'connections', 'market', 'library', 'cron', 'workspaces', 'mcp', 'gateway', 'models', 'config', 'settings', 'chat']) {
       const target = pathToFileURL(path.join(APP_ROOT, 'dist', 'index.html')).href + `?page=${page}`
       await win.loadURL(target)
@@ -531,6 +571,10 @@ async function runSmoke() {
         await new Promise((resolve) => setTimeout(resolve, 500))
         libraryAudit = await checkLibraryLayout(win)
       }
+      if (page === 'settings') {
+        settingsAudit = await checkSettingsContext(win)
+        pageA11yIssues += settingsAudit.a11y_issues || 0
+      }
     }
     const schemaResp = await fetch(`${info.baseUrl}/config/schema`, { headers })
     const schema = await schemaResp.json()
@@ -546,7 +590,7 @@ async function runSmoke() {
     if (!chatResp.ok) throw new Error(`chat HTTP ${chatResp.status}`)
     const chat = await chatResp.json()
     const result = {
-      ok: Boolean(loaded && overview && chat.reply),
+      ok: Boolean(loaded && overview && chat.reply && settingsAudit && settingsAudit.hasMetrics),
       renderer_ready: loaded,
       version: overview.version,
       provider: overview.provider,
@@ -558,6 +602,7 @@ async function runSmoke() {
       sidebar_layout: sidebarLayout,
       sidebar_menu: sidebarMenu,
       library: libraryAudit,
+      settings_context: settingsAudit,
       a11y,
       a11y_issues: a11y.issueCount + pageA11yIssues,
       pages_checked: pageResults.length,

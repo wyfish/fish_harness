@@ -483,3 +483,8 @@
 
 - 桌面 API+UI（上下文管理 tab、时间线、检查点分支/原地恢复）；provider-aware image offload；live eval（真实 deepseek-flash 1 轮通过）。
 - Python 635 tests OK；桌面 typecheck + 15 vitest OK；新增 tests/test_r72_productization.py（6 tests）。
+
+## r73 — 桌面上下文管理页 Smoke 回归
+
+- 新增 checkSettingsContext smoke：点击上下文管理 tab、验证指标/时间线/检查点/报告与 a11y；npm run smoke 实跑通过（settings_context 全 true，a11y 0）。
+- 新增 tests/test_r73_context_smoke.py。

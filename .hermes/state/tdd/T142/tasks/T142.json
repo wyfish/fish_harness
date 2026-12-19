@@ -1,0 +1,22 @@
+{
+  "id": "T142",
+  "type": "code",
+  "objective": "为桌面设置→上下文管理页补 Electron smoke 截图/交互级回归：点击 tab、验证指标/时间线/检查点/报告渲染、独立 a11y 审计，结果暴露 settings_context。",
+  "scope": "apps/desktop/electron/main.mjs, tests/test_r73_context_smoke.py, docs/",
+  "files": [
+    "apps/desktop/electron/main.mjs"
+  ],
+  "checks": [
+    "tests/test_r73_context_smoke.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T141"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r73",
+  "status": "complete"
+}

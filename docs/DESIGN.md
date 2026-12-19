@@ -752,3 +752,7 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 桌面“设置 → 上下文管理”：指标、压缩时间线、检查点列表、分支/原地恢复；后端 checkpoints/restore API 含路径穿越校验。
 - live 长程评测 `scripts/context_eval.py --live`（deepseek-flash rounds=1 通过，密钥不输出）。
 - provider-aware 图片 offload 接入 loop（文本 provider 全 offload，视觉 provider 预算保留最新，事件 image_offload）。
+
+## v0.73 桌面上下文管理页 Smoke 回归（r73）
+
+- Electron smoke 点击设置→上下文管理，校验会话选择、指标、时间线、检查点/报告渲染及 a11y=0；结果暴露 settings_context。
