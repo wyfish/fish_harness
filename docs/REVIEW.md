@@ -199,3 +199,8 @@
 - 后端：会话 unread/color/workspace/export markdown + 迁移；API；rename 空标题清除。
 - 桌面：会话侧栏（搜索/筛选/分区/行/菜单）、顶部会话操作菜单、重命名/删除 alert、导出 NSSavePanel、终端/分支/颜色/工作区/复制 ID/未读。
 - 测试：test_r19_chat_menu.py 4 项；RED 4 失败 0 错误 → GREEN 405/405；TDD valid；AX 实测侧栏 12 条会话。
+
+## r20 — 移除对话左侧常驻历史列表（T54–T55）
+
+- 移除 ChatView 左侧会话侧栏与显示/隐藏开关，删除 ChatSessionSidebar/SessionSidebarRow；保留会话操作菜单与后端 API。
+- 测试：更新 r19 UI 断言 + 新增 test_r20_remove_chat_sidebar.py 2 项；RED 2 失败 0 错误 → GREEN 407/407；TDD valid；AX 实测对话页无历史列表。

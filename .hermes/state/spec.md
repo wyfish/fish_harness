@@ -363,3 +363,16 @@ Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal
 |---|---|
 | AC-73 | 会话索引扩展：conversations 表新增 `unread`、`color` 列（迁移兼容旧库）；`_row` 输出 unread/color；`_index_session` 重建保留 unread/color/workspace；新增 `set_unread`、`set_color`、`set_workspace`、`export_markdown`（标题/会话 ID/模型/时间 + 用户/助手消息 + 压缩摘要，文件名 .md，无标题为 无标题会话）。API：`POST /sessions/{id}/unread|color|workspace`（color 仅 red/orange/yellow/green/blue/purple/pink/gray，null/空清空；workspace null 清空）、`GET /sessions/{id}/export`、`POST /sessions/{id}/rename` 允许空标题清除（缺少 title 仍 400）。 |
 | AC-74 | 桌面端 Chat 复刻 Hermes 对话菜单：ChatView 新增可折叠会话侧栏（显示/隐藏会话列表）含 `搜索会话…`、筛选菜单（全部/已置顶/未读/已归档）、`新建对话`、刷新；分区 `已置顶`/`会话`/`未读`/`已归档会话`；空态 `暂无会话`/`没有会话匹配“…”`/`没有会话符合这些筛选条件`/全部置顶提示；行显示颜色条、置顶图钉、未读点、标题或 `无标题会话`、时间年龄（刚刚/N分/N时/N天）、agent 标签；行 kebab 菜单与右键 contextMenu 共用 Hermes 顺序：`在终端中打开`、`重命名…`、`置顶/取消置顶`、`标记为未读/已读`、`外观`（无颜色 + 8 色）、`复制 ID`、`分支`、`导出`、`移动到工作区`（当前目录（无工作区）+ workspaces）、`归档/取消归档`、`删除`；顶部标题菜单旁新增当前会话 `会话操作` 菜单；重命名 alert `重命名会话` / placeholder `无标题会话` / `留空则清除。`；删除确认 `删除会话？` / `这将永久删除“X”，且无法撤销。`；打开会话自动标记已读；导出用 NSSavePanel 保存 markdown；终端打开在会话 cwd 启动 Terminal；AppModel 加载 archivedSessions；Models/APIClient 增加字段与方法；新增 tests/test_r19_chat_menu.py（4）全过；全量 405 通过；桌面重建 + AX 实测会话侧栏 12 条会话；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r20 — 移除对话页左侧常驻历史列表
+
+## Background
+用户反馈左侧菜单栏下一直显示对话历史列表影响美观，要求移除。r19 的会话操作菜单保留在顶部标题/会话操作入口。
+
+## Acceptance Criteria (r20, material ≤3)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-75 | `ChatView` 不再渲染 `ChatSessionSidebar` 与左侧会话历史列表；移除 `显示/隐藏会话列表` 开关与 `sidebar.left` 按钮；保留顶部标题下拉（最近会话）与当前会话 `会话操作` 菜单（重命名/删除弹窗仍可用）；删除 `ChatSessionSidebar`/`SessionSidebarRow` 组件与 `showSidebar` 状态；r19 菜单其余功能与后端 API/索引不变；更新 r19 UI 测试并新增 tests/test_r20_remove_chat_sidebar.py（2）全过；全量 406 通过；桌面重建 + AX 实测对话页无历史列表；文档/证据/提交。 |

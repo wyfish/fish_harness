@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r19: replicate Hermes desktop Chat menu/conversation experience",
-  "task_hash": "bc2f14f0fd73",
+  "task": "fish_harness r20: remove always-visible conversation history list from left chat sidebar",
+  "task_hash": "6a641d7e7ce9",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T00:00:37.564229+00:00",
+  "recorded_at": "2026-12-19T00:18:08.032176+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "5c1156499fffef7b",
-  "sig": "71d8377af1ef8ff49c0055591467b3849850d408ad36cc440586e1af678b9ee7"
+  "router_engagement": "afdc6fc5f23e5017",
+  "sig": "6b37b08a4500bf96c094964b1bcd8d87851f93c361a554a51138b586d7b6afd7"
 }

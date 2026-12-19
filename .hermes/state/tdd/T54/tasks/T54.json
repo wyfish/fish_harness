@@ -1,0 +1,25 @@
+{
+  "id": "T54",
+  "type": "code",
+  "objective": "移除 ChatView 左侧常驻会话历史列表与切换开关，删除侧栏组件，保留会话操作菜单；更新测试。",
+  "scope": "desktop/ShellViews.swift, desktop/SessionMenuViews.swift, tests/test_r19_chat_menu.py, tests/test_r20_remove_chat_sidebar.py",
+  "files": [
+    "desktop/ShellViews.swift",
+    "desktop/SessionMenuViews.swift",
+    "tests/test_r19_chat_menu.py",
+    "tests/test_r20_remove_chat_sidebar.py"
+  ],
+  "checks": [
+    "tests/test_r20_remove_chat_sidebar.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T52"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r20",
+  "status": "complete"
+}

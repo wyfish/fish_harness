@@ -1,1 +1,1 @@
-{"nonce": "5c1156499fffef7b99b063573c6de9de", "route": "full", "task": "fish_harness r19: replicate Hermes desktop Chat menu/conversation experience", "created_at": "1797638436", "consumed": true, "sig": "878d9bd9e40a7d0b9643c36d1114fb6b", "consumed_at": "1797638437"}
+{"nonce": "afdc6fc5f23e5017c94219927567fe9e", "route": "full", "task": "fish_harness r20: remove always-visible conversation history list from left chat sidebar", "created_at": "1797639487", "consumed": true, "sig": "112b4478b7dbde2c4aba84b2e7d43cb1", "consumed_at": "1797639488"}

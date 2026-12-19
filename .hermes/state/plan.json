@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r19",
+  "plan_revision": "r20",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r19",
+  "spec_revision": "r20",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -208,7 +208,8 @@
     "AC-71",
     "AC-72",
     "AC-73",
-    "AC-74"
+    "AC-74",
+    "AC-75"
   ],
   "tasks": [
     {
@@ -1583,6 +1584,52 @@
         "T52"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T54",
+      "type": "code",
+      "objective": "移除 ChatView 左侧常驻会话历史列表与切换开关，删除侧栏组件，保留会话操作菜单；更新测试。",
+      "scope": "desktop/ShellViews.swift, desktop/SessionMenuViews.swift, tests/test_r19_chat_menu.py, tests/test_r20_remove_chat_sidebar.py",
+      "files": [
+        "desktop/ShellViews.swift",
+        "desktop/SessionMenuViews.swift",
+        "tests/test_r19_chat_menu.py",
+        "tests/test_r20_remove_chat_sidebar.py"
+      ],
+      "checks": [
+        "tests/test_r20_remove_chat_sidebar.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T52"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T55",
+      "type": "code",
+      "objective": "r20 文档、TDD/证据/提交与桌面 AX 验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r20_remove_chat_sidebar.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T54"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -1618,7 +1665,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r19 complete; candidate frozen after evidence",
+  "next": "r20 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

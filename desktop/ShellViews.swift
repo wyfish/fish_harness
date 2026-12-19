@@ -616,11 +616,6 @@ struct ChatView: View {
             topBar
             Divider()
             HStack(spacing: 0) {
-                if sessionState.showSidebar {
-                    ChatSessionSidebar(state: sessionState)
-                        .frame(width: 256)
-                    Divider()
-                }
                 VStack(spacing: 0) {
                     messageList
                     composer
@@ -666,15 +661,6 @@ struct ChatView: View {
 
     private var topBar: some View {
         HStack(spacing: 10) {
-            Button {
-                sessionState.showSidebar.toggle()
-            } label: {
-                Image(systemName: "sidebar.left").font(FishFont.ui)
-            }
-            .buttonStyle(.borderless)
-            .help(sessionState.showSidebar ? "隐藏会话列表" : "显示会话列表")
-            .accessibilityLabel(sessionState.showSidebar ? "隐藏会话列表" : "显示会话列表")
-
             Menu {
                 Button("新建对话") { model.newChat() }
                 Divider()

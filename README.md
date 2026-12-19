@@ -498,6 +498,12 @@ the fish Desktop shell was restructured to follow the same information architect
 - **后端**：conversations 表新增 `unread`、`color`（旧库自动 ALTER 迁移）；`set_unread`/`set_color`/`set_workspace`/`export_markdown`；重建索引保留 unread/color/workspace；API 新增 `/sessions/{id}/unread|color|workspace` 与 `GET /sessions/{id}/export`，`rename` 允许空标题清除。
 - **测试**：`tests/test_r19_chat_menu.py`（4）；全量 405 通过；桌面重建 + AX 实测会话侧栏显示 12 条会话与 `会话操作`/`隐藏会话列表` 控件。
 
+### 移除对话左侧常驻历史列表（r20）
+
+- 按反馈移除 ChatView 左侧常驻的对话历史列表（`ChatSessionSidebar` / `SessionSidebarRow`）与 `显示/隐藏会话列表` 开关，对话区恢复全宽布局。
+- 会话操作菜单保留：顶部标题下拉的最近会话列表 + 当前会话 `会话操作` 菜单（在终端中打开、重命名…、置顶、未读、外观、复制 ID、分支、导出、移动到工作区、归档、删除），重命名/删除弹窗与后端 API 不变。
+- 测试：更新 `tests/test_r19_chat_menu.py` UI 断言并新增 `tests/test_r20_remove_chat_sidebar.py`（2）；全量 407 通过；桌面重建 + AX 实测无历史列表。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -560,7 +566,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (405 tests, offline)
+tests/                    unittest suite (407 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

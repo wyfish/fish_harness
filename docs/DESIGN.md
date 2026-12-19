@@ -406,3 +406,8 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 后端：ConversationIndex 新增 unread/color/workspace/export_markdown 与迁移；desktop_api unread/color/workspace/export 路由；rename 允许空标题。
 - 桌面：SessionMenuViews.swift（SessionSidebarState、SessionMenuContent、ChatSessionSidebar、SessionSidebarRow、颜色面板、年龄/标题 helper）；ShellViews ChatView 集成侧栏/顶部会话操作/重命名与删除 alert；AppModel archivedSessions、unread/color/workspace/export/fork/copy/terminal；Models/APIClient 对应字段与方法。
 - 测试：test_r19_chat_menu.py 4 项；全量 405；桌面重建 + AX 实测会话侧栏。
+
+## v0.19 移除对话左侧常驻历史列表（r20）
+
+- ShellViews ChatView 移除 ChatSessionSidebar 渲染与显示/隐藏会话列表切换；SessionMenuViews 删除 ChatSessionSidebar/SessionSidebarRow 组件与 showSidebar 状态；保留 SessionMenuContent、顶部标题会话列表与当前会话操作菜单、重命名/删除弹窗。
+- 测试：test_r19_chat_menu.py 更新 UI 断言；新增 test_r20_remove_chat_sidebar.py；全量 407；桌面重建 + AX 实测。
