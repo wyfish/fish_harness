@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "r65 show all 7 reasoning effort levels in desktop chat select with Chinese labels",
-  "task_hash": "0a81db87be04",
+  "task": "r66/r67 finalize evidence and commit context parity",
+  "task_hash": "d587f0395b83",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T14:35:00.645049+00:00",
+  "recorded_at": "2026-12-19T15:09:14.743602+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "47853f756dc824a8",
-  "sig": "47f7c662bf5df1ccd0e99d57d8b56321051aaab6c341eaa38857502df00d2f1f"
+  "router_engagement": "3d2293a13b206005",
+  "sig": "01f6cd16375118e5b47143b94502449047a52c2180ac8bb22966fecf7b7a243a"
 }

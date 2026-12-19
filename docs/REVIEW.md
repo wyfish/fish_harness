@@ -442,3 +442,14 @@
 
 - `Chat.tsx` 推理强度 select 由 4 项扩展为 7 项：默认/关闭/最低/低/中/高/最高，values 与后端 `REASONING_EFFORTS` 顺序一致。
 - 新增 tests/test_r65_reasoning_levels.py（UI 选项 + 后端顺序对齐）；typecheck、vitest 15、Electron smoke OK。
+
+## r66 — 上下文管理对齐 Hermes
+
+- 新增 context_accounting/context_resilience/context_checkpoint；context.py 扩展类型化摘要、恢复指针、技能保护、分类报告；loop.py 接入真实 usage、摘要路由、检查点/锁、工具后裁剪与空闲压缩；session.py 支持 tool_prune overlay；agent.py session_search 支持原始事件 role_filter/detail 与持久化 usage 报告。
+- TDD T136：RED 21 assertion failures → GREEN 595 tests OK（skipped 94）。
+- 未纳入范围（平台不适用/后续）：provider 原生压缩（当前 OpenAI-compatible 无原生 compact）、多模态图片淘汰（文本 provider）、Hermes 级 prompt-cache tier/handoff（当前保持系统前缀稳定与 cached_tokens 统计）。
+
+## r67 — @ 上下文引用展开
+
+- 新增 context_refs.py（file/folder/image/link 有界展开、敏感路径与私网链接拦截、预算截断），AgentLoop 接线并发出 context_references 事件。
+- TDD T137：RED 4 assertion failures → GREEN 595 tests OK。

@@ -92,6 +92,11 @@ class ContextPolicy:
     max_input_chars: int = 24000
     max_compactions_per_turn: int = 1
     min_reduction: float = 0.10
+    typed_summary_input: bool = False
+    protect_skill_outputs: bool = True
+    post_tool_prune_threshold: float = 0.75
+    summary_timeout_seconds: float = 0.0
+    idle_compaction_seconds: float = 0.0
 
     @classmethod
     def from_config(cls, config: dict | None) -> "ContextPolicy":
@@ -126,6 +131,21 @@ class ContextPolicy:
                 policy.min_tail_messages = int(config["min_tail_messages"])
             except (TypeError, ValueError):
                 pass
+        for key, attr in (("typed_summary_input", "typed_summary_input"),
+                          ("protect_skill_outputs", "protect_skill_outputs")):
+            if config.get(key) is not None:
+                value = config[key]
+                if isinstance(value, str):
+                    value = value.strip().lower() in ("1", "true", "yes", "on")
+                setattr(policy, attr, bool(value))
+        for key, attr in (("post_tool_prune_threshold", "post_tool_prune_threshold"),
+                          ("summary_timeout_seconds", "summary_timeout_seconds"),
+                          ("idle_compaction_seconds", "idle_compaction_seconds")):
+            if config.get(key) is not None:
+                try:
+                    setattr(policy, attr, float(config[key]))
+                except (TypeError, ValueError):
+                    pass
         return policy
 
     def tail_budget_tokens(self) -> int:
@@ -144,6 +164,11 @@ class ContextPolicy:
             "max_input_chars": self.max_input_chars,
             "max_compactions_per_turn": self.max_compactions_per_turn,
             "min_reduction": self.min_reduction,
+            "typed_summary_input": self.typed_summary_input,
+            "protect_skill_outputs": self.protect_skill_outputs,
+            "post_tool_prune_threshold": self.post_tool_prune_threshold,
+            "summary_timeout_seconds": self.summary_timeout_seconds,
+            "idle_compaction_seconds": self.idle_compaction_seconds,
         }
 
 
@@ -169,12 +194,37 @@ class CompactionOutcome:
     boundary: bool = False
     merged_previous: bool = False
     forgotten_seqs: list = None
+    summary_attempts: list = None
+    summary_route: str = ""
+    summary_fallback: bool = False
+    summary_fallback_reason: str = ""
+    deterministic_fallback: bool = False
+    typed_input: bool = False
+    archived_tool_outputs: list = None
 
     def __post_init__(self):
         if self.tail is None:
             self.tail = []
         if self.forgotten_seqs is None:
             self.forgotten_seqs = []
+        if self.summary_attempts is None:
+            self.summary_attempts = []
+        if self.archived_tool_outputs is None:
+            self.archived_tool_outputs = []
+
+
+@dataclass
+class SummaryOutcome:
+    summary: str = ""
+    attempts: list = None
+    route: str = ""
+    fallback_used: bool = False
+    fallback_reason: str = ""
+    deterministic: bool = False
+
+    def __post_init__(self):
+        if self.attempts is None:
+            self.attempts = []
 
 
 def _cost(message: Message) -> int:
@@ -214,31 +264,85 @@ def split_tail(messages, budget_tokens: int, min_messages: int = 2):
     return older, selected
 
 
-def prune_tool_outputs(messages, min_chars: int = 400, keep_recent: int = 2):
+_PRUNED_STUB_RE = re.compile(r"^\[pruned [^\]]+ output:")
+
+
+def _already_pruned(content: str) -> bool:
+    text = str(content or "")
+    return bool(_PRUNED_STUB_RE.match(text)) or "output demoted at compaction" in text
+
+
+def prune_tool_outputs_with_meta(messages, min_chars: int = 400, keep_recent: int = 2, *,
+                                 archive=None, session_id: str = "",
+                                 protect_skills: bool = True):
     """Replace older long tool outputs with deterministic stubs.
 
-    The most recent ``keep_recent`` tool messages stay intact. Returns a new
-    list (inputs are not mutated) and the number of pruned outputs.
+    The most recent ``keep_recent`` tool messages and ``skill_view`` bodies stay
+    intact (skill safety).  Pruned stubs carry a recovery pointer to the raw
+    append-only session events (via ``session_search``) and, when supplied, an
+    optional ``archive(message)`` callback reference.  Returns ``(out, count,
+    archived)``; inputs are not mutated.
     """
     messages = list(messages)
     tool_positions = [i for i, m in enumerate(messages) if m.role == "tool"]
     protected = set(tool_positions[-keep_recent:]) if keep_recent > 0 else set()
+    if protect_skills:
+        protected.update(i for i, m in enumerate(messages)
+                         if m.role == "tool" and (m.name or "") == "skill_view")
     out: list[Message] = []
     pruned = 0
+    archived: list[dict] = []
     for i, message in enumerate(messages):
         if (message.role == "tool" and i not in protected
+                and not _already_pruned(message.content)
                 and len(message.content) >= max(1, int(min_chars))):
             name = message.name or "tool"
             head = message.content[:160].strip().replace("\n", " ")
             stub = f"[pruned {name} output: {len(message.content)} chars; head: {head}]"
             saved = re.search(r"\[output saved to ([^\s]+)", message.content)
+            meta: dict = {"seq": getattr(message, "seq", None), "name": name,
+                          "chars": len(message.content)}
+            ref = ""
+            if archive is not None:
+                try:
+                    ref_value = archive(message)
+                    if isinstance(ref_value, dict):
+                        ref = str(ref_value.get("ref") or ref_value.get("path") or "")
+                        meta.update(ref_value)
+                    elif ref_value:
+                        ref = str(ref_value)
+                except Exception:
+                    ref = ""
+            details = []
             if saved:
+                details.append(f"saved: {saved.group(1)}")
+                meta["saved"] = saved.group(1)
+            if ref:
+                details.append(f"archive: {ref}")
+                meta["ref"] = ref
+            if session_id:
+                details.append(
+                    f"recover with session_search(session_id='{session_id}', "
+                    f"role_filter='tool', detail='full')")
+            if details:
                 stub = (f"[pruned {name} output: {len(message.content)} chars; "
-                        f"saved: {saved.group(1)}; head: {head}]")
+                        + "; ".join(details) + f"; head: {head}]")
+            if meta.get("seq") is not None or ref:
+                archived.append(meta)
             out.append(replace(message, content=stub))
             pruned += 1
         else:
             out.append(message)
+    return out, pruned, archived
+
+
+def prune_tool_outputs(messages, min_chars: int = 400, keep_recent: int = 2, *,
+                       archive=None, session_id: str = "",
+                       protect_skills: bool = True):
+    """Backward-compatible ``(out, count)`` wrapper around the metadata variant."""
+    out, pruned, _ = prune_tool_outputs_with_meta(
+        messages, min_chars=min_chars, keep_recent=keep_recent, archive=archive,
+        session_id=session_id, protect_skills=protect_skills)
     return out, pruned
 
 
@@ -299,6 +403,93 @@ def _render_tool_calls(message: Message) -> str:
             args = str(call.arguments)
         parts.append(f"{call.name}({args})")
     return ", ".join(parts)
+
+
+def collect_skill_names(messages) -> list[str]:
+    """Return skills whose ``skill_view`` output is being compacted away."""
+    names: list[str] = []
+    for message in messages:
+        for call in getattr(message, "tool_calls", []) or []:
+            if call.name != "skill_view":
+                continue
+            args = call.arguments if isinstance(call.arguments, dict) else {}
+            name = str(args.get("name") or "").strip()
+            if name and name not in names:
+                names.append(name)
+    return names
+
+
+def skill_safety_marker(skill_names) -> str:
+    names = [n for n in (skill_names or []) if n]
+    if not names:
+        return ""
+    joined = ", ".join(names)
+    return ("Skill Safety Rule: the full bodies of these previously loaded skills were "
+            f"compacted away: {joined}. Call skill_view(name=<skill>) again before relying "
+            "on their instructions.")
+
+
+def _summary_system_prompt(instructions: str = "") -> str:
+    system = (
+        "You compress conversation history for a coding agent. Produce a dense markdown summary "
+        "of the segment so work can continue without the original messages.\n\n"
+        "Use exactly these section headings:\n"
+        "## Goal\n"
+        "## Constraints & Preferences\n"
+        "## Decisions\n"
+        "## Files & Paths\n"
+        "## Commands & Results\n"
+        "## Errors & Fixes\n"
+        "## Open Tasks\n"
+        "## Verbatim User Requests\n\n"
+        "Rules:\n"
+        "- Copy the user's requests verbatim into 'Verbatim User Requests' when they carry requirements.\n"
+        "- Keep exact file paths, commands, tool names and error messages.\n"
+        "- Separate verified facts (observed in tool output) from unverified hypotheses; label both explicitly.\n"
+        "- Merge any existing summary; never drop facts it already contains.\n"
+        "- Never invent facts that are not present in the transcript.\n"
+        "- Be concise; omit filler and duplicated tool output.\n"
+    )
+    if instructions:
+        system += f"\nAdditional instructions: {instructions}\n"
+    return system
+
+
+def _summary_instruction(older, instructions: str = "", current_request: str = "",
+                         contract_text: str = "") -> str:
+    """Shared anchor/instruction block used by legacy and typed prompts."""
+    existing_summary = ""
+    body: list[Message] = []
+    for message in older:
+        if is_summary_message(message):
+            existing_summary = strip_summary(message.content).strip()
+            continue
+        body.append(message)
+    parts: list[str] = []
+    if existing_summary:
+        parts.append("Existing summary to merge (do not lose facts):\n" + existing_summary)
+    if contract_text:
+        parts.append("Conversation segment to compress:\n" + contract_text)
+    requests = collect_verbatim_user_requests(older)
+    if requests:
+        parts.append("Verbatim user requests (preserve exactly):\n" + "\n".join(f"- {item}" for item in requests))
+    paths = collect_paths(older)
+    tools = collect_tool_names(older)
+    anchors: list[str] = []
+    if paths:
+        anchors.append("Files/paths mentioned: " + ", ".join(paths))
+    if tools:
+        anchors.append("Tools used: " + ", ".join(tools))
+    if anchors:
+        parts.append("Anchors:\n" + "\n".join(anchors))
+    if current_request:
+        parts.append("Current request (kept verbatim in tail):\n" + current_request)
+    if instructions:
+        parts.append("Additional instructions: " + instructions)
+    marker = skill_safety_marker(collect_skill_names(older))
+    if marker:
+        parts.append(marker)
+    return "\n\n".join(parts)
 
 
 def build_summary_messages(older, instructions: str = "", max_input_chars: int = 24000,
@@ -370,6 +561,93 @@ def build_summary_messages(older, instructions: str = "", max_input_chars: int =
     return [{"role": "system", "content": system}, {"role": "user", "content": "\n\n".join(parts)}]
 
 
+def _typed_messages(older) -> list[dict]:
+    """Convert older history to real role-typed messages with tool pairing repair."""
+    body: list[Message] = [m for m in older if not is_summary_message(m)]
+    by_call: dict[str, tuple[int, Message]] = {}
+    for index, message in enumerate(body):
+        if message.role == "tool" and message.tool_call_id:
+            by_call.setdefault(message.tool_call_id, (index, message))
+    consumed: set[int] = set()
+    out: list[dict] = []
+    for index, message in enumerate(body):
+        if index in consumed:
+            continue
+        if message.role == "assistant" and message.tool_calls:
+            row: dict = {"role": "assistant", "content": message.content or ""}
+            row["tool_calls"] = [
+                {"id": call.id, "type": "function",
+                 "function": {"name": call.name,
+                              "arguments": json.dumps(call.arguments, ensure_ascii=False)}}
+                for call in message.tool_calls]
+            out.append(row)
+            for call in message.tool_calls:
+                found = by_call.get(call.id)
+                if found is not None:
+                    consumed.add(found[0])
+                    content = found[1].content or ""
+                else:
+                    content = "[tool result omitted during compaction]"
+                out.append({"role": "tool", "tool_call_id": call.id,
+                            "name": call.name, "content": content})
+        elif message.role == "tool":
+            # Orphan tool output without an originating call: drop rather than
+            # promote it to a user/assistant role.
+            continue
+        elif message.role in ("user", "assistant", "system"):
+            out.append({"role": message.role, "content": message.content or ""})
+    return out
+
+
+def _shrink_typed_messages(messages: list[dict], max_input_chars: int) -> tuple[list[dict], bool]:
+    """Drop oldest transcript rows, then trim contents, to fit the input budget."""
+    if max_input_chars <= 0:
+        return messages, False
+    def size(rows):
+        return sum(len(json.dumps(row, ensure_ascii=False)) for row in rows)
+    rows = [dict(row) for row in messages]
+    truncated = False
+    while len(rows) > 1 and size(rows) > max_input_chars:
+        rows.pop(0)
+        truncated = True
+    if size(rows) > max_input_chars:
+        excess = size(rows) - max_input_chars
+        for row in rows:
+            text = str(row.get("content") or "")
+            if excess <= 0 or not text:
+                continue
+            cut = min(len(text), max(32, excess))
+            row["content"] = text[:-cut]
+            excess -= cut
+            truncated = True
+    return rows, truncated
+
+
+def build_typed_summary_messages(older, instructions: str = "", max_input_chars: int = 24000,
+                                 current_request: str = "") -> list[dict]:
+    """Role-typed summarizer input (Hermes-style anti-forgery transcript).
+
+    Tool output stays in ``role=tool``; only genuine user turns are ``role=user``.
+    The first user message carries the same anchors/instructions as the legacy
+    builder so existing callers and tests can inspect ``messages[1]``.
+    """
+    body = [m for m in older if not is_summary_message(m)]
+    transcript = _typed_messages(body)
+    budget = max(200, int(max_input_chars or 0))
+    transcript, truncated = _shrink_typed_messages(transcript, budget)
+    instruction = _summary_instruction(older, instructions=instructions,
+                                       current_request=current_request)
+    if truncated:
+        instruction += "\n\n[transcript truncated]"
+    messages = [
+        {"role": "system", "content": _summary_system_prompt(instructions)},
+        {"role": "user", "content": instruction},
+        *transcript,
+        {"role": "user", "content": "Produce the structured compaction summary now."},
+    ]
+    return messages
+
+
 def _deterministic_digest(older, instructions: str = "", current_request: str = "") -> str:
     lines = ["Summary of earlier conversation (deterministic fallback):"]
     if current_request:
@@ -422,25 +700,64 @@ def _cap_summary(summary: str, max_chars: int, instructions: str = "") -> str:
     return body[:budget].rstrip() + marker + suffix
 
 
-def summarize_older(older, provider=None, instructions: str = "", max_summary_chars: int = 6000,
-                    max_input_chars: int = 24000, current_request: str = "") -> str:
+def _build_summary_prompt(older, *, typed_input: bool, instructions: str,
+                          max_input_chars: int, current_request: str) -> list[dict]:
+    if typed_input:
+        return build_typed_summary_messages(older, instructions=instructions,
+                                            max_input_chars=max_input_chars,
+                                            current_request=current_request)
+    return build_summary_messages(older, instructions=instructions,
+                                  max_input_chars=max_input_chars,
+                                  current_request=current_request)
+
+
+def summarize_older_detailed(older, provider=None, instructions: str = "",
+                             max_summary_chars: int = 6000, max_input_chars: int = 24000,
+                             current_request: str = "", *, typed_input: bool = False,
+                             router=None) -> SummaryOutcome:
+    """Summarize older history with telemetry, typed input and route resilience."""
+    outcome = SummaryOutcome()
     summary = ""
-    if provider is not None:
-        prompt = build_summary_messages(older, instructions=instructions,
-                                        max_input_chars=max_input_chars,
-                                        current_request=current_request)
+    if router is not None:
+        def builder(chars: int):
+            return _build_summary_prompt(older, typed_input=typed_input,
+                                         instructions=instructions,
+                                         max_input_chars=chars,
+                                         current_request=current_request)
+        result = router.complete(builder, max_input_chars=max_input_chars)
+        summary = (result.text or "").strip()
+        outcome.attempts = [attempt.to_dict() for attempt in result.attempts]
+        outcome.route = result.route
+        outcome.fallback_used = result.fallback_used
+        outcome.fallback_reason = result.fallback_reason
+        outcome.deterministic = not bool(summary)
+    elif provider is not None:
+        prompt = _build_summary_prompt(older, typed_input=typed_input,
+                                       instructions=instructions,
+                                       max_input_chars=max_input_chars,
+                                       current_request=current_request)
         try:
             response = provider.complete(prompt, [])
             summary = (getattr(response, "text", "") or "").strip()
-        except Exception:
+            if summary:
+                outcome.route = getattr(provider, "name", "") or type(provider).__name__
+                outcome.attempts = [{"route": outcome.route, "ok": True, "kind": "ok",
+                                     "chars": len(summary)}]
+        except Exception as exc:
             retry_chars = max(1000, max_input_chars // 2)
             if retry_chars < max_input_chars:
                 try:
-                    retry_prompt = build_summary_messages(
-                        older, instructions=instructions, max_input_chars=retry_chars,
-                        current_request=current_request)
+                    retry_prompt = _build_summary_prompt(
+                        older, typed_input=typed_input, instructions=instructions,
+                        max_input_chars=retry_chars, current_request=current_request)
                     response = provider.complete(retry_prompt, [])
                     summary = (getattr(response, "text", "") or "").strip()
+                    if summary:
+                        outcome.attempts = [
+                            {"route": getattr(provider, "name", "") or type(provider).__name__,
+                             "ok": False, "kind": "error", "error": f"{type(exc).__name__}: {exc}"},
+                            {"route": getattr(provider, "name", "") or type(provider).__name__,
+                             "ok": True, "kind": "ok", "chars": len(summary)}]
                 except Exception:
                     summary = ""
             else:
@@ -448,13 +765,29 @@ def summarize_older(older, provider=None, instructions: str = "", max_summary_ch
     if not summary:
         summary = _deterministic_digest(older, instructions=instructions,
                                         current_request=current_request)
+        outcome.deterministic = True
+    marker = skill_safety_marker(collect_skill_names(older))
+    if marker and marker not in summary:
+        summary = (summary + "\n\n" + marker).strip()
     if instructions and f"[{instructions}]" not in summary:
         summary = f"{summary}\n[{instructions}]"
-    return _cap_summary(summary, max_summary_chars, instructions)
+    outcome.summary = _cap_summary(summary, max_summary_chars, instructions)
+    return outcome
+
+
+def summarize_older(older, provider=None, instructions: str = "", max_summary_chars: int = 6000,
+                    max_input_chars: int = 24000, current_request: str = "",
+                    *, typed_input: bool = False, router=None) -> str:
+    return summarize_older_detailed(
+        older, provider=provider, instructions=instructions,
+        max_summary_chars=max_summary_chars, max_input_chars=max_input_chars,
+        current_request=current_request, typed_input=typed_input, router=router).summary
 
 
 def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
-                   instructions: str = "", tail_override_tokens: int | None = None) -> CompactionOutcome:
+                   instructions: str = "", tail_override_tokens: int | None = None, *,
+                   session_id: str = "", archive=None, router=None,
+                   typed_input: bool | None = None) -> CompactionOutcome:
     policy = policy or ContextPolicy()
     messages = list(messages)
     tokens_before = estimate_tokens(messages)
@@ -472,17 +805,23 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
                                  tokens_before=tokens_before, tokens_after=tokens_before,
                                  boundary=False, merged_previous=False)
     merged_previous = any(is_summary_message(m) for m in older)
-    pruned_older, pruned = prune_tool_outputs(
-        older, min_chars=policy.prune_tool_min_chars, keep_recent=policy.prune_keep_recent_tools)
+    pruned_older, pruned, archived = prune_tool_outputs_with_meta(
+        older, min_chars=policy.prune_tool_min_chars,
+        keep_recent=policy.prune_keep_recent_tools,
+        archive=archive, session_id=session_id,
+        protect_skills=policy.protect_skill_outputs)
     current_request = ""
     for message in reversed(tail):
         if message.role == "user" and not is_summary_message(message):
             current_request = message.content[:400]
             break
-    summary = summarize_older(pruned_older, provider=provider, instructions=instructions,
-                              max_summary_chars=policy.max_summary_chars,
-                              max_input_chars=policy.max_input_chars,
-                              current_request=current_request)
+    use_typed = policy.typed_summary_input if typed_input is None else bool(typed_input)
+    summary_outcome = summarize_older_detailed(
+        pruned_older, provider=provider, instructions=instructions,
+        max_summary_chars=policy.max_summary_chars,
+        max_input_chars=policy.max_input_chars,
+        current_request=current_request, typed_input=use_typed, router=router)
+    summary = summary_outcome.summary
     summary_message = Message(role="user", content=SUMMARY_PREFIX + "\n" + summary)
     tokens_after = estimate_tokens([summary_message]) + estimate_tokens(tail)
     summarized = sum(1 for m in older if not is_summary_message(m))
@@ -490,12 +829,35 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
     return CompactionOutcome(summary=summary, tail=tail, summarized_messages=summarized,
                              pruned_tool_results=pruned, tokens_before=tokens_before,
                              tokens_after=tokens_after, boundary=True,
-                             merged_previous=merged_previous, forgotten_seqs=forgotten_seqs)
+                             merged_previous=merged_previous, forgotten_seqs=forgotten_seqs,
+                             summary_attempts=summary_outcome.attempts,
+                             summary_route=summary_outcome.route,
+                             summary_fallback=summary_outcome.fallback_used,
+                             summary_fallback_reason=summary_outcome.fallback_reason,
+                             deterministic_fallback=summary_outcome.deterministic,
+                             typed_input=use_typed,
+                             archived_tool_outputs=archived)
+
+
+_CATEGORY_BY_SECTION = {
+    "identity": "system", "environment": "system", "guidelines": "system",
+    "persona": "system", "system": "system",
+    "skills": "skills", "memory": "memory",
+    "project_instructions": "project", "project": "project",
+    "git_status": "git", "repo_map": "repo_map", "goal": "goal",
+}
+_CATEGORY_LABELS = {
+    "system": "系统提示", "skills": "技能索引", "memory": "记忆",
+    "project": "项目指令", "git": "Git 状态", "repo_map": "仓库地图",
+    "goal": "持久目标", "tools": "工具定义", "history": "会话历史",
+    "other": "其它",
+}
 
 
 def context_report(history, sections=None, prompt_text: str = "", skills_index: str = "",
                    memory_snapshot: str = "", policy: ContextPolicy | None = None,
-                   last_compaction: dict | None = None) -> dict:
+                   last_compaction: dict | None = None, tools=None,
+                   usage: dict | None = None) -> dict:
     policy = policy or ContextPolicy()
     history = list(history or [])
     sections = list(sections or [])
@@ -511,6 +873,40 @@ def context_report(history, sections=None, prompt_text: str = "", skills_index: 
     total = prompt_tokens + history_tokens
     window = int(policy.context_window or 0)
     ratio = round(total / window, 4) if window else 0.0
+
+    categories = {}
+    for row in section_rows:
+        category = _CATEGORY_BY_SECTION.get(row["name"], "other")
+        bucket = categories.setdefault(category, {"chars": 0, "tokens": 0, "sections": []})
+        bucket["chars"] += row["chars"]
+        bucket["tokens"] += row["tokens"]
+        bucket["sections"].append(row["name"])
+    tool_chars = 0
+    if tools:
+        try:
+            tool_chars = len(json.dumps(tools, ensure_ascii=False))
+        except (TypeError, ValueError):
+            tool_chars = 0
+    if tool_chars:
+        bucket = categories.setdefault("tools", {"chars": 0, "tokens": 0, "sections": []})
+        bucket["chars"] += tool_chars
+        bucket["tokens"] += max(1, tool_chars // 4)
+        bucket["sections"].append("tools")
+    categories["history"] = {"chars": sum(len(getattr(m, "content", "") or "") for m in history),
+                             "tokens": history_tokens, "sections": ["history"]}
+    category_rows = []
+    for category_id, bucket in categories.items():
+        category_rows.append({
+            "id": category_id,
+            "label": _CATEGORY_LABELS.get(category_id, category_id),
+            "chars": bucket["chars"],
+            "tokens": bucket["tokens"],
+            "sections": bucket["sections"],
+        })
+    category_rows.sort(key=lambda item: (-item["tokens"], item["id"]))
+    usage_snapshot = dict(usage or {})
+    tokens_source = str(usage_snapshot.get("source") or "estimate")
+    threshold_tokens = int(window * policy.threshold) if window else 0
     return {
         "policy": policy.to_dict(),
         "history_messages": len(history),
@@ -518,10 +914,15 @@ def context_report(history, sections=None, prompt_text: str = "", skills_index: 
         "prompt_chars": prompt_chars,
         "prompt_tokens": prompt_tokens,
         "sections": section_rows,
+        "categories": category_rows,
         "skills_index_chars": len(skills_index or ""),
         "memory_snapshot_chars": len(memory_snapshot or ""),
         "last_compaction": last_compaction,
         "total_tokens": total,
         "context_window": window,
         "ratio": ratio,
+        "threshold_tokens": threshold_tokens,
+        "remaining_tokens": max(0, window - total) if window else 0,
+        "usage": usage_snapshot,
+        "tokens_source": tokens_source,
     }

@@ -46,6 +46,18 @@ DEFAULTS: dict[str, Any] = {
     "compact_instructions": "",
     "compact_force_tail_ratio": 0.3,
     "overflow_recovery_retries": 1,
+    "typed_summary_input": True,
+    "protect_skill_outputs": True,
+    "post_tool_prune": True,
+    "post_tool_prune_threshold": 0.75,
+    "idle_compaction_seconds": 0.0,
+    "summary_timeout_seconds": 90.0,
+    "summary_fallback_to_main": True,
+    "context_checkpoint_before_compress": True,
+    "context_checkpoint_required": False,
+    "context_checkpoint_keep": 20,
+    "compression_lock_stale_seconds": 600.0,
+    "dynamic_token_accounting": True,
     "include_git_status": True,
     "memory_refresh_on_compact": True,
     "model_context_windows": {},
@@ -55,6 +67,9 @@ DEFAULTS: dict[str, Any] = {
     "spill_tool_outputs": True,
     "artifact_threshold_chars": 8000,
     "artifact_head_chars": 1500,
+    "context_references": True,
+    "context_reference_max_chars": 20000,
+    "context_reference_total_chars": 60000,
 }
 
 ENV_MAP = {

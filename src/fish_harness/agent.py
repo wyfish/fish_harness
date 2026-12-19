@@ -267,10 +267,24 @@ class FishRuntime:
         if self.persona:
             pairs.append(("persona", self.persona))
         pairs.extend((section.name, section.content) for section in sections)
+        usage_snapshot = {"source": "estimate"}
+        if session_id:
+            try:
+                from .context_accounting import ContextUsageStore
+                store = ContextUsageStore(Path(self.home) / "context_usage")
+                usage_snapshot = store.load(session_id).snapshot()
+            except Exception:
+                pass
+        tool_schemas = []
+        try:
+            tool_schemas = self.registry.schemas(
+                toolsets=self.config.get("toolsets"), denied=self.config.get("denied_tools"))
+        except Exception:
+            tool_schemas = []
         report = build_context_report(
             history, sections=pairs, skills_index=self.skills.index_text(),
             memory_snapshot=self.memory.snapshot(), policy=policy,
-            last_compaction=last_compaction)
+            last_compaction=last_compaction, tools=tool_schemas, usage=usage_snapshot)
         report["session_id"] = session_id
         return report
 
@@ -420,13 +434,41 @@ class FishRuntime:
                     limit = 10
                 if sid:
                     log = runtime.sessions.open(str(sid))
+                    role_filter = str(args.get("role_filter") or "").strip().lower()
+                    if role_filter == "all":
+                        allowed = {"user", "assistant", "tool"}
+                    elif role_filter:
+                        allowed = {item.strip() for item in role_filter.split(",") if item.strip()}
+                    else:
+                        allowed = {"user", "assistant"}
+                    detail = str(args.get("detail") or "summary").strip().lower()
+                    full = detail == "full"
                     rows = []
-                    for message in log.messages():
-                        if message.role not in ("user", "assistant"):
+                    for event in log.events:
+                        if event.type == "user_message":
+                            role, content = "user", str(event.data.get("text") or "")
+                            name = ""
+                            call_id = ""
+                        elif event.type == "assistant_message":
+                            role, content = "assistant", str(event.data.get("text") or "")
+                            name = ""
+                            call_id = ""
+                        elif event.type == "tool_result":
+                            role, content = "tool", str(event.data.get("content") or "")
+                            name = str(event.data.get("name") or "")
+                            call_id = str(event.data.get("tool_call_id") or "")
+                        else:
                             continue
-                        if query and query.lower() not in message.content.lower():
+                        if role not in allowed:
                             continue
-                        rows.append({"role": message.role, "content": message.content[:400]})
+                        if query and query.lower() not in content.lower():
+                            continue
+                        row = {"role": role, "seq": event.seq,
+                               "content": content if full else content[:400]}
+                        if role == "tool":
+                            row["name"] = name
+                            row["tool_call_id"] = call_id
+                        rows.append(row)
                     if query:
                         return json.dumps({"session_id": str(sid), "query": query,
                                            "messages": rows[:limit], "total": len(rows)},
@@ -449,6 +491,8 @@ class FishRuntime:
                                 "with neither list recent sessions."),
                 "parameters": {"type": "object", "properties": {
                     "query": {"type": "string"}, "session_id": {"type": "string"},
+                    "role_filter": {"type": "string"},
+                    "detail": {"type": "string"},
                     "limit": {"type": "integer"}}},
                 "handler": session_search})
 

@@ -1,0 +1,23 @@
+{
+  "id": "T137",
+  "type": "code",
+  "objective": "实现 Hermes 风格 @ 上下文引用展开（安全边界/预算/跳过与运行时接线）。",
+  "scope": "src/fish_harness, tests/",
+  "files": [
+    "src/fish_harness/context_refs.py",
+    "src/fish_harness/loop.py"
+  ],
+  "checks": [
+    "tests/test_r67_context_refs.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T136"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r67",
+  "status": "complete"
+}

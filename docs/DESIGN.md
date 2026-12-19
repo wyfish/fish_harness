@@ -701,3 +701,24 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 ## v0.65 对话推理强度完整 7 档（r65）
 
 - Chat 输入区“推理强度”下拉展示后端 `REASONING_EFFORTS` 全部 7 个取值的中文标签：默认（""）、关闭（none）、最低（minimal）、低（low）、中（medium）、高（high）、最高（xhigh）；会话持久化与 provider payload 仍透传原始 token。
+
+## v0.66 上下文管理对齐 Hermes（r66）
+
+- 真实 token 统计：`context_accounting.py` 解析 OpenAI/Anthropic usage（prompt/completion/total/cached），provider usage 锚定 + 新增消息正增量；每会话持久化到 `<home>/context_usage/<session>.json`（0600）；`build_messages`/自动压缩/警告使用真实计数，字符估算仅回退。
+- 类型化摘要输入：`build_typed_summary_messages` 保留真实 user/assistant/tool 角色并修复 tool_call/tool 配对，工具输出不能伪造 `[USER]:` 进入摘要指令（`typed_summary_input` 默认开启）；旧 `build_summary_messages` 保留兼容。
+- 摘要路由韧性：`context_resilience.py` 的 `SummaryRouter` 支持单路由超时（daemon worker）、备用路由回退、refusal/empty/overflow/auth/quota 分类、context overflow 减半重试、超时冷却与确定性固定（timeout streak 后不再卡死）；尝试遥测写入 `compaction.summary_attempts`。
+- 恢复指针与归档：裁剪旧工具输出时保留 `session_search(session_id=..., role_filter='tool', detail='full')` 指针；`session_search` 支持读取原始 append-only 事件（包括已被压缩/裁剪遗忘的 tool_result）、`role_filter` 与 `detail=full`。
+- 技能安全：旧 `skill_view` 正文不被裁剪；摘要中写入 `Skill Safety Rule` 要求重新 `skill_view` 加载。
+- 工具后裁剪（post-tool prune-only）：`tool_prune` 事件以 overlay 方式把旧工具输出替换为 stub，不重写原始事件；原始内容仍可通过 session_search 恢复；触发后重置 usage anchor。
+- 空闲压缩（idle compaction）：`idle_compaction_seconds > 0` 且会话空闲超过阈值、token 达到约半阈值时，下回合前先压缩，事件带 `auto_reason="idle"`。
+- 检查点与锁：`context_checkpoint.py` 压缩前写入带 checksum 的 0600 检查点（默认保留 20 份）；`context_checkpoint_required` 时写入失败 fail-closed 发出 `compaction_failed`；`CompressionLock` 每会话互斥并回收 stale lock，冲突发出 `compaction_skipped reason=locked`。
+- 上下文报告：`context_report` 增加分类统计（system/skills/memory/project/git/repo_map/goal/tools/history）、`threshold_tokens`、`remaining_tokens`、`usage`、`tokens_source`；runtime 报告读取持久化 usage 与工具 schema。
+- 配置：`config.py`/`configschema.py` 增加上述开关并在 Config 页可调。
+- 新测试：tests/test_r66_context_hermes_parity.py（17 tests）。
+
+## v0.67 @ 上下文引用展开（r67）
+
+- `context_refs.py`：支持 `@file:`、`@folder:`、`@image:`、`@link:` 行级引用展开为有界上下文块，保留原始引用行。
+- 安全边界：文件/目录/图片限定在工作区根内；拒绝 `.env`、`.ssh/.aws/.gnupg`、`*.pem/*.key`、credentials/secrets/token 等敏感路径；二进制/非 UTF-8 跳过；单引用与总预算截断；`@link:` 仅允许 http/https、拒绝 loopback/私网/本地域名并在 DNS 解析阶段 fail-closed；不内联图片 base64。
+- AgentLoop 在模型调用前展开并发出 `context_references` 事件（记录 references/skipped）；`context_references` 可配置开关。
+- 新测试：tests/test_r67_context_refs.py（4 tests）。

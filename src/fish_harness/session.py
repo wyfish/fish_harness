@@ -42,8 +42,14 @@ class SessionLog:
 
     # -- reading ----------------------------------------------------------
     def messages(self) -> list[Message]:
-        """Project the event log into the model-visible message list."""
+        """Project the event log into the model-visible message list.
+
+        ``tool_prune`` events overlay deterministic stubs onto earlier tool
+        results without rewriting raw events, so ``session_search`` can still
+        recover the original output.
+        """
         out: list[Message] = []
+        pruned: dict[int, str] = {}
         for event in self.events:
             if event.type == "user_message":
                 out.append(Message(role="user", content=event.data.get("text", ""), seq=event.seq))
@@ -53,9 +59,21 @@ class SessionLog:
                 out.append(Message(role="assistant", content=event.data.get("text", ""),
                                    tool_calls=calls, seq=event.seq))
             elif event.type == "tool_result":
-                out.append(Message(role="tool", content=event.data.get("content", ""),
+                content = pruned.get(event.seq, event.data.get("content", ""))
+                out.append(Message(role="tool", content=content,
                                    tool_call_id=event.data.get("tool_call_id"),
                                    name=event.data.get("name"), seq=event.seq))
+            elif event.type == "tool_prune":
+                for item in event.data.get("replacements") or []:
+                    if not isinstance(item, dict):
+                        continue
+                    seq = item.get("seq")
+                    content = item.get("content")
+                    if isinstance(seq, int) and isinstance(content, str):
+                        pruned[seq] = content
+                        for message in out:
+                            if getattr(message, "seq", None) == seq and message.role == "tool":
+                                message.content = content
             elif event.type == "compaction":
                 out = [Message(role="user",
                                content="[compaction summary]\n" + event.data.get("summary", ""))]

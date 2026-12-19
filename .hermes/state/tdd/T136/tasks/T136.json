@@ -1,0 +1,25 @@
+{
+  "id": "T136",
+  "type": "code",
+  "objective": "上下文管理对齐 Hermes：真实 usage 计数、类型化摘要、恢复指针、摘要路由韧性、检查点与并发锁、工具后裁剪、空闲压缩、分类报告；以及 @ 引用展开。",
+  "scope": "src/fish_harness, tests/",
+  "files": [
+    "src/fish_harness/context.py",
+    "src/fish_harness/loop.py",
+    "src/fish_harness/context_accounting.py"
+  ],
+  "checks": [
+    "tests/test_r66_context_hermes_parity.py",
+    "tests/test_r67_context_refs.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T135"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r66",
+  "status": "complete"
+}

@@ -7,12 +7,23 @@ may inject steering, auto-compact and run hooks.
 
 r5 additions: context warnings, manual/staged compaction with focus
 instructions and compact_instructions, thrash guard, provider context-overflow
-recovery compaction, and prompt rebuild at compaction boundaries.
+recovery, and prompt rebuild at compaction boundaries.
+
+r66 additions (Hermes parity): provider-usage token accounting, typed summary
+input, summary route timeout/fallback/refusal/cooldown, checkpoints and
+per-session compression locks, post-tool prune-only events, idle compaction,
+skill-body protection and recovery pointers for pruned tool outputs.
 """
 from __future__ import annotations
 
+import pathlib
+from datetime import datetime, timezone
+
 from .compaction import compact, estimate_tokens, should_compact
-from .context import ContextPolicy, staged_compact
+from .context import ContextPolicy, prune_tool_outputs_with_meta, staged_compact
+from .context_accounting import ContextUsageStore, ContextUsageTracker
+from .context_checkpoint import CompressionLock, ContextCheckpointStore
+from .context_resilience import SummaryRouter
 from .types import Compact, Interrupt, Shutdown, Steer, UserInput
 
 DEFAULT_CONFIG = {
@@ -22,6 +33,18 @@ DEFAULT_CONFIG = {
     "max_steps": 50,
     "toolsets": None,
     "denied_tools": None,
+    "typed_summary_input": True,
+    "protect_skill_outputs": True,
+    "post_tool_prune": True,
+    "post_tool_prune_threshold": 0.75,
+    "idle_compaction_seconds": 0.0,
+    "summary_timeout_seconds": 90.0,
+    "summary_fallback_to_main": True,
+    "context_checkpoint_before_compress": True,
+    "context_checkpoint_required": False,
+    "context_checkpoint_keep": 20,
+    "compression_lock_stale_seconds": 600.0,
+    "dynamic_token_accounting": True,
 }
 
 _OVERFLOW_MARKERS = (
@@ -34,6 +57,16 @@ _OVERFLOW_MARKERS = (
 def is_context_overflow(text: str) -> bool:
     lowered = str(text or "").lower()
     return any(marker in lowered for marker in _OVERFLOW_MARKERS)
+
+
+def _parse_iso(ts: str) -> datetime | None:
+    try:
+        value = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value
 
 
 class AgentLoop:
@@ -51,6 +84,7 @@ class AgentLoop:
         self.variables = variables or {}
         self.compaction_provider = compaction_provider
         self._last_compaction_thrashed = False
+        self._summary_router_obj = None
 
     # -- engine entry -----------------------------------------------------
     def __call__(self, thread):
@@ -83,7 +117,28 @@ class AgentLoop:
             if getattr(prompt_result, "blocked", False):
                 thread.emit_event("turn_aborted", reason="user_prompt_blocked")
                 return
+        if self.config.get("context_references", True):
+            try:
+                from .context_refs import expand_context_references
+                cwd = (getattr(thread, "cwd", None)
+                       or getattr(self.tool_ctx, "cwd", None) or ".")
+                expansion = expand_context_references(
+                    text, cwd,
+                    max_inline_chars=int(self.config.get("context_reference_max_chars", 20000) or 20000),
+                    max_total_chars=int(self.config.get("context_reference_total_chars", 60000) or 60000))
+                if expansion.references:
+                    thread.emit_event("context_references", references=expansion.references,
+                                      skipped=expansion.skipped)
+                    text = expansion.expanded
+            except Exception:
+                pass
+        idle_last_ts = ""
+        if getattr(thread, "log", None) is not None and thread.log.events:
+            idle_last_ts = thread.log.events[-1].ts
         thread.emit_event("turn_started")
+        self._last_compaction_thrashed = False
+        if idle_last_ts:
+            self._maybe_idle_compact(thread, idle_last_ts)
         thread.emit_event("user_message", text=text)
         steps = 0
         max_steps = int(self.config.get("max_steps", 50))
@@ -91,7 +146,6 @@ class AgentLoop:
         max_overflow_retries = max(0, int(self.config.get("overflow_recovery_retries", 1)))
         compactions = 0
         overflow_retries = 0
-        self._last_compaction_thrashed = False
         while True:
             steps += 1
             if steps > max_steps:
@@ -109,6 +163,7 @@ class AgentLoop:
             self._check_context_warning(thread)
 
             messages = self.build_messages(thread)
+            estimated_prompt = self._estimate_prompt_tokens(thread)
             schemas = self.pipeline.registry.schemas(
                 toolsets=self.config.get("toolsets"), denied=self.config.get("denied_tools"))
             thread.emit_event("step_started", step=steps)
@@ -135,12 +190,13 @@ class AgentLoop:
                     overflow_retries += 1
                     thread.emit_event("context_overflow_recovery", error=error_text[:300])
                     self.do_compact(thread, instructions="provider reported context overflow; "
-                                                         "compact aggressively")
+                                                         "compact aggressively", auto_reason="overflow")
                     continue
                 thread.emit_event("error", message=error_text)
                 thread.emit_event("turn_aborted", reason="provider_error")
                 return
 
+            self._record_usage(thread, response, estimated_prompt)
             calls = list(getattr(response, "tool_calls", None) or [])
             thread.emit_event(
                 "assistant_message", text=getattr(response, "text", "") or "",
@@ -164,6 +220,9 @@ class AgentLoop:
                 thread.clear_interrupt()
                 thread.emit_event("turn_aborted", reason="interrupt")
                 return
+            if (self.config.get("context_engine") == "staged"
+                    and self.config.get("post_tool_prune", True)):
+                self._maybe_post_tool_prune(thread)
 
     def build_messages(self, thread) -> list[dict]:
         history = thread.log.messages() if getattr(thread, "log", None) is not None else []
@@ -172,9 +231,68 @@ class AgentLoop:
         messages.extend(message.to_dict() for message in history)
         return messages
 
-    def _current_tokens(self, thread) -> int:
+    # -- usage accounting -------------------------------------------------
+    def _home(self) -> str:
+        home = self.config.get("home")
+        return str(home) if home else ""
+
+    def _usage_store(self) -> ContextUsageStore | None:
+        home = self._home()
+        if not home:
+            return None
+        return ContextUsageStore(pathlib.Path(home) / "context_usage")
+
+    def _tracker(self, thread) -> ContextUsageTracker:
+        tracker = getattr(thread, "_context_usage_tracker", None)
+        if tracker is not None:
+            return tracker
+        store = self._usage_store()
+        session_id = getattr(thread, "session_id", None) or ""
+        tracker = None
+        if store is not None and session_id:
+            try:
+                tracker = store.load(session_id)
+            except Exception:
+                tracker = None
+        if tracker is None:
+            tracker = ContextUsageTracker(model=str(self.config.get("model") or ""))
+        if not tracker.model:
+            tracker.model = str(self.config.get("model") or "")
+        try:
+            setattr(thread, "_context_usage_tracker", tracker)
+        except Exception:
+            pass
+        return tracker
+
+    def _persist_usage(self, thread) -> None:
+        store = self._usage_store()
+        session_id = getattr(thread, "session_id", None) or ""
+        if store is None or not session_id:
+            return
+        try:
+            store.save(session_id, self._tracker(thread))
+        except Exception:
+            pass
+
+    def _record_usage(self, thread, response, estimated_prompt: int) -> bool:
+        if not self.config.get("dynamic_token_accounting", True):
+            return False
+        tracker = self._tracker(thread)
+        updated = tracker.update_from_response(getattr(response, "usage", None) or {},
+                                               estimated_prompt_tokens=estimated_prompt)
+        if updated:
+            self._persist_usage(thread)
+        return updated
+
+    def _estimate_prompt_tokens(self, thread) -> int:
         history = thread.log.messages() if getattr(thread, "log", None) is not None else []
         return estimate_tokens(history) + len(self.prompt_builder.render(self.variables)) // 4
+
+    def _current_tokens(self, thread) -> int:
+        estimate = self._estimate_prompt_tokens(thread)
+        if not self.config.get("dynamic_token_accounting", True):
+            return estimate
+        return self._tracker(thread).current_tokens(estimate)
 
     def _check_context_warning(self, thread) -> None:
         thresholds = self.config.get("context_warning_thresholds") or []
@@ -207,9 +325,74 @@ class AgentLoop:
         window = ContextPolicy.from_config(self.config).context_window
         tokens = self._current_tokens(thread)
         if should_compact(tokens, window, float(self.config.get("auto_compact_threshold", 0.8))):
-            self.do_compact(thread)
+            self.do_compact(thread, auto_reason="auto")
             return True
         return False
+
+    def _maybe_idle_compact(self, thread, last_ts: str) -> bool:
+        idle_seconds = float(self.config.get("idle_compaction_seconds") or 0)
+        if idle_seconds <= 0 or self.config.get("context_engine") != "staged":
+            return False
+        previous = _parse_iso(last_ts)
+        if previous is None:
+            return False
+        gap = (datetime.now(timezone.utc) - previous).total_seconds()
+        if gap < idle_seconds:
+            return False
+        policy = ContextPolicy.from_config(self.config)
+        window = int(policy.context_window or 0)
+        if window <= 0:
+            return False
+        tokens = self._current_tokens(thread)
+        if tokens < window * max(0.05, min(policy.threshold, 0.5)):
+            return False
+        event = self.do_compact(thread, instructions="idle compaction before the next request",
+                                auto_reason="idle")
+        return bool(event is not None and getattr(event, "type", "") == "compaction")
+
+    def _maybe_post_tool_prune(self, thread) -> bool:
+        policy = ContextPolicy.from_config(self.config)
+        window = int(policy.context_window or 0)
+        if window <= 0:
+            return False
+        tokens = self._current_tokens(thread)
+        try:
+            threshold = float(self.config.get("post_tool_prune_threshold",
+                                               policy.post_tool_prune_threshold))
+        except (TypeError, ValueError):
+            threshold = policy.post_tool_prune_threshold
+        if threshold <= 0:
+            threshold = policy.threshold
+        trigger = min(policy.threshold, threshold)
+        if tokens < window * trigger:
+            return False
+        history = thread.log.messages() if getattr(thread, "log", None) is not None else []
+        if not history:
+            return False
+        session_id = getattr(thread, "session_id", None) or ""
+        pruned_history, pruned, archived = prune_tool_outputs_with_meta(
+            history, min_chars=policy.prune_tool_min_chars,
+            keep_recent=policy.prune_keep_recent_tools, session_id=session_id,
+            protect_skills=policy.protect_skill_outputs)
+        if pruned <= 0:
+            return False
+        replacements = []
+        for old, new in zip(history, pruned_history):
+            if old.content != new.content and getattr(old, "seq", None) is not None:
+                replacements.append({"seq": old.seq, "content": new.content,
+                                     "name": old.name or "tool"})
+        if not replacements:
+            return False
+        tokens_after = estimate_tokens(pruned_history) + len(
+            self.prompt_builder.render(self.variables)) // 4
+        thread.emit_event("tool_prune", kind="post_tool", pruned=pruned,
+                          replacements=replacements,
+                          archived_tool_outputs=archived,
+                          tokens_before=tokens, tokens_after=tokens_after)
+        tracker = self._tracker(thread)
+        tracker.reset_after_compaction(tokens_after)
+        self._persist_usage(thread)
+        return True
 
     def _merged_instructions(self, instructions: str) -> str:
         base = str(instructions or "").strip()
@@ -218,64 +401,153 @@ class AgentLoop:
             return (base + "\n" if base else "") + configured
         return base
 
-    def do_compact(self, thread, instructions: str = "", force: bool = False):
+    def _summary_router(self) -> SummaryRouter:
+        if self._summary_router_obj is not None:
+            return self._summary_router_obj
+        routes = []
+        source = self.compaction_provider
+        if source is not None:
+            if isinstance(source, (list, tuple)):
+                routes.extend(p for p in source if p is not None)
+            else:
+                routes.append(source)
+        if (not routes) or self.config.get("summary_fallback_to_main", True):
+            if not any(provider is self.provider for provider in routes):
+                routes.append(self.provider)
+        unique = []
+        seen = set()
+        for provider in routes:
+            if id(provider) in seen:
+                continue
+            seen.add(id(provider))
+            unique.append(provider)
+        self._summary_router_obj = SummaryRouter(
+            unique,
+            timeout_seconds=float(self.config.get("summary_timeout_seconds", 90.0) or 0.0),
+            max_timeout_streak=int(self.config.get("summary_max_timeout_streak", 2) or 2),
+            cooldown_seconds=float(self.config.get("summary_cooldown_seconds", 120.0) or 0.0))
+        return self._summary_router_obj
+
+    def do_compact(self, thread, instructions: str = "", force: bool = False,
+                   auto_reason: str = "manual"):
         instructions = self._merged_instructions(instructions)
-        if self.hooks is not None:
-            self.hooks.run("pre_compact", {"session_id": thread.session_id})
-        history = thread.log.messages() if getattr(thread, "log", None) is not None else []
-        provider = self.compaction_provider if self.compaction_provider is not None else self.provider
-        if self.config.get("context_engine") == "staged":
-            policy = ContextPolicy.from_config(self.config)
-            tail_override = None
-            if force:
-                before = estimate_tokens(history)
-                ratio = float(self.config.get("compact_force_tail_ratio", 0.3) or 0.3)
-                tail_override = max(32, int(before * ratio))
-            outcome = staged_compact(history, provider=provider, policy=policy,
-                                     instructions=instructions, tail_override_tokens=tail_override)
-            summary = outcome.summary or "No prior context."
-            reduction = (1.0 - (outcome.tokens_after / outcome.tokens_before)
-                         if outcome.tokens_before else 0.0)
-            min_reduction = float(self.config.get("compaction_min_reduction",
-                                                  policy.min_reduction))
-            thrashed = bool(outcome.boundary and outcome.tokens_before > 0
-                            and reduction < min_reduction)
-            self._last_compaction_thrashed = thrashed
-            event = thread.emit_event(
-                "compaction", summary=summary, engine="staged",
-                tail=[message.to_dict() for message in outcome.tail],
-                summarized_messages=outcome.summarized_messages,
-                pruned_tool_results=outcome.pruned_tool_results,
-                tokens_before=outcome.tokens_before, tokens_after=outcome.tokens_after,
-                merged_previous=outcome.merged_previous, instructions=instructions,
-                forgotten_seqs=list(outcome.forgotten_seqs),
-                reduction=round(reduction, 4), thrashed=thrashed)
-            if thrashed:
-                thread.emit_event("compaction_thrashed", reason="insufficient_reduction",
-                                  tokens_before=outcome.tokens_before,
-                                  tokens_after=outcome.tokens_after,
-                                  reduction=round(reduction, 4))
+        session_id = getattr(thread, "session_id", None) or ""
+        home = self._home()
+        lock = None
+        if home and session_id:
+            lock = CompressionLock(pathlib.Path(home) / "context_locks")
+            stale_after = float(self.config.get("compression_lock_stale_seconds", 600.0) or 600.0)
+            if not lock.acquire(session_id, stale_after=stale_after, timeout=0.0):
+                return thread.emit_event("compaction_skipped", reason="locked",
+                                         session_id=session_id, auto_reason=auto_reason)
+        try:
+            if self.hooks is not None:
+                self.hooks.run("pre_compact", {"session_id": thread.session_id})
+            history = thread.log.messages() if getattr(thread, "log", None) is not None else []
+            checkpoint = ""
+            if (self.config.get("context_checkpoint_before_compress", True)
+                    and home and session_id):
+                checkpoint_dir = self.config.get("context_checkpoint_dir") or str(
+                    pathlib.Path(home) / "context_checkpoints")
+                store = ContextCheckpointStore(checkpoint_dir)
+                try:
+                    ckpt_path = store.save(
+                        session_id, history, reason=auto_reason,
+                        model=str(self.config.get("model") or ""),
+                        tokens_before=estimate_tokens(history),
+                        metadata={"instructions": instructions, "force": bool(force)})
+                    checkpoint = str(ckpt_path)
+                    try:
+                        store.prune(session_id, keep=int(
+                            self.config.get("context_checkpoint_keep", 20) or 20))
+                    except Exception:
+                        pass
+                except Exception as exc:
+                    if self.config.get("context_checkpoint_required", False):
+                        return thread.emit_event(
+                            "compaction_failed", reason="checkpoint_failed",
+                            error=f"{type(exc).__name__}: {exc}"[:300],
+                            auto_reason=auto_reason)
+                    checkpoint = ""
+            provider = self.compaction_provider if self.compaction_provider is not None else self.provider
+            if isinstance(provider, (list, tuple)):
+                provider = provider[0] if provider else self.provider
+            tracker = self._tracker(thread)
+            tokens_source = tracker.source if self.config.get("dynamic_token_accounting", True) else "estimate"
+            usage_store = self._usage_store()
+            usage_file = f"{session_id}.json" if usage_store and session_id else ""
+            if self.config.get("context_engine") == "staged":
+                policy = ContextPolicy.from_config(self.config)
+                tail_override = None
+                if force:
+                    before = estimate_tokens(history)
+                    ratio = float(self.config.get("compact_force_tail_ratio", 0.3) or 0.3)
+                    tail_override = max(32, int(before * ratio))
+                outcome = staged_compact(
+                    history, provider=provider, policy=policy, instructions=instructions,
+                    tail_override_tokens=tail_override, session_id=session_id,
+                    router=self._summary_router())
+                summary = outcome.summary or "No prior context."
+                reduction = (1.0 - (outcome.tokens_after / outcome.tokens_before)
+                             if outcome.tokens_before else 0.0)
+                min_reduction = float(self.config.get("compaction_min_reduction",
+                                                      policy.min_reduction))
+                thrashed = bool(outcome.boundary and outcome.tokens_before > 0
+                                and reduction < min_reduction)
+                self._last_compaction_thrashed = thrashed
+                event = thread.emit_event(
+                    "compaction", summary=summary, engine="staged",
+                    tail=[message.to_dict() for message in outcome.tail],
+                    summarized_messages=outcome.summarized_messages,
+                    pruned_tool_results=outcome.pruned_tool_results,
+                    tokens_before=outcome.tokens_before, tokens_after=outcome.tokens_after,
+                    merged_previous=outcome.merged_previous, instructions=instructions,
+                    forgotten_seqs=list(outcome.forgotten_seqs),
+                    reduction=round(reduction, 4), thrashed=thrashed,
+                    checkpoint=checkpoint, auto_reason=auto_reason,
+                    summary_attempts=list(outcome.summary_attempts or []),
+                    summary_route=outcome.summary_route,
+                    summary_fallback=bool(outcome.summary_fallback),
+                    summary_fallback_reason=outcome.summary_fallback_reason,
+                    deterministic_fallback=bool(outcome.deterministic_fallback),
+                    typed_input=bool(outcome.typed_input),
+                    archived_tool_outputs=list(outcome.archived_tool_outputs or []),
+                    tokens_source=tokens_source, usage_file=usage_file)
+                if thrashed:
+                    thread.emit_event("compaction_thrashed", reason="insufficient_reduction",
+                                      tokens_before=outcome.tokens_before,
+                                      tokens_after=outcome.tokens_after,
+                                      reduction=round(reduction, 4))
+                tracker.reset_after_compaction(outcome.tokens_after)
+                self._persist_usage(thread)
+                if hasattr(self.prompt_builder, "rebuild"):
+                    try:
+                        self.prompt_builder.rebuild()
+                    except Exception:
+                        pass
+                if self.hooks is not None:
+                    self.hooks.run("post_compact", {"session_id": thread.session_id, "summary": summary,
+                                                    "tokens_before": outcome.tokens_before,
+                                                    "tokens_after": outcome.tokens_after})
+                return event
+            result = compact(history, provider=provider, keep_recent=0, instructions=instructions)
+            summary = result.summary or "No prior context."
+            event = thread.emit_event("compaction", summary=summary,
+                                      summarized_messages=result.summarized_messages,
+                                      pruned_tool_results=result.pruned_tool_results,
+                                      instructions=instructions, checkpoint=checkpoint,
+                                      auto_reason=auto_reason, tokens_source=tokens_source,
+                                      usage_file=usage_file)
+            tracker.reset_after_compaction(0)
+            self._persist_usage(thread)
             if hasattr(self.prompt_builder, "rebuild"):
                 try:
                     self.prompt_builder.rebuild()
                 except Exception:
                     pass
             if self.hooks is not None:
-                self.hooks.run("post_compact", {"session_id": thread.session_id, "summary": summary,
-                                                "tokens_before": outcome.tokens_before,
-                                                "tokens_after": outcome.tokens_after})
+                self.hooks.run("post_compact", {"session_id": thread.session_id, "summary": summary})
             return event
-        result = compact(history, provider=provider, keep_recent=0, instructions=instructions)
-        summary = result.summary or "No prior context."
-        event = thread.emit_event("compaction", summary=summary,
-                                  summarized_messages=result.summarized_messages,
-                                  pruned_tool_results=result.pruned_tool_results,
-                                  instructions=instructions)
-        if hasattr(self.prompt_builder, "rebuild"):
-            try:
-                self.prompt_builder.rebuild()
-            except Exception:
-                pass
-        if self.hooks is not None:
-            self.hooks.run("post_compact", {"session_id": thread.session_id, "summary": summary})
-        return event
+        finally:
+            if lock is not None:
+                lock.release(session_id)
