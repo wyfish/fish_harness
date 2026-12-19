@@ -1,1 +1,1 @@
-{"nonce": "4bdf8bacb5f1e05d827d4581315e4a26", "route": "full", "task": "fish_harness r34: full end-to-end test of all features (CLI/API/core/desktop) + fix E2E findings", "created_at": "1797657940", "consumed": true, "sig": "18adbbe952a69b5245588c7b47d1a899", "consumed_at": "1797657941"}
+{"nonce": "9b0d058a16fa5670aee846fc23287059", "route": "full", "task": "fish_harness r35: enforce minimum desktop chat window width to fit composer input", "created_at": "1797660662", "consumed": true, "sig": "7fa5824dbcc06ef341bc9c1a4e22018a", "consumed_at": "1797660664"}

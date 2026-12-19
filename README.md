@@ -696,6 +696,13 @@ the fish Desktop shell was restructured to follow the same information architect
 - E2E 修复：`fish workspace resolve <path>` 单参数路径解析；⌘, 设置命令改由标准 `.appSettings` 命令组绑定。
 - 结果：CLI 18/18、API 15/15、核心 8/8、桌面实测通过；全量 459 测试通过；详细报告见 `docs/E2E_REPORT_R34.md`。
 
+### 桌面窗口最小宽度（r35）
+
+- 桌面窗口最小宽度由 920 提升到 **1200**（`ContentView.frame(minWidth: 1200, minHeight: 620)` + `.windowResizability(.contentMinSize)`），避免缩窄时输入框被侧栏挤压。
+- 对话主列最小宽度 **380**（`centerMinWidth`）；右侧边栏最大宽度公式按主列最小宽度让位（`geo.size.width - leftWidth - centerMinWidth - handleWidth`）；输入框 `TextField` 设置 `.layoutPriority(1)`，不被加号/发送按钮挤掉。
+- AX 实测：尝试把窗口拉到 900x700 被限制为 1200x700；1200 宽时对话输入框宽度 252px，占位文案“给 Fish 发消息…”完整显示；1400 宽时输入框 424px。
+- 测试：`tests/test_r35_chat_min_width.py`（2 项）+ r30 更新；全量 461 通过。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -758,7 +765,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (459 tests, offline)
+tests/                    unittest suite (461 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

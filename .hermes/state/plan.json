@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r34",
+  "plan_revision": "r35",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r34",
+  "spec_revision": "r35",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -251,7 +251,9 @@
     "AC-114",
     "AC-115",
     "AC-116",
-    "AC-117"
+    "AC-117",
+    "AC-118",
+    "AC-119"
   ],
   "tasks": [
     {
@@ -2417,6 +2419,51 @@
         "T84"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T86",
+      "type": "code",
+      "objective": "设置桌面窗口最小宽度 1200、对话主列最小宽度 380、右侧栏让位公式与输入框 layoutPriority；新增 r35 测试并更新 r30。",
+      "scope": "desktop/FishHarnessApp.swift, desktop/ShellViews.swift, tests/test_r35_chat_min_width.py, tests/test_r30_responsive_layout.py",
+      "files": [
+        "desktop/FishHarnessApp.swift",
+        "desktop/ShellViews.swift",
+        "tests/test_r35_chat_min_width.py",
+        "tests/test_r30_responsive_layout.py"
+      ],
+      "checks": [
+        "tests/test_r35_chat_min_width.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T84"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T87",
+      "type": "code",
+      "objective": "r35 文档、AX 最小宽度实测、TDD/证据/提交。",
+      "scope": "README.md, docs/DESIGN.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r35_chat_min_width.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T86"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2452,7 +2499,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r34 complete; candidate frozen after evidence",
+  "next": "r35 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

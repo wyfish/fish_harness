@@ -286,3 +286,9 @@
 - 执行：CLI 18/18、Desktop API 15/15、Core 8/8、桌面 AX 全页面/Sheet/终端/拖拽/⌘K/⌘,/--smoke、全量 459 单测；隔离 `/tmp/fish_e2e_*_r34`，离线 provider。
 - 修复：workspace resolve 单参数；⌘, 绑定到 .appSettings；回归测试 tests/test_r34_e2e_regressions.py。
 - 报告：docs/E2E_REPORT_R34.md；脚本：scripts/e2e/*.py；TDD valid；证据见 .hermes/state/evidence。
+
+## r35 — 对话窗口最小宽度（T86–T87）
+
+- 窗口 minWidth 920→1200；对话主列 minWidth 380；右栏上限公式按主列最小宽度让位；输入框 layoutPriority(1)。
+- AX 实测：尝试 900/1100 → 实际 1200；1200 宽输入框 252px；1400 宽 424px。
+- 测试：test_r35 2 项；RED 3 失败 0 错误 → GREEN 461/461；TDD valid。

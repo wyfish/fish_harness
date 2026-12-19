@@ -515,3 +515,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - scripts/e2e/{cli_e2e,api_e2e,core_e2e}.py：隔离临时 home/work，真实子进程、HTTP/SSE、工具/权限/审批/压缩/子代理/MCP。
 - 修复：cli.py cmd_workspace resolve 使用 arg or name or "."；FishHarnessApp CommandGroup(replacing: .appSettings) 绑定设置…⌘,。
 - 测试：tests/test_r34_e2e_regressions.py 3 项；全量 459；报告 docs/E2E_REPORT_R34.md。
+
+## v0.35 窗口最小宽度（r35）
+
+- FishHarnessApp：内容 `.frame(minWidth: 1200, minHeight: 620)`；窗口最小宽度保证对话主列+两侧栏可同时容纳。
+- ShellViews ChatView：`let centerMinWidth: CGFloat = 380`；主列 `.frame(minWidth: centerMinWidth, ...)`；`maxRightWidth` 使用 `geo.size.width - leftWidth - centerMinWidth - handleWidth`；composer TextField 增加 `.layoutPriority(1)`。
+- 测试：test_r35 2 项 + r30 更新；全量 461；AX 实测最小 1200，输入框 252px@1200。

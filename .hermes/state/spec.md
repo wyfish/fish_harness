@@ -598,3 +598,17 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 |---|---|
 | AC-116 | `fish workspace resolve <path>` 单位置参数即可按最长前缀解析工作区；两位置参数兼容；未知路径返回 1 + `none`。桌面设置快捷键改由 `CommandGroup(replacing: .appSettings)` 绑定 `Button("设置…")` ⌘,，移除“前往”菜单重复快捷键；AX 实测 ⌘, 打开设置。 |
 | AC-117 | E2E 证据：CLI 18/18、API 15/15、核心 8/8、桌面 AX 页面/Sheet/终端/拖拽/聊天实测 + `--smoke` SMOKE_OK；`tests/test_r34_e2e_regressions.py` 3 项通过；全量 459 通过；文档/证据/提交。 |
+
+---
+
+# Spec Revision r35 — 对话桌面窗口最小宽度（完整容纳输入框）
+
+## Background
+窗口过窄时右侧栏 + 会话列表挤压对话主列，输入框宽度被压到 100px 甚至更小，占位文案和输入内容不可完整显示。为窗口设置最小宽度 1200，并为对话主列设置最小宽度 380，同时右侧栏最大宽度按主列最小宽度让位，输入框设置 layoutPriority(1) 防止被按钮挤压。
+
+## Acceptance Criteria (r35, material ≤2)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-118 | FishHarnessApp 内容 frame `minWidth: 1200`（原 920）保留 `windowResizability(.contentMinSize)`；ShellViews ChatView 定义 `let centerMinWidth: CGFloat = 380`，主列 `.frame(minWidth: centerMinWidth, ...)`，`maxRightWidth` 公式使用 `geo.size.width - leftWidth - centerMinWidth - handleWidth`；composer TextField 设置 `.layoutPriority(1)`；r30 断言同步更新。 |
+| AC-119 | 测试与实测：新增 `tests/test_r35_chat_min_width.py`（2 项）；AX 尝试把窗口缩到 900x700 实际被限制 ≥1200，1200 宽时输入框宽度 ≥240px 且占位文案完整；全量 461 通过；桌面重建、文档、TDD/证据/提交。 |

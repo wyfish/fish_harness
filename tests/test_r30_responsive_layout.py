@@ -96,7 +96,7 @@ class ResponsiveLayoutSourceTests(unittest.TestCase):
         self.assertIn("ResponsiveBar {\n                            HStack {\n                                Button(\"在对话中打开\")", self.views)
         # Window can shrink to a compact size, is freely resizable (min-size based),
         # and the adaptive layer prevents content-driven window growth.
-        for text in [".frame(minWidth: 920, minHeight: 620)", ".windowResizability(.contentMinSize)"]:
+        for text in [".frame(minWidth: 1200, minHeight: 620)", ".windowResizability(.contentMinSize)"]:
             self.assertTrue(text in self.app, f"FishHarnessApp missing {text}")
         for text in ["ResponsiveBar {\n            HStack(spacing: 14) {\n                Label(workspaceLabel, systemImage: \"folder\")",
                      "AdaptiveScrollView {\n                VStack(alignment: .leading, spacing: 18) {\n                    if state.showBanner"]:

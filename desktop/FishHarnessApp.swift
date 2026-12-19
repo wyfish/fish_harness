@@ -1175,7 +1175,7 @@ struct FishHarnessApp: App {
             ContentView()
                 .environmentObject(model)
                 .environmentObject(appearance)
-                .frame(minWidth: 920, minHeight: 620)
+                .frame(minWidth: 1200, minHeight: 620)
                 .task { await model.boot() }
         }
         .windowResizability(.contentMinSize)

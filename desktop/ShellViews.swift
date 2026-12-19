@@ -647,12 +647,13 @@ struct ChatView: View {
             Divider()
             GeometryReader { geo in
                 let handleWidth: CGFloat = 10
+                let centerMinWidth: CGFloat = 380
                 let leftWidth: CGFloat = sessionState.showSidebar
                     ? min(256, max(150, geo.size.width * 0.24)) : 0
                 let maxRightWidth: CGFloat = min(
                     CGFloat(AppearanceStore.maxRightPanelWidth),
                     max(CGFloat(AppearanceStore.minRightPanelWidth),
-                        geo.size.width - leftWidth - 200 - handleWidth)
+                        geo.size.width - leftWidth - centerMinWidth - handleWidth)
                 )
                 let rightWidth: CGFloat = state.showRightPanel
                     ? min(max(CGFloat(appearance.rightPanelWidth), CGFloat(AppearanceStore.minRightPanelWidth)), maxRightWidth)
@@ -667,7 +668,7 @@ struct ChatView: View {
                         messageList
                         composer
                     }
-                    .frame(minWidth: 200, maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(minWidth: centerMinWidth, maxWidth: .infinity, maxHeight: .infinity)
                     if state.showRightPanel {
                         rightPanelResizeHandle(totalWidth: geo.size.width, leftWidth: leftWidth, handleWidth: handleWidth)
                         RightOverviewPanel(showPanel: $state.showRightPanel)
@@ -1003,6 +1004,7 @@ struct ChatView: View {
                     .lineLimit(1...6)
                     .textFieldStyle(.plain)
                     .font(FishFont.composer)
+                    .layoutPriority(1)
                     .onSubmit { submitComposer() }
 
                 if model.chatBusy {
