@@ -912,3 +912,11 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-191 | 资源库修复：图片卡片高度自适应（不再与文件名/元数据重叠），真实缩略图懒加载（IntersectionObserver + libraryPreview），文件名 2 行截断、目录+大小独立一行，文件列表行高度自适应；tablist/tab 语义、骨架屏、空态引导、根目录路径省略/tooltip；后端库扫描跳过 build/resources/release/coverage/target/__MACOSX。 |
 | AC-192 | 逐页修复：全局按钮高度 auto+min-height（解决 Settings 常用设置列表、Library 卡片、卡片内按钮被全局 32px 固定高度挤压/重叠）；Settings 链接行高、侧栏设置选中态、主区底部安全留白；Agents 顶部常驻创建/保存按钮、分区添加禁用、上下移 aria-label；Cron 空详情文案、表单吸底；Chat 失效 session 清理且删除当前会话后回到空态。 |
 | AC-193 | Electron smoke 扩展真实数据审计：seed 工作区/会话/图片后检查侧栏 footer 与工作区列表不重叠、hover 信息卡弹出、会话菜单含删除会话、资源库卡片缩略图/文件名/元数据无重叠；a11y 审计在 populated 侧栏通过；验证 test_r64 + 全量 + smoke + TDD valid。 |
+
+## r69 — 上下文管理 v2 Phase 1（事务化与 fail-closed）
+
+- AC-194: compaction 以 compaction/start → compaction(commit) → compaction/end 事务事件执行；commit 为单一投影替换点，携带 compaction_id、base_generation、surface_generation、trigger、shadowed_seqs/shadowed_range。
+- AC-195: 摘要期间 session 事件/generation 变化时以 changed 中止，不提交；active compaction 存在时返回 busy，不并发压缩。
+- AC-196: 摘要截断或 finish_reason=length、确定性回退（默认）、摘要不小于被选范围时默认 fail-closed，不替换历史；`context_degraded_fallback=true` 时 deterministic/truncated 才可显式降级提交并标记 degraded。
+- AC-197: 自动压缩失败发出 compaction_blocked 并停止本回合重复尝试，请求继续；provider overflow 且压缩阻塞时发出 context_overflow_unrecoverable。
+- AC-198: 崩溃遗留的未闭合 compaction/start 在打开 session 时可恢复为 compaction/end(error=orphan_start)；旧 compaction/tool_prune 事件继续兼容投影；现有 595 测试全部通过。

@@ -201,6 +201,8 @@ class CompactionOutcome:
     deterministic_fallback: bool = False
     typed_input: bool = False
     archived_tool_outputs: list = None
+    summary_truncated: bool = False
+    summary_finish_reason: str = ""
 
     def __post_init__(self):
         if self.tail is None:
@@ -221,6 +223,8 @@ class SummaryOutcome:
     fallback_used: bool = False
     fallback_reason: str = ""
     deterministic: bool = False
+    truncated: bool = False
+    finish_reason: str = ""
 
     def __post_init__(self):
         if self.attempts is None:
@@ -730,6 +734,7 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
         outcome.route = result.route
         outcome.fallback_used = result.fallback_used
         outcome.fallback_reason = result.fallback_reason
+        outcome.finish_reason = str(getattr(result, "finish_reason", "") or "")
         outcome.deterministic = not bool(summary)
     elif provider is not None:
         prompt = _build_summary_prompt(older, typed_input=typed_input,
@@ -739,6 +744,7 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
         try:
             response = provider.complete(prompt, [])
             summary = (getattr(response, "text", "") or "").strip()
+            outcome.finish_reason = str(getattr(response, "finish_reason", "") or "")
             if summary:
                 outcome.route = getattr(provider, "name", "") or type(provider).__name__
                 outcome.attempts = [{"route": outcome.route, "ok": True, "kind": "ok",
@@ -771,7 +777,14 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
         summary = (summary + "\n\n" + marker).strip()
     if instructions and f"[{instructions}]" not in summary:
         summary = f"{summary}\n[{instructions}]"
-    outcome.summary = _cap_summary(summary, max_summary_chars, instructions)
+    pre_cap = summary
+    capped = _cap_summary(summary, max_summary_chars, instructions)
+    truncated = bool(
+        (max_summary_chars and len(pre_cap) > max_summary_chars)
+        or ("[summary truncated]" in capped and "[summary truncated]" not in pre_cap)
+        or outcome.finish_reason.lower() in ("length", "max_tokens", "max-tokens"))
+    outcome.truncated = truncated
+    outcome.summary = capped
     return outcome
 
 
@@ -836,7 +849,9 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
                              summary_fallback_reason=summary_outcome.fallback_reason,
                              deterministic_fallback=summary_outcome.deterministic,
                              typed_input=use_typed,
-                             archived_tool_outputs=archived)
+                             archived_tool_outputs=archived,
+                             summary_truncated=summary_outcome.truncated,
+                             summary_finish_reason=summary_outcome.finish_reason)
 
 
 _CATEGORY_BY_SECTION = {

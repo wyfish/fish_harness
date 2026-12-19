@@ -50,6 +50,7 @@ class SummaryCallResult:
     fallback_used: bool = False
     fallback_reason: str = ""
     deterministic_pin: bool = False
+    finish_reason: str = ""
 
 
 def route_name(provider) -> str:
@@ -180,23 +181,28 @@ class SummaryRouter:
                         lambda: provider.complete(messages, []), self.timeout_seconds)
                     if isinstance(response, dict):
                         raw_text = response.get("text", "")
+                        finish_reason = str(response.get("finish_reason") or "")
                     else:
                         raw_text = getattr(response, "text", "")
+                        finish_reason = str(getattr(response, "finish_reason", "") or "")
                     text = str(raw_text or "").strip()
                     elapsed = int((time.monotonic() - started) * 1000)
                     if not text:
                         kind = "empty"
                     elif is_summary_refusal(text):
                         kind = "refusal"
+                    elif finish_reason.lower() in ("length", "max_tokens", "max-tokens"):
+                        kind = "truncated"
                     else:
                         kind = "ok"
-                    attempts.append(SummaryAttempt(route=name, ok=(kind == "ok"),
+                    attempts.append(SummaryAttempt(route=name, ok=(kind in ("ok", "truncated")),
                                                    kind=kind, duration_ms=elapsed,
                                                    chars=len(text)))
-                    if kind == "ok":
+                    if kind in ("ok", "truncated"):
                         self._mark_success(provider)
                         result.text = text
                         result.route = name
+                        result.finish_reason = finish_reason
                         result.fallback_used = bool(attempts[:-1])
                         if attempts[:-1]:
                             result.fallback_reason = attempts[-2].kind

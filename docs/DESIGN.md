@@ -722,3 +722,16 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 安全边界：文件/目录/图片限定在工作区根内；拒绝 `.env`、`.ssh/.aws/.gnupg`、`*.pem/*.key`、credentials/secrets/token 等敏感路径；二进制/非 UTF-8 跳过；单引用与总预算截断；`@link:` 仅允许 http/https、拒绝 loopback/私网/本地域名并在 DNS 解析阶段 fail-closed；不内联图片 base64。
 - AgentLoop 在模型调用前展开并发出 `context_references` 事件（记录 references/skipped）；`context_references` 可配置开关。
 - 新测试：tests/test_r67_context_refs.py（4 tests）。
+
+## v0.69 上下文管理 v2 Phase 1（r69，事务化与 fail-closed）
+
+- 事务事件：`compaction/start` → `compaction`（单一提交事件，兼容旧事件名）→ `compaction/end`；start 只持有锁并记录 base_generation/base_seq/owner；commit 携带 compaction_id、trigger、base_generation、surface_generation、shadowed_seqs、shadowed_range、start_seq、degraded 等；end 记录 success/error。
+- `SessionLog.surface_generation()`：统计 surface 替换事件（compaction/tool_prune/checkpoint/restore）；`compaction/start|end` 不改变投影和 generation。
+- 崩溃恢复：`SessionLog.active_compaction_start()` 检测未闭合 start；`SessionLog.recover_orphan_compaction()` 在 `SessionStore.open` 时对 dead/missing owner 的 start 追加 `compaction/end(error=orphan_start)`，不删除/改写历史；当前进程 active start 视为 busy。
+- Fail-closed：默认 `context_degraded_fallback=false`；摘要截断（max chars/finish_reason=length）、确定性回退、未缩小（tokens_after >= tokens_before）、摘要期间 surface/seq/generation 变化（changed）、无安全范围均拒绝提交；摘要期间变化返回 compaction_blocked changed 并 end(error=changed)。
+- 显式降级：`context_degraded_fallback=true` 允许 truncated/deterministic 摘要提交，但 commit 标记 degraded/degraded_reason。
+- 恢复阶梯：自动压缩被阻塞时发 `compaction_blocked` 并在本 turn 锁存不重复尝试（下一 turn 重置）；provider overflow 且压缩阻塞时发 `context_overflow_unrecoverable` 并返回明确的 turn_aborted/provider_error，不循环重试。
+- Provider：`ProviderResponse.finish_reason` 支持（mock/dict/OpenAI complete+stream），用于 length/max_tokens 截断判定。
+- 配置：DEFAULTS/configschema 新增 `context_degraded_fallback`（默认 false）及中文说明。
+- 兼容：旧 `compaction`/`tool_prune` 日志与投影继续工作；CLI/Desktop 旧 API 返回字段保持。
+- 测试：tests/test_r69_context_transaction.py（12 tests）+ 更新 r15/r5 中依赖默认确定性回退的旧测试（显式 context_degraded_fallback=true / 为 overflow 测试提供可压缩历史）。

@@ -459,3 +459,10 @@
 - 设计稿：`docs/CONTEXT_MANAGEMENT_V2_DESIGN.md`（基线 r67，对标 Hermes/DSH/Claude Code；统一 ContextMeter、事务化 compaction/start-commit-end、surface projector、fail-closed + 恢复阶梯、cache-aligned summary、ContextFactLedger + drift re-ground、head/tail pruner/archive、checkpoint restore/branch、observability、长程评测与分期计划）。
 - 评审稿：`docs/CONTEXT_MANAGEMENT_V2_REVIEW.md`（Conditional Approval；P0：单提交事件、fail-closed 恢复阶梯、summary tools/cache 能力处理、FactLedger provenance/预算/冲突、ContextMeter 增量性能；P1：tool pairing、模型切换路由、安全脱敏、队列取消、restore 分支、v1 兼容；评分约 7.7/10，修订后预期 8.5+）。
 - 状态：待用户批准后再进入 task-planning/实施；本次仅设计与评审，未修改运行时代码。
+
+## r69 — 上下文管理 v2 Phase 1（事务化与 fail-closed）
+
+- 实现 compaction/start → compaction(commit) → compaction/end 事务、surface_generation/base_seq CAS、active busy、orphan_start 恢复、摘要截断/finish_reason=length/未缩小/确定性回退/摘要期间变更 fail-closed、`context_degraded_fallback` 显式降级、自动压缩 blocked 锁存、provider overflow unrecoverable。
+- 新增 tests/test_r69_context_transaction.py（12 tests，故障注入/兼容/恢复/降级覆盖）。
+- 全量 607 tests OK（skipped 94）。
+- 行为变更：默认确定性摘要回退改为 fail-closed；旧 r15/r5 测试改为显式启用 context_degraded_fallback 或提供可压缩历史。

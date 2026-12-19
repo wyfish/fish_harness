@@ -428,3 +428,24 @@ Phase 5：评测与上线门禁
 ---
 
 附：本设计稿为 PROPOSED，需用户批准后进入 task-planning/实施；评审意见见 `docs/CONTEXT_MANAGEMENT_V2_REVIEW.md`。
+
+---
+
+## 16. v1.1 评审强制修订（用户已批准方向，按本修订实施）
+
+以下修订吸收 `docs/CONTEXT_MANAGEMENT_V2_REVIEW.md` 的 P0/P1 意见，作为实施基线：
+
+1. **单一提交点**：compaction 事务事件收敛为 `compaction/start` → `compaction/commit` → `compaction/end`；摘要、替换节点、shadowed_seqs、range、generation 校验元数据都在 `compaction/commit` 一个事件中原子提交。`compaction/start` 仅持有锁并记录 base_seq/base_surface_generation；`compaction/end` 只负责释放锁与记录错误/成功结果。无 commit 的 start 视为 orphan/failed。
+2. **Fail-closed 与恢复阶梯**：默认 `context_degraded_fallback=false`；摘要截断、refusal/empty、未缩小（framed summary tokens >= shadowed tokens）、范围/generation 变化、检查点 required 失败均不提交。自动压缩失败发出 `compaction_blocked`（含 code/remediation），本 turn 不重复尝试；可选先尝试 prune-only；请求继续并携带 `context_pressure_warning`；provider 溢出且无法恢复时返回明确 `context_overflow_unrecoverable`。
+3. **摘要 tools/cache 对齐开关**：`summary_send_tools` 默认仅在 provider 能力允许禁止 tool_choice 时发送；否则不发 tools 并记录 cache_alignment=false。摘要输出出现 tool_calls/图片/空文本视为失败；`finish_reason=max_tokens` 或内容截断视为失败。
+4. **FactLedger 进入 v2 后置阶段**：仅允许带 provenance 且能在原始事件定位的 fact 成为 verified/pinned；无 provenance 的模型候选隔离为 unverified；有 pinned/总预算上限；冲突保留双方。Phase 1 不实现 ledger，仅保留扩展点。
+5. **ContextMeter 单写者与增量**：Phase 2 接入；ContextUsageTracker 在迁移期仅作为 provider usage 输入，不再作为决策源；measure 需增量 fold + 持久 anchor，并定义性能预算。
+6. **选区/配对/路由/安全**：tool pairing 修复算法写入实现契约；summary route 解析记录来源（explicit > answered-route > last routed header > agent options）；摘要输入前对工具输出脱敏，摘要预览脱敏；队列/取消语义在 Thread 层定义。
+7. **Restore/Branch 与 v1 兼容**：Phase 4 实施 restore，必须先 verify checkpoint；不重写原始日志，branch/new-session 模式保留 parent 关系；v1 旧 `compaction`/`tool_prune` 事件继续可投影，595 现有测试必须保持通过。
+8. **分期边界**：Phase 1 仅交付事务化事件 + fail-closed + 恢复阶梯 + 兼容 + 故障注入；不混入 ContextMeter 重构、FactLedger、UI 大改。
+
+批准记录：用户于本轮对话明确回复“批准”；本 v1.1 视为批准范围内的评审强制修订；Phase 1 作为首个实施里程碑。
+
+### 16.1 事件命名兼容说明
+
+实现采用旧事件名 `compaction` 作为**单一提交事件**（语义等同 v1.1 中的 `compaction/commit`），以保持 `SessionLog.messages()` 与既有 595+ 测试、桌面 API、CLI 的 v1 投影兼容。事务事件为 `compaction/start` → `compaction`（提交，携带 compaction_id/base_generation/surface_generation/shadowed_seqs/shadowed_range/start_seq/trigger/degraded）→ `compaction/end`。`compaction/start` 仅锁；`compaction/end` 仅释放锁与记录错误/成功。`compaction/start`/`compaction/end` 不进入模型投影。

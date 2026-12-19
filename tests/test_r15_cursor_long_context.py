@@ -39,6 +39,7 @@ BASE_CONFIG = {
     "provider": "mock", "model": "mock",
     "skills": {}, "plugins": {"enabled": [], "disabled": []},
     "context_engine": "staged", "context_window": 1000,
+    "context_degraded_fallback": True,
     "auto_compact_threshold": 0.2, "context_tail_ratio": 0.1,
     "prune_tool_min_chars": 200, "prune_keep_recent_tools": 1,
     "max_compactions_per_turn": 1, "max_summary_chars": 1200,

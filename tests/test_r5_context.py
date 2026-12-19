@@ -334,9 +334,10 @@ class ResilienceTests(unittest.TestCase):
             return {"text": "recovered after overflow"}
 
         thread, log = self._run_loop(MockProvider(script), context_window=128000,
-                                     auto_compact_threshold=0.9)
-        log.append("user_message", text="earlier request")
-        log.append("assistant_message", text="earlier answer", tool_calls=[])
+                                     auto_compact_threshold=0.9,
+                                     context_tail_ratio=0.001)
+        log.append("user_message", text="earlier request " + "x" * 600)
+        log.append("assistant_message", text="earlier answer " + "y" * 300, tool_calls=[])
         thread.submit(UserInput("please continue"))
         self.assertTrue(thread.wait_idle(timeout=5))
         events = thread.drain_events()
@@ -558,6 +559,8 @@ class RepoMapCliAndCompactTests(unittest.TestCase):
         self.assertIn("class A", payload["map"])
 
     def test_cli_compact_session_with_focus(self):
+        (self.home / "config.json").write_text(
+            json.dumps({"context_degraded_fallback": True}), encoding="utf-8")
         store = SessionStore(self.home / "sessions")
         log = store.create(cwd=str(self.project), model="echo")
         _big_history(log)
@@ -595,6 +598,8 @@ class DesktopCompactApiTests(unittest.TestCase):
         self.home.mkdir()
         self.project = self.root / "project"
         self.project.mkdir()
+        (self.home / "config.json").write_text(
+            json.dumps({"context_degraded_fallback": True}), encoding="utf-8")
         self.console = webui.ConsoleServer(self.home, self.project,
                                            config={"provider": "mock", "model": "mock"})
         self.port = self.console.start("127.0.0.1", 0)

@@ -41,6 +41,59 @@ class SessionLog:
         return event
 
     # -- reading ----------------------------------------------------------
+    SURFACE_REPLACEMENT_EVENTS = ("compaction", "tool_prune", "checkpoint/restore")
+
+    def surface_generation(self) -> int:
+        """Monotonic count of surface-replacement events (commit/prune/restore)."""
+        return sum(1 for event in self.events
+                   if event.type in self.SURFACE_REPLACEMENT_EVENTS)
+
+    def active_compaction_start(self):
+        """Return the newest unmatched compaction/start event, if any."""
+        active: dict = {}
+        for event in self.events:
+            if event.type == "compaction/start":
+                key = str(event.data.get("compaction_id") or f"seq-{event.seq}")
+                active[key] = event
+            elif event.type == "compaction/end":
+                key = str(event.data.get("compaction_id") or "")
+                active.pop(key, None)
+        if not active:
+            return None
+        return list(active.values())[-1]
+
+    def recover_orphan_compaction(self, current_pid: int | None = None):
+        """Close an orphan compaction/start left by a dead owner process.
+
+        A start owned by the current process is treated as an active compaction
+        and is never auto-closed.  Starts with a dead/missing owner are closed
+        with compaction/end(error=orphan_start) so future compactions are not
+        permanently blocked; raw history remains untouched.
+        """
+        current_pid = os.getpid() if current_pid is None else int(current_pid)
+        start = self.active_compaction_start()
+        if start is None:
+            return None
+        owner = start.data.get("owner")
+        pid = owner.get("pid") if isinstance(owner, dict) else owner
+        if isinstance(pid, int) and pid > 0:
+            if pid == current_pid:
+                return None
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                pass
+            except PermissionError:
+                return None
+            else:
+                return None
+        compaction_id = str(start.data.get("compaction_id") or f"seq-{start.seq}")
+        return self.append(
+            "compaction/end", compaction_id=compaction_id,
+            error={"code": "orphan_start",
+                   "message": "unmatched compaction/start recovered on open"},
+            recovered=True)
+
     def messages(self) -> list[Message]:
         """Project the event log into the model-visible message list.
 
@@ -171,7 +224,9 @@ class SessionStore:
         parent_id = None
         if events and events[0].type == "session_created":
             parent_id = events[0].data.get("parent_id")
-        return SessionLog(path, session_id, parent_id, events)
+        log = SessionLog(path, session_id, parent_id, events)
+        log.recover_orphan_compaction()
+        return log
 
     @staticmethod
     def _repair_log(path: pathlib.Path, raw: str, events: list[Event]) -> None:

@@ -39,6 +39,8 @@ GROUPS = [
              "每次破坏性压缩前保存历史检查点，可审计与回滚。", "bool", True),
             ("context_checkpoint_required", "检查点失败即拒绝压缩",
              "开启后检查点写入失败将阻止压缩（fail-closed）。", "bool", False),
+            ("context_degraded_fallback", "允许降级摘要",
+             "显式允许摘要模型失败或截断时使用确定性/截断摘要并标记 degraded；默认关闭以保持历史保真。", "bool", False),
             ("idle_compaction_seconds", "空闲压缩阈值（秒）",
              "会话空闲超过该秒数后，下个回合开始前按较低水位触发压缩；0 表示关闭。", "number", 0),
             ("summary_timeout_seconds", "摘要超时（秒）",

@@ -1,1 +1,1 @@
-{"nonce": "3d2293a13b2060058e954891225c6b26", "route": "full", "task": "r66/r67 finalize evidence and commit context parity", "created_at": "1797692953", "consumed": true, "sig": "2bdc0c73fbc311be20be4febc030df36", "consumed_at": "1797692954"}
+{"nonce": "1037869067d09d7488e90f5cbda01031", "route": "full", "task": "r69 phase1 transactional fail-closed context compaction with recovery ladder and fault-injection tests", "created_at": "1797694217", "consumed": true, "sig": "b18734544d3cbd654eee7e2c53c6d0f7", "consumed_at": "1797694219"}

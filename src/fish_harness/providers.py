@@ -14,6 +14,7 @@ class ProviderResponse:
     text: str = ""
     tool_calls: list = field(default_factory=list)
     usage: dict = field(default_factory=dict)
+    finish_reason: str = ""
 
 
 def _coerce(item) -> ProviderResponse:
@@ -24,7 +25,8 @@ def _coerce(item) -> ProviderResponse:
     if isinstance(item, dict):
         return ProviderResponse(text=item.get("text", "") or "",
                                 tool_calls=list(item.get("tool_calls") or []),
-                                usage=dict(item.get("usage") or {}))
+                                usage=dict(item.get("usage") or {}),
+                                finish_reason=str(item.get("finish_reason") or ""))
     raise TypeError(f"unsupported mock script item: {type(item)!r}")
 
 
@@ -105,7 +107,9 @@ class OpenAICompatProvider:
         )
         with urllib.request.urlopen(request, timeout=self.timeout) as response:
             data = json.loads(response.read().decode("utf-8"))
-        message = (data.get("choices") or [{}])[0].get("message") or {}
+        choice = (data.get("choices") or [{}])[0] or {}
+        message = choice.get("message") or {}
+        finish_reason = str(choice.get("finish_reason") or "")
         calls = []
         for item in message.get("tool_calls") or []:
             fn = item.get("function") or {}
@@ -116,7 +120,8 @@ class OpenAICompatProvider:
                 arguments = {}
             calls.append(ToolCall(item.get("id", ""), fn.get("name", ""), arguments))
         return ProviderResponse(text=message.get("content") or "", tool_calls=calls,
-                                usage=dict(data.get("usage") or {}))
+                                usage=dict(data.get("usage") or {}),
+                                finish_reason=finish_reason)
 
     def complete_stream(self, messages, tools, model=None, on_delta=None, on_reasoning=None) -> ProviderResponse:
         payload = {"model": model or self.model, "messages": messages, "stream": True}
@@ -136,6 +141,7 @@ class OpenAICompatProvider:
         calls_by_index: dict = {}
         usage: dict = {}
         emitted = False
+        finish_reason = ""
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 for raw_line in response:
@@ -154,6 +160,8 @@ class OpenAICompatProvider:
                     choices = chunk.get("choices") or []
                     if not choices:
                         continue
+                    if choices[0].get("finish_reason"):
+                        finish_reason = str(choices[0].get("finish_reason"))
                     delta = choices[0].get("delta") or {}
                     content = delta.get("content")
                     if content:
@@ -197,7 +205,8 @@ class OpenAICompatProvider:
         if reasoning_parts:
             # Keep reasoning visible to callers through usage metadata without changing message text.
             usage = {**usage, "reasoning_chars": len("".join(reasoning_parts))}
-        return ProviderResponse(text=text, tool_calls=calls, usage=usage)
+        return ProviderResponse(text=text, tool_calls=calls, usage=usage,
+                                finish_reason=finish_reason)
 
 
 def to_openai_tools(schemas: list[dict]) -> list[dict]:
