@@ -7,6 +7,7 @@ struct APIError: LocalizedError {
 
 final class APIClient {
     var baseURL: URL?
+    var token: String = ""
     private let session: URLSession
 
     init() {
@@ -20,6 +21,10 @@ final class APIClient {
         baseURL = URL(string: "http://127.0.0.1:\(port)/api/v1")
     }
 
+    func setToken(_ value: String) {
+        token = value
+    }
+
     static func enc(_ value: String) -> String {
         value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? value
     }
@@ -30,6 +35,9 @@ final class APIClient {
         }
         var request = URLRequest(url: url)
         request.httpMethod = method
+        if !token.isEmpty {
+            request.setValue(token, forHTTPHeaderField: "X-Fish-Token")
+        }
         if let body = body {
             request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")

@@ -1,0 +1,26 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile
+        run: python3.11 -m compileall -q src/fish_harness tests scripts/e2e
+      - name: Unit and integration tests
+        run: python3.11 -B -m unittest discover -s tests -p 'test_*.py'
+      - name: CLI E2E
+        run: python3.11 -B scripts/e2e/cli_e2e.py
+      - name: API E2E
+        run: python3.11 -B scripts/e2e/api_e2e.py
+      - name: Core E2E
+        run: python3.11 -B scripts/e2e/core_e2e.py
+      - name: Build desktop app
+        run: bash scripts/build_desktop_app.sh

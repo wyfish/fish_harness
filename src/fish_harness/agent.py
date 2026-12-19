@@ -140,7 +140,11 @@ class FishRuntime:
         self.tool_ctx = ToolContext(cwd=self.cwd, kernel=self.kernel, permissions=self.permissions,
                                     config=self.config, approve=approval_handler)
         self.pipeline = ToolPipeline(self.kernel, self.registry, self.tool_ctx)
-        self.hooks = HookRunner(self.config, cwd=self.cwd, project_root=self.cwd)
+        from .trust import is_project_trusted
+        allow_project_hooks = bool(self.config.get("trust_project_hooks")
+                                   or is_project_trusted(self.home, self.cwd))
+        self.hooks = HookRunner(self.config, cwd=self.cwd, project_root=self.cwd,
+                                allow_project_hooks=allow_project_hooks)
         self.memory = MemoryStore(self.home, self.config.get("memory_budgets"))
         self.goal_store = GoalStore(self.home)
         allowed_skills = None

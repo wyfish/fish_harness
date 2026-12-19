@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r41: implement wave3 backend and desktop",
-  "task_hash": "c917fd672ff7",
+  "task": "P0/P1 security and delivery hardening + real DeepSeek E2E",
+  "task_hash": "acefa56c9410",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T07:36:21.234839+00:00",
+  "recorded_at": "2026-12-19T08:04:26.331356+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "a40a4a90de47c844",
-  "sig": "471eb1e2312039663de3da08c3098563f28492ef81f9ede3782e48686d629281"
+  "router_engagement": "04812e01c7273131",
+  "sig": "2825d313cb2eb1075894ae93fd7ae55690e25daadcec2d2ff2475436bd1a4b2f"
 }

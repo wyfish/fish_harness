@@ -213,9 +213,11 @@ def remote(console, home, query, method, segs, body):
     action = segs[1] if len(segs) > 1 else ""
     data = _remote_load(home)
     now = time.time()
-    # prune expired pending codes
+    # prune expired pending codes and old pairing failure timestamps
     data["pending"] = {k: v for k, v in data["pending"].items()
                        if float((v or {}).get("expires_at", 0)) >= now}
+    failures = [float(t) for t in (data.get("pair_failures") or []) if now - float(t) < 60.0]
+    data["pair_failures"] = failures
     if method == "POST" and action == "pair" and len(segs) == 3 and segs[2] == "start":
         code = f"{secrets.randbelow(1_000_000):06d}"
         data["pending"][_code_hash(code)] = {
@@ -225,13 +227,17 @@ def remote(console, home, query, method, segs, body):
         _remote_save(home, data)
         return 200, {"code": code, "expires_in": 600, "name": body.get("name") or "device"}
     if method == "POST" and action == "pair" and len(segs) == 3 and segs[2] == "claim":
+        if len(failures) >= 5:
+            return 429, {"error": "too many pairing attempts; retry later"}
         code = str(body.get("code") or "").strip()
         if not code:
             return 400, {"error": "code is required"}
         key = _code_hash(code)
         entry = data["pending"].pop(key, None)
         if entry is None:
-            # do not persist a pop on failure
+            failures.append(now)
+            data["pair_failures"] = failures
+            _remote_save(home, data)
             return 400, {"error": "invalid or expired pairing code"}
         device_id = uuid.uuid4().hex[:10]
         token = secrets.token_urlsafe(24)
@@ -239,6 +245,7 @@ def remote(console, home, query, method, segs, body):
                   "created_at": _now(), "last_seen_at": _now(), "revoked": False,
                   "token_sha256": _code_hash(token)}
         data["devices"].append(device)
+        data["pair_failures"] = []
         _remote_save(home, data)
         public = {k: v for k, v in device.items() if k != "token_sha256"}
         return 200, {"device": public, "device_id": device_id, "token": token}

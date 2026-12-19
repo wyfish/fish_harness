@@ -246,7 +246,11 @@ final class AppModel: ObservableObject {
     private func pythonExecutable() -> String {
         let env = ProcessInfo.processInfo.environment
         if let explicit = env["FISH_PYTHON"], !explicit.isEmpty { return explicit }
+        // Embedded runtime path: Contents/Resources/python/bin/python3
+        let embedded = resourcesPath() + "/python/bin/python3"
+        if FileManager.default.isExecutableFile(atPath: embedded) { return embedded }
         let candidates = [
+            resourcesPath() + "/python/bin/python3",
             "/opt/homebrew/bin/python3.11",
             "/opt/homebrew/opt/python@3.11/bin/python3.11",
             "/usr/local/bin/python3.11",
@@ -274,6 +278,9 @@ final class AppModel: ObservableObject {
         proc.executableURL = URL(fileURLWithPath: pythonExecutable())
         proc.arguments = ["-m", "fish_harness.desktop_backend", "--home", home, "--cwd", cwd, "--port", "0"]
         var penv = env
+        let token = env["FISH_CONSOLE_TOKEN"] ?? UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        penv["FISH_CONSOLE_TOKEN"] = token
+        client.setToken(token)
         let srcPath = resourcesPath() + "/fish_harness/src"
         if FileManager.default.fileExists(atPath: srcPath) {
             penv["PYTHONPATH"] = srcPath
@@ -1501,6 +1508,8 @@ enum SmokeRunner {
         proc.arguments = ["-m", "fish_harness.desktop_backend", "--home", home, "--cwd", cwd,
                           "--port", "0", "--provider", "echo"]
         var penv = env
+        let smokeToken = env["FISH_CONSOLE_TOKEN"] ?? UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        penv["FISH_CONSOLE_TOKEN"] = smokeToken
         let src = resources + "/fish_harness/src"
         if FileManager.default.fileExists(atPath: src) { penv["PYTHONPATH"] = src }
         penv["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -1534,14 +1543,14 @@ enum SmokeRunner {
             return 1
         }
         let base = "http://127.0.0.1:\(readyPort)/api/v1"
-        guard let overviewData = syncRequest(url: base + "/overview", method: "GET", body: nil),
+        guard let overviewData = syncRequest(url: base + "/overview", method: "GET", body: nil, token: smokeToken),
               let overview = try? JSONSerialization.jsonObject(with: overviewData) as? [String: Any]
         else {
             print("SMOKE_FAIL overview")
             return 1
         }
         let chatBody = try? JSONSerialization.data(withJSONObject: ["text": "smoke"], options: [])
-        guard let chatData = syncRequest(url: base + "/chat", method: "POST", body: chatBody),
+        guard let chatData = syncRequest(url: base + "/chat", method: "POST", body: chatBody, token: smokeToken),
               let chat = try? JSONSerialization.jsonObject(with: chatData) as? [String: Any]
         else {
             print("SMOKE_FAIL chat")
@@ -1564,10 +1573,11 @@ enum SmokeRunner {
         return 0
     }
 
-    private static func syncRequest(url: String, method: String, body: Data?) -> Data? {
+    private static func syncRequest(url: String, method: String, body: Data?, token: String = "") -> Data? {
         guard let target = URL(string: url) else { return nil }
         var request = URLRequest(url: target)
         request.httpMethod = method
+        if !token.isEmpty { request.setValue(token, forHTTPHeaderField: "X-Fish-Token") }
         if let body = body {
             request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")

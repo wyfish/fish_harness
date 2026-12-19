@@ -710,3 +710,14 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 |---|---|
 | AC-132 | 后端 `GET /cua/status` 默认 disabled；POST /cua/config 保存 enabled/show_previews/show_animations/allow_system_input；disabled 时 /cua/plan 403；启用后 /cua/plan 报告 app_allowed/requires_approval；/cua/permissions 增删应用授权；/cua/act dry_run 成功，非 dry_run 403/501（无原生 helper）；/voice/config 开关、/voice/transcribe 通过 FISH_VOICE_TRANSCRIBE_CMD、/voice/speak 通过 FISH_VOICE_TTS_CMD（关闭时 403）；/remote/pair/start、/pair/claim 一次性配对码、/remote/devices、/revoke 设备撤销。 |
 | AC-133 | Swift APIClient/Models 接入全部接口；桌面 Plugins/Gateway UI 增加自动电脑操作（权限/偏好/已保存应用）、语音输入/朗读、远程连接（生成配对码/设备配对/清除配对）UI；新增测试 5 项全过；全量/构建/证据/提交。 |
+
+---
+
+# Spec Revision r43 — P0/P1 安全与交付加固 + 真实 DeepSeek E2E
+
+## Acceptance Criteria (r43)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-134 | 控制面安全：ConsoleServer 支持 require_auth、token 强制（非空）、Host/Origin 校验、POST/PUT/DELETE 强制 JSON Content-Type；desktop_backend 默认生成高强度 token 并开启 require_auth；Swift APIClient 发送 X-Fish-Token，App 生成并传入 FISH_CONSOLE_TOKEN。项目 hooks/plugins 默认不加载，必须经 trust 文件/API 显式信任；worktree 路径限制在仓库父目录且 branch 校验；MCP 导入拒绝敏感路径与 >1MB 文件；插件索引拒绝私网/回环 URL；远程配对 claim 限流（5 次/60s → 429）。 |
+| AC-135 | 交付卫生：pyproject/版本一致 0.2.0、LICENSE、README 测试数 500、CI workflow；桌面端优先使用内嵌 Resources/python/bin/python3，build 支持 FISH_EMBED_PYTHON；真实 DeepSeek 模型 E2E 脚本/记录（缺 key 时诚实 SKIP，不伪造）；全量测试/构建/证据/提交。 |

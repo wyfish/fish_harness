@@ -35,9 +35,16 @@ def build_console(args):
         cfg["provider"] = "echo"
         if not cfg.get("model") or cfg.get("model") == "mock-model":
             cfg["model"] = "echo"
+    import secrets
+    token = getattr(args, "token", None) or os.environ.get("FISH_CONSOLE_TOKEN")
+    generated = False
+    if not token:
+        token = secrets.token_urlsafe(32)
+        generated = True
     console = ConsoleServer(base, args.cwd, config=cfg, host=getattr(args, "host", "127.0.0.1"),
                             port=int(getattr(args, "port", 0) or 0),
-                            token=getattr(args, "token", None) or os.environ.get("FISH_CONSOLE_TOKEN"))
+                            token=token, require_auth=True)
+    console.token_generated = generated
     return console
 
 
@@ -45,6 +52,8 @@ def serve(args) -> int:
     console = build_console(args)
     port = console.start()
     print(f"FISH_CONSOLE_PORT={port}", flush=True)
+    if getattr(console, "token_generated", False):
+        print(f"FISH_CONSOLE_TOKEN={console.token}", flush=True)
     print(f"fish_harness desktop backend on http://{console.host}:{port} "
           f"(home={console.home} cwd={console.cwd})", flush=True)
 

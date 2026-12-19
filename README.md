@@ -30,7 +30,7 @@ cd ~/fish_harness
 ./fish app-server --provider echo --cwd .         # JSON-RPC over stdio
 ./fish sessions list
 ./fish skills list
-python3.11 -m unittest discover -s tests -v       # 241 tests
+python3.11 -m unittest discover -s tests -v       # 500 tests
 ```
 
 Install as a package (optional):
@@ -757,12 +757,23 @@ the fish Desktop shell was restructured to follow the same information architect
 - 远程连接：`POST /remote/pair/start` 生成一次性配对码（10 分钟），`POST /remote/pair/claim` 设备登记并返回一次性 token（只存 sha256），`GET /remote/devices`、`POST /remote/devices/{id}/revoke` 撤销；桌面“网关”页“远程连接”生成配对码/设备列表/清除配对。
 - 测试：tests/test_r42_wave4_cua_voice_remote.py 5 项；全量 500。
 
+### 安全与交付加固（r43）
+
+- P0 控制面安全：`ConsoleServer` 增加 `require_auth`、Host/Origin 校验与 JSON Content-Type 校验；`desktop_backend` 默认生成 32 字节随机 token 并强制认证；Swift `APIClient` 全请求（含 SSE/`--smoke`）携带 `X-Fish-Token`。
+- P1 信任边界：项目 hooks/plugins 默认不加载，新增 `trust.py` 与 `/trusted-projects` API，显式信任后才生效。
+- P1 接口边界：worktree 路径限制在仓库父目录并校验 branch；MCP 导入拒绝敏感路径/超大文件/非 JSON；插件索引拒绝回环/私网 URL 与重定向；远程配对 claim 5 次/60 秒限流。
+- 发布卫生：版本统一 0.2.0、补 MIT LICENSE、README 测试数修正、新增 `.github/workflows/ci.yml`；构建脚本支持 `FISH_EMBED_PYTHON` 内嵌独立 Python 运行时，App 优先使用 `Contents/Resources/python/bin/python3`。
+- 真实模型 E2E：`scripts/e2e/deepseek_e2e.py` 使用真实 `deepseek-flash` 完成工具调用写文件 + 认证桌面 HTTP 对话，结果见 `docs/E2E_R43_DEEPSEEK.md`。
+- 测试：tests/test_r43_p0_p1_hardening.py 10 项；全量 510。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
 
 ```
-bash scripts/build_desktop_app.sh     # builds dist/FishHarness.app (SwiftUI app + icon + embedded backend)
+bash scripts/build_desktop_app.sh
+# 自包含构建（内嵌独立 Python 运行时，不依赖系统 Python）：
+FISH_EMBED_PYTHON=/path/to/standalone/python bash scripts/build_desktop_app.sh     # builds dist/FishHarness.app (SwiftUI app + icon + embedded backend)
 open dist/FishHarness.app             # launch the native app (also works from Finder / Dock)
 ./dist/FishHarness.app/Contents/MacOS/FishHarness --smoke   # headless end-to-end check
 ```
@@ -825,6 +836,9 @@ docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 
 ## Security defaults
 
+- Local console/desktop API: `desktop_backend` always generates a high-entropy token when none is provided and enforces `X-Fish-Token` on every request; `ConsoleServer(require_auth=True)` is fail-closed when the token is empty. Host and Origin are restricted to loopback, and POST/PUT/PATCH bodies must be `application/json` (CSRF defense). The Swift desktop app generates `FISH_CONSOLE_TOKEN` and sends it on API and SSE requests; `--smoke` uses the same auth path.
+- Project trust: project-level `.fish_harness/hooks.json` and `.fish_harness/plugins` are not loaded unless the project is explicitly trusted (`POST /api/v1/trusted-projects`, stored 0600 in `<home>/trusted_projects.json`) or the explicit `trust_project_hooks` / `trust_project_plugins` config flag is set.
+- Worktree operations are confined to the repository parent directory, branch names are validated, and git arguments use `--`. MCP imports reject sensitive paths and files >1 MB; plugin index URLs reject loopback/private/link-local hosts and redirects; remote pairing claims are rate-limited (5 failures/60s → 429).
 - Default permission mode is `workspace-write`; writes outside the workspace are denied.
 - Hard guards run before the rule DSL and cannot be overridden by `allow` rules: sensitive paths (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config`, private keys, credentials), workspace escape, read-only mode, destructive shell patterns, and shell commands touching sensitive paths. Shell path checks normalize `~`/`$HOME`/`${HOME}`, literal variable assignments, trivial `$(echo ...)`/backticks, brace expansion and globs resolved against the tool cwd; the macOS Seatbelt profile additionally denies reads of sensitive home directories at the OS level.
 - `ask` decisions without an interactive approver are denied (fail-closed); the REPL prompts `Allow? [y/N]`.

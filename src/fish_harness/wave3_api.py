@@ -2,11 +2,13 @@
 MCP import, plugin discover index."""
 from __future__ import annotations
 
+import ipaddress
 import json
 import pathlib
 import re
 import shutil
 import subprocess
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
@@ -51,12 +53,23 @@ def _worktrees(console, home, query, method, segs, body):
         path_value = str(body.get("path") or "").strip()
         if not branch or not path_value:
             return 400, {"error": "branch and path are required"}
-        path_obj = pathlib.Path(path_value)
-        if not path_obj.is_absolute():
-            path_obj = (cwd.parent / path_obj).resolve()
+        if (not re.match(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$", branch)
+                or ".." in branch or branch.endswith("/")):
+            return 400, {"error": f"invalid branch name: {branch!r}"}
+        tried = pathlib.Path(path_value).expanduser()
+        if not tried.is_absolute():
+            tried = cwd.parent / tried
+        path_obj = tried.resolve()
+        allowed_root = cwd.parent.resolve()
+        try:
+            path_obj.relative_to(allowed_root)
+        except ValueError:
+            return 400, {"error": "worktree path must stay inside the repository parent directory"}
+        if path_obj == cwd.resolve():
+            return 400, {"error": "worktree path cannot be the repository itself"}
         path_obj.parent.mkdir(parents=True, exist_ok=True)
         try:
-            res = _git_cmd(["worktree", "add", "-b", branch, str(path_obj), "HEAD"], cwd)
+            res = _git_cmd(["worktree", "add", "-b", branch, "--", str(path_obj), "HEAD"], cwd)
         except Exception as exc:
             return 400, {"error": f"git worktree failed: {exc}"}
         if res.returncode != 0:
@@ -66,8 +79,17 @@ def _worktrees(console, home, query, method, segs, body):
         path_value = str(query.get("path") or body.get("path") or "").strip()
         if not path_value:
             return 400, {"error": "path is required"}
+        tried = pathlib.Path(path_value).expanduser()
+        if not tried.is_absolute():
+            tried = cwd.parent / tried
+        resolved = tried.resolve()
         try:
-            res = _git_cmd(["worktree", "remove", "--force", path_value], cwd)
+            resolved.relative_to(cwd.parent.resolve())
+        except ValueError:
+            return 400, {"error": "worktree path must stay inside the repository parent directory"}
+        path_value = str(resolved)
+        try:
+            res = _git_cmd(["worktree", "remove", "--force", "--", path_value], cwd)
             _git_cmd(["worktree", "prune"], cwd)
         except Exception as exc:
             return 400, {"error": f"git worktree failed: {exc}"}
@@ -220,6 +242,16 @@ def mcp_import(home, body):
     path_obj = pathlib.Path(path_value).expanduser()
     if not path_obj.is_file():
         return 400, {"error": f"config not found: {path_obj}"}
+    from .permissions import is_sensitive_path
+    if is_sensitive_path(path_obj, pathlib.Path(home)) or is_sensitive_path(path_obj):
+        return 400, {"error": "refusing to import from a sensitive path"}
+    try:
+        if path_obj.stat().st_size > 1_000_000:
+            return 400, {"error": "config file too large (max 1 MB)"}
+    except OSError as exc:
+        return 400, {"error": f"cannot stat config: {exc}"}
+    if path_obj.suffix.lower() not in (".json",):
+        return 400, {"error": "only JSON MCP configs are supported"}
     try:
         raw = json.loads(path_obj.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
@@ -255,6 +287,32 @@ def mcp_import(home, body):
     settings.save_home_config(home, data)
     return 200, {"imported": imported, "skipped": skipped, "source": source,
                  "path": str(path_obj), "count": len(imported)}
+
+
+def _validate_index_url(location: str) -> str | None:
+    """Return an error message when an index URL targets loopback/private networks."""
+    try:
+        parsed = urllib.parse.urlsplit(location)
+    except ValueError as exc:
+        return f"invalid index URL: {exc}"
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return "index URL must be http(s) with a hostname"
+    host = parsed.hostname.strip().lower().rstrip(".")
+    if host in ("localhost", "localhost.localdomain") or host.endswith(".local"):
+        return "index URL must not target loopback/private hosts"
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return None
+    if (ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_reserved
+            or ip.is_multicast or ip.is_unspecified):
+        return "index URL must not target loopback/private hosts"
+    return None
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("index redirects are not allowed")
 
 
 def _plugin_indexes_path(home):
@@ -296,6 +354,9 @@ def plugin_indexes(home, query, method, segs, body):
             location = str(loc.resolve())
             kind = "local"
         else:
+            problem = _validate_index_url(location)
+            if problem:
+                return 400, {"error": problem}
             kind = "http"
         data[name] = {"location": location, "kind": kind}
         _save_indexes(home, data)
@@ -313,10 +374,17 @@ def plugin_indexes(home, query, method, segs, body):
 def _read_index_entry(entry):
     location = entry.get("location") or ""
     if entry.get("kind") == "http" or location.startswith("http"):
+        problem = _validate_index_url(location)
+        if problem:
+            raise ValueError(problem)
         request = urllib.request.Request(location, headers={"User-Agent": "fish_harness"})
-        with urllib.request.urlopen(request, timeout=10) as response:
+        opener = urllib.request.build_opener(_NoRedirect)
+        with opener.open(request, timeout=10) as response:
             return json.loads(response.read().decode("utf-8"))
-    return json.loads(pathlib.Path(location).read_text(encoding="utf-8"))
+    path = pathlib.Path(location)
+    if path.stat().st_size > 2_000_000:
+        raise ValueError("plugin index too large")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def discover_plugins(home, query, body):

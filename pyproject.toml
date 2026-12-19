@@ -1,6 +1,6 @@
 [project]
 name = "fish-harness"
-version = "0.1.0"
+version = "0.2.0"
 description = "fish_harness — a plugin-kernel agent harness platform synthesizing the best of Hermes, Codex CLI, Claude Code and DeepSeek Harness"
 requires-python = ">=3.10"
 dependencies = []

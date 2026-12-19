@@ -37,6 +37,8 @@ WORK.mkdir(parents=True)
 
 ENV = dict(os.environ)
 ENV['FISH_HARNESS_HOME'] = str(HOME)
+ENV['FISH_CONSOLE_TOKEN'] = 'e2e-token-r43'
+TOKEN = ENV['FISH_CONSOLE_TOKEN']
 ENV.pop('FISH_PROFILE', None)
 proc = subprocess.Popen([FISH, 'desktop-backend', '--home', str(HOME), '--cwd', str(WORK),
                          '--port', '0', '--provider', 'echo', '--model', 'echo'],
@@ -63,6 +65,7 @@ def record(name, ok, detail=''):
 def req(method, path, payload=None, expect=None, raw=False, timeout=30):
     data = json.dumps(payload).encode() if payload is not None else None
     headers = {'Content-Type': 'application/json'} if data is not None else {}
+    headers['X-Fish-Token'] = TOKEN
     request = urllib.request.Request(API + path, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -168,7 +171,8 @@ def t_stream_and_sse():
     # Raw SSE stream
     handle2 = post(f'/sessions/{sid}/chat/stream', {'text': 'hello sse'})
     job2 = handle2['job_id']
-    request = urllib.request.Request(f'{API}/runs/{job2}/stream?since=0', headers={'Accept': 'text/event-stream'})
+    request = urllib.request.Request(f'{API}/runs/{job2}/stream?since=0',
+                                     headers={'Accept': 'text/event-stream', 'X-Fish-Token': TOKEN})
     frames = []
     with urllib.request.urlopen(request, timeout=15) as resp:
         ctype = resp.headers.get('Content-Type', '')
@@ -496,7 +500,8 @@ def t_terminals():
 
 
 def t_web_console():
-    with urllib.request.urlopen(BASEURL + '/', timeout=10) as resp:
+    root_req = urllib.request.Request(BASEURL + '/', headers={'X-Fish-Token': TOKEN})
+    with urllib.request.urlopen(root_req, timeout=10) as resp:
         html = resp.read().decode('utf-8', errors='replace')
         status = resp.status
     assert status == 200 and '<' in html, status

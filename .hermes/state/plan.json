@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r42",
+  "plan_revision": "r43",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r42",
+  "spec_revision": "r43",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -267,7 +267,9 @@
     "AC-130",
     "AC-131",
     "AC-132",
-    "AC-133"
+    "AC-133",
+    "AC-134",
+    "AC-135"
   ],
   "tasks": [
     {
@@ -2876,6 +2878,78 @@
         "T100"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T102",
+      "type": "code",
+      "objective": "实现 P0/P1 安全与交付加固（认证/CSRF、项目信任、路径/SSRF/限流、桌面 token、发布卫生）。",
+      "scope": "src/fish_harness/trust.py, src/fish_harness/webui.py, src/fish_harness/desktop_backend.py, src/fish_harness/hooks.py, src/fish_harness/agent.py, src/fish_harness/pluginsys.py, src/fish_harness/desktop_api.py, src/fish_harness/wave3_api.py, src/fish_harness/wave4_api.py, desktop/APIClient.swift, desktop/FishHarnessApp.swift, scripts/build_desktop_app.sh, pyproject.toml, LICENSE, README.md, .github/workflows/ci.yml",
+      "files": [
+        "src/fish_harness/trust.py",
+        "src/fish_harness/webui.py",
+        "src/fish_harness/desktop_backend.py",
+        "src/fish_harness/hooks.py",
+        "src/fish_harness/agent.py",
+        "src/fish_harness/pluginsys.py",
+        "src/fish_harness/desktop_api.py",
+        "src/fish_harness/wave3_api.py",
+        "src/fish_harness/wave4_api.py",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "scripts/build_desktop_app.sh",
+        "pyproject.toml",
+        "LICENSE",
+        "README.md",
+        ".github/workflows/ci.yml"
+      ],
+      "checks": [
+        "tests/test_r43_p0_p1_hardening.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T100"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T103",
+      "type": "code",
+      "objective": "真实 DeepSeek 模型 E2E 验证、全量测试/构建/证据/提交。",
+      "scope": "src/fish_harness/trust.py, src/fish_harness/webui.py, src/fish_harness/desktop_backend.py, src/fish_harness/hooks.py, src/fish_harness/agent.py, src/fish_harness/pluginsys.py, src/fish_harness/desktop_api.py, src/fish_harness/wave3_api.py, src/fish_harness/wave4_api.py, desktop/APIClient.swift, desktop/FishHarnessApp.swift, scripts/build_desktop_app.sh, pyproject.toml, LICENSE, README.md, .github/workflows/ci.yml, tests/test_r43_p0_p1_hardening.py, scripts/e2e/deepseek_e2e.py",
+      "files": [
+        "src/fish_harness/trust.py",
+        "src/fish_harness/webui.py",
+        "src/fish_harness/desktop_backend.py",
+        "src/fish_harness/hooks.py",
+        "src/fish_harness/agent.py",
+        "src/fish_harness/pluginsys.py",
+        "src/fish_harness/desktop_api.py",
+        "src/fish_harness/wave3_api.py",
+        "src/fish_harness/wave4_api.py",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "scripts/build_desktop_app.sh",
+        "pyproject.toml",
+        "LICENSE",
+        "README.md",
+        ".github/workflows/ci.yml",
+        "tests/test_r43_p0_p1_hardening.py",
+        "scripts/e2e/deepseek_e2e.py"
+      ],
+      "checks": [
+        "tests/test_r43_p0_p1_hardening.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T102"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2911,7 +2985,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "all four waves complete",
+  "next": "P0/P1 hardening + DeepSeek E2E",
   "revisions": {
     "r11": {
       "tasks": [

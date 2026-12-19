@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import hmac
 import json
 import pathlib
 import threading
@@ -84,7 +85,8 @@ refresh();
 
 class ConsoleServer:
     def __init__(self, home, cwd=".", config: dict | None = None,
-                 host: str = "127.0.0.1", port: int = 8765, token: str | None = None):
+                 host: str = "127.0.0.1", port: int = 8765, token: str | None = None,
+                 require_auth: bool = False):
         self.home = pathlib.Path(home)
         self.home.mkdir(parents=True, exist_ok=True)
         self.cwd = pathlib.Path(cwd).resolve()
@@ -92,6 +94,7 @@ class ConsoleServer:
         self.host = host
         self.port = int(port)
         self.token = token
+        self.require_auth = bool(require_auth)
         self.httpd = None
         self.thread = None
 
@@ -175,13 +178,40 @@ class ConsoleServer:
             def _json(self, code: int, payload) -> None:
                 self._send(code, json.dumps(payload, ensure_ascii=False))
 
+            def _guard_request(self) -> bool:
+                host = self.headers.get("Host", "")
+                hostname = (urlsplit("//" + host).hostname or "").lower() if host else ""
+                allowed = {"127.0.0.1", "localhost", "::1", "0.0.0.0"}
+                if console.host and console.host.lower() not in ("127.0.0.1", "localhost", "::1"):
+                    allowed.add(console.host.lower())
+                if host and hostname not in allowed:
+                    self._json(403, {"error": "forbidden host"})
+                    return False
+                origin = self.headers.get("Origin")
+                if origin:
+                    origin_host = (urlsplit(origin).hostname or "").lower()
+                    if origin_host not in allowed:
+                        self._json(403, {"error": "forbidden origin"})
+                        return False
+                content_type = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                except (TypeError, ValueError):
+                    length = 0
+                if self.command in ("POST", "PUT", "PATCH") and length > 0 and content_type != "application/json":
+                    self._json(415, {"error": "Content-Type must be application/json"})
+                    return False
+                return True
+
             def _authorized(self) -> bool:
                 if not console.token:
-                    return True
-                if self.headers.get("X-Fish-Token") == console.token:
+                    return not console.require_auth
+                supplied = self.headers.get("X-Fish-Token") or ""
+                if hmac.compare_digest(str(supplied), str(console.token)):
                     return True
                 query = parse_qs(urlsplit(self.path).query)
-                return (query.get("token") or [""])[0] == console.token
+                token = (query.get("token") or [""])[0]
+                return hmac.compare_digest(str(token), str(console.token))
 
             def _body(self) -> dict:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -218,6 +248,8 @@ class ConsoleServer:
                     return
 
             def do_GET(self):  # noqa: N802
+                if not self._guard_request():
+                    return
                 path = urlsplit(self.path).path
                 query = parse_qs(urlsplit(self.path).query)
                 if not self._authorized():
@@ -285,6 +317,8 @@ class ConsoleServer:
                     self._json(500, {"error": f"{type(exc).__name__}: {exc}"})
 
             def do_POST(self):  # noqa: N802
+                if not self._guard_request():
+                    return
                 if not self._authorized():
                     self._json(401, {"error": "unauthorized"})
                     return
@@ -326,6 +360,8 @@ class ConsoleServer:
                     self._json(400, {"error": f"{type(exc).__name__}: {exc}"})
 
             def do_PUT(self):  # noqa: N802
+                if not self._guard_request():
+                    return
                 if not self._authorized():
                     self._json(401, {"error": "unauthorized"})
                     return
@@ -337,6 +373,8 @@ class ConsoleServer:
                 self._json(404, {"error": "not found"})
 
             def do_DELETE(self):  # noqa: N802
+                if not self._guard_request():
+                    return
                 if not self._authorized():
                     self._json(401, {"error": "unauthorized"})
                     return

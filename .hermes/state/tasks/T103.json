@@ -1,0 +1,39 @@
+{
+  "id": "T103",
+  "type": "code",
+  "objective": "真实 DeepSeek 模型 E2E 验证、全量测试/构建/证据/提交。",
+  "scope": "src/fish_harness/trust.py, src/fish_harness/webui.py, src/fish_harness/desktop_backend.py, src/fish_harness/hooks.py, src/fish_harness/agent.py, src/fish_harness/pluginsys.py, src/fish_harness/desktop_api.py, src/fish_harness/wave3_api.py, src/fish_harness/wave4_api.py, desktop/APIClient.swift, desktop/FishHarnessApp.swift, scripts/build_desktop_app.sh, pyproject.toml, LICENSE, README.md, .github/workflows/ci.yml, tests/test_r43_p0_p1_hardening.py, scripts/e2e/deepseek_e2e.py",
+  "files": [
+    "src/fish_harness/trust.py",
+    "src/fish_harness/webui.py",
+    "src/fish_harness/desktop_backend.py",
+    "src/fish_harness/hooks.py",
+    "src/fish_harness/agent.py",
+    "src/fish_harness/pluginsys.py",
+    "src/fish_harness/desktop_api.py",
+    "src/fish_harness/wave3_api.py",
+    "src/fish_harness/wave4_api.py",
+    "desktop/APIClient.swift",
+    "desktop/FishHarnessApp.swift",
+    "scripts/build_desktop_app.sh",
+    "pyproject.toml",
+    "LICENSE",
+    "README.md",
+    ".github/workflows/ci.yml",
+    "tests/test_r43_p0_p1_hardening.py",
+    "scripts/e2e/deepseek_e2e.py"
+  ],
+  "checks": [
+    "tests/test_r43_p0_p1_hardening.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T102"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r43",
+  "status": "complete"
+}

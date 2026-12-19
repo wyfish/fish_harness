@@ -564,3 +564,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 
 - wave4_api.py: cua（默认 opt-in、per-app 权限、dry-run/helper gate）、voice（STT/TTS 命令钩子、开关）、remote（一次性配对码、设备 token hash、列表/撤销）；desktop_api 路由。
 - Swift: Models CUA/Voice/Remote；APIClient 12 个方法；PluginsView 自动电脑操作与语音配置；GatewayView 远程连接；测试 tests/test_r42_* 5 项；全量 500。
+
+## v0.43 P0/P1 安全与交付加固（r43）
+
+- 控制面：ConsoleServer require_auth/token/Host/Origin/JSON Content-Type；desktop_backend 强制随机 token；Swift APIClient X-Fish-Token 与 FISH_CONSOLE_TOKEN；Smoke 认证。
+- 信任：trust.py + /trusted-projects；HookRunner allow_project_hooks（FishRuntime 依据 trust）；PluginManager 项目插件目录按 trust 过滤。
+- 边界：worktree 路径/branch 限制与 `--`；MCP 导入敏感路径/大小/JSON；插件索引私网 SSRF/重定向；remote pair 5/60s 限流。
+- 交付：版本 0.2.0、LICENSE、CI、FISH_EMBED_PYTHON 自包含运行时；真实 DeepSeek E2E 脚本与报告。

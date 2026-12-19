@@ -331,3 +331,9 @@
 
 - CUA opt-in/权限/dry-run；语音 STT/TTS 命令钩子；远程设备一次性配对/撤销；桌面插件与网关 UI。
 - 测试 5 项；RED 5 失败 0 错误 → GREEN 500/500；TDD valid。
+
+## r43 — P0/P1 安全与交付加固 + 真实 DeepSeek E2E（T102–T103）
+
+- Console 认证/CSRF/Content-Type；桌面 token 与 Smoke 认证；项目 hooks/plugins 显式信任；worktree/MCP/插件索引/远程配对加固；版本/LICENSE/CI/自包含 Python 运行时支持。
+- 真实 DeepSeek `deepseek-flash`：核心工具调用写文件 + 认证桌面 HTTP 对话通过。
+- 测试 10 项新增；RED 10 失败 0 错误 → GREEN 510/510；TDD valid。

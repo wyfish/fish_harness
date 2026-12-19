@@ -45,6 +45,24 @@ cp "$ROOT/desktop/Info.plist" "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources/fish_harness/src"
 rsync -a --delete --exclude '__pycache__' --exclude '*.pyc' \
   "$ROOT/src/fish_harness" "$APP/Contents/Resources/fish_harness/src/"
+# Optional self-contained runtime: FISH_EMBED_PYTHON=/path/to/standalone/python
+if [ -n "${FISH_EMBED_PYTHON:-}" ]; then
+  PY_SRC="$FISH_EMBED_PYTHON"
+  if [ -x "$PY_SRC/bin/python3" ]; then
+    :
+  elif [ -x "$PY_SRC" ]; then
+    PY_SRC="$(cd "$(dirname "$PY_SRC")/.." && pwd)"
+  else
+    echo "FISH_EMBED_PYTHON does not point to a python runtime: $FISH_EMBED_PYTHON" >&2
+    exit 1
+  fi
+  if [ ! -x "$PY_SRC/bin/python3" ]; then
+    echo "embedded runtime missing bin/python3: $PY_SRC" >&2
+    exit 1
+  fi
+  mkdir -p "$APP/Contents/Resources/python"
+  rsync -a --delete "$PY_SRC/" "$APP/Contents/Resources/python/"
+fi
 
 echo "[4/4] ad-hoc sign" >&2
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true

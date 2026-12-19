@@ -202,7 +202,13 @@ class PluginManager:
     # -- discovery --------------------------------------------------------
     def discover(self) -> dict[str, pathlib.Path]:
         found: dict[str, pathlib.Path] = {}
-        for base in (self.home / "plugins", self.cwd / ".fish_harness" / "plugins"):
+        from .trust import is_project_trusted
+        project_trusted = bool((self.config or {}).get("trust_project_plugins")
+                               or is_project_trusted(self.home, self.cwd))
+        bases = [self.home / "plugins"]
+        if project_trusted:
+            bases.append(self.cwd / ".fish_harness" / "plugins")
+        for base in bases:
             if not base.is_dir():
                 continue
             for directory in sorted(base.iterdir()):

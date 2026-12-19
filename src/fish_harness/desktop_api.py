@@ -1461,6 +1461,24 @@ def _runs(console, home, query, method, segs, body):
     return 404, {"error": "not found"}
 
 
+def _trusted_projects(console, home, query, method, segs, body):
+    from . import trust
+    if method == "GET":
+        return 200, {"projects": trust.load_trusted(home)}
+    if method == "POST":
+        path_value = str(body.get("path") or console.cwd).strip()
+        if not path_value:
+            return 400, {"error": "path is required"}
+        projects = trust.trust_project(home, path_value)
+        return 200, {"projects": projects, "trusted": str(pathlib.Path(path_value).expanduser().resolve())}
+    if method == "DELETE":
+        path_value = str(_first(query, "path", "") or body.get("path") or "").strip()
+        if not path_value:
+            return 400, {"error": "path is required"}
+        return 200, {"projects": trust.revoke_project(home, path_value)}
+    return 405, {"error": "method not allowed"}
+
+
 def _workspace_root(console, home) -> pathlib.Path:
     """Resolve the workspace root for the panel (explicit path/workspace or console cwd)."""
     return pathlib.Path(console.cwd).resolve()
@@ -2071,7 +2089,7 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
                    "terminals": _terminals, "worktrees": wave3._worktrees,
                    "reviews": wave3._reviews, "connectors": wave3._connectors,
                    "creator": wave3._creator, "cua": wave4.cua, "voice": wave4.voice,
-                   "remote": wave4.remote}.get(head)
+                   "remote": wave4.remote, "trusted-projects": _trusted_projects}.get(head)
         if handler is None:
             return 404, {"error": "not found"}
         result = handler(console, home, query, method, segs, body)

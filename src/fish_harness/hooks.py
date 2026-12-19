@@ -29,17 +29,18 @@ class HookRunner:
     EVENTS = ("session_start", "user_prompt_submit", "pre_tool_use", "post_tool_use",
               "pre_compact", "post_compact", "stop", "subagent_start", "subagent_stop")
 
-    def __init__(self, config=None, cwd=".", project_root=None):
+    def __init__(self, config=None, cwd=".", project_root=None, allow_project_hooks: bool = True):
         self.config = config or {}
         self.cwd = pathlib.Path(cwd)
         self.project_root = pathlib.Path(project_root) if project_root else self.cwd
+        self.allow_project_hooks = bool(allow_project_hooks)
         self._handlers: dict[str, list] = {}
         self.specs: list[dict] = []
         for spec in self.config.get("hooks") or []:
             if isinstance(spec, dict):
                 self.specs.append(spec)
         project_hooks = self.project_root / ".fish_harness" / "hooks.json"
-        if project_hooks.is_file():
+        if self.allow_project_hooks and project_hooks.is_file():
             try:
                 data = json.loads(project_hooks.read_text())
                 for spec in data.get("hooks") or []:
