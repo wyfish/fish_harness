@@ -478,6 +478,12 @@ final class AppModel: ObservableObject {
         DesktopLogic.normalizeProvider(value)
     }
 
+    /// Whether model reasoning/thinking content is rendered in chat bubbles.
+    /// Defaults to false (only the final answer is shown); enable in Config → 模型与上下文 → 显示思考过程.
+    var showReasoning: Bool {
+        configValues["show_reasoning"]?.boolValue ?? false
+    }
+
     var chatProviderNames: [String] {
         var names = ["mock", "echo", "openai"]
         for key in ((modelsInfo?.providers ?? []) + providers.keys.sorted()) where !names.contains(key) {

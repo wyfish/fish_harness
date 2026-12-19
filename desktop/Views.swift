@@ -244,12 +244,13 @@ struct OverviewView: View {
 
 struct MessageBubble: View {
     let message: ChatMessage
+    var showReasoning: Bool = false
 
     var body: some View {
         HStack {
             if message.role == "user" { Spacer(minLength: 80) }
             VStack(alignment: .leading, spacing: 7) {
-                if let reasoning = message.reasoning, !reasoning.isEmpty {
+                if showReasoning, let reasoning = message.reasoning, !reasoning.isEmpty {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("思考过程").font(FishFont.meta).fontWeight(.semibold).foregroundStyle(.secondary)
                         Text(reasoning)

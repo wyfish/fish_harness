@@ -798,3 +798,15 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-156 | 左侧边栏新增“工作区”WorkspaceBrowserSection：列出注册工作区（可折叠、显示会话数、当前工作区高亮），展开显示按 workspace_id 归属的会话；“未分组”收纳未归属会话；支持添加工作区目录（NSOpenPanel）、在工作区新建对话、重命名/删除工作区、会话打开/重命名/分叉/置顶/归档/标已读未读/复制 ID/删除/移动到工作区。 |
 | AC-157 | 工作区与会话接通：APIClient.createSession 支持 workspace_id；AppModel.createSession(in:) / createWorkspace / renameWorkspace / deleteWorkspace / moveSession；sendChat 新建会话携带当前工作区；openSession 同步当前工作区；WorkspaceStore.rename + desktop_api PUT /workspaces/{key}。 |
 | AC-158 | 测试 3 项新增；全量 531 Python tests 通过；重建 dist/FishHarness.app；窄窗/宽窗侧栏截图验证；文档、证据、提交、TDD valid。 |
+
+---
+
+# Spec Revision r54 — 思考过程默认隐藏，配置可开启
+
+## Acceptance Criteria (r54)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-159 | 默认配置 `show_reasoning=false`；configschema 模型分组新增“显示思考过程”（bool，默认关闭）；配置页可切换并持久化到 home config。 |
+| AC-160 | 桌面对话 MessageBubble 仅在 showReasoning=true 时渲染思考过程；ChatView 传入 model.showReasoning（由 configValues["show_reasoning"] 计算）；所有模型默认只显示最终结果，开启配置后才显示思考过程。 |
+| AC-161 | 新增测试；全量 533 Python tests；重建 dist/FishHarness.app；快照/配置验证；文档、证据、提交、TDD valid。 |

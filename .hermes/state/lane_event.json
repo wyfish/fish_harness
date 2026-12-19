@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "remove redundant add workspace button",
-  "task_hash": "5f8e70430390",
+  "task": "default hide reasoning with config toggle",
+  "task_hash": "f303cf2dc5d2",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T10:56:37.763469+00:00",
+  "recorded_at": "2026-12-19T11:07:00.170966+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "48bfc97b9f007a23",
-  "sig": "d719702c7e311e1be7908674794b1782186196998501120880478c9a906a0bb4"
+  "router_engagement": "cf02174eb98ba241",
+  "sig": "0b7c97a65104c0f336472b74a17af372fc29bac18a7b4389fdff78764fec7f08"
 }

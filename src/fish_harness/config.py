@@ -15,6 +15,7 @@ from typing import Any
 DEFAULTS: dict[str, Any] = {
     "model": "mock-model",
     "provider": "mock",
+    "show_reasoning": False,
     "context_window": 128000,
     "auto_compact_threshold": 0.8,
     "permission_mode": "workspace-write",

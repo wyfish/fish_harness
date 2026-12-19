@@ -1,1 +1,1 @@
-{"nonce": "48bfc97b9f007a239c2043c5b6fadb57", "route": "full", "task": "remove redundant add workspace button", "created_at": "1797677796", "consumed": true, "sig": "3ac69a02ffcc0f9535cab8e084ccec78", "consumed_at": "1797677797"}
+{"nonce": "cf02174eb98ba2414ca84e6bb745ea05", "route": "full", "task": "default hide reasoning with config toggle", "created_at": "1797678418", "consumed": true, "sig": "43e092cfb03c71c234ea193b7b65a2d2", "consumed_at": "1797678420"}

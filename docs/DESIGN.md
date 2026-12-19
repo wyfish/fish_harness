@@ -610,3 +610,8 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 
 - Sidebar WorkspaceBrowserSection：workspace 折叠/展开/计数/当前高亮；会话按 workspace_id 分组 + 未分组；添加目录、重命名/删除工作区；会话菜单（重命名/分叉/已读未读/置顶/复制 ID/移动工作区/归档/删除）。
 - AppModel/APIClient/后端：createSession workspace_id、createSession(in:)、moveSession、renameWorkspace PUT、会话 workspace cwd。
+
+## v0.54 思考过程默认隐藏（r54）
+
+- config DEFAULTS 新增 show_reasoning=false；configschema 模型分组增加“显示思考过程” bool 字段。
+- MessageBubble 增加 showReasoning 默认 false；ChatView 传入 model.showReasoning = configValues["show_reasoning"] ?? false；所有模型默认只显示最终结果，配置开启后显示 reasoning。

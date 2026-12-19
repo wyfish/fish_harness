@@ -1,0 +1,26 @@
+{
+  "id": "T117",
+  "type": "code",
+  "objective": "r54 文档/证据/提交。",
+  "scope": "src/fish_harness/config.py, src/fish_harness/configschema.py, desktop/Views.swift, desktop/ShellViews.swift, desktop/FishHarnessApp.swift",
+  "files": [
+    "src/fish_harness/config.py",
+    "src/fish_harness/configschema.py",
+    "desktop/Views.swift",
+    "desktop/ShellViews.swift",
+    "desktop/FishHarnessApp.swift"
+  ],
+  "checks": [
+    "tests/test_r54_reasoning_visibility.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T114"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r54",
+  "status": "complete"
+}

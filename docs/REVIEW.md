@@ -381,3 +381,7 @@
 ## r52 — 工作区位置对齐 DeepSeek Harness
 
 - 工作区浏览器从侧栏顶部移到主导航下方、固定设置上方；快照视觉确认顺序正确；531 tests。
+
+## r54 — 思考过程默认隐藏，配置可开启
+
+- show_reasoning 默认 false；Config 模型分组可打开；Swift 消息气泡默认不渲染 reasoning；533 tests。

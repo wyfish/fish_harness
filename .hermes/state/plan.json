@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r51",
+  "plan_revision": "r54",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r51",
+  "spec_revision": "r54",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -292,7 +292,10 @@
     "AC-155",
     "AC-156",
     "AC-157",
-    "AC-158"
+    "AC-158",
+    "AC-159",
+    "AC-160",
+    "AC-161"
   ],
   "tasks": [
     {
@@ -3307,6 +3310,54 @@
       "parallel_eligible": false,
       "depends_on": [
         "T112"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T116",
+      "type": "code",
+      "objective": "实现 show_reasoning 默认隐藏与模型配置开关，重建桌面端并验证。",
+      "scope": "src/fish_harness/config.py, src/fish_harness/configschema.py, desktop/Views.swift, desktop/ShellViews.swift, desktop/FishHarnessApp.swift",
+      "files": [
+        "src/fish_harness/config.py",
+        "src/fish_harness/configschema.py",
+        "desktop/Views.swift",
+        "desktop/ShellViews.swift",
+        "desktop/FishHarnessApp.swift"
+      ],
+      "checks": [
+        "tests/test_r54_reasoning_visibility.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T114"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T117",
+      "type": "code",
+      "objective": "r54 文档/证据/提交。",
+      "scope": "src/fish_harness/config.py, src/fish_harness/configschema.py, desktop/Views.swift, desktop/ShellViews.swift, desktop/FishHarnessApp.swift",
+      "files": [
+        "src/fish_harness/config.py",
+        "src/fish_harness/configschema.py",
+        "desktop/Views.swift",
+        "desktop/ShellViews.swift",
+        "desktop/FishHarnessApp.swift"
+      ],
+      "checks": [
+        "tests/test_r54_reasoning_visibility.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T114"
       ],
       "reviewer": "reviewer-1"
     }

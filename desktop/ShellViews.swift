@@ -1347,7 +1347,7 @@ struct ChatView: View {
                         .padding(.top, 64)
                     }
                     ForEach(model.messages) { message in
-                        MessageBubble(message: message).id(message.id)
+                        MessageBubble(message: message, showReasoning: model.showReasoning).id(message.id)
                     }
                     if model.chatBusy {
                         HStack(spacing: 8) {

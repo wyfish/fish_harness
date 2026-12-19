@@ -13,6 +13,8 @@ GROUPS = [
         "fields": [
             ("model", "默认模型", "发送给当前提供商的模型 ID。", "text", ""),
             ("provider", "提供商", "提供商标识：mock、echo、openai 或已配置的提供商名称。", "text", ""),
+            ("show_reasoning", "显示思考过程",
+             "在对话消息中显示模型返回的思考过程；默认关闭，只显示最终结果。", "bool", False),
             ("context_window", "上下文窗口", "模型上下文窗口大小（tokens）；目录已知模型会覆盖该值。",
              "number", 128000),
             ("effective_context_window", "有效窗口上限",
