@@ -1,0 +1,26 @@
+{
+  "id": "T114",
+  "type": "code",
+  "objective": "实现左侧边栏工作区浏览器（折叠/会话分组/添加/重命名/删除/会话操作）与工作区会话绑定。",
+  "scope": "desktop/ShellViews.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, src/fish_harness/workspaces.py, src/fish_harness/desktop_api.py",
+  "files": [
+    "desktop/ShellViews.swift",
+    "desktop/APIClient.swift",
+    "desktop/FishHarnessApp.swift",
+    "src/fish_harness/workspaces.py",
+    "src/fish_harness/desktop_api.py"
+  ],
+  "checks": [
+    "tests/test_r51_workspace_sidebar.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T112"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r51",
+  "status": "complete"
+}

@@ -561,7 +561,8 @@ final class AppModel: ObservableObject {
         do {
             if currentSessionId == nil {
                 let title = text.isEmpty ? "新对话" : String(text.prefix(40))
-                let row = try await client.createSession(title: title)
+                let workspaceId = workspaces.first(where: { $0.slug == chatWorkspace || $0.id == chatWorkspace })?.id
+                let row = try await client.createSession(title: title, workspaceId: workspaceId)
                 currentSessionId = row.id
             }
             guard let sid = currentSessionId else { chatBusy = false; return }
@@ -1100,6 +1101,15 @@ final class AppModel: ObservableObject {
             if let value = detail.session.model, !value.isEmpty { chatModel = value }
             if let value = detail.session.provider, !value.isEmpty { chatProvider = normalizeProvider(value) }
             chatReasoningEffort = detail.session.reasoning_effort ?? ""
+            if let wid = detail.session.workspace_id, !wid.isEmpty,
+               let ws = workspaces.first(where: { $0.id == wid || $0.slug == wid }) {
+                chatWorkspace = ws.slug
+            } else if let cwd = detail.session.cwd, !cwd.isEmpty,
+                      let ws = workspaces.first(where: { cwd == $0.primary_path || cwd.hasPrefix($0.primary_path + "/") }) {
+                chatWorkspace = ws.slug
+            } else {
+                chatWorkspace = ""
+            }
             var loaded: [ChatMessage] = []
             for event in detail.events {
                 let data = event.data ?? [:]
@@ -1142,6 +1152,55 @@ final class AppModel: ObservableObject {
             let row = try await client.createSession(title: nil)
             await refreshAll()
             await openSession(row.id)
+        } catch { fail(error) }
+    }
+
+    func createWorkspace(name: String, path: String) async {
+        do {
+            let ws = try await client.createWorkspace(name: name, path: path, description: "")
+            _ = try? await client.useWorkspace(ws.slug)
+            chatWorkspace = ws.slug
+            await refreshAll()
+            flash("已添加工作区：\(ws.name)")
+        } catch { fail(error) }
+    }
+
+    func renameWorkspace(_ workspace: WorkspaceRow, name: String) async {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { flash("工作区名称不能为空"); return }
+        do {
+            _ = try await client.renameWorkspace(workspace.slug, name: clean)
+            await refreshAll()
+            flash("已重命名工作区")
+        } catch { fail(error) }
+    }
+
+    func deleteWorkspace(_ workspace: WorkspaceRow) async {
+        do {
+            try await client.deleteWorkspace(workspace.slug)
+            if chatWorkspace == workspace.slug || chatWorkspace == workspace.id { chatWorkspace = "" }
+            await refreshAll()
+            flash("已删除工作区，会话保留在未分组")
+        } catch { fail(error) }
+    }
+
+    func createSession(in workspace: WorkspaceRow) async {
+        do {
+            let row = try await client.createSession(title: nil, workspaceId: workspace.id)
+            chatWorkspace = workspace.slug
+            await refreshAll()
+            await openSession(row.id)
+        } catch { fail(error) }
+    }
+
+    func moveSession(_ id: String, workspaceId: String?) async {
+        do {
+            try await client.moveSessionWorkspace(id, workspaceId: workspaceId)
+            await refreshAll()
+            if currentSessionId == id {
+                chatWorkspace = workspaces.first(where: { $0.id == workspaceId })?.slug ?? ""
+            }
+            flash("已移动会话")
         } catch { fail(error) }
     }
 

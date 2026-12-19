@@ -605,3 +605,8 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 ## v0.49 Swift legacy 窄窗同步（r49）
 
 - 旧 `dist/FishHarness.app` 也可拖至 400×620：below 1024px 隐藏侧栏/会话列表/右侧面板，仅对话区 + 浮层导航按钮；已重建并视觉验证 400px 快照。
+
+## v0.51 左侧工作区浏览器（r51）
+
+- Sidebar WorkspaceBrowserSection：workspace 折叠/展开/计数/当前高亮；会话按 workspace_id 分组 + 未分组；添加目录、重命名/删除工作区；会话菜单（重命名/分叉/已读未读/置顶/复制 ID/移动工作区/归档/删除）。
+- AppModel/APIClient/后端：createSession workspace_id、createSession(in:)、moveSession、renameWorkspace PUT、会话 workspace cwd。

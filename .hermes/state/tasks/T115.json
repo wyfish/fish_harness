@@ -1,0 +1,26 @@
+{
+  "id": "T115",
+  "type": "code",
+  "objective": "r51 重建应用、截图/全测/文档/证据/提交。",
+  "scope": "desktop/ShellViews.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, src/fish_harness/workspaces.py, src/fish_harness/desktop_api.py",
+  "files": [
+    "desktop/ShellViews.swift",
+    "desktop/APIClient.swift",
+    "desktop/FishHarnessApp.swift",
+    "src/fish_harness/workspaces.py",
+    "src/fish_harness/desktop_api.py"
+  ],
+  "checks": [
+    "tests/test_r51_workspace_sidebar.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T112"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r51",
+  "status": "complete"
+}

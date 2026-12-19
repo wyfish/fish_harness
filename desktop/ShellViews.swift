@@ -106,6 +106,349 @@ struct SidebarNavRow: View {
     }
 }
 
+// MARK: - Workspace browser (DeepSeek Harness style)
+
+final class WorkspaceBrowserState: ObservableObject {
+    @Published var collapsed: Set<String> = []
+    @Published var renameWorkspaceTarget: WorkspaceRow?
+    @Published var renameWorkspaceName = ""
+    @Published var deleteWorkspaceTarget: WorkspaceRow?
+    @Published var renameSessionTarget: SessionRow?
+    @Published var renameSessionTitle = ""
+    @Published var deleteSessionTarget: SessionRow?
+}
+
+struct WorkspaceBrowserSection: View {
+    @EnvironmentObject var model: AppModel
+    @StateObject private var state = WorkspaceBrowserState()
+
+    private func sorted(_ rows: [SessionRow]) -> [SessionRow] {
+        rows.sorted { lhs, rhs in
+            let lp = lhs.pinned ?? false
+            let rp = rhs.pinned ?? false
+            if lp != rp { return lp }
+            return (lhs.updated_at ?? lhs.created_at ?? "") > (rhs.updated_at ?? rhs.created_at ?? "")
+        }
+    }
+
+    private func sessions(for workspace: WorkspaceRow) -> [SessionRow] {
+        sorted(model.sessions.filter { $0.workspace_id == workspace.id })
+    }
+
+    private var ungroupedSessions: [SessionRow] {
+        let ids = Set(model.workspaces.map { $0.id })
+        return sorted(model.sessions.filter { row in
+            guard let wid = row.workspace_id, !wid.isEmpty else { return true }
+            return !ids.contains(wid)
+        })
+    }
+
+    private var activeWorkspaceId: String? {
+        if let sid = model.currentSessionId,
+           let row = model.sessions.first(where: { $0.id == sid }),
+           let wid = row.workspace_id, !wid.isEmpty {
+            return wid
+        }
+        if !model.chatWorkspace.isEmpty {
+            return model.workspaces.first(where: { $0.slug == model.chatWorkspace || $0.id == model.chatWorkspace })?.id
+        }
+        return nil
+    }
+
+    private func sessionTitle(_ row: SessionRow) -> String {
+        let trimmed = (row.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { return trimmed }
+        return (model.currentSessionId == row.id && model.messages.isEmpty) ? "新会话" : "未命名会话"
+    }
+
+    private func isOpen(_ key: String) -> Bool { !state.collapsed.contains(key) }
+
+    private func toggle(_ key: String) {
+        if state.collapsed.contains(key) {
+            state.collapsed.remove(key)
+        } else {
+            state.collapsed.insert(key)
+        }
+    }
+
+    private func chooseWorkspaceDirectory() {
+        let panel = NSOpenPanel()
+        panel.title = "选择工作区目录"
+        panel.prompt = "添加工作区"
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url {
+            let name = url.lastPathComponent.isEmpty ? url.path : url.lastPathComponent
+            Task { await model.createWorkspace(name: name, path: url.path) }
+        }
+    }
+
+    @ViewBuilder
+    private func workspaceMenu(_ workspace: WorkspaceRow) -> some View {
+        Button("新建对话") { Task { await model.createSession(in: workspace) } }
+        Button("重命名工作区…") {
+            state.renameWorkspaceName = workspace.name
+            state.renameWorkspaceTarget = workspace
+        }
+        Button("在设置中管理") {
+            model.chatWorkspace = workspace.slug
+            model.selected = .workspaces
+        }
+        Divider()
+        Button("删除工作区…", role: .destructive) { state.deleteWorkspaceTarget = workspace }
+    }
+
+    @ViewBuilder
+    private func sessionMenuItems(_ session: SessionRow) -> some View {
+        Button("重命名会话…") {
+            state.renameSessionTitle = session.title ?? ""
+            state.renameSessionTarget = session
+        }
+        Button("分叉会话") { Task { await model.forkSession(session.id) } }
+        Button(session.unread == true ? "标为已读" : "标为未读") {
+            Task { await model.setSessionUnread(session.id, unread: !(session.unread ?? false)) }
+        }
+        Button(session.pinned == true ? "取消置顶" : "置顶") {
+            Task { await model.pinSession(session.id, pinned: !(session.pinned ?? false)) }
+        }
+        Button("复制会话 ID") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(session.id, forType: .string)
+            model.flash("已复制会话 ID")
+        }
+        Menu("移动到工作区") {
+            Button("未分组") { Task { await model.moveSession(session.id, workspaceId: nil) } }
+            ForEach(model.workspaces) { ws in
+                Button(ws.name) { Task { await model.moveSession(session.id, workspaceId: ws.id) } }
+            }
+        }
+        Divider()
+        Button("归档会话") { Task { await model.archiveSession(session.id, archived: true) } }
+        Button("删除会话…", role: .destructive) { state.deleteSessionTarget = session }
+    }
+
+    private func sessionRow(_ session: SessionRow, indent: CGFloat) -> some View {
+        HStack(spacing: 2) {
+            Button {
+                Task { await model.openSession(session.id) }
+            } label: {
+                HStack(spacing: 6) {
+                    if session.unread == true {
+                        Circle().fill(Color.accentColor).frame(width: 6, height: 6)
+                    }
+                    Text(sessionTitle(session)).font(FishFont.ui).lineLimit(1)
+                    if session.pinned == true {
+                        Image(systemName: "pin.fill").font(FishFont.meta).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 2)
+                }
+                .padding(.leading, indent)
+                .padding(.trailing, 4)
+                .padding(.vertical, 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(sessionTitle(session))
+            Menu { sessionMenuItems(session) } label: {
+                Image(systemName: "ellipsis").font(FishFont.meta)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("会话操作")
+            .accessibilityLabel("会话操作")
+        }
+        .padding(.horizontal, 2)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(session.id == model.currentSessionId ? Color.accentColor.opacity(0.14) : Color.clear)
+        )
+        .contextMenu { sessionMenuItems(session) }
+    }
+
+    private func workspaceRow(_ workspace: WorkspaceRow) -> some View {
+        let open = isOpen(workspace.id)
+        let active = activeWorkspaceId == workspace.id
+        let rows = sessions(for: workspace)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 2) {
+                Button {
+                    toggle(workspace.id)
+                    model.chatWorkspace = workspace.slug
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: open ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 12)
+                        Image(systemName: open ? "folder.fill" : "folder")
+                            .font(FishFont.ui)
+                            .foregroundStyle(active ? Color.accentColor : Color.secondary)
+                        Text(workspace.name).font(FishFont.ui)
+                            .fontWeight(active ? .semibold : .regular).lineLimit(1)
+                        Spacer(minLength: 2)
+                        if !rows.isEmpty {
+                            Text("\(rows.count)").font(FishFont.meta).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("工作区：\(workspace.name)")
+                Button {
+                    Task { await model.createSession(in: workspace) }
+                } label: {
+                    Image(systemName: "square.and.pencil").font(FishFont.meta)
+                }
+                .buttonStyle(.borderless)
+                .help("在此工作区新建对话")
+                .accessibilityLabel("新建对话")
+                Menu { workspaceMenu(workspace) } label: {
+                    Image(systemName: "ellipsis").font(FishFont.meta)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("工作区操作")
+                .accessibilityLabel("工作区操作")
+            }
+            .padding(.horizontal, 2)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(active ? Color.accentColor.opacity(0.12) : Color.clear)
+            )
+            if open {
+                ForEach(rows) { row in sessionRow(row, indent: 18) }
+                if rows.isEmpty {
+                    Text("暂无会话").font(FishFont.meta).foregroundStyle(.tertiary)
+                        .padding(.leading, 30).padding(.vertical, 3)
+                }
+            }
+        }
+        .contextMenu { workspaceMenu(workspace) }
+    }
+
+    private var ungroupedGroup: some View {
+        let rows = ungroupedSessions
+        let open = isOpen("__ungrouped__")
+        return VStack(alignment: .leading, spacing: 0) {
+            Button { toggle("__ungrouped__") } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: open ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary).frame(width: 12)
+                    Image(systemName: "tray").font(FishFont.ui).foregroundStyle(.secondary)
+                    Text("未分组").font(FishFont.ui).lineLimit(1)
+                    Spacer(minLength: 2)
+                    Text("\(rows.count)").font(FishFont.meta).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 6).padding(.vertical, 5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("未分组")
+            if open { ForEach(rows) { row in sessionRow(row, indent: 18) } }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text("工作区").font(FishFont.meta).fontWeight(.semibold).foregroundStyle(.secondary)
+                Spacer()
+                Button { chooseWorkspaceDirectory() } label: {
+                    Image(systemName: "plus").font(FishFont.meta)
+                }
+                .buttonStyle(.borderless)
+                .help("添加工作区")
+                .accessibilityLabel("添加工作区")
+            }
+            .padding(.horizontal, 8)
+            .padding(.top, 4)
+            .padding(.bottom, 2)
+
+            if model.workspaces.isEmpty {
+                Text("还没有工作区").font(FishFont.meta).foregroundStyle(.secondary)
+                    .padding(.horizontal, 8).padding(.vertical, 2)
+            }
+            ForEach(model.workspaces) { workspace in workspaceRow(workspace) }
+            if !ungroupedSessions.isEmpty { ungroupedGroup }
+            Button { chooseWorkspaceDirectory() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "folder.badge.plus").font(FishFont.meta)
+                    Text("添加工作区…").font(FishFont.meta)
+                    Spacer()
+                }
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8).padding(.vertical, 5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("添加工作区")
+        }
+        .alert("重命名工作区", isPresented: Binding(
+            get: { state.renameWorkspaceTarget != nil },
+            set: { if !$0 { state.renameWorkspaceTarget = nil } })) {
+            TextField("工作区名称", text: $state.renameWorkspaceName)
+            Button("取消", role: .cancel) { state.renameWorkspaceTarget = nil }
+            Button("保存") {
+                if let ws = state.renameWorkspaceTarget {
+                    let name = state.renameWorkspaceName
+                    state.renameWorkspaceTarget = nil
+                    Task { await model.renameWorkspace(ws, name: name) }
+                }
+            }
+        } message: {
+            Text("修改侧栏中显示的工作区名称。")
+        }
+        .alert("删除工作区", isPresented: Binding(
+            get: { state.deleteWorkspaceTarget != nil },
+            set: { if !$0 { state.deleteWorkspaceTarget = nil } })) {
+            Button("取消", role: .cancel) { state.deleteWorkspaceTarget = nil }
+            Button("删除", role: .destructive) {
+                if let ws = state.deleteWorkspaceTarget {
+                    state.deleteWorkspaceTarget = nil
+                    Task { await model.deleteWorkspace(ws) }
+                }
+            }
+        } message: {
+            Text("工作区会从列表移除，其会话将保留在“未分组”。")
+        }
+        .alert("重命名会话", isPresented: Binding(
+            get: { state.renameSessionTarget != nil },
+            set: { if !$0 { state.renameSessionTarget = nil } })) {
+            TextField("无标题会话", text: $state.renameSessionTitle)
+            Button("取消", role: .cancel) { state.renameSessionTarget = nil }
+            Button("保存") {
+                if let target = state.renameSessionTarget {
+                    let title = state.renameSessionTitle
+                    state.renameSessionTarget = nil
+                    Task { await model.renameSession(target.id, title: title) }
+                }
+            }
+        } message: {
+            Text("留空则清除标题。")
+        }
+        .alert("删除会话", isPresented: Binding(
+            get: { state.deleteSessionTarget != nil },
+            set: { if !$0 { state.deleteSessionTarget = nil } })) {
+            Button("取消", role: .cancel) { state.deleteSessionTarget = nil }
+            Button("删除", role: .destructive) {
+                if let target = state.deleteSessionTarget {
+                    state.deleteSessionTarget = nil
+                    Task { await model.deleteSession(target.id) }
+                }
+            }
+        } message: {
+            Text("这将永久删除该会话，且无法撤销。")
+        }
+    }
+}
+
 // MARK: - Content + sidebar
 
 struct ContentView: View {
@@ -327,6 +670,8 @@ struct SidebarView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
+                    WorkspaceBrowserSection()
+                    Divider().padding(.vertical, 4)
                     ForEach(visiblePrimary) { section in
                         SidebarNavRow(section: section, active: model.selected == section,
                                       count: count(for: section)) {

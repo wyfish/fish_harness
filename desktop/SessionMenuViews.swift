@@ -255,11 +255,16 @@ struct ChatSessionSidebar: View {
         }
     }
 
+    private func workspaceLabel(_ id: String?) -> String {
+        guard let id = id, !id.isEmpty else { return "当前目录" }
+        return model.workspaces.first(where: { $0.id == id || $0.slug == id })?.name ?? id
+    }
+
     private var groupedSessions: [(String, [SessionRow])] {
         let rows = filteredSessions
         if state.grouping == "single" { return [("会话", rows)] }
         let grouped = Dictionary(grouping: rows) { row in
-            (row.workspace_id?.isEmpty == false) ? (row.workspace_id ?? "当前目录") : "当前目录"
+            workspaceLabel(row.workspace_id)
         }
         return grouped.keys.sorted().map { ($0, grouped[$0] ?? []) }
     }

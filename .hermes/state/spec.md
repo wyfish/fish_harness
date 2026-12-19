@@ -786,3 +786,15 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-153 | Electron 主窗口最小尺寸对齐 Hermes：minWidth=400、minHeight=620；默认页为对话页；窄于 1024px（Hermes below wide）侧栏变为 overlay sheet，隐藏会话列表，仅显示全宽对话区；对话区使用 Hermes 的 --chat-min-width: 28rem 令牌并适配最小窗口。 |
 | AC-154 | 窄窗提供浮动“打开导航”按钮与遮罩，点击导航后关闭侧栏；宽窗恢复侧栏布局；CSS 媒体查询与状态类共同工作。 |
 | AC-155 | Electron --smoke 实机验证 400x620 窄窗：sidebarHidden、chatSessionsHidden、chatPageVisible、composer 可见、chatMinWidth >= 400；全量 528 Python tests + npm typecheck/test/build/smoke + 文档/证据/提交/TDD valid。 |
+
+---
+
+# Spec Revision r51 — 左侧边栏工作区功能（对齐 DeepSeek Harness Workspace）
+
+## Acceptance Criteria (r51)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-156 | 左侧边栏新增“工作区”WorkspaceBrowserSection：列出注册工作区（可折叠、显示会话数、当前工作区高亮），展开显示按 workspace_id 归属的会话；“未分组”收纳未归属会话；支持添加工作区目录（NSOpenPanel）、在工作区新建对话、重命名/删除工作区、会话打开/重命名/分叉/置顶/归档/标已读未读/复制 ID/删除/移动到工作区。 |
+| AC-157 | 工作区与会话接通：APIClient.createSession 支持 workspace_id；AppModel.createSession(in:) / createWorkspace / renameWorkspace / deleteWorkspace / moveSession；sendChat 新建会话携带当前工作区；openSession 同步当前工作区；WorkspaceStore.rename + desktop_api PUT /workspaces/{key}。 |
+| AC-158 | 测试 3 项新增；全量 531 Python tests 通过；重建 dist/FishHarness.app；窄窗/宽窗侧栏截图验证；文档、证据、提交、TDD valid。 |

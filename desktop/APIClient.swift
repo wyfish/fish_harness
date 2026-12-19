@@ -218,9 +218,10 @@ final class APIClient {
     func searchSessions(_ q: String) async throws -> [SearchHit] {
         try await get("/sessions/search?q=" + APIClient.enc(q))
     }
-    func createSession(title: String?) async throws -> SessionRow {
+    func createSession(title: String?, workspaceId: String? = nil) async throws -> SessionRow {
         var body: [String: Any] = [:]
         if let title = title, !title.isEmpty { body["title"] = title }
+        if let workspaceId = workspaceId, !workspaceId.isEmpty { body["workspace_id"] = workspaceId }
         return try await send("POST", "/sessions", body: body, as: SessionRow.self)
     }
     func sessionDetail(_ id: String) async throws -> SessionDetail {
@@ -363,6 +364,10 @@ final class APIClient {
     }
     func deleteWorkspace(_ key: String) async throws {
         _ = try await send("DELETE", "/workspaces/\(APIClient.enc(key))", as: OkResponse.self)
+    }
+    func renameWorkspace(_ key: String, name: String) async throws -> WorkspaceRow {
+        try await send("PUT", "/workspaces/\(APIClient.enc(key))", body: ["name": name],
+                       as: WorkspaceRow.self)
     }
     func useWorkspace(_ key: String) async throws {
         _ = try await send("POST", "/workspaces/\(APIClient.enc(key))/use", body: [:], as: OkResponse.self)

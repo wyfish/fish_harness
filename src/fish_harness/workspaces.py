@@ -123,6 +123,16 @@ class WorkspaceStore:
     def _under(target: str, root: str) -> bool:
         return target == root or target.startswith(root.rstrip(os.sep) + os.sep)
 
+    def rename(self, key: str, name: str) -> dict:
+        ws = self.require(key)
+        clean = str(name or "").strip()
+        if not clean:
+            raise ValueError("workspace name required")
+        with self._lock:
+            self._conn.execute("UPDATE workspaces SET name=? WHERE id=?", (clean, ws["id"]))
+            self._conn.commit()
+        return self.require(ws["id"])
+
     def add_folder(self, key: str, path) -> dict:
         ws = self.require(key)
         folder = _norm(path)

@@ -277,9 +277,18 @@ def _sessions(console, home, query, method, segs, body):
             create_provider = _validate_provider_choice(cfg, create_provider)
         create_effort = (_validate_reasoning(body.get("reasoning_effort"))
                          if body.get("reasoning_effort") is not None else None)
+        workspace_id = body.get("workspace_id")
+        create_cwd = str(console.cwd)
+        if workspace_id:
+            try:
+                ws = WorkspaceStore(home).get(str(workspace_id))
+                if ws is not None:
+                    create_cwd = str(ws.get("primary_path") or create_cwd)
+            except Exception:
+                pass
         row = index.create(source=body.get("source") or "desktop", agent=body.get("agent"),
-                           workspace_id=body.get("workspace_id"), title=body.get("title"),
-                           cwd=str(console.cwd), model=create_model, provider=create_provider,
+                           workspace_id=workspace_id, title=body.get("title"),
+                           cwd=create_cwd, model=create_model, provider=create_provider,
                            reasoning_effort=create_effort)
         return 201, row
     if segs[1] == "search":
@@ -583,6 +592,11 @@ def _workspaces(console, home, query, method, segs, body):
     if len(segs) == 2:
         if method == "GET":
             return 200, store.require(key)
+        if method == "PUT":
+            name = body.get("name")
+            if not str(name or "").strip():
+                return 400, {"error": "name is required"}
+            return 200, store.rename(key, str(name))
         if method == "DELETE":
             if not store.delete(key):
                 raise KeyError(f"unknown workspace: {key}")

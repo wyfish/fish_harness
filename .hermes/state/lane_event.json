@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fix narrow layout runtime Swift legacy",
-  "task_hash": "1f20181440a7",
+  "task": "sidebar workspace browser DeepSeek parity",
+  "task_hash": "cbff21bd9b59",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T10:15:54.826378+00:00",
+  "recorded_at": "2026-12-19T10:33:49.086536+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "76118443d8aa33c4",
-  "sig": "e190aac7d69708147f21bfb78ab13ecfd509a43dd17b55efb1fe63cba117e413"
+  "router_engagement": "26832bbaa10f63c0",
+  "sig": "ddd597cf182ec111c62f6576ae09047e0d90e1df7dd9da07d78261c7d07e618b"
 }
