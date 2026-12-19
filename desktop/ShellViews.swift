@@ -18,6 +18,7 @@ final class ChatShellState: ObservableObject {
     @Published var showRightPanel = true
     @Published var showLinkSheet = false
     @Published var linkInput = ""
+    @Published var dropTargeted = false
 }
 
 final class ModelPickerState: ObservableObject {
@@ -136,6 +137,10 @@ struct ContentView: View {
             Button("确定") { model.toast = nil }
         } message: {
             Text(model.toast ?? "")
+        }
+        .sheet(isPresented: $model.showCommandPalette) {
+            CommandPaletteView()
+                .environmentObject(model)
         }
     }
 
@@ -545,6 +550,73 @@ struct ChatView: View {
         model.chatWorkspace.isEmpty ? "当前目录" : model.chatWorkspace
     }
 
+    private var slashQuery: String {
+        let text = model.chatInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.hasPrefix("/"), !text.contains(where: { $0.isWhitespace }) else { return "" }
+        return text.lowercased()
+    }
+
+    private var slashCandidates: [SlashCommand] {
+        let q = slashQuery
+        guard !q.isEmpty else { return [] }
+        let titleQuery = String(q.dropFirst())
+        return composerSlashCommands.filter {
+            $0.id.hasPrefix(q) || $0.title.lowercased().contains(titleQuery)
+        }
+    }
+
+    private var atQuery: String? {
+        let text = model.chatInput
+        guard let at = text.lastIndex(of: "@") else { return nil }
+        if at > text.startIndex {
+            let prev = text[text.index(before: at)]
+            if !prev.isWhitespace { return nil }
+        }
+        let after = text[text.index(after: at)...]
+        if after.contains(where: { $0.isWhitespace }) { return nil }
+        return String(after)
+    }
+
+    private var atCandidates: [WorkspaceEntry] {
+        guard let query = atQuery else { return [] }
+        let needle = query.lowercased()
+        let entries = model.workspaceFiles?.entries ?? []
+        guard !needle.isEmpty else { return entries }
+        return entries.filter {
+            $0.name.lowercased().contains(needle) || $0.path.lowercased().contains(needle)
+        }
+    }
+
+    private var slashExact: SlashCommand? {
+        let text = model.chatInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        return composerSlashCommands.first(where: { $0.id == text })
+    }
+
+    private func runSlash(_ command: SlashCommand) {
+        model.chatInput = ""
+        switch command.id {
+        case "/new": model.newChat()
+        case "/compact": Task { await model.compactCurrentSession() }
+        case "/model": state.showModelPicker = true
+        case "/agent": model.selected = .agents
+        case "/clear": model.chatInput = ""
+        default: break
+        }
+    }
+
+    private func insertAtReference(_ entry: WorkspaceEntry) {
+        guard let at = model.chatInput.lastIndex(of: "@") else { return }
+        model.chatInput = String(model.chatInput[..<at]) + "@\(entry.path) "
+    }
+
+    private func submitComposer() {
+        if let command = slashExact {
+            runSlash(command)
+            return
+        }
+        Task { await model.sendChat() }
+    }
+
     private var agentLabel: String {
         model.chatAgent.isEmpty ? "默认" : model.chatAgent
     }
@@ -567,11 +639,14 @@ struct ChatView: View {
                 if state.showRightPanel {
                     Divider()
                     RightOverviewPanel(showPanel: $state.showRightPanel)
-                        .frame(width: 252)
+                        .frame(width: 320)
                 }
             }
         }
         .sheet(isPresented: $state.showLinkSheet) { linkSheet }
+        .task {
+            if model.workspaceFiles == nil { await model.loadWorkspaceFiles(path: "") }
+        }
         .alert("重命名会话", isPresented: Binding(
             get: { sessionState.renameTarget != nil },
             set: { if !$0 { sessionState.renameTarget = nil } })) {
@@ -767,6 +842,20 @@ struct ChatView: View {
 
     private var composer: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if !slashCandidates.isEmpty {
+                SlashCommandMenu(commands: slashCandidates) { command in
+                    runSlash(command)
+                }
+            }
+            if atQuery != nil && !atCandidates.isEmpty {
+                AtFileMenu(entries: atCandidates, query: atQuery ?? "") { entry in
+                    insertAtReference(entry)
+                }
+            }
+            if state.dropTargeted {
+                Text("松开以添加文件或文件夹")
+                    .font(FishFont.meta).foregroundStyle(Color.accentColor)
+            }
             if !model.chatAttachments.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -794,7 +883,7 @@ struct ChatView: View {
                 .lineLimit(1...6)
                 .textFieldStyle(.plain)
                 .font(FishFont.composer)
-                .onSubmit { Task { await model.sendChat() } }
+                .onSubmit { submitComposer() }
 
             modelChip
 
@@ -816,7 +905,7 @@ struct ChatView: View {
             .help("更多选项")
 
             Button {
-                Task { await model.sendChat() }
+                submitComposer()
             } label: {
                 if model.chatBusy {
                     ProgressView().controlSize(.small)
@@ -842,8 +931,16 @@ struct ChatView: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14)
-                .stroke(Color.secondary.opacity(0.25), lineWidth: 1)
+                .stroke(state.dropTargeted ? Color.accentColor : Color.secondary.opacity(0.25),
+                        lineWidth: state.dropTargeted ? 2 : 1)
         )
+        .dropDestination(for: URL.self) { urls, _ in
+            model.addDroppedURLs(urls)
+            state.dropTargeted = false
+            return !urls.isEmpty
+        } isTargeted: { targeted in
+            state.dropTargeted = targeted
+        }
         .padding(.horizontal, 22)
         .padding(.bottom, 12)
         .padding(.top, 6)
@@ -1181,92 +1278,5 @@ struct ModelPickerPopover: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-}
-
-// MARK: - Right overview panel
-
-struct RightOverviewPanel: View {
-    @EnvironmentObject var model: AppModel
-    @Binding var showPanel: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("概览").font(FishFont.section)
-                Spacer()
-                Button {
-                    showPanel = false
-                } label: {
-                    Image(systemName: "sidebar.right").font(FishFont.meta)
-                }
-                .buttonStyle(.borderless)
-                .help("隐藏右侧栏")
-                .accessibilityLabel("隐藏右侧栏")
-            }
-            .padding(12)
-            Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("项目").font(FishFont.ui).foregroundStyle(.secondary)
-                        Text(model.overview?.cwd ?? "—")
-                            .font(FishFont.ui)
-                            .textSelection(.enabled)
-                            .lineLimit(2)
-                        Text("模型：\(model.chatProvider.isEmpty ? "—" : model.chatProvider):\(model.chatModel)")
-                            .font(FishFont.meta)
-                            .foregroundStyle(.secondary)
-                        if let window = model.modelsInfo?.active_context_window {
-                            Text("上下文窗口：\(window) tokens")
-                                .font(FishFont.meta)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    GroupBox("当前会话") {
-                        VStack(alignment: .leading, spacing: 4) {
-                            KeyValueRow(key: "会话", value: model.currentSessionId ?? "新对话")
-                            KeyValueRow(key: "消息数", value: "\(model.messages.count)")
-                            KeyValueRow(key: "推理强度", value: model.reasoningDisplayLabel(model.chatReasoningEffort))
-                        }
-                        .padding(4)
-                    }
-                    GroupBox("例行任务") {
-                        VStack(alignment: .leading, spacing: 5) {
-                            if model.cronJobs.isEmpty {
-                                Text("暂无定时任务").font(FishFont.meta).foregroundStyle(.secondary)
-                            } else {
-                                ForEach(model.cronJobs.prefix(3)) { job in
-                                    HStack {
-                                        Image(systemName: "clock").font(FishFont.meta).foregroundStyle(.secondary)
-                                        Text(job.name ?? job.id).font(FishFont.ui).lineLimit(1)
-                                        Spacer()
-                                    }
-                                }
-                            }
-                            Button("管理例行任务") { model.selected = .cron }
-                                .font(FishFont.meta)
-                                .buttonStyle(.plain)
-                                .foregroundStyle(Color.accentColor)
-                        }
-                        .padding(4)
-                    }
-                    GroupBox("项目") {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("当前工作目录下的会话与文件会显示在这里。")
-                                .font(FishFont.meta)
-                                .foregroundStyle(.secondary)
-                            Button("查看工作区") { model.selected = .workspaces }
-                                .font(FishFont.meta)
-                                .buttonStyle(.plain)
-                                .foregroundStyle(Color.accentColor)
-                        }
-                        .padding(4)
-                    }
-                }
-                .padding(12)
-            }
-        }
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 }

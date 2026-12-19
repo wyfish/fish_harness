@@ -307,6 +307,62 @@ struct AgentSectionDeleteResponse: Codable {
     var moved: Int
 }
 
+struct WorkspaceEntry: Codable, Identifiable, Hashable {
+    var name: String
+    var path: String
+    var is_dir: Bool
+    var size: Int?
+    var ext: String?
+    var id: String { path }
+}
+
+struct WorkspaceFilesResponse: Codable {
+    var root: String?
+    var path: String?
+    var parent: String?
+    var entries: [WorkspaceEntry]
+    var truncated: Bool?
+}
+
+struct WorkspaceFileContent: Codable {
+    var path: String
+    var name: String?
+    var size: Int?
+    var ext: String?
+    var modified: String?
+    var kind: String?
+    var content: String?
+    var base64: String?
+    var mime: String?
+    var truncated: Bool?
+    var too_large: Bool?
+}
+
+struct WorkspaceChange: Codable, Identifiable, Hashable {
+    var path: String
+    var status: String
+    var index_status: String?
+    var worktree_status: String?
+    var staged: Bool?
+    var unstaged: Bool?
+    var untracked: Bool?
+    var additions: Int?
+    var deletions: Int?
+    var id: String { path }
+}
+
+struct WorkspaceChangesResponse: Codable {
+    var git: Bool?
+    var root: String?
+    var files: [WorkspaceChange]
+}
+
+struct WorkspaceDiffResponse: Codable {
+    var path: String
+    var diff: String
+    var truncated: Bool?
+}
+
 struct WorkspaceRow: Codable, Identifiable, Hashable {
     var id: String
     var slug: String

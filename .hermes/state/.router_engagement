@@ -1,1 +1,1 @@
-{"nonce": "afdc6fc5f23e5017c94219927567fe9e", "route": "full", "task": "fish_harness r20: remove always-visible conversation history list from left chat sidebar", "created_at": "1797639487", "consumed": true, "sig": "112b4478b7dbde2c4aba84b2e7d43cb1", "consumed_at": "1797639488"}
+{"nonce": "80496472e6a394fbaead99506a081c0b", "route": "full", "task": "fish_harness r22 closeout: commit workspace panel, Cmd-K palette, composer enhancements", "created_at": "1797641294", "consumed": true, "sig": "24cce77b7d4c5a4bc5cf8263ddd300b6", "consumed_at": "1797641295"}

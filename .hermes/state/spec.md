@@ -389,3 +389,19 @@ Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal
 | ID | 可观察结果 |
 |---|---|
 | AC-76 | 回滚 r20：恢复 `ChatView` 内嵌的 `ChatSessionSidebar`、显示/隐藏会话列表开关与 `ChatSessionSidebar`/`SessionSidebarRow` 组件、r19 UI 测试与文档；全局 `SidebarView` 移除“对话”分组（Divider、`Text("对话")` 头、新建对话 +、`chatWorkspace` 工作区选择器、`ForEach(visibleSessions)` 会话列表）及 `visibleSessions` 辅助计算；保留全局导航项（对话/智能体/连接/…）、搜索、设置与后端状态底部；新增 tests/test_r21_remove_global_sidebar_history.py（2）全过；全量 407 通过；桌面重建 + AX 实测全局左侧栏仅导航/设置/状态，对话页保留会话侧栏；文档/证据/提交。 |
+
+---
+
+# Spec Revision r22 — 右侧工作区面板 + ⌘K 命令面板 + Composer 斜杠/@/拖拽
+
+## Background
+按上一轮 Hermes Desktop 差异建议的 P0 路线实现 r22：右侧面板从仅概览扩展为 概览/文件/变更；新增 ⌘K 命令面板（页面/会话/设置深链/动作）；Composer 支持 `/` 斜杠命令、`@` 工作区文件引用与拖拽文件/文件夹。
+
+## Acceptance Criteria (r22, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-77 | 后端 workspace API：`GET /api/v1/workspace/files?path=`（目录列表，目录优先、忽略隐藏/跳过目录、路径越界 400）；`GET /workspace/file?path=`（文本/二进制/图片 base64，200KB 截断，图片 >2MB too_large，缺失 404）；`GET /workspace/changes`（git status porcelain + numstat，非 git `git:false`）；`GET /workspace/diff?path=`（工作区+暂存 diff，未跟踪文件合成 new file diff，200KB 截断）；非 GET 405。 |
+| AC-78 | 右侧面板 `RightOverviewPanel`（宽 320）三 tab `概览`/`文件`/`变更`（help 切换到概览/文件/变更）；文件 tab 目录导航（上一层/刷新/路径）、目录优先列表、文本/图片预览（返回/截断/二进制/过大提示）；变更 tab 状态行、增删行数、diff 查看、非 Git/无变更空态；Models/APIClient/AppModel 新字段与 `selectWorkspaceTab/loadWorkspaceFiles/loadWorkspaceFile/loadWorkspaceChanges/loadWorkspaceDiff`。 |
+| AC-79 | ⌘K 命令面板：FishHarnessApp `应用 → 命令面板…` ⌘K；ContentView sheet `CommandPaletteView`；搜索框 placeholder `搜索页面、会话、设置或命令…`、空态 `没有匹配的命令或页面。`、footer `输入搜索 · Enter 执行 · Esc 关闭`；动作（新建对话/压缩当前会话/刷新全部）、页面导航、14 个设置深链（直接 select section）、最近会话；方向键选择/Enter 执行/Esc 关闭。 |
+| AC-80 | Composer：输入 `/` 显示 `斜杠命令` 菜单（/new /compact /model /agent /clear，点击或输入完整命令回车执行）；输入 `@` 显示 `引用工作区文件` 列表（过滤工作区根条目，选择插入 `@path `）；拖拽文件/文件夹到 Composer（`.dropDestination(for: URL.self)`，高亮 `松开以添加文件或文件夹`，`addDroppedURLs` 生成附件）；测试 tests/test_r22_workspace_palette_composer.py（5）全过；全量 412 通过；桌面重建 + AX 实测右侧三 tab/文件列表/变更 diff/⌘K；文档/TDD/证据/提交。 |

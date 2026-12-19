@@ -504,6 +504,21 @@ the fish Desktop shell was restructured to follow the same information architect
 - 全局 `SidebarView`（对话/智能体/连接/技能与插件/资源库/例行任务/收件箱）移除下方的“对话”历史区块：`对话` 标题、新建对话 +、工作区选择器与最近会话列表（`visibleSessions`）；仅保留导航项、搜索、设置与后端状态底部。
 - 测试：新增 `tests/test_r21_remove_global_sidebar_history.py`（2）；全量 407 通过；桌面重建 + AX 实测。
 
+### 右侧工作区面板、命令面板与 Composer 增强（r22）
+
+按 Hermes Desktop 差异建议的 P0 路线首批落地：
+
+- **右侧工作区面板（宽 320）**：三个 tab `概览` / `文件` / `变更`。
+  - 文件：目录导航（上一层/刷新/路径）、目录优先列表、文本预览（200KB 截断）、Markdown/代码等宽显示、图片预览（NSImage，>2MB 提示过大）、二进制提示、返回文件列表。
+  - 变更：`git status` 文件列表（状态 M/A/D/??、+/− 行数）、点击查看 `git diff`（工作区+暂存，未跟踪文件合成 new file diff）、非 Git 仓库与无变更空态、刷新。
+  - 后端新增 `GET /api/v1/workspace/files|file|changes|diff`（路径越界/绝对路径 400，缺失 404，非 GET 405）。
+- **⌘K 命令面板**：`应用 → 命令面板…`（⌘K）弹出 `CommandPaletteView`；可搜索并执行 操作（新建对话/压缩当前会话/刷新全部）、全部页面导航、14 个设置深链、最近会话；方向键选择、Enter 执行、Esc 关闭；空态与计数提示。
+- **Composer 增强**：
+  - 输入 `/` 显示 `斜杠命令` 菜单：`/new`、`/compact`、`/model`、`/agent`、`/clear`；点击或输入完整命令后回车执行。
+  - 输入 `@` 显示 `引用工作区文件` 列表（工作区根目录条目，按名称过滤），选择插入 `@path `。
+  - 拖拽文件/文件夹到 Composer（`.dropDestination(for: URL.self)`），高亮 `松开以添加文件或文件夹` 并生成附件 chips。
+- **测试**：`tests/test_r22_workspace_palette_composer.py`（5）；全量 412 通过；桌面重建 + AX 实测右侧三 tab、文件列表、变更 diff、⌘K 弹出面板。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -566,7 +581,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (407 tests, offline)
+tests/                    unittest suite (412 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

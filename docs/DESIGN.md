@@ -412,3 +412,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 回滚 r20：恢复 ChatView 会话侧栏（ChatSessionSidebar/SessionSidebarRow、显示/隐藏会话列表、r19 UI 测试与文档）。
 - ShellViews SidebarView 删除“对话”分组：Divider、`Text("对话")` 头、新建对话 +、chatWorkspace 工作区选择器、ForEach(visibleSessions) 会话列表及 visibleSessions 属性；保留 primarySidebarSections 导航、搜索、设置与后端状态。
 - 测试：tests/test_r21_remove_global_sidebar_history.py 2 项；全量 407；桌面重建 + AX 实测。
+
+## v0.21 右侧工作区面板、命令面板与 Composer 增强（r22）
+
+- 后端：desktop_api `_workspace_panel` 实现 /workspace/files|file|changes|diff（路径约束、忽略隐藏/跳过目录、文本/图片/二进制、git status/diff、截断）。
+- 桌面：新增 WorkspacePanelViews.swift（RightOverviewPanel 概览/文件/变更）、CommandPaletteView.swift（⌘K 搜索动作/页面/设置深链/会话）、ComposerExtras.swift（SlashCommandMenu/AtFileMenu）；ShellViews 集成 slash/@/拖拽；Models/APIClient/AppModel 新字段与方法。
+- 测试：tests/test_r22_workspace_palette_composer.py 5 项；全量 412；桌面重建 + AX 实测。

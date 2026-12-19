@@ -161,3 +161,8 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 ## 17. r21 回滚 r20 并移除全局左侧栏的会话历史
 
 - 用户要求保留对话页左侧会话历史（r19 ChatView 会话侧栏），只移除全局左侧导航栏（对话/智能体/连接…）下方的“对话”历史块（新建对话 +/工作区选择器/visibleSessions 列表）。r20 的移除已回滚。
+
+## 18. r22 借鉴 Hermes 桌面端的右侧工作区面板/命令面板/Composer 增强
+
+- 参考 Hermes `right-sidebar/{files,review,terminal}`、`command-palette/`、`chat/composer/`：Fish 先实现只读文件树+文本/图片预览、git 变更/diff 面板、⌘K 命令面板（页面/设置深链/会话/动作）、Composer 斜杠命令/@ 引用/拖拽附件。
+- 尚未实现：流式/工具卡片/审批、持久终端、Review churn/ship、Browser/HTML 预览、语音、队列/steer。

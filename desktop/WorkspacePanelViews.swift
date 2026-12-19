@@ -1,0 +1,368 @@
+import SwiftUI
+import AppKit
+
+// MARK: - Right workspace panel (Overview / Files / Changes)
+
+struct RightOverviewPanel: View {
+    @EnvironmentObject var model: AppModel
+    @Binding var showPanel: Bool
+
+    private let tabs: [(id: String, title: String, help: String)] = [
+        ("overview", "概览", "切换到概览"),
+        ("files", "文件", "切换到文件"),
+        ("changes", "变更", "切换到变更"),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                ForEach(tabs, id: \.id) { tab in
+                    Button {
+                        model.selectWorkspaceTab(tab.id)
+                    } label: {
+                        Text(tab.title)
+                            .font(FishFont.ui)
+                            .fontWeight(model.workspacePanelTab == tab.id ? .semibold : .regular)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(RoundedRectangle(cornerRadius: 6)
+                                .fill(model.workspacePanelTab == tab.id ? Color.accentColor.opacity(0.16) : Color.clear))
+                    }
+                    .buttonStyle(.plain)
+                    .help(tab.help)
+                    .accessibilityLabel(tab.help)
+                }
+                Spacer()
+                Button {
+                    showPanel = false
+                } label: {
+                    Image(systemName: "sidebar.right").font(FishFont.meta)
+                }
+                .buttonStyle(.borderless)
+                .help("隐藏右侧栏")
+                .accessibilityLabel("隐藏右侧栏")
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            Divider()
+            if let error = model.workspacePanelError, model.workspacePanelTab != "overview" {
+                Text(error)
+                    .font(FishFont.meta)
+                    .foregroundStyle(.red)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                Divider()
+            }
+            switch model.workspacePanelTab {
+            case "files": filesPane
+            case "changes": changesPane
+            default: overviewPane
+            }
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+        .onAppear {
+            if model.workspacePanelTab == "files" && model.workspaceFiles == nil {
+                Task { await model.loadWorkspaceFiles(path: "") }
+            } else if model.workspacePanelTab == "changes" && model.workspaceChanges == nil {
+                Task { await model.loadWorkspaceChanges() }
+            }
+        }
+    }
+
+    // MARK: Overview
+
+    private var overviewPane: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("项目").font(FishFont.ui).foregroundStyle(.secondary)
+                    Text(model.overview?.cwd ?? "—")
+                        .font(FishFont.ui)
+                        .textSelection(.enabled)
+                        .lineLimit(2)
+                    Text("模型：\(model.chatProvider.isEmpty ? "—" : model.chatProvider):\(model.chatModel)")
+                        .font(FishFont.meta)
+                        .foregroundStyle(.secondary)
+                    if let window = model.modelsInfo?.active_context_window {
+                        Text("上下文窗口：\(window) tokens")
+                            .font(FishFont.meta)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                GroupBox("当前会话") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        KeyValueRow(key: "会话", value: model.currentSessionId ?? "新对话")
+                        KeyValueRow(key: "消息数", value: "\(model.messages.count)")
+                        KeyValueRow(key: "推理强度", value: model.reasoningDisplayLabel(model.chatReasoningEffort))
+                    }
+                    .padding(4)
+                }
+                GroupBox("例行任务") {
+                    VStack(alignment: .leading, spacing: 5) {
+                        if model.cronJobs.isEmpty {
+                            Text("暂无定时任务").font(FishFont.meta).foregroundStyle(.secondary)
+                        } else {
+                            ForEach(model.cronJobs.prefix(3)) { job in
+                                HStack {
+                                    Image(systemName: "clock").font(FishFont.meta).foregroundStyle(.secondary)
+                                    Text(job.name ?? job.id).font(FishFont.ui).lineLimit(1)
+                                    Spacer()
+                                }
+                            }
+                        }
+                        Button("管理例行任务") { model.selected = .cron }
+                            .font(FishFont.meta)
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .padding(4)
+                }
+                GroupBox("项目") {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("当前工作目录下的会话与文件会显示在这里。")
+                            .font(FishFont.meta)
+                            .foregroundStyle(.secondary)
+                        Button("查看工作区") { model.selected = .workspaces }
+                            .font(FishFont.meta)
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .padding(4)
+                }
+            }
+            .padding(12)
+        }
+    }
+
+    // MARK: Files
+
+    private var filesPane: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Button {
+                    let parent = model.workspaceFiles?.parent ?? ""
+                    Task { await model.loadWorkspaceFiles(path: parent) }
+                } label: {
+                    Image(systemName: "chevron.up").font(FishFont.meta)
+                }
+                .buttonStyle(.borderless)
+                .disabled((model.workspaceFiles?.path ?? "").isEmpty)
+                .help("上一层")
+                .accessibilityLabel("上一层")
+                Text(model.workspaceFilesPath.isEmpty ? "工作区根目录" : model.workspaceFilesPath)
+                    .font(FishFont.meta)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer()
+                Button {
+                    Task { await model.loadWorkspaceFiles(path: model.workspaceFilesPath) }
+                } label: {
+                    Image(systemName: "arrow.clockwise").font(FishFont.meta)
+                }
+                .buttonStyle(.borderless)
+                .help("刷新工作区")
+                .accessibilityLabel("刷新工作区")
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            Divider()
+            if let file = model.workspaceFile {
+                filePreview(file)
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        if model.workspaceFileLoading {
+                            ProgressView().controlSize(.small).padding(10)
+                        }
+                        let entries = model.workspaceFiles?.entries ?? []
+                        if entries.isEmpty && !model.workspaceFileLoading {
+                            Text("此目录为空。")
+                                .font(FishFont.meta)
+                                .foregroundStyle(.secondary)
+                                .padding(12)
+                        }
+                        ForEach(entries) { entry in
+                            Button {
+                                if entry.is_dir {
+                                    Task { await model.loadWorkspaceFiles(path: entry.path) }
+                                } else {
+                                    Task { await model.loadWorkspaceFile(entry.path) }
+                                }
+                            } label: {
+                                HStack(spacing: 7) {
+                                    Image(systemName: entry.is_dir ? "folder.fill" : fileIcon(entry.ext ?? ""))
+                                        .font(FishFont.meta)
+                                        .foregroundStyle(entry.is_dir ? Color.accentColor : Color.secondary)
+                                        .frame(width: 16)
+                                    Text(entry.name).font(FishFont.ui).lineLimit(1)
+                                    Spacer()
+                                    if !entry.is_dir, let size = entry.size, size > 0 {
+                                        Text(byteLabel(size)).font(FishFont.meta).foregroundStyle(.secondary)
+                                    }
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(entry.is_dir ? "打开文件夹 \(entry.name)" : "预览文件 \(entry.name)")
+                            .accessibilityLabel(entry.is_dir ? "打开文件夹 \(entry.name)" : "预览文件 \(entry.name)")
+                        }
+                    }
+                    .padding(.vertical, 5)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func filePreview(_ file: WorkspaceFileContent) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Button {
+                    model.workspaceFile = nil
+                } label: {
+                    Image(systemName: "chevron.left").font(FishFont.meta)
+                }
+                .buttonStyle(.borderless)
+                .help("返回文件列表")
+                .accessibilityLabel("返回文件列表")
+                Text(file.name ?? file.path).font(FishFont.ui).fontWeight(.semibold).lineLimit(1)
+                Spacer()
+                Text(byteLabel(file.size ?? 0)).font(FishFont.meta).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            Divider()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    if file.kind == "image", let encoded = file.base64, let data = Data(base64Encoded: encoded),
+                       let image = NSImage(data: data) {
+                        Image(nsImage: image)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(maxWidth: .infinity)
+                    } else if file.too_large == true {
+                        Text("图片过大，无法预览。").font(FishFont.meta).foregroundStyle(.secondary)
+                    } else if file.kind == "binary" {
+                        Text("二进制文件，无法以文本预览。").font(FishFont.meta).foregroundStyle(.secondary)
+                    } else {
+                        Text(file.content ?? "")
+                            .font(FishFont.mono)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if file.truncated == true {
+                            Text("（预览已截断）").font(FishFont.meta).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(12)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    // MARK: Changes
+
+    private var changesPane: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Text(model.workspaceChanges?.root ?? "当前工作目录")
+                    .font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)
+                Spacer()
+                Button {
+                    Task { await model.loadWorkspaceChanges() }
+                } label: {
+                    Image(systemName: "arrow.clockwise").font(FishFont.meta)
+                }
+                .buttonStyle(.borderless)
+                .help("刷新变更")
+                .accessibilityLabel("刷新变更")
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            Divider()
+            if model.workspaceChanges?.git == false {
+                Text("当前目录不是 Git 仓库。")
+                    .font(FishFont.meta).foregroundStyle(.secondary).padding(12)
+            } else if let changes = model.workspaceChanges, changes.files.isEmpty {
+                Text("工作区没有未提交的变更。")
+                    .font(FishFont.meta).foregroundStyle(.secondary).padding(12)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) {
+                        let files = model.workspaceChanges?.files ?? []
+                        ForEach(files) { change in
+                            Button {
+                                Task { await model.loadWorkspaceDiff(change.path) }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(change.status)
+                                        .font(FishFont.mono)
+                                        .foregroundStyle(changeColor(change.status))
+                                        .frame(width: 26, alignment: .leading)
+                                    Text(change.path).font(FishFont.ui).lineLimit(1)
+                                    Spacer()
+                                    if let add = change.additions, add > 0 {
+                                        Text("+\(add)").font(FishFont.meta).foregroundStyle(.green)
+                                    }
+                                    if let del = change.deletions, del > 0 {
+                                        Text("-\(del)").font(FishFont.meta).foregroundStyle(.red)
+                                    }
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(RoundedRectangle(cornerRadius: 6)
+                                    .fill(model.workspaceDiffPath == change.path ? Color.accentColor.opacity(0.14) : Color.clear))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("查看差异 \(change.path)")
+                            .accessibilityLabel("查看差异 \(change.path)")
+                        }
+                        if let diff = model.workspaceDiff {
+                            Divider().padding(.vertical, 6)
+                            Text(diff.path).font(FishFont.meta).fontWeight(.semibold).padding(.horizontal, 8)
+                            Text(diff.diff.isEmpty ? "（无差异内容）" : diff.diff)
+                                .font(FishFont.mono)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 8)
+                            if diff.truncated == true {
+                                Text("（差异已截断）").font(FishFont.meta).foregroundStyle(.secondary)
+                                    .padding(.horizontal, 8)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 5)
+                }
+            }
+        }
+    }
+
+    private func fileIcon(_ ext: String) -> String {
+        switch ext.lowercased() {
+        case "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "heic": return "photo"
+        case "md", "markdown", "txt", "rst": return "doc.text"
+        case "swift", "py", "js", "ts", "tsx", "jsx", "go", "rs", "java", "c", "h", "cpp": return "chevron.left.forwardslash.chevron.right"
+        case "json", "jsonl", "yaml", "yml", "toml", "ini", "cfg": return "gearshape"
+        default: return "doc"
+        }
+    }
+
+    private func byteLabel(_ size: Int) -> String {
+        if size < 1024 { return "\(size) B" }
+        if size < 1024 * 1024 { return String(format: "%.1f KB", Double(size) / 1024.0) }
+        return String(format: "%.1f MB", Double(size) / (1024.0 * 1024.0))
+    }
+
+    private func changeColor(_ status: String) -> Color {
+        if status.contains("?") { return .green }
+        if status.contains("D") { return .red }
+        if status.contains("A") { return .green }
+        if status.contains("M") || status.contains("R") { return .orange }
+        return .secondary
+    }
+}

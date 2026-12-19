@@ -205,3 +205,9 @@
 - 回滚 r20：恢复 ChatView 会话侧栏与 r19 测试/文档。
 - ShellViews SidebarView 移除“对话”历史分组与 visibleSessions，保留导航/搜索/设置/后端状态。
 - 测试：test_r21_remove_global_sidebar_history.py 2 项；RED 1 失败 0 错误 → GREEN 407/407；TDD valid；桌面重建 + AX 实测。
+
+## r22 — 右侧工作区面板 + ⌘K 命令面板 + Composer 斜杠/@/拖拽（T58–T59）
+
+- 后端：workspace files/file/changes/diff API（路径安全、图片/文本/二进制、git diff、截断）。
+- 桌面：右侧 概览/文件/变更 三 tab、⌘K 命令面板、Composer /、@、拖拽附件。
+- 测试：test_r22_workspace_palette_composer.py 5 项；RED 5 失败 0 错误 → GREEN 412/412；TDD valid；AX 实测三 tab/文件列表/变更 diff/⌘K。

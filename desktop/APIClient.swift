@@ -447,6 +447,21 @@ final class APIClient {
     func library() async throws -> LibraryResponse { try await get("/library") }
     func inbox() async throws -> InboxResponse { try await get("/inbox") }
 
+    func workspaceFiles(path: String = "") async throws -> WorkspaceFilesResponse {
+        var url = "/workspace/files"
+        if !path.isEmpty { url += "?path=" + APIClient.enc(path) }
+        return try await get(url)
+    }
+    func workspaceFile(path: String) async throws -> WorkspaceFileContent {
+        try await get("/workspace/file?path=" + APIClient.enc(path))
+    }
+    func workspaceChanges() async throws -> WorkspaceChangesResponse {
+        try await get("/workspace/changes")
+    }
+    func workspaceDiff(path: String) async throws -> WorkspaceDiffResponse {
+        try await get("/workspace/diff?path=" + APIClient.enc(path))
+    }
+
     func gateway() async throws -> GatewayStatus { try await get("/gateway") }
     func pairApprove(platform: String, code: String) async throws {
         _ = try await send("POST", "/gateway/pair-approve",

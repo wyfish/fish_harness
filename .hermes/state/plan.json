@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r21",
+  "plan_revision": "r22",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r21",
+  "spec_revision": "r22",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -210,7 +210,11 @@
     "AC-73",
     "AC-74",
     "AC-75",
-    "AC-76"
+    "AC-76",
+    "AC-77",
+    "AC-78",
+    "AC-79",
+    "AC-80"
   ],
   "tasks": [
     {
@@ -1677,6 +1681,58 @@
         "T56"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T58",
+      "type": "code",
+      "objective": "实现 workspace panel API 与 Swift 右侧面板三 tab、⌘K 命令面板、Composer 斜杠/@/拖拽；新增 r22 测试。",
+      "scope": "src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/WorkspacePanelViews.swift, desktop/CommandPaletteView.swift, desktop/ComposerExtras.swift, scripts/build_desktop_app.sh, tests/test_r22_workspace_palette_composer.py",
+      "files": [
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ShellViews.swift",
+        "desktop/WorkspacePanelViews.swift",
+        "desktop/CommandPaletteView.swift",
+        "desktop/ComposerExtras.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r22_workspace_palette_composer.py"
+      ],
+      "checks": [
+        "tests/test_r22_workspace_palette_composer.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T56"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T59",
+      "type": "code",
+      "objective": "r22 文档、TDD/证据/提交与桌面 AX 验证。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r22_workspace_palette_composer.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T58"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -1712,7 +1768,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r21 complete; candidate frozen after evidence",
+  "next": "r22 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

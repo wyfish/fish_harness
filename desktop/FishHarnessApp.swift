@@ -106,6 +106,16 @@ final class AppModel: ObservableObject {
     @Published var configValues: [String: JSONValue] = [:]
     @Published var library: LibraryResponse?
     @Published var inbox: InboxResponse?
+    @Published var showCommandPalette = false
+    @Published var workspacePanelTab = "overview"
+    @Published var workspaceFiles: WorkspaceFilesResponse?
+    @Published var workspaceFilesPath = ""
+    @Published var workspaceFile: WorkspaceFileContent?
+    @Published var workspaceFileLoading = false
+    @Published var workspaceChanges: WorkspaceChangesResponse?
+    @Published var workspaceDiff: WorkspaceDiffResponse?
+    @Published var workspaceDiffPath = ""
+    @Published var workspacePanelError: String?
 
     @Published var errorMessage: String?
     @Published var toast: String?
@@ -555,6 +565,83 @@ final class AppModel: ObservableObject {
         guard !q.isEmpty else { searchHits = []; return }
         do { searchHits = try await client.searchSessions(q) } catch { fail(error) }
     }
+
+    // MARK: workspace panel
+
+    func selectWorkspaceTab(_ tab: String) {
+        workspacePanelTab = tab
+        switch tab {
+        case "files": Task { await loadWorkspaceFiles(path: workspaceFilesPath) }
+        case "changes": Task { await loadWorkspaceChanges() }
+        default: break
+        }
+    }
+
+    func loadWorkspaceFiles(path: String = "") async {
+        do {
+            let res = try await client.workspaceFiles(path: path)
+            workspaceFiles = res
+            workspaceFilesPath = res.path ?? ""
+            workspaceFile = nil
+            workspacePanelError = nil
+        } catch { workspacePanelError = error.localizedDescription }
+    }
+
+    func loadWorkspaceFile(_ path: String) async {
+        workspaceFileLoading = true
+        defer { workspaceFileLoading = false }
+        do {
+            workspaceFile = try await client.workspaceFile(path: path)
+            workspacePanelError = nil
+        } catch { workspacePanelError = error.localizedDescription }
+    }
+
+    func loadWorkspaceChanges() async {
+        do {
+            let res = try await client.workspaceChanges()
+            workspaceChanges = res
+            workspacePanelError = nil
+            if let current = workspaceDiffPath.isEmpty ? res.files.first?.path : workspaceDiffPath,
+               res.files.contains(where: { $0.path == current }) {
+                await loadWorkspaceDiff(current)
+            } else {
+                workspaceDiff = nil
+                workspaceDiffPath = ""
+            }
+        } catch { workspacePanelError = error.localizedDescription }
+    }
+
+    func loadWorkspaceDiff(_ path: String) async {
+        workspaceDiffPath = path
+        do {
+            workspaceDiff = try await client.workspaceDiff(path: path)
+            workspacePanelError = nil
+        } catch { workspacePanelError = error.localizedDescription }
+    }
+
+    func refreshWorkspacePanel() async {
+        switch workspacePanelTab {
+        case "files": await loadWorkspaceFiles(path: workspaceFilesPath)
+        case "changes": await loadWorkspaceChanges()
+        default: break
+        }
+    }
+
+    func addDroppedURLs(_ urls: [URL]) {
+        for url in urls {
+            var isDir: ObjCBool = false
+            FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
+            let kind: String
+            if isDir.boolValue {
+                kind = "folder"
+            } else {
+                let ext = url.pathExtension.lowercased()
+                kind = ["png", "jpg", "jpeg", "gif", "webp", "heic", "bmp", "svg"].contains(ext) ? "image" : "file"
+            }
+            if chatAttachments.contains(where: { $0.value == url.path }) { continue }
+            chatAttachments.append(ComposerAttachment(kind: kind, label: url.lastPathComponent, value: url.path))
+        }
+    }
 }
 
 // MARK: - App entry + smoke mode
@@ -602,6 +689,9 @@ struct FishHarnessApp: App {
                 Button("设置") { model.select(.settings) }.keyboardShortcut(",", modifiers: .command)
             }
             CommandMenu("应用") {
+                Button("命令面板…") { model.showCommandPalette = true }
+                    .keyboardShortcut("k", modifiers: .command)
+                Divider()
                 Button("刷新") { Task { await model.refreshAll() } }
                     .keyboardShortcut("r", modifiers: .command)
                 Button("新建会话") { Task { await model.createNewSession() } }

@@ -6,10 +6,12 @@ active_profile pointer written by ``/profiles/<name>/use``).
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import pathlib
 import re
+import subprocess
 import sys
 from datetime import datetime, timezone
 from urllib.parse import unquote
@@ -904,6 +906,207 @@ def _iso_mtime(path: pathlib.Path) -> str:
         return ""
 
 
+_WORKSPACE_TEXT_EXTS = {
+    "txt", "md", "markdown", "rst", "py", "pyi", "js", "jsx", "ts", "tsx", "json", "jsonl",
+    "yaml", "yml", "toml", "ini", "cfg", "conf", "env", "sh", "bash", "zsh", "fish", "swift",
+    "html", "htm", "css", "scss", "less", "xml", "svg", "sql", "graphql", "go", "rs", "java",
+    "kt", "c", "h", "cc", "cpp", "hpp", "m", "mm", "rb", "php", "lua", "pl", "r", "tex",
+    "csv", "tsv", "lock", "gitignore", "dockerfile", "makefile", "plist", "pbxproj",
+}
+_WORKSPACE_MAX_ENTRIES = 500
+_WORKSPACE_MAX_PREVIEW = 200_000
+_WORKSPACE_MAX_IMAGE = 2_000_000
+
+
+def _workspace_root(console, home) -> pathlib.Path:
+    """Resolve the workspace root for the panel (explicit path/workspace or console cwd)."""
+    return pathlib.Path(console.cwd).resolve()
+
+
+def _workspace_relative(root: pathlib.Path, requested: str) -> pathlib.Path:
+    """Resolve a relative path inside ``root``; rejects absolute and traversal paths."""
+    if not requested:
+        return root
+    candidate = pathlib.Path(str(requested))
+    if candidate.is_absolute():
+        raise ValueError("path must be relative")
+    resolved = (root / candidate).resolve()
+    try:
+        resolved.relative_to(root)
+    except ValueError:
+        raise ValueError("path escapes workspace")
+    return resolved
+
+
+def _workspace_panel(console, home, query, method, segs, body):
+    """Right panel: workspace files, file preview, git changes and diff."""
+    if method != "GET":
+        return 405, {"error": "method not allowed"}
+    action = segs[1] if len(segs) > 1 else ""
+    root = _workspace_root(console, home)
+    if action == "files":
+        rel = str(_first(query, "path", "") or "")
+        target = _workspace_relative(root, rel)
+        if not target.is_dir():
+            raise ValueError("not a directory")
+        entries: list[dict] = []
+        try:
+            children = sorted(target.iterdir(), key=lambda item: (not item.is_dir(), item.name.lower()))
+        except OSError as exc:
+            raise ValueError(f"cannot read directory: {exc}")
+        for child in children:
+            name = child.name
+            if name.startswith(".") or name in _LIBRARY_SKIP_DIRS or name.startswith(".git"):
+                continue
+            try:
+                is_dir = child.is_dir()
+                size = 0 if is_dir else child.stat().st_size
+            except OSError:
+                continue
+            try:
+                rel_path = str(child.relative_to(root))
+            except ValueError:
+                rel_path = name
+            entries.append({
+                "name": name, "path": rel_path, "is_dir": is_dir, "size": size,
+                "ext": "" if is_dir else child.suffix.lower().lstrip("."),
+            })
+            if len(entries) >= _WORKSPACE_MAX_ENTRIES:
+                break
+        parent = ""
+        if target != root:
+            parent = str(target.parent.relative_to(root))
+            if parent == ".":
+                parent = ""
+        return 200, {"root": str(root), "path": "" if target == root else rel,
+                     "parent": parent, "entries": entries, "truncated": len(entries) >= _WORKSPACE_MAX_ENTRIES}
+    if action == "file":
+        rel = str(_first(query, "path", "") or "")
+        if not rel:
+            raise ValueError("path is required")
+        target = _workspace_relative(root, rel)
+        if not target.is_file():
+            raise KeyError(f"unknown file: {rel}")
+        stat = target.stat()
+        ext = target.suffix.lower().lstrip(".")
+        base = {"path": str(target.relative_to(root)), "name": target.name, "size": stat.st_size,
+                "ext": ext, "modified": _iso_mtime(target),
+                "truncated": False, "content": ""}
+        if ext in _IMAGE_EXTS:
+            if stat.st_size > _WORKSPACE_MAX_IMAGE:
+                return 200, {**base, "kind": "image", "too_large": True}
+            try:
+                raw = target.read_bytes()
+            except OSError as exc:
+                raise ValueError(f"cannot read file: {exc}")
+            fmt = "png" if ext == "png" else ("jpg" if ext in ("jpg", "jpeg") else ext)
+            return 200, {**base, "kind": "image", "mime": f"image/{fmt if fmt != 'jpg' else 'jpeg'}",
+                         "base64": base64.b64encode(raw).decode("ascii")}
+        try:
+            raw = target.read_bytes()
+        except OSError as exc:
+            raise ValueError(f"cannot read file: {exc}")
+        truncated = len(raw) > _WORKSPACE_MAX_PREVIEW
+        sample = raw[:_WORKSPACE_MAX_PREVIEW]
+        try:
+            text = sample.decode("utf-8")
+            kind = "text"
+        except UnicodeDecodeError:
+            kind = "binary"
+            text = ""
+        if ext in ("md", "markdown"):
+            kind = "markdown"
+        elif ext in _WORKSPACE_TEXT_EXTS and kind == "binary":
+            text = sample.decode("utf-8", errors="replace")
+            kind = "text"
+        return 200, {**base, "kind": kind, "content": text, "truncated": truncated}
+    if action == "changes":
+        def git(*args: str) -> tuple[int, str]:
+            try:
+                proc = subprocess.run(["git", *args], cwd=str(root), capture_output=True,
+                                      text=True, timeout=8, errors="replace")
+                return proc.returncode, proc.stdout
+            except (OSError, subprocess.SubprocessError):
+                return 1, ""
+        rc, _ = git("rev-parse", "--is-inside-work-tree")
+        if rc != 0:
+            return 200, {"git": False, "root": str(root), "files": []}
+        rc_root, top = git("rev-parse", "--show-toplevel")
+        files: list[dict] = []
+        rc, out = git("status", "--porcelain=v1", "-uall")
+        stats: dict[str, dict] = {}
+        for args in (("diff", "--numstat"), ("diff", "--cached", "--numstat")):
+            _, num = git(*args)
+            for line in num.splitlines():
+                parts = line.split("\t")
+                if len(parts) < 3:
+                    continue
+                raw_path = parts[2]
+                entry = stats.setdefault(raw_path, {"additions": 0, "deletions": 0})
+                if parts[0].isdigit():
+                    entry["additions"] += int(parts[0])
+                if parts[1].isdigit():
+                    entry["deletions"] += int(parts[1])
+        if rc == 0:
+            for line in out.splitlines():
+                if len(line) < 4:
+                    continue
+                index_status = line[0]
+                work_status = line[1]
+                raw_path = line[3:]
+                if " -> " in raw_path:
+                    raw_path = raw_path.split(" -> ", 1)[1]
+                if raw_path.startswith('"') and raw_path.endswith('"'):
+                    raw_path = raw_path[1:-1]
+                code = (index_status + work_status).replace(" ", "")
+                stat = stats.get(raw_path, {"additions": 0, "deletions": 0})
+                files.append({
+                    "path": raw_path, "status": code or "?",
+                    "index_status": index_status.strip() or " ",
+                    "worktree_status": work_status.strip() or " ",
+                    "staged": index_status not in (" ", "?"),
+                    "unstaged": work_status not in (" ", "?"),
+                    "untracked": index_status == "?" and work_status == "?",
+                    "additions": stat["additions"], "deletions": stat["deletions"],
+                })
+        return 200, {"git": True, "root": top.strip() or str(root), "files": files}
+    if action == "diff":
+        rel = str(_first(query, "path", "") or "")
+        if not rel:
+            raise ValueError("path is required")
+        target = _workspace_relative(root, rel)
+        if not target.exists():
+            raise KeyError(f"unknown file: {rel}")
+        rel_git = str(target.relative_to(root))
+        def git_diff(*args: str) -> str:
+            try:
+                proc = subprocess.run(["git", *args], cwd=str(root), capture_output=True,
+                                      text=True, timeout=8, errors="replace")
+                return proc.stdout
+            except (OSError, subprocess.SubprocessError):
+                return ""
+        chunks = []
+        work = git_diff("diff", "--no-color", "--", rel_git)
+        if work:
+            chunks.append(work)
+        staged = git_diff("diff", "--cached", "--no-color", "--", rel_git)
+        if staged:
+            chunks.append(staged)
+        if not chunks and target.is_file():
+            # Untracked file: show its content with a synthetic new-file header.
+            try:
+                text = target.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                text = ""
+            header = f"diff --git a/{rel_git} b/{rel_git}\nnew file\n--- /dev/null\n+++ b/{rel_git}\n"
+            body = "\n".join("+" + line for line in text.splitlines())
+            chunks.append(header + body)
+        diff = "\n".join(chunks)
+        truncated = len(diff) > _WORKSPACE_MAX_PREVIEW
+        return 200, {"path": rel_git, "diff": diff[:_WORKSPACE_MAX_PREVIEW], "truncated": truncated}
+    return 404, {"error": "not found"}
+
+
 def _library(console, home, query, method, segs, body):
     """Workspace artifact library (images/files) plus links found in session logs."""
     if method != "GET":
@@ -1101,7 +1304,7 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
                    "models": _models, "providers": _providers, "profiles": _profiles,
                    "config": _config, "gateway": _gateway, "catalog": _catalog,
                    "connections": _connections, "import": _import, "library": _library,
-                   "inbox": _inbox}.get(head)
+                   "inbox": _inbox, "workspace": _workspace_panel}.get(head)
         if handler is None:
             return 404, {"error": "not found"}
         result = handler(console, home, query, method, segs, body)

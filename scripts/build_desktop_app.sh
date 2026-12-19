@@ -31,6 +31,9 @@ swiftc -O -swift-version 5 -target "$TARGET" -sdk "$SDK_PATH" -parse-as-library 
   "$ROOT/desktop/AgentsEditor.swift" \
   "$ROOT/desktop/ConnectionsViews.swift" \
   "$ROOT/desktop/SessionMenuViews.swift" \
+  "$ROOT/desktop/WorkspacePanelViews.swift" \
+  "$ROOT/desktop/CommandPaletteView.swift" \
+  "$ROOT/desktop/ComposerExtras.swift" \
   "$ROOT/desktop/HermesPages.swift"
 
 echo "[3/4] bundle metadata + embedded backend" >&2
