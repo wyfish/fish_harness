@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r47",
+  "plan_revision": "r48",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r47",
+  "spec_revision": "r48",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -286,7 +286,10 @@
     "AC-149",
     "AC-150",
     "AC-151",
-    "AC-152"
+    "AC-152",
+    "AC-153",
+    "AC-154",
+    "AC-155"
   ],
   "tasks": [
     {
@@ -3202,6 +3205,50 @@
       ],
       "checks": [
         "tests/test_r47_cross_platform_desktop.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T110"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T112",
+      "type": "code",
+      "objective": "实现窄窗 400x620 侧栏 sheet/仅对话布局与 --smoke 验证。",
+      "scope": "apps/desktop/electron/main.mjs, apps/desktop/src/App.tsx, apps/desktop/src/styles.css",
+      "files": [
+        "apps/desktop/electron/main.mjs",
+        "apps/desktop/src/App.tsx",
+        "apps/desktop/src/styles.css"
+      ],
+      "checks": [
+        "tests/test_r48_narrow_desktop.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T110"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T113",
+      "type": "code",
+      "objective": "r48 文档/全测/证据/提交。",
+      "scope": "apps/desktop/electron/main.mjs, apps/desktop/src/App.tsx, apps/desktop/src/styles.css",
+      "files": [
+        "apps/desktop/electron/main.mjs",
+        "apps/desktop/src/App.tsx",
+        "apps/desktop/src/styles.css"
+      ],
+      "checks": [
+        "tests/test_r48_narrow_desktop.py"
       ],
       "tdd": "required",
       "done": "完成",

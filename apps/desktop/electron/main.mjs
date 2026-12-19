@@ -10,6 +10,8 @@ const __dirname = path.dirname(__filename)
 const APP_ROOT = path.resolve(__dirname, '..')
 const REPO_ROOT = path.resolve(APP_ROOT, '..', '..')
 const IS_SMOKE = process.argv.includes('--smoke')
+const WINDOW_MIN_WIDTH = 400
+const WINDOW_MIN_HEIGHT = 620
 // Backend protocol: main generates/forwards FISH_CONSOLE_TOKEN and parses
 // FISH_CONSOLE_PORT=<port> from stdout (see backend.mjs).
 let backend = null
@@ -82,8 +84,8 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
-    minWidth: 1080,
-    minHeight: 680,
+    minWidth: WINDOW_MIN_WIDTH,
+    minHeight: WINDOW_MIN_HEIGHT,
     title: 'Fish Harness',
     backgroundColor: '#0f172a',
     show: !IS_SMOKE,
@@ -150,6 +152,32 @@ async function runSmoke() {
     const overview = await overviewResp.json()
     const win = createWindow()
     const loaded = await waitForRenderer(win)
+    win.setSize(400, 620)
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    const narrow = await win.webContents.executeJavaScript(`(() => {
+      const el = (s) => document.querySelector(s)
+      const style = (node) => node ? getComputedStyle(node) : null
+      const sidebar = el('.sidebar')
+      const sessions = el('.chat-sessions')
+      const chatPage = el('.chat-page')
+      const chatMain = el('.chat-main')
+      const composer = el('.composer')
+      const reveal = el('.sidebar-reveal')
+      return {
+        width: window.innerWidth,
+        height: window.innerHeight,
+        sidebarHidden: !sidebar || style(sidebar).visibility === 'hidden',
+        chatSessionsHidden: !sessions || style(sessions).display === 'none',
+        chatPageVisible: Boolean(chatPage && style(chatPage).display !== 'none'),
+        composerVisible: Boolean(composer && composer.getBoundingClientRect().width > 200),
+        revealVisible: Boolean(reveal && style(reveal).display !== 'none'),
+        chatMinWidth: chatMain ? Math.round(chatMain.getBoundingClientRect().width) : 0,
+      }
+    })()`)
+    if (!narrow.sidebarHidden || !narrow.chatSessionsHidden || !narrow.chatPageVisible
+        || !narrow.composerVisible || narrow.chatMinWidth < 300) {
+      throw new Error('narrow layout check failed: ' + JSON.stringify(narrow))
+    }
     const chatResp = await fetch(`${info.baseUrl}/chat`, {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
@@ -165,6 +193,7 @@ async function runSmoke() {
       chat: chat.reply,
       platform: process.platform,
       baseUrl: info.baseUrl,
+      narrow,
     }
     if (result.ok) {
       console.log('ELECTRON_SMOKE_OK ' + JSON.stringify(result))

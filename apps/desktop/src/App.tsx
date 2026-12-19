@@ -70,7 +70,8 @@ function useLoad<T = any>(loader: () => Promise<T>, deps: any[] = []) {
 }
 
 function Page({ api, config, notify }: { api: FishAPI; config: DesktopConfig; notify: (m: string) => void }) {
-  const [page, setPage] = useState<PageId>('overview')
+  const [page, setPage] = useState<PageId>('chat')
+  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [overview, setOverview] = useState<any>(null)
   const [doctor, setDoctor] = useState<any>(null)
   const [theme, setTheme] = useState(() => localStorage.getItem('fish.theme') || 'dark')
@@ -80,6 +81,13 @@ function Page({ api, config, notify }: { api: FishAPI; config: DesktopConfig; no
     document.documentElement.dataset.theme = theme
     localStorage.setItem('fish.theme', theme)
   }, [theme])
+
+  useEffect(() => {
+    const onResize = () => { if (window.innerWidth >= 1024) setSidebarOpen(false) }
+    window.addEventListener('resize', onResize)
+    onResize()
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   const refreshOverview = async () => {
     try {
@@ -97,7 +105,9 @@ function Page({ api, config, notify }: { api: FishAPI; config: DesktopConfig; no
 
   const pageProps = { api, config, notify, refreshOverview }
   return (
-    <div className="shell">
+    <div className={`shell ${sidebarOpen ? 'sidebar-open' : ''}`}>
+      <button className="sidebar-reveal" aria-label="打开导航" onClick={() => setSidebarOpen(true)}>☰</button>
+      <div className="sidebar-scrim" onClick={() => setSidebarOpen(false)} />
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-mark">F</div>
@@ -109,7 +119,7 @@ function Page({ api, config, notify }: { api: FishAPI; config: DesktopConfig; no
         <input className="search" placeholder="搜索页面…" value={navQuery} onChange={(e) => setNavQuery(e.target.value)} />
         <nav>
           {visibleNav.map((item) => (
-            <button key={item.id} className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)} title={item.hint}>
+            <button key={item.id} className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => { setPage(item.id); setSidebarOpen(false) }} title={item.hint}>
               <span className="nav-icon">{item.icon}</span>
               <span>{item.label}</span>
             </button>

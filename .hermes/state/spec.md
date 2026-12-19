@@ -774,3 +774,15 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-150 | Renderer API 客户端与页面：/api/v1 + X-Fish-Token；覆盖对话、会话、插件/CUA/语音、连接器 OAuth、网关/远程设备/消息、设置等 Hermes 风格导航；TypeScript typecheck、Vite build、前端单测通过。 |
 | AC-151 | 跨平台打包与 CI：electron-builder 配置 mac dmg / win nsis / linux AppImage+deb、extraResources backend；stage-backend 脚本复制 Python 源码/可选内嵌运行时；CI 增加 ubuntu/windows/macos 桌面构建/测试矩阵；README 标注 Electron 跨平台为默认、Swift 为 macOS legacy。 |
 | AC-152 | 测试 3 项新增；全量 525 Python 测试、npm test/typecheck/build、Electron --smoke、内嵌 Python 后端、文档、证据、提交；TDD valid。 |
+
+---
+
+# Spec Revision r48 — 窄窗口布局对齐 Hermes 桌面端
+
+## Acceptance Criteria (r48)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-153 | Electron 主窗口最小尺寸对齐 Hermes：minWidth=400、minHeight=620；默认页为对话页；窄于 1024px（Hermes below wide）侧栏变为 overlay sheet，隐藏会话列表，仅显示全宽对话区；对话区使用 Hermes 的 --chat-min-width: 28rem 令牌并适配最小窗口。 |
+| AC-154 | 窄窗提供浮动“打开导航”按钮与遮罩，点击导航后关闭侧栏；宽窗恢复侧栏布局；CSS 媒体查询与状态类共同工作。 |
+| AC-155 | Electron --smoke 实机验证 400x620 窄窗：sidebarHidden、chatSessionsHidden、chatPageVisible、composer 可见、chatMinWidth >= 400；全量 528 Python tests + npm typecheck/test/build/smoke + 文档/证据/提交/TDD valid。 |

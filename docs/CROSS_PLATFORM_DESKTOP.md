@@ -41,3 +41,10 @@ npm run smoke
 - 当前本机验证环境是 macOS；Linux/Windows 行为通过跨平台 Python 路径解析单测和 CI matrix 配置覆盖，尚未在真实 Linux/Windows 主机实跑。
 - macOS 专属能力（CUA Swift helper、Seatbelt、Swift legacy App）不适用于 Linux/Windows；Electron 版 CUA 页面会如实显示 helper 不可用，Linux/Windows 可使用终端/文件/技能/插件/MCP/网关等核心能力。
 - 现有 Python 后端 `terminals.py` 依赖 POSIX PTY；Windows 终端页面需后续接入 ConPTY/平台适配（本重构先完成桌面壳与核心页面跨平台化）。
+
+
+## 窄窗口布局（r48，对齐 Hermes）
+
+- Electron 主窗口最小尺寸 400×620（对齐 Hermes `window-state.ts` 的 `MIN_WIDTH=400`、`MIN_HEIGHT=620`）。
+- 宽度 < 1024px（Hermes `below wide`）时：侧栏变为 overlay sheet（`transform: translateX(-105%)` + `visibility: hidden`），默认仅显示全宽对话区；`.chat-sessions` 隐藏；对话区使用 `--chat-min-width: 28rem`（Hermes 令牌）；左上角显示 `.sidebar-reveal`“打开导航”按钮，点击 `.sidebar-scrim` 关闭。
+- 默认页为“对话”；宽窗（≥1024px）恢复固定侧栏；`npm run smoke` 实测 400×620 窄窗：`sidebarHidden=true`、`chatSessionsHidden=true`、`chatPageVisible=true`、`composerVisible=true`、`revealVisible=true`、`chatMinWidth=384`。

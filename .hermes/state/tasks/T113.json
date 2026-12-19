@@ -1,0 +1,24 @@
+{
+  "id": "T113",
+  "type": "code",
+  "objective": "r48 文档/全测/证据/提交。",
+  "scope": "apps/desktop/electron/main.mjs, apps/desktop/src/App.tsx, apps/desktop/src/styles.css",
+  "files": [
+    "apps/desktop/electron/main.mjs",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/styles.css"
+  ],
+  "checks": [
+    "tests/test_r48_narrow_desktop.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T110"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r48",
+  "status": "complete"
+}

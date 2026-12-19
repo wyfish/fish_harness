@@ -597,3 +597,7 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 跨平台 Python 运行时解析：FISH_PYTHON / Resources/python(mac/linux) / python.exe(win) / PATH；Windows taskkill；PYTHONPATH backend/src。
 - electron-builder mac dmg/zip、win nsis、linux AppImage/deb；stage-backend + FISH_EMBED_PYTHON；CI desktop matrix。
 - Legacy SwiftUI 保留 macOS legacy。
+
+## v0.48 窄窗对齐 Hermes（r48）
+
+- Electron minWidth 400 / minHeight 620；below wide (<1024px) sidebar sheet，chat-only stage，--chat-min-width 28rem；reveal/scrim；默认对话页；smoke 实测 400 宽布局。

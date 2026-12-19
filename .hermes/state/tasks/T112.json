@@ -1,0 +1,24 @@
+{
+  "id": "T112",
+  "type": "code",
+  "objective": "实现窄窗 400x620 侧栏 sheet/仅对话布局与 --smoke 验证。",
+  "scope": "apps/desktop/electron/main.mjs, apps/desktop/src/App.tsx, apps/desktop/src/styles.css",
+  "files": [
+    "apps/desktop/electron/main.mjs",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/styles.css"
+  ],
+  "checks": [
+    "tests/test_r48_narrow_desktop.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T110"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r48",
+  "status": "complete"
+}

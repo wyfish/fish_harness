@@ -359,3 +359,8 @@
 - Electron + React/TS 桌面（apps/desktop），Hermes 风格本地 HTTP 后端；跨平台 Python 进程管理、token 隔离、--smoke；renderer 页面覆盖核心能力。
 - 验证：npm typecheck、vitest 8 tests、vite build、Electron smoke（ELECTRON_SMOKE_OK）、staged backend + 内嵌 Python 启动验证；Python 525 tests；CI 增加 mac/linux/windows desktop matrix（未在远程实际跑）。
 - 说明：Linux/Windows 未在本机实机运行，仅通过跨平台代码/单测/CI 配置覆盖。
+
+## r48 — 窄窗布局对齐 Hermes（T112–T113）
+
+- 400×620 最小窗口；<1024px 侧栏 sheet 折叠、隐藏会话列表、仅对话区；28rem chat-min-width；窄窗 reveal/scrim；默认对话页。
+- 验证：npm typecheck/test/build/smoke；Electron smoke narrow 字段 sidebarHidden/chatSessionsHidden/chatPageVisible/composerVisible/chatMinWidth；Python 528 tests。

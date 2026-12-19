@@ -1,5 +1,6 @@
 :root {
   color-scheme: dark;
+  --chat-min-width: 28rem;
   --bg: #0b1220;
   --panel: #111a2d;
   --panel-2: #16223a;
@@ -134,7 +135,7 @@ pre {
 .session-item { background: transparent; color: var(--text); text-align: left; border-radius: 6px; padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-item:hover { background: var(--panel-2); }
 .session-item.active { background: color-mix(in srgb, var(--accent) 18%, transparent); }
-.chat-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.chat-main { min-width: min(var(--chat-min-width), 100%); min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .chat-controls select, .chat-controls input { padding: 5px 8px; }
 .chat-controls input.compact { width: 120px; min-width: 80px; }
 .messages { flex: 1; overflow: auto; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
@@ -162,4 +163,73 @@ pre {
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-2 { grid-template-columns: 1fr; }
   .chat-layout { grid-template-columns: 160px 1fr; }
+}
+
+
+/* Hermes-aligned narrow layout: below 1024px (Hermes "below wide") the
+   sidebar becomes an overlay sheet; only the chat stage remains visible. */
+.sidebar-reveal, .sidebar-scrim { display: none; }
+@media (min-width: 1024px) {
+  .sidebar-reveal, .sidebar-scrim { display: none !important; }
+}
+@media (max-width: 1023.98px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(280px, 85vw);
+    z-index: 60;
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition: transform .18s ease, visibility .18s ease;
+    box-shadow: 0 0 0 1px var(--border), 24px 0 60px rgba(0, 0, 0, .35);
+  }
+  .shell.sidebar-open .sidebar { transform: translateX(0); visibility: visible; }
+  .sidebar-reveal {
+    display: inline-flex;
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    z-index: 40;
+    width: 38px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .shell.sidebar-open .sidebar-reveal { display: none; }
+  .sidebar-scrim { display: none; }
+  .shell.sidebar-open .sidebar-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgba(0, 0, 0, .45);
+  }
+  .main { padding: 48px 12px 24px; }
+  .page-header { flex-direction: column; align-items: flex-start; }
+  .chat-page { height: calc(100vh - 72px); }
+  .chat-layout { grid-template-columns: minmax(0, 1fr); }
+  .chat-sessions { display: none; }
+  .chat-main { min-width: min(var(--chat-min-width), 100%); width: 100%; }
+  .chat-controls select, .chat-controls input { flex: 1 1 110px; min-width: 0; }
+  .messages { padding: 8px; }
+  .bubble { max-width: 94%; }
+  .composer button { min-width: 62px; padding: 7px 10px; }
+}
+@media (max-width: 639.98px) {
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-2 { grid-template-columns: 1fr; }
+  .main { padding: 44px 8px 16px; }
+  .page-header h1 { font-size: 19px; }
+  .chat-page { height: calc(100vh - 60px); }
+  .chat-controls select, .chat-controls input { flex-basis: 100%; }
+  .chat-main { min-width: min(var(--chat-min-width), 100%); }
+  .bubble { max-width: 100%; }
+  .composer textarea { min-width: 0; }
 }

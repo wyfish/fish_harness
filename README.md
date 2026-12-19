@@ -781,7 +781,7 @@ the fish Desktop shell was restructured to follow the same information architect
 - P1 接口边界：worktree 路径限制在仓库父目录并校验 branch；MCP 导入拒绝敏感路径/超大文件/非 JSON；插件索引拒绝回环/私网 URL 与重定向；远程配对 claim 5 次/60 秒限流。
 - 发布卫生：版本统一 0.2.0、补 MIT LICENSE、README 测试数修正、新增 `.github/workflows/ci.yml`；构建脚本支持 `FISH_EMBED_PYTHON` 内嵌独立 Python 运行时，App 优先使用 `Contents/Resources/python/bin/python3`。
 - 真实模型 E2E：`scripts/e2e/deepseek_e2e.py` 使用真实 `deepseek-flash` 完成工具调用写文件 + 认证桌面 HTTP 对话，结果见 `docs/E2E_R43_DEEPSEEK.md`。
-- 测试：tests/test_r43_p0_p1_hardening.py 10 项；r44 后全量 515；r45 后全量 518；r46 后全量 522；r47 后全量 525。
+- 测试：tests/test_r43_p0_p1_hardening.py 10 项；r44 后全量 515；r45 后全量 518；r46 后全量 522；r47 后全量 525；r48 后全量 528。
 
 ### 下一阶段优先级（r44）
 
