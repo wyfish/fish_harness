@@ -370,7 +370,35 @@ def cmd_skills(args) -> int:
             print(json.dumps(hits, ensure_ascii=False))
         else:
             for hit in hits:
-                print(f"{hit['name']} [{hit['source']}] {hit['description']}")
+                extra = f" ({hit.get('match')})" if hit.get("match") else ""
+                print(f"{hit['name']} [{hit['source']}] {hit['description']}{extra}")
+        return 0
+    if action == "create":
+        content = getattr(args, "body", None)
+        if getattr(args, "from_file", None):
+            content = pathlib.Path(args.from_file).read_text(encoding="utf-8")
+        if not name:
+            print("skill name required", file=sys.stderr)
+            return 2
+        try:
+            record = hub.create_skill(name, getattr(args, "description", None) or "", content or "")
+        except (ValueError, FileExistsError, OSError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(record, ensure_ascii=False) if as_json else record["name"])
+        return 0
+    if action == "edit":
+        content = getattr(args, "body", None)
+        if getattr(args, "from_file", None):
+            content = pathlib.Path(args.from_file).read_text(encoding="utf-8")
+        if content is None:
+            content = sys.stdin.read()
+        try:
+            record = hub.save_skill(name, getattr(args, "description", None), content)
+        except (ValueError, KeyError, OSError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(record, ensure_ascii=False) if as_json else record["name"])
         return 0
     if action == "install":
         source = value or name
@@ -1356,13 +1384,16 @@ def build_parser() -> argparse.ArgumentParser:
     skills_p.add_argument("action", nargs="?",
                           choices=["list", "view", "search", "install", "update", "uninstall",
                                    "audit", "taps", "tap-install", "curator", "merge", "pin",
-                                   "unpin", "state"], default="list")
+                                   "unpin", "state", "create", "edit"], default="list")
     skills_p.add_argument("name", nargs="?")
     skills_p.add_argument("value", nargs="?")
     skills_p.add_argument("extra", nargs="?")
     skills_p.add_argument("--json", action="store_true")
     skills_p.add_argument("--force", action="store_true")
     skills_p.add_argument("--name", dest="install_name", default=None)
+    skills_p.add_argument("--description", default=None, help="skill description for create/edit")
+    skills_p.add_argument("--body", default=None, help="skill markdown body for create/edit")
+    skills_p.add_argument("--from-file", dest="from_file", default=None, help="read markdown body from file")
     common(skills_p)
     skills_p.set_defaults(func=cmd_skills)
 

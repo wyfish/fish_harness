@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r35: enforce minimum desktop chat window width to fit composer input",
-  "task_hash": "6fa4d897039c",
+  "task": "fish_harness r37: terminal persistence/ANSI/IME + close remaining E2E boundaries (r36 commit first)",
+  "task_hash": "908139a18ea6",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T06:11:04.002042+00:00",
+  "recorded_at": "2026-12-19T06:39:27.592774+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "9b0d058a16fa5670",
-  "sig": "f244392f8d1132b84231b1e3a6d81af54b5431ffd051e6b24aee2db2e619b446"
+  "router_engagement": "9fa3e08d17e1f041",
+  "sig": "18dee0206b1f56c1fecd9625e15cb609e5ee938368ccf9a1762add2a28ec86d7"
 }

@@ -612,3 +612,17 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 |---|---|
 | AC-118 | FishHarnessApp 内容 frame `minWidth: 1200`（原 920）保留 `windowResizability(.contentMinSize)`；ShellViews ChatView 定义 `let centerMinWidth: CGFloat = 380`，主列 `.frame(minWidth: centerMinWidth, ...)`，`maxRightWidth` 公式使用 `geo.size.width - leftWidth - centerMinWidth - handleWidth`；composer TextField 设置 `.layoutPriority(1)`；r30 断言同步更新。 |
 | AC-119 | 测试与实测：新增 `tests/test_r35_chat_min_width.py`（2 项）；AX 尝试把窗口缩到 900x700 实际被限制 ≥1200，1200 宽时输入框宽度 ≥240px 且占位文案完整；全量 461 通过；桌面重建、文档、TDD/证据/提交。 |
+
+---
+
+# Spec Revision r36 — 技能在线新建/编辑/全文搜索 + 资源库语义搜索
+
+## Background
+补齐边界：技能不能在线编辑/新建/全文搜索；资源库无语义搜索。为 SkillHub 增加 create_skill/save_skill，search 覆盖技能正文与关联文本文件；Desktop API 增加 POST /skills、PUT /skills/{name}；桌面技能页增加新建与编辑入口；资源库查询升级为本地语义相关性排序（CJK 二元组 + 英文词 + 同义词扩展 + 短语加权），保持零第三方依赖。
+
+## Acceptance Criteria (r36, material ≤2)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-120 | `SkillHub.create_skill(name, description, body)` 新建用户技能并拒绝重复/非法名/私钥内容；`save_skill` 编辑已有技能（含已安装技能同步更新 lock 哈希使审计仍通过）；`search` 全文匹配 SKILL.md 与引用文件并返回 match/snippet。CLI 增加 `skills create/edit`。Desktop API `POST /skills`、`PUT /skills/{name}`、GET /skills?query=全文；桌面技能页有“新建技能”与详情编辑保存，APIClient 有 createSkill/updateSkillContent。 |
+| AC-121 | `GET /library?q=部署说明` 返回 semantic=true 与按语义分数排序的 files，notes.md 命中且带 score/snippet；英文同义词 deployment guide 命中；不相关文件不误命中；原有元数据搜索仍工作。新增 tests/test_r36_skills_library.py 7 项并通过，全量测试通过，桌面构建/文档/证据/提交。 |

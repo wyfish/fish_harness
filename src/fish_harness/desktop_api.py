@@ -547,6 +547,22 @@ def _skills(console, home, query, method, segs, body):
                 return 400, {"error": "skill is required"}
             return 200, hub.install_from_tap(segs[2], str(body["skill"]),
                                              force=_bool(body.get("force"), False))
+    if method == "POST" and len(segs) == 1:
+        name = str(body.get("name") or "").strip()
+        if not name:
+            return 400, {"error": "name is required"}
+        content = body.get("content")
+        if content is None:
+            content = body.get("body", "")
+        return 201, hub.create_skill(name, str(body.get("description") or ""), str(content or ""))
+    if method == "PUT" and len(segs) == 2:
+        content = body.get("content")
+        if content is None:
+            content = body.get("body")
+        if content is None:
+            return 400, {"error": "content is required"}
+        description = body.get("description")
+        return 200, hub.save_skill(segs[1], None if description is None else str(description), str(content))
     if method == "GET" and len(segs) == 2:
         detail = hub.skill_detail(segs[1])
         if detail is None:
@@ -1396,6 +1412,117 @@ def _workspace_panel(console, home, query, method, segs, body):
     return 404, {"error": "not found"}
 
 
+_SEMANTIC_SYNONYMS = {
+    "部署": ["安装", "发布", "deploy", "deployment", "release", "install"],
+    "安装": ["部署", "配置", "setup", "install", "deploy"],
+    "发布": ["部署", "发布", "release", "deploy", "deployment"],
+    "说明": ["文档", "指南", "readme", "docs", "guide", "documentation"],
+    "文档": ["说明", "指南", "readme", "docs", "guide", "documentation"],
+    "指南": ["说明", "文档", "guide", "docs"],
+    "配置": ["设置", "config", "configuration", "setup"],
+    "设置": ["配置", "config", "configuration", "settings"],
+    "错误": ["报错", "error", "errors", "failure"],
+    "报错": ["错误", "error"],
+    "任务": ["作业", "job", "task", "cron"],
+    "作业": ["任务", "job", "task"],
+    "对话": ["会话", "chat", "session", "conversation"],
+    "会话": ["对话", "chat", "session"],
+    "技能": ["skill", "skills"],
+    "插件": ["plugin", "plugins"],
+    "图片": ["图像", "image", "images", "photo"],
+    "权限": ["permission", "permissions"],
+}
+
+
+def _semantic_terms(query: str) -> dict[str, float]:
+    q = str(query or "").lower()
+    terms: dict[str, float] = {}
+    for word in re.findall(r"[a-z0-9_]{2,}", q):
+        terms[word] = max(terms.get(word, 0), 2.0)
+        if word.endswith("s") and len(word) > 3:
+            terms[word[:-1]] = max(terms.get(word[:-1], 0), 1.5)
+    for run in re.findall(r"[\u4e00-\u9fff]+", q):
+        for ch in run:
+            terms[ch] = max(terms.get(ch, 0), 0.4)
+        for i in range(len(run) - 1):
+            terms[run[i:i + 2]] = max(terms.get(run[i:i + 2], 0), 2.0)
+    expanded: dict[str, float] = dict(terms)
+    for key, syns in _SEMANTIC_SYNONYMS.items():
+        if key == q or key in terms or key in q:
+            for syn in [key] + list(syns):
+                if len(syn) >= 2:
+                    expanded[syn.lower()] = max(expanded.get(syn.lower(), 0), 1.2)
+    for term, weight in terms.items():
+        for key, syns in _SEMANTIC_SYNONYMS.items():
+            if term == key.lower() or term in [s.lower() for s in syns]:
+                for syn in [key] + list(syns):
+                    if len(syn) >= 2:
+                        expanded[syn.lower()] = max(expanded.get(syn.lower(), 0), min(weight, 1.2))
+    return expanded
+
+
+def _term_in_text(term: str, text: str) -> bool:
+    if not term:
+        return False
+    if re.search(r"[a-z0-9_]", term) and not re.search(r"[\u4e00-\u9fff]", term):
+        return re.search(r"(?<![a-z0-9_])" + re.escape(term) + r"(?![a-z0-9_])", text) is not None
+    return term in text
+
+
+def _semantic_score(query: str, meta_text: str, content: str) -> tuple[float, str, str]:
+    q = str(query or "").strip().lower()
+    if not q:
+        return 0.0, "", ""
+    meta_low = str(meta_text or "").lower()
+    content_low = str(content or "").lower()
+    score = 0.0
+    if q in meta_low:
+        score += 8.0
+    if content_low and q in content_low:
+        score += 6.0 + min(4.0, content_low.count(q) * 0.5)
+    terms = _semantic_terms(q)
+    for term, weight in terms.items():
+        if not term:
+            continue
+        in_meta = _term_in_text(term, meta_low)
+        in_content = _term_in_text(term, content_low) if content_low else False
+        if in_meta or in_content:
+            score += weight
+            if len(term) >= 2 and in_content and not in_meta:
+                score += 1.0
+            if len(term) >= 2 and in_meta and not in_content and not re.search(r"[\u4e00-\u9fff]", term):
+                score += 1.0
+    if score <= 0:
+        return 0.0, "", ""
+    # Prefer a match inside the document body for the returned match/snippet.
+    match_term = ""
+    if content_low:
+        if q in content_low:
+            match_term = q
+        else:
+            hits = [(weight, len(term), term) for term, weight in terms.items()
+                    if len(term) >= 2 and _term_in_text(term, content_low)]
+            if hits:
+                match_term = sorted(hits, reverse=True)[0][2]
+    if not match_term:
+        if q in meta_low:
+            match_term = q
+        else:
+            hits = [(weight, len(term), term) for term, weight in terms.items()
+                    if len(term) >= 2 and _term_in_text(term, meta_low)]
+            if hits:
+                match_term = sorted(hits, reverse=True)[0][2]
+    snippet = ""
+    source = content if content_low else meta_text
+    low = source.lower()
+    idx = low.find(match_term) if match_term else -1
+    if idx < 0:
+        idx = low.find(q)
+    if idx >= 0:
+        snippet = source[max(0, idx - 50):min(len(source), idx + 150)].replace("\n", " ").strip()
+    return round(score, 3), match_term, snippet
+
+
 def _library(console, home, query, method, segs, body):
     """Workspace artifact library (images/files) plus links found in session logs."""
     if method != "GET":
@@ -1527,24 +1654,65 @@ def _library(console, home, query, method, segs, body):
                     break
             if len(links) >= 120:
                 break
-    q = str(_first(query, "q", "") or "").strip().lower()
+    q = str(_first(query, "q", "") or "").strip()
 
-    def match(item: dict) -> bool:
-        if not q:
-            return True
-        haystack = " ".join([
+    def meta_text(item: dict) -> str:
+        return " ".join([
             str(item.get("label") or ""), str(item.get("value") or ""),
             str(item.get("dir") or ""), str(item.get("sessionTitle") or ""),
             str(item.get("path") or ""),
-        ]).lower()
-        return q in haystack
+        ])
+
+    def read_snippet_text(item: dict) -> str:
+        if item.get("kind") == "link":
+            return ""
+        path_raw = item.get("path")
+        if not path_raw:
+            return ""
+        path_obj = pathlib.Path(str(path_raw))
+        try:
+            if path_obj.is_symlink() or not path_obj.is_file():
+                return ""
+            if path_obj.stat().st_size > 512 * 1024:
+                return ""
+            raw = path_obj.read_bytes()
+        except OSError:
+            return ""
+        if b"\x00" in raw[:4096]:
+            return ""
+        return raw.decode("utf-8", errors="ignore")
 
     if q:
-        images = [item for item in images if match(item)]
-        files = [item for item in files if match(item)]
-        links = [item for item in links if match(item)]
+        def match(item: dict) -> bool:
+            score, _match_term, _snippet = _semantic_score(q, meta_text(item), read_snippet_text(item))
+            return score > 0
+
+        def scored(item: dict) -> tuple[bool, dict]:
+            if not match(item):
+                return False, item
+            score, match_term, snippet = _semantic_score(q, meta_text(item), read_snippet_text(item))
+            enriched = dict(item)
+            enriched["score"] = score
+            enriched["match"] = match_term or q
+            if snippet:
+                enriched["snippet"] = snippet
+            return True, enriched
+
+        def rank(items: list[dict]) -> list[dict]:
+            kept = []
+            for item in items:
+                ok, enriched = scored(item)
+                if ok:
+                    kept.append(enriched)
+            kept.sort(key=lambda item: (-float(item.get("score") or 0), item.get("modified") or ""), reverse=False)
+            return kept
+
+        images = rank(images)
+        files = rank(files)
+        links = rank(links)
     return 200, {"root": str(root), "images": images[:400], "files": files[:800], "links": links,
-                 "query": q, "total": len(images) + len(files) + len(links)}
+                 "query": q, "semantic": bool(q),
+                 "total": len(images) + len(files) + len(links)}
 
 
 def _inbox(console, home, query, method, segs, body):

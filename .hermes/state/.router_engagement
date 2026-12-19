@@ -1,1 +1,1 @@
-{"nonce": "9b0d058a16fa5670aee846fc23287059", "route": "full", "task": "fish_harness r35: enforce minimum desktop chat window width to fit composer input", "created_at": "1797660662", "consumed": true, "sig": "7fa5824dbcc06ef341bc9c1a4e22018a", "consumed_at": "1797660664"}
+{"nonce": "9fa3e08d17e1f0410e55a133f1784989", "route": "full", "task": "fish_harness r37: terminal persistence/ANSI/IME + close remaining E2E boundaries (r36 commit first)", "created_at": "1797662363", "consumed": true, "sig": "6c4e59800cdd0f1a06a1b0e07485f874", "consumed_at": "1797662367"}

@@ -703,6 +703,12 @@ the fish Desktop shell was restructured to follow the same information architect
 - AX 实测：尝试把窗口拉到 900x700 被限制为 1200x700；1200 宽时对话输入框宽度 252px，占位文案“给 Fish 发消息…”完整显示；1400 宽时输入框 424px。
 - 测试：`tests/test_r35_chat_min_width.py`（2 项）+ r30 更新；全量 461 通过。
 
+### 技能在线新建/编辑/全文搜索 + 资源库语义搜索（r36）
+
+- 技能：`SkillHub.create_skill` / `save_skill`（用户技能与已安装技能均可编辑，lock 哈希同步，审计通过；拒绝非法名、重复名与私钥内容）；`search` 覆盖 SKILL.md 正文与关联引用文件，返回 match/snippet。CLI 新增 `fish skills create/edit --description --body/--from-file`；Desktop API 新增 `POST /skills`、`PUT /skills/{name}`；桌面技能页新增“新建技能”表单与详情页“编辑/保存修改”，搜索框改为全文搜索。
+- 资源库：`GET /library?q=` 升级为本地语义相关性搜索（零依赖：CJK 二元组/单字 + 英文词干 + 同义词扩展 + 短语加权），返回 `semantic: true`、`score`、`match`、`snippet`；支持“部署说明”→“安装与发布配置指南”、英文 deployment guide 等同义查询，原元数据搜索保留。
+- 测试：`tests/test_r36_skills_library.py` 7 项；全量 468 通过。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -765,7 +771,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (461 tests, offline)
+tests/                    unittest suite (468 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

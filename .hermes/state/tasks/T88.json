@@ -1,0 +1,27 @@
+{
+  "id": "T88",
+  "type": "code",
+  "objective": "实现技能新建/编辑/全文搜索（SkillHub/CLI/API/桌面 UI）与 r36 测试。",
+  "scope": "src/fish_harness/skillhub.py, src/fish_harness/desktop_api.py, src/fish_harness/cli.py, desktop/Views2.swift, desktop/APIClient.swift, tests/test_r36_skills_library.py",
+  "files": [
+    "src/fish_harness/skillhub.py",
+    "src/fish_harness/desktop_api.py",
+    "src/fish_harness/cli.py",
+    "desktop/Views2.swift",
+    "desktop/APIClient.swift",
+    "tests/test_r36_skills_library.py"
+  ],
+  "checks": [
+    "tests/test_r36_skills_library.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T86"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r36",
+  "status": "complete"
+}

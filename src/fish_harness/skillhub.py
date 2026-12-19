@@ -15,7 +15,7 @@ import zipfile
 from datetime import datetime, timezone
 
 from .git_source import clone_git_source, is_git_source
-from .skills import SkillLibrary, parse_frontmatter
+from .skills import SkillLibrary, parse_frontmatter, render_skill
 
 _NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 _TAP_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
@@ -216,6 +216,70 @@ class SkillHub:
             "truncated": len(text) > 200_000,
             "size": len(text.encode("utf-8")),
         }
+
+    def _register_local(self, name: str, root: pathlib.Path) -> None:
+        files, content_hash = _hash_tree(root)
+        lock = self._lock()
+        existing = lock["installed"].get(name) or {}
+        lock["installed"][name] = {
+            **existing,
+            "source": existing.get("source") or "local",
+            "identifier": existing.get("identifier") or "local",
+            "install_path": f"skills/{name}" if root == self.skills_root / name else existing.get("install_path", f"skills/{name}"),
+            "content_hash": content_hash,
+            "files": files,
+            "installed_at": existing.get("installed_at") or _now(),
+            "version": existing.get("version") or "1.0.0",
+            "trust": existing.get("trust") or "local",
+            "updated_at": _now(),
+        }
+        self._save_lock(lock)
+
+    def create_skill(self, name: str, description: str = "", body: str = "") -> dict:
+        """Create a new local skill under the user's skill library."""
+        if not isinstance(name, str) or not _NAME_RE.match(name):
+            raise ValueError(f"invalid skill name: {name!r}")
+        library = self.library()
+        if library.get(name) is not None or (self.skills_root / name).exists():
+            raise FileExistsError(f"skill already exists: {name}")
+        text = render_skill(name, str(description or ""), str(body or ""))
+        if len(text.encode("utf-8")) > _MAX_FILE_BYTES:
+            raise ValueError("SKILL.md too large")
+        if _PRIVATE_KEY_RE.search(text):
+            raise ValueError("private key material found in skill file: SKILL.md")
+        root = self.skills_root / name
+        root.mkdir(parents=True, exist_ok=False)
+        target = root / "SKILL.md"
+        tmp = root / "SKILL.md.tmp"
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, target)
+        self._register_local(name, root)
+        return self.skill_detail(name) or {"name": name}
+
+    def save_skill(self, name: str, description: str | None = None, body: str | None = None) -> dict:
+        """Update an existing skill's SKILL.md in place (local, project or installed)."""
+        if not isinstance(name, str) or not _NAME_RE.match(name):
+            raise ValueError(f"invalid skill name: {name!r}")
+        skill = self.library().get(name)
+        if skill is None:
+            raise KeyError(f"unknown skill: {name}")
+        root = skill.path.parent.resolve()
+        if skill.path.is_symlink():
+            raise ValueError("symlink skill file not allowed")
+        desc = skill.description if description is None else str(description)
+        content = skill.body if body is None else str(body)
+        text = render_skill(name, desc, content, extra={k: v for k, v in (skill.meta or {}).items() if k not in ("name", "description")})
+        if len(text.encode("utf-8")) > _MAX_FILE_BYTES:
+            raise ValueError("SKILL.md too large")
+        if _PRIVATE_KEY_RE.search(text):
+            raise ValueError("private key material found in skill file: SKILL.md")
+        tmp = root / "SKILL.md.tmp"
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, skill.path)
+        # Refresh lock ledger for installed/edited skills so audit stays green.
+        if name in self._lock()["installed"]:
+            self._register_local(name, root)
+        return self.skill_detail(name) or {"name": name}
 
     # -- source fetching --------------------------------------------------
     def _safe_zip_extract(self, zip_path: pathlib.Path, dest: pathlib.Path) -> None:
@@ -442,16 +506,61 @@ class SkillHub:
             out.append(resolved)
         return out
 
+    @staticmethod
+    def _search_skill_content(skill, needle: str) -> tuple[str, str]:
+        root = skill.path.parent
+        try:
+            candidates = sorted(p for p in root.rglob("*") if p.is_file() and not p.is_symlink())
+        except OSError:
+            candidates = []
+        for path in candidates[:200]:
+            try:
+                if path.stat().st_size > 512 * 1024:
+                    continue
+                text = path.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            low = text.lower()
+            idx = low.find(needle)
+            if idx < 0:
+                continue
+            rel = "SKILL.md" if path == skill.path else path.relative_to(root).as_posix()
+            start = max(0, idx - 60)
+            end = min(len(text), idx + len(needle) + 120)
+            snippet = text[start:end].replace("\n", " ").strip()
+            return rel, snippet
+        return "", ""
+
     def search(self, query: str = "", include_taps: bool = True) -> list[dict]:
-        needle = str(query or "").lower()
+        needle = str(query or "").strip().lower()
         results: list[dict] = []
         library = self.library()
-        for rec in self.list_installed():
-            skill = library.get(rec["name"])
+        installed = {rec["name"]: rec for rec in self.list_installed()}
+        names = sorted(set(installed) | {row["name"] for row in library.list()})
+        for name in names:
+            skill = library.get(name)
+            rec = installed.get(name, {})
             description = skill.description if skill else ""
-            if not needle or needle in rec["name"].lower() or needle in description.lower():
-                results.append({"name": rec["name"], "description": description,
-                                "source": "installed", "version": rec.get("version", "")})
+            match = ""
+            snippet = ""
+            if not needle:
+                match = "name"
+            elif needle in name.lower():
+                match = "name"
+                snippet = description
+            elif needle in description.lower():
+                match = "description"
+                snippet = description
+            elif skill is not None:
+                rel, snippet = self._search_skill_content(skill, needle)
+                if rel:
+                    match = f"content:{rel} · {snippet}"
+            if match:
+                row = {"name": name, "description": description,
+                       "source": "installed" if name in installed else "local",
+                       "version": rec.get("version", "") or (skill.meta.get("version", "") if skill else ""),
+                       "match": match, "snippet": snippet}
+                results.append(row)
         if include_taps:
             for tap in sorted(self.tap_list()):
                 try:
@@ -463,7 +572,9 @@ class SkillHub:
                     description = str(item.get("description", ""))
                     if not needle or needle in name.lower() or needle in description.lower():
                         results.append({"name": name, "description": description,
-                                        "source": tap, "version": item.get("version", "")})
+                                        "source": tap, "version": item.get("version", ""),
+                                        "match": "name" if needle in name.lower() else "description",
+                                        "snippet": description})
         return results
 
     def install_from_tap(self, tap: str, skill: str, force: bool = False) -> dict:

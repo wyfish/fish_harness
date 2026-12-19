@@ -1,0 +1,30 @@
+{
+  "id": "T89",
+  "type": "code",
+  "objective": "实现资源库本地语义搜索并完善测试、文档、证据与提交。",
+  "scope": "src/fish_harness/skillhub.py, src/fish_harness/desktop_api.py, src/fish_harness/cli.py, desktop/Views2.swift, desktop/APIClient.swift, tests/test_r36_skills_library.py, README.md, docs/DESIGN.md, docs/REVIEW.md",
+  "files": [
+    "src/fish_harness/skillhub.py",
+    "src/fish_harness/desktop_api.py",
+    "src/fish_harness/cli.py",
+    "desktop/Views2.swift",
+    "desktop/APIClient.swift",
+    "tests/test_r36_skills_library.py",
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r36_skills_library.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T88"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r36",
+  "status": "complete"
+}

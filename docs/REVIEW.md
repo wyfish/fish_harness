@@ -292,3 +292,9 @@
 - 窗口 minWidth 920→1200；对话主列 minWidth 380；右栏上限公式按主列最小宽度让位；输入框 layoutPriority(1)。
 - AX 实测：尝试 900/1100 → 实际 1200；1200 宽输入框 252px；1400 宽 424px。
 - 测试：test_r35 2 项；RED 3 失败 0 错误 → GREEN 461/461；TDD valid。
+
+## r36 — 技能在线新建/编辑/全文搜索 + 资源库语义搜索（T88–T89）
+
+- SkillHub create/save/search 全文（含引用文件）；CLI/API/桌面 UI 接线；已安装技能编辑后 lock/audit 一致。
+- 资源库零依赖语义排序（CJK 二元组+同义词+短语），API 返回 semantic/score/match/snippet。
+- 测试 7 项新增；RED 7 失败 0 错误 → GREEN 468/468；TDD valid。

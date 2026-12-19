@@ -389,6 +389,16 @@ final class APIClient {
         try await send("POST", "/skills/install", body: ["source": source, "force": force],
                        as: OkResponse.self)
     }
+    func createSkill(name: String, description: String, content: String) async throws -> SkillDetail {
+        try await send("POST", "/skills",
+                       body: ["name": name, "description": description, "content": content],
+                       as: SkillDetail.self)
+    }
+    func updateSkillContent(_ name: String, description: String, content: String) async throws -> SkillDetail {
+        try await send("PUT", "/skills/\(APIClient.enc(name))",
+                       body: ["description": description, "content": content],
+                       as: SkillDetail.self)
+    }
     func skillDetail(_ name: String) async throws -> SkillDetail {
         try await get("/skills/\(APIClient.enc(name))")
     }

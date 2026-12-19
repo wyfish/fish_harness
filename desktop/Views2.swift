@@ -514,6 +514,10 @@ final class SkillsViewState: ObservableObject {
     @Published var audited: AuditReport?
     @Published var installSource: String = ""
     @Published var detail: SkillDetail?
+    @Published var showCreate = false
+    @Published var newName = ""
+    @Published var newDescription = ""
+    @Published var newContent = ""
 }
 struct SkillsView: View {
 @StateObject private var state = SkillsViewState()
@@ -543,7 +547,7 @@ struct SkillsView: View {
         VStack(spacing: 0) {
             PageHeader("技能", subtitle: "安装、更新、审计与外部技能源（Taps）") {
                 HStack {
-                    TextField("搜索已安装技能与技能源…", text: $model.skillsQuery)
+                    TextField("搜索已安装技能与技能源（名称、描述、全文）…", text: $model.skillsQuery)
                         .textFieldStyle(.roundedBorder).frame(width: 220)
                         .onSubmit { Task { await model.refreshAll() } }
                     Button("搜索") { Task { await model.refreshAll() } }
@@ -582,6 +586,9 @@ struct SkillsView: View {
                             catch { model.fail(error) }
                         }
                     }
+                    Button("新建技能") { state.showCreate = true }
+                        .help("新建技能")
+                        .accessibilityLabel("新建技能")
                     Button("审计") {
                         Task {
                             do {
@@ -698,6 +705,40 @@ struct SkillsView: View {
             SkillDetailSheet(detail: detail)
                 .environmentObject(model)
         }
+        .sheet(isPresented: $state.showCreate) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("新增技能").font(FishFont.section)
+                TextField("技能名称（小写字母/数字/-/_）", text: $state.newName)
+                    .textFieldStyle(.roundedBorder)
+                TextField("技能描述", text: $state.newDescription)
+                    .textFieldStyle(.roundedBorder)
+                Text("SKILL.md 正文").font(FishFont.meta).foregroundStyle(.secondary)
+                TextEditor(text: $state.newContent)
+                    .font(FishFont.mono)
+                    .frame(minHeight: 260)
+                HStack {
+                    Spacer()
+                    Button("取消") { state.showCreate = false }
+                    Button("创建技能") {
+                        let name = state.newName.trimmingCharacters(in: .whitespacesAndNewlines)
+                        guard !name.isEmpty else { return }
+                        Task {
+                            do {
+                                _ = try await model.client.createSkill(name: name,
+                                    description: state.newDescription, content: state.newContent)
+                                state.newName = ""; state.newDescription = ""; state.newContent = ""
+                                state.showCreate = false
+                                await model.refreshAll()
+                                model.flash("已新建技能 \(name)")
+                            } catch { model.fail(error) }
+                        }
+                    }
+                    .disabled(state.newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .padding(16)
+            .frame(minWidth: 520, minHeight: 420)
+        }
         .alert("技能审计", isPresented: Binding(get: { audited != nil }, set: { if !$0 { audited = nil } })) {
             Button("确定") { audited = nil }
         } message: {
@@ -733,6 +774,9 @@ struct SkillsView: View {
 final class SkillDetailSheetState: ObservableObject {
     @Published var file: SkillFilePreview?
     @Published var loadingFile = false
+    @Published var editing = false
+    @Published var editDraft: String = ""
+    @Published var editDescription: String = ""
 }
 
 struct SkillDetailSheet: View {
@@ -751,6 +795,20 @@ struct SkillDetailSheet: View {
                     }
                 }
                 Spacer()
+                if state.editing {
+                    Button("取消编辑") {
+                        state.editing = false
+                        state.editDraft = detail.skill_md ?? ""
+                        state.editDescription = detail.description ?? ""
+                    }.font(FishFont.ui)
+                    Button("保存修改") { saveEdit(detail) }.font(FishFont.ui)
+                } else {
+                    Button("编辑") {
+                        state.editDescription = detail.description ?? ""
+                        state.editDraft = detail.skill_md ?? ""
+                        state.editing = true
+                    }.font(FishFont.ui)
+                }
                 Button("关闭") { dismiss() }.font(FishFont.ui)
             }
             .padding(16)
@@ -806,10 +864,18 @@ struct SkillDetailSheet: View {
                                 Text("正在读取文件…").font(FishFont.meta).foregroundStyle(.secondary)
                             }
                         }
-                        Text(state.file?.content ?? detail.skill_md ?? "")
-                            .font(FishFont.mono)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if state.editing {
+                            TextField("技能描述", text: $state.editDescription)
+                                .textFieldStyle(.roundedBorder)
+                            TextEditor(text: $state.editDraft)
+                                .font(FishFont.mono)
+                                .frame(minHeight: 320)
+                        } else {
+                            Text(state.file?.content ?? detail.skill_md ?? "")
+                                .font(FishFont.mono)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         if state.file?.truncated == true || (state.file == nil && detail.truncated == true) {
                             Text("内容已截断，仅显示前 200 KB。").font(FishFont.meta).foregroundStyle(.secondary)
                         }
@@ -819,6 +885,19 @@ struct SkillDetailSheet: View {
             }
         }
         .frame(minWidth: 780, minHeight: 520)
+    }
+
+    private func saveEdit(_ detail: SkillDetail) {
+        Task {
+            do {
+                _ = try await model.client.updateSkillContent(detail.name,
+                    description: state.editDescription, content: state.editDraft)
+                state.editing = false
+                await model.refreshAll()
+                model.flash("已保存技能 \(detail.name)")
+                dismiss()
+            } catch { model.fail(error) }
+        }
     }
 
     private func loadFile(_ path: String) async {

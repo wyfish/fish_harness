@@ -521,3 +521,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - FishHarnessApp：内容 `.frame(minWidth: 1200, minHeight: 620)`；窗口最小宽度保证对话主列+两侧栏可同时容纳。
 - ShellViews ChatView：`let centerMinWidth: CGFloat = 380`；主列 `.frame(minWidth: centerMinWidth, ...)`；`maxRightWidth` 使用 `geo.size.width - leftWidth - centerMinWidth - handleWidth`；composer TextField 增加 `.layoutPriority(1)`。
 - 测试：test_r35 2 项 + r30 更新；全量 461；AX 实测最小 1200，输入框 252px@1200。
+
+## v0.36 技能在线编辑/全文搜索 + 资源库语义搜索（r36）
+
+- skillhub.py: create_skill/save_skill/_register_local/_search_skill_content；legacy search 扩展为名称/描述/全文；lock 哈希编辑后同步。
+- desktop_api.py: POST /skills、PUT /skills/{name}；_semantic_terms/_semantic_score/_term_in_text + _library semantic ranking（score/match/snippet）。
+- CLI: skills create/edit（--description/--body/--from-file）；Swift: createSkill/updateSkillContent；Views2 新建技能 sheet、详情编辑/保存修改、全文搜索占位文案。
+- 测试：tests/test_r36_skills_library.py 7 项；全量 468。

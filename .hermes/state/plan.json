@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r35",
+  "plan_revision": "r36",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r35",
+  "spec_revision": "r36",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -253,7 +253,9 @@
     "AC-116",
     "AC-117",
     "AC-118",
-    "AC-119"
+    "AC-119",
+    "AC-120",
+    "AC-121"
   ],
   "tasks": [
     {
@@ -2464,6 +2466,59 @@
         "T86"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T88",
+      "type": "code",
+      "objective": "实现技能新建/编辑/全文搜索（SkillHub/CLI/API/桌面 UI）与 r36 测试。",
+      "scope": "src/fish_harness/skillhub.py, src/fish_harness/desktop_api.py, src/fish_harness/cli.py, desktop/Views2.swift, desktop/APIClient.swift, tests/test_r36_skills_library.py",
+      "files": [
+        "src/fish_harness/skillhub.py",
+        "src/fish_harness/desktop_api.py",
+        "src/fish_harness/cli.py",
+        "desktop/Views2.swift",
+        "desktop/APIClient.swift",
+        "tests/test_r36_skills_library.py"
+      ],
+      "checks": [
+        "tests/test_r36_skills_library.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T86"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T89",
+      "type": "code",
+      "objective": "实现资源库本地语义搜索并完善测试、文档、证据与提交。",
+      "scope": "src/fish_harness/skillhub.py, src/fish_harness/desktop_api.py, src/fish_harness/cli.py, desktop/Views2.swift, desktop/APIClient.swift, tests/test_r36_skills_library.py, README.md, docs/DESIGN.md, docs/REVIEW.md",
+      "files": [
+        "src/fish_harness/skillhub.py",
+        "src/fish_harness/desktop_api.py",
+        "src/fish_harness/cli.py",
+        "desktop/Views2.swift",
+        "desktop/APIClient.swift",
+        "tests/test_r36_skills_library.py",
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r36_skills_library.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T88"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2499,7 +2554,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r35 complete; candidate frozen after evidence",
+  "next": "r36 complete; continue remaining E2E boundaries",
   "revisions": {
     "r11": {
       "tasks": [
