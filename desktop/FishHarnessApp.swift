@@ -87,6 +87,24 @@ final class AppModel: ObservableObject {
     @Published var chatModel = ""
     @Published var chatProvider = ""
     @Published var chatReasoningEffort = ""
+    @Published var composerMode = "standard"
+    @Published var inputHistory: [String] = []
+    private var inputHistoryIndex: Int?
+    var composerModeLabel: String {
+        switch composerMode {
+        case "chat": return "对话模式"
+        case "ptc": return "PTC 模式"
+        case "minimal": return "极简模式"
+        case "creator": return "创造模式"
+        default: return "标准模式"
+        }
+    }
+    var composerTokenEstimate: Int {
+        let recent = messages.suffix(20).map { $0.text }.joined() + chatInput
+        return max(1, Int(Double(recent.count) / 3.2))
+    }
+    var pluginReferences: [String] { plugins.map { $0.name } }
+    var sessionReferences: [String] { sessions.map { $0.id } }
     @Published var chatAttachments: [ComposerAttachment] = []
     @Published var activeRunId: String?
     @Published var runApprovals: [RunApproval] = []
@@ -168,6 +186,7 @@ final class AppModel: ObservableObject {
     @Published var skillsQuery = ""
     @Published var plugins: [PluginRow] = []
     @Published var pluginDetail: PluginDetail?
+    @Published var builtinPlugins = BuiltinPluginsConfig()
     @Published var mcpServers: [McpServer] = []
     @Published var mcpLogs: [McpLogEntry] = []
     @Published var modelsInfo: ModelsInfo?
@@ -328,6 +347,7 @@ final class AppModel: ObservableObject {
             skills = try await client.skills(query: skillsQuery.isEmpty ? nil : skillsQuery)
             taps = try await client.taps()
             plugins = try await client.plugins()
+            if let bp = try? await client.builtinPlugins() { builtinPlugins = bp }
             mcpServers = try await client.mcpServers()
             mcpLogs = (try? await client.mcpLogs(limit: 40)) ?? mcpLogs
             modelsInfo = try await client.models()
@@ -360,6 +380,58 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: chat
+
+    func setComposerMode(_ mode: String) {
+        let allowed = ["standard", "chat", "ptc", "minimal", "creator"]
+        guard allowed.contains(mode) else { return }
+        composerMode = mode
+        flash("工作模式：\(composerModeLabel)")
+    }
+
+    func recallPreviousInput() {
+        guard !inputHistory.isEmpty else { return }
+        if let idx = inputHistoryIndex {
+            inputHistoryIndex = max(0, idx - 1)
+        } else {
+            inputHistoryIndex = inputHistory.count - 1
+        }
+        chatInput = inputHistory[inputHistoryIndex ?? 0]
+    }
+
+    func recallNextInput() {
+        guard let idx = inputHistoryIndex else { return }
+        if idx + 1 < inputHistory.count {
+            inputHistoryIndex = idx + 1
+            chatInput = inputHistory[idx + 1]
+        } else {
+            inputHistoryIndex = nil
+            chatInput = ""
+        }
+    }
+
+    func archiveAllSessions() async {
+        do {
+            let count = try await client.archiveAllSessions()
+            await refreshAll()
+            flash("已归档 \(count) 个会话")
+        } catch { fail(error) }
+    }
+
+    func saveBuiltinPlugins(maxDepth: Int, maxParallel: Int, defaultModel: String,
+                            allowModelChoice: Bool, terminalMax: Int,
+                            terminalTimeout: Int, autoReview: Bool) async {
+        do {
+            let sub = BuiltinSubagentConfig(max_depth: maxDepth, max_parallel: maxParallel,
+                                            default_model: defaultModel,
+                                            allow_model_choice: allowModelChoice)
+            let term = BuiltinTerminalConfig(max_sessions: terminalMax,
+                                             timeout_seconds: terminalTimeout,
+                                             max_output_chars: builtinPlugins.terminal?.max_output_chars ?? 200000)
+            builtinPlugins = try await client.saveBuiltinPlugins(subagents: sub, terminal: term,
+                                                                  autoApprovalReview: autoReview)
+            flash("已保存内置插件配置")
+        } catch { fail(error) }
+    }
 
     func newChat() {
         currentSessionId = nil
@@ -459,6 +531,11 @@ final class AppModel: ObservableObject {
         let text = chatInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (!text.isEmpty || !chatAttachments.isEmpty), !chatBusy else { return }
         let outgoing = composedText(text)
+        if !text.isEmpty {
+            inputHistory.append(text)
+            if inputHistory.count > 100 { inputHistory.removeFirst(inputHistory.count - 100) }
+            inputHistoryIndex = nil
+        }
         chatBusy = true
         chatInput = ""
         chatAttachments = []
@@ -476,7 +553,8 @@ final class AppModel: ObservableObject {
                 sid, text: outgoing,
                 model: chatModel.isEmpty ? nil : chatModel,
                 provider: chatProvider.isEmpty ? nil : chatProvider,
-                reasoningEffort: chatReasoningEffort)
+                reasoningEffort: chatReasoningEffort,
+                mode: composerMode)
             activeRunId = handle.job_id
             var liveText = ""
             var liveReasoning = ""
@@ -542,6 +620,10 @@ final class AppModel: ObservableObject {
         let text = chatInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (!text.isEmpty || !chatAttachments.isEmpty), !chatAttachments.isEmpty || !text.isEmpty else { return }
         let outgoing = composedText(text)
+        if !text.isEmpty {
+            inputHistory.append(text)
+            inputHistoryIndex = nil
+        }
         chatInput = ""
         chatAttachments = []
         do {

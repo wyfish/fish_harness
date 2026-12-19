@@ -726,6 +726,14 @@ the fish Desktop shell was restructured to follow the same information architect
 - 真实外部 LLM：`scripts/e2e/live_openai_e2e.py`（不落/不打印密钥，仅传 env 名）。本机用 `AZURE_OPENAI_API_KEY` 对 `https://api-cn.omnimaas.cn/v1` 实测返回 HTTP 403（凭据/端点不可用，不伪造 PASS）；OpenAI 兼容 HTTP/SSE/tool 解析已有本地 HTTP 服务器单测覆盖。
 - 仍然需要外部条件：OAuth 第三方真实账号弹窗、微信扫码真实收发、Telegram 真实 bot token 收发；终端全屏 TUI/VT 光标网格尚未实现（ANSI 颜色/基础行编辑/IME 组合已支持）。
 
+### 第一波：Composer/会话/插件配置/自动化（r39）
+
+- Composer：模式选择（standard/chat/ptc/minimal/creator，chat/minimal 映射只读）、访问模式标签、token 估算、`@plugin:name`/`@session:id`/`@skill:name` 引用展开、空白输入框 ↑/↓ 召回历史。
+- 会话：侧栏分组（按工作区/单列表）、排序（最近更新/手动）、归档全部（POST /sessions/archive-all）。
+- 插件：GET/POST /plugins/builtin → 子智能体递归深度/并行数/默认模型/允许选模型、终端最大会话数/超时、自动授权审查；桌面插件页“内置配置”表单。
+- 自动化：搜索、状态筛选（全部/已开启/已暂停/已结束）、新建任务方式下拉、推荐模板区。
+- 测试：tests/test_r39_wave1_composer_sessions_plugins_cron.py 7 项；全量 484。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -788,7 +796,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (477 tests, offline)
+tests/                    unittest suite (484 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

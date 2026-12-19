@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r38",
+  "plan_revision": "r39",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r38",
+  "spec_revision": "r39",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -259,7 +259,9 @@
     "AC-122",
     "AC-123",
     "AC-124",
-    "AC-125"
+    "AC-125",
+    "AC-126",
+    "AC-127"
   ],
   "tasks": [
     {
@@ -2632,6 +2634,65 @@
         "T92"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T94",
+      "type": "code",
+      "objective": "实现第一波后端+桌面（模式/引用/召回、侧栏分组排序归档、内置插件配置、自动化筛选推荐）。",
+      "scope": "src/fish_harness/desktop_api.py, desktop/FishHarnessApp.swift, desktop/APIClient.swift, desktop/ShellViews.swift, desktop/SessionMenuViews.swift, desktop/Views2.swift, desktop/ComposerExtras.swift, desktop/Models.swift, tests/test_r39_wave1_composer_sessions_plugins_cron.py",
+      "files": [
+        "src/fish_harness/desktop_api.py",
+        "desktop/FishHarnessApp.swift",
+        "desktop/APIClient.swift",
+        "desktop/ShellViews.swift",
+        "desktop/SessionMenuViews.swift",
+        "desktop/Views2.swift",
+        "desktop/ComposerExtras.swift",
+        "desktop/Models.swift",
+        "tests/test_r39_wave1_composer_sessions_plugins_cron.py"
+      ],
+      "checks": [
+        "tests/test_r39_wave1_composer_sessions_plugins_cron.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T92"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T95",
+      "type": "code",
+      "objective": "第一波测试、桌面构建/实测、文档、证据与提交。",
+      "scope": "src/fish_harness/desktop_api.py, desktop/FishHarnessApp.swift, desktop/APIClient.swift, desktop/ShellViews.swift, desktop/SessionMenuViews.swift, desktop/Views2.swift, desktop/ComposerExtras.swift, desktop/Models.swift, tests/test_r39_wave1_composer_sessions_plugins_cron.py, README.md, docs/DESIGN.md, docs/REVIEW.md",
+      "files": [
+        "src/fish_harness/desktop_api.py",
+        "desktop/FishHarnessApp.swift",
+        "desktop/APIClient.swift",
+        "desktop/ShellViews.swift",
+        "desktop/SessionMenuViews.swift",
+        "desktop/Views2.swift",
+        "desktop/ComposerExtras.swift",
+        "desktop/Models.swift",
+        "tests/test_r39_wave1_composer_sessions_plugins_cron.py",
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r39_wave1_composer_sessions_plugins_cron.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T94"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2667,7 +2728,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r38 complete; remaining boundaries require external credentials or full VT emulator",
+  "next": "wave 1 complete; wave 2 next",
   "revisions": {
     "r11": {
       "tasks": [

@@ -654,3 +654,17 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 |---|---|
 | AC-124 | `TelegramAdapter` 实现 poll()/send()，通过本地模拟 Bot API 验证 getUpdates 解析、sendMessage 参数、错误返回；Gateway.run_once() 完成入站→runner→出站+路由+ledger delivered；CLI `gateway run` 识别 kind=telegram 并从 spec.token/spec.token_env/TELEGRAM_BOT_TOKEN 读取令牌与 base_url。 |
 | AC-125 | AppDelegate 在 FISH_SNAPSHOT_PATH 设置时延迟捕获首个窗口 contentView 为 PNG（bitmapImageRepForCachingDisplay/cacheDisplay/representation(using: .png)）并退出；新增 tests/test_r38_telegram_snapshot_external.py 3 项通过；实测生成的 PNG 非空可读；全量测试/桌面构建/文档/证据/提交。 |
+
+---
+
+# Spec Revision r39 — 四波建议第一波（Composer/会话/插件配置/自动化）
+
+## Background
+按 DeepSeek Harness 桌面端调研建议落地第一波：Composer 模式（standard/chat/ptc/minimal/creator）与 read-only 映射、@plugin/@session 引用展开、↑ 历史召回、token 估算；会话侧栏分组/排序/归档全部；插件页“内置配置”（子智能体/终端/自动授权审查）；自动化任务搜索、状态筛选与推荐模板标识。
+
+## Acceptance Criteria (r39, material ≤2)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-126 | 后端 `_apply_composer_mode` + `_expand_references`：`/chat` 与 session chat 接受 mode（非法 400；chat/minimal→read-only），@plugin:name/@session:id 展开为 Refs 并出现在回复；`POST /sessions/archive-all` 归档全部并返回数量；`GET/POST /plugins/builtin` 持久化 subagents/terminal/auto_approval_review 并校验范围。 |
+| AC-127 | Swift AppModel composerMode/inputHistory/回召/composerTokenEstimate/pluginReferences/sessionReferences；APIClient 传 mode、archiveAllSessions、builtinPlugins/saveBuiltinPlugins；ShellViews 模式与 token 显示、ComposerHistoryKeyMonitor；SessionMenuViews 分组/排序/归档全部；PluginsView 内置配置表单；CronView 搜索/状态筛选/推荐；新增测试 7 项全过，全量测试/构建/证据/提交。 |

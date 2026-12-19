@@ -46,6 +46,8 @@ func sessionAgeLabel(_ timestamp: String?) -> String {
 final class SessionSidebarState: ObservableObject {
     @Published var query = ""
     @Published var filter = "all"
+    @Published var grouping = "workspace"
+    @Published var sort = "recent"
     @Published var showSidebar = true
     @Published var renameTarget: SessionRow?
     @Published var renameTitle = ""
@@ -180,6 +182,31 @@ struct ChatSessionSidebar: View {
                 .menuStyle(.borderlessButton)
                 .fixedSize()
                 .help("筛选会话")
+                Menu {
+                    Button("按工作区") { state.grouping = "workspace" }
+                    Button("按工作区树") { state.grouping = "workspace-tree" }
+                    Button("单列表") { state.grouping = "single" }
+                } label: {
+                    Label("分组", systemImage: "rectangle.3.group").font(FishFont.meta)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("分组方式")
+                Menu {
+                    Button("最近更新") { state.sort = "recent" }
+                    Button("手动排序") { state.sort = "manual" }
+                } label: {
+                    Label("排序", systemImage: "arrow.up.arrow.down").font(FishFont.meta)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("排序方式")
+                Button("归档全部") {
+                    Task { await model.archiveAllSessions() }
+                }
+                .font(FishFont.meta)
+                .buttonStyle(.borderless)
+                .help("归档所有未归档会话")
                 Spacer()
                 Button {
                     Task { await model.refreshAll() }
@@ -220,14 +247,32 @@ struct ChatSessionSidebar: View {
         default:
             base = model.sessions
         }
-        guard !needle.isEmpty else { return base }
-        return base.filter { row in
-            sessionDisplayTitle(row).lowercased().contains(needle)
-                || (row.agent ?? "").lowercased().contains(needle)
-                || (row.model ?? "").lowercased().contains(needle)
-                || (row.cwd ?? "").lowercased().contains(needle)
-                || row.id.lowercased().contains(needle)
+        let filtered: [SessionRow]
+        if needle.isEmpty {
+            filtered = base
+        } else {
+            filtered = base.filter { row in
+                sessionDisplayTitle(row).lowercased().contains(needle)
+                    || (row.agent ?? "").lowercased().contains(needle)
+                    || (row.model ?? "").lowercased().contains(needle)
+                    || (row.cwd ?? "").lowercased().contains(needle)
+                    || row.id.lowercased().contains(needle)
+            }
         }
+        if state.sort == "manual" { return filtered }
+        return filtered.sorted { lhs, rhs in
+            if (lhs.pinned ?? false) != (rhs.pinned ?? false) { return (lhs.pinned ?? false) }
+            return (lhs.updated_at ?? "") > (rhs.updated_at ?? "")
+        }
+    }
+
+    private var groupedSessions: [(String, [SessionRow])] {
+        let rows = filteredSessions
+        if state.grouping == "single" { return [("会话", rows)] }
+        let grouped = Dictionary(grouping: rows) { row in
+            (row.workspace_id?.isEmpty == false) ? (row.workspace_id ?? "当前目录") : "当前目录"
+        }
+        return grouped.keys.sorted().map { ($0, grouped[$0] ?? []) }
     }
 
     @ViewBuilder private var sidebarContent: some View {
@@ -259,6 +304,17 @@ struct ChatSessionSidebar: View {
             } else {
                 ForEach(rows) { session in
                     SessionSidebarRow(session: session, state: state)
+                }
+            }
+        } else if state.grouping != "single" {
+            if rows.isEmpty {
+                emptyLabel(needle.isEmpty ? "暂无会话" : "没有会话匹配“\(needle)”。")
+            } else {
+                ForEach(groupedSessions, id: \.0) { group in
+                    sectionHeader(group.0, count: group.1.count)
+                    ForEach(group.1) { session in
+                        SessionSidebarRow(session: session, state: state)
+                    }
                 }
             }
         } else {

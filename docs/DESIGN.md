@@ -541,3 +541,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - FishHarnessApp AppDelegate FISH_SNAPSHOT_PATH 进程内 PNG 快照；scripts/e2e/desktop_snapshot_e2e.py + png_diff.swift + docs/e2e_baseline/desktop_chat.png。
 - scripts/e2e/mcp_external_e2e.py（npx server-everything 13 tools PASS）；live_openai_e2e.py（真实外网 403 记录）；E2E_REPORT 更新边界闭环。
 - 测试：tests/test_r38_telegram_snapshot_external.py 3 项；全量 477。
+
+## v0.39 第一波（r39）
+
+- desktop_api: COMPOSER_MODES/_apply_composer_mode/_expand_references；/chat 与 session chat 接受 mode；POST /sessions/archive-all；GET/POST /plugins/builtin（默认+范围校验+config 持久化）。
+- Swift: AppModel composerMode/inputHistory/recall/composerTokenEstimate/pluginReferences/sessionReferences/builtinPlugins；APIClient mode/archiveAllSessions/builtinPlugins/saveBuiltinPlugins；ComposerExtras ComposerModeCatalog/ComposerHistoryKeyMonitor；ShellViews 模式/访问/ token/引用；SessionMenuViews 分组/排序/归档全部；PluginsView 内置配置表单；CronView 搜索/筛选/推荐。
+- 测试 tests/test_r39_* 7 项；全量 484。

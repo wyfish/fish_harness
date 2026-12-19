@@ -1,4 +1,74 @@
 import SwiftUI
+import AppKit
+
+// Composer reference syntax examples: plugin:\\(plugin.name) and session:\\(session.id)
+enum ComposerModeCatalog {
+    static let modes: [(id: String, label: String)] = [
+        ("standard", "标准模式"),
+        ("chat", "对话模式"),
+        ("ptc", "PTC 模式"),
+        ("minimal", "极简模式"),
+        ("creator", "创造模式"),
+    ]
+
+    static let accessLabels: [String: String] = [
+        "read-only": "只读",
+        "workspace-write": "工作区内修改",
+        "danger-full-access": "完全访问",
+    ]
+
+    static func accessLabel(_ mode: String?) -> String {
+        accessLabels[mode ?? ""] ?? "工作区内修改"
+    }
+}
+
+struct ComposerHistoryKeyMonitor: NSViewRepresentable {
+    let enabled: Bool
+    let onUp: () -> Void
+    let onDown: () -> Void
+
+    final class Coordinator {
+        var monitor: Any?
+        var enabled = false
+        var onUp: (() -> Void)?
+        var onDown: (() -> Void)?
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSView {
+        let coordinator = context.coordinator
+        coordinator.enabled = enabled
+        coordinator.onUp = onUp
+        coordinator.onDown = onDown
+        coordinator.monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard coordinator.enabled else { return event }
+            if event.keyCode == 126 {
+                coordinator.onUp?()
+                return nil
+            }
+            if event.keyCode == 125 {
+                coordinator.onDown?()
+                return nil
+            }
+            return event
+        }
+        return NSView(frame: .zero)
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.enabled = enabled
+        context.coordinator.onUp = onUp
+        context.coordinator.onDown = onDown
+    }
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        if let monitor = coordinator.monitor {
+            NSEvent.removeMonitor(monitor)
+            coordinator.monitor = nil
+        }
+    }
+}
 
 struct SlashCommand: Identifiable {
     let id: String

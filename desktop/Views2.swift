@@ -200,6 +200,8 @@ struct WorkspacesView: View {
 
 final class CronViewState: ObservableObject {
     @Published var selected: String?
+    @Published var statusFilter = "all"
+    @Published var jobSearch = ""
     @Published var logs: [CronLog] = []
     @Published var name: String = ""
     @Published var schedule: String = "every 30m"
@@ -244,8 +246,29 @@ struct CronView: View {
     var body: some View {
         VStack(spacing: 0) {
             PageHeader("例行任务", subtitle: "让智能体在你选定的时间自动完成工作，并把结果发给你。") {
-                Button("刷新") { Task { await model.refreshAll() } }
+                HStack(spacing: 8) {
+                    TextField("搜索自动化任务", text: $state.jobSearch)
+                        .textFieldStyle(.roundedBorder).frame(width: 200)
+                    Menu("新建任务") {
+                        Button("智能体提示词任务") { state.mode = "prompt" }
+                        Button("Shell 脚本任务") { state.mode = "script" }
+                    }
+                    Button("刷新") { Task { await model.refreshAll() } }
+                }
             }
+            HStack(spacing: 6) {
+                Picker("状态", selection: $state.statusFilter) {
+                    Text("全部").tag("all")
+                    Text("已开启").tag("enabled")
+                    Text("已暂停").tag("paused")
+                    Text("已结束").tag("finished")
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 340)
+                Spacer()
+            }
+            .padding(.horizontal, 16).padding(.vertical, 6)
             Divider()
             HSplitView {
                 AdaptiveScrollView {
@@ -379,7 +402,8 @@ struct CronView: View {
                         Divider()
                         if !model.cronTemplates.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("从模板开始").font(FishFont.section)
+                                Text("推荐模板").font(FishFont.section)
+                                Text("从模板开始").font(FishFont.meta).foregroundStyle(.secondary)
                                 Text("选择一个常见场景，自动填入名称、调度与提示词；也可以直接创建。")
                                     .font(FishFont.meta).foregroundStyle(.secondary)
                                 ScrollView(.horizontal, showsIndicators: false) {
@@ -491,10 +515,23 @@ struct CronView: View {
     }
 
     private var groupedJobs: [(String, [CronJob])] {
-        let planned = model.cronJobs.filter { !["paused", "finished", "completed", "ended"].contains($0.state ?? "") }
-        let paused = model.cronJobs.filter { ($0.state ?? "") == "paused" }
-        let finished = model.cronJobs.filter { ["finished", "completed", "ended"].contains($0.state ?? "") }
-        return [("已计划", planned), ("已暂停", paused), ("已结束", finished)]
+        let needle = state.jobSearch.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let jobs = model.cronJobs.filter { job in
+            if needle.isEmpty { return true }
+            return (job.name ?? "").lowercased().contains(needle)
+                || (job.prompt ?? "").lowercased().contains(needle)
+                || (job.script ?? "").lowercased().contains(needle)
+                || job.id.lowercased().contains(needle)
+        }
+        let planned = jobs.filter { !["paused", "finished", "completed", "ended"].contains($0.state ?? "") }
+        let paused = jobs.filter { ($0.state ?? "") == "paused" }
+        let finished = jobs.filter { ["finished", "completed", "ended"].contains($0.state ?? "") }
+        switch state.statusFilter {
+        case "enabled": return [("已开启", planned)]
+        case "paused": return [("已暂停", paused)]
+        case "finished": return [("已结束", finished)]
+        default: return [("已计划", planned), ("已暂停", paused), ("已结束", finished)]
+        }
     }
 
     private func loadLogs(_ id: String) {
@@ -926,6 +963,24 @@ struct SkillDetailSheet: View {
 final class PluginsViewState: ObservableObject {
     @Published var selected: String?
     @Published var detail: PluginDetail?
+    @Published var tab = "installed"
+    @Published var maxDepth = "3"
+    @Published var maxParallel = "4"
+    @Published var defaultModel = "same"
+    @Published var allowModelChoice = true
+    @Published var terminalMax = "16"
+    @Published var terminalTimeout = "120"
+    @Published var autoReview = false
+
+    func loadBuiltin(_ cfg: BuiltinPluginsConfig) {
+        maxDepth = String(cfg.subagents?.max_depth ?? 3)
+        maxParallel = String(cfg.subagents?.max_parallel ?? 4)
+        defaultModel = cfg.subagents?.default_model ?? "same"
+        allowModelChoice = cfg.subagents?.allow_model_choice ?? true
+        terminalMax = String(cfg.terminal?.max_sessions ?? 16)
+        terminalTimeout = String(cfg.terminal?.timeout_seconds ?? 120)
+        autoReview = cfg.auto_approval_review ?? false
+    }
 }
 struct PluginsView: View {
 @StateObject private var state = PluginsViewState()
@@ -953,6 +1008,57 @@ struct PluginsView: View {
                 }
             }
             Divider()
+            Picker("", selection: $state.tab) {
+                Text("已安装").tag("installed")
+                Text("内置配置").tag("builtin")
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(width: 260)
+            .padding(.vertical, 8)
+            .onAppear { state.loadBuiltin(model.builtinPlugins) }
+            Divider()
+            if state.tab == "builtin" {
+                AdaptiveScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("内置插件配置").font(FishFont.section)
+                        Text("子智能体的递归层级、数量与模型；终端限制；自动授权审查。")
+                            .font(FishFont.meta).foregroundStyle(.secondary)
+                        GroupBox("子智能体") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                TextField("子智能体最大递归深度", text: $state.maxDepth).textFieldStyle(.roundedBorder)
+                                TextField("子智能体并行数量上限", text: $state.maxParallel).textFieldStyle(.roundedBorder)
+                                TextField("子智能体默认模型", text: $state.defaultModel).textFieldStyle(.roundedBorder)
+                                Toggle("允许 Agent 为子智能体选择模型", isOn: $state.allowModelChoice)
+                            }.padding(6)
+                        }
+                        GroupBox("终端") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                TextField("终端最大会话数", text: $state.terminalMax).textFieldStyle(.roundedBorder)
+                                TextField("终端命令超时（秒）", text: $state.terminalTimeout).textFieldStyle(.roundedBorder)
+                            }.padding(6)
+                        }
+                        GroupBox("审批") {
+                            Toggle("自动授权审查", isOn: $state.autoReview)
+                        }
+                        Button("保存内置配置") {
+                            Task {
+                                await model.saveBuiltinPlugins(
+                                    maxDepth: Int(state.maxDepth) ?? 3,
+                                    maxParallel: Int(state.maxParallel) ?? 4,
+                                    defaultModel: state.defaultModel,
+                                    allowModelChoice: state.allowModelChoice,
+                                    terminalMax: Int(state.terminalMax) ?? 16,
+                                    terminalTimeout: Int(state.terminalTimeout) ?? 120,
+                                    autoReview: state.autoReview)
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
             HSplitView {
                 List(selection: $state.selected) {
                     ForEach(model.plugins) { plugin in
@@ -1009,6 +1115,7 @@ struct PluginsView: View {
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+            }
             }
         }
     }

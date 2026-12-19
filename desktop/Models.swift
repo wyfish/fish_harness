@@ -166,6 +166,30 @@ struct SessionExportResponse: Codable {
     var markdown: String
 }
 
+struct ArchiveAllResponse: Codable {
+    var ok: Bool?
+    var archived: Int?
+}
+
+struct BuiltinSubagentConfig: Codable, Hashable {
+    var max_depth: Int?
+    var max_parallel: Int?
+    var default_model: String?
+    var allow_model_choice: Bool?
+}
+
+struct BuiltinTerminalConfig: Codable, Hashable {
+    var max_sessions: Int?
+    var timeout_seconds: Int?
+    var max_output_chars: Int?
+}
+
+struct BuiltinPluginsConfig: Codable, Hashable {
+    var subagents: BuiltinSubagentConfig?
+    var terminal: BuiltinTerminalConfig?
+    var auto_approval_review: Bool?
+}
+
 struct RunHandle: Codable {
     var job_id: String
     var session_id: String?

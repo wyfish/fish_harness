@@ -94,19 +94,23 @@ final class APIClient {
         return try await send("POST", "/chat", body: body, as: ChatReply.self)
     }
     func chatInSession(_ id: String, text: String, model: String? = nil,
-                       provider: String? = nil, reasoningEffort: String? = nil) async throws -> ChatReply {
+                       provider: String? = nil, reasoningEffort: String? = nil,
+                       mode: String? = nil) async throws -> ChatReply {
         var body: [String: Any] = ["text": text]
         if let model = model, !model.isEmpty { body["model"] = model }
         if let provider = provider, !provider.isEmpty { body["provider"] = provider }
         if let reasoningEffort = reasoningEffort { body["reasoning_effort"] = reasoningEffort }
+        if let mode = mode, !mode.isEmpty { body["mode"] = mode }
         return try await send("POST", "/sessions/\(APIClient.enc(id))/chat", body: body, as: ChatReply.self)
     }
     func startSessionChatStream(_ id: String, text: String, model: String? = nil,
-                                provider: String? = nil, reasoningEffort: String? = nil) async throws -> RunHandle {
+                                provider: String? = nil, reasoningEffort: String? = nil,
+                                mode: String? = nil) async throws -> RunHandle {
         var body: [String: Any] = ["text": text]
         if let model = model, !model.isEmpty { body["model"] = model }
         if let provider = provider, !provider.isEmpty { body["provider"] = provider }
         if let reasoningEffort = reasoningEffort { body["reasoning_effort"] = reasoningEffort }
+        if let mode = mode, !mode.isEmpty { body["mode"] = mode }
         return try await send("POST", "/sessions/\(APIClient.enc(id))/chat/stream", body: body,
                               as: RunHandle.self)
     }
@@ -221,6 +225,10 @@ final class APIClient {
     func archiveSession(_ id: String, archived: Bool) async throws {
         _ = try await send("POST", "/sessions/\(APIClient.enc(id))/archive",
                            body: ["archived": archived], as: OkResponse.self)
+    }
+    func archiveAllSessions() async throws -> Int {
+        let result = try await send("POST", "/sessions/archive-all", body: [:], as: ArchiveAllResponse.self)
+        return result.archived ?? 0
     }
     func forkSession(_ id: String) async throws -> SessionRow {
         try await send("POST", "/sessions/\(APIClient.enc(id))/fork", body: [:], as: SessionRow.self)
@@ -427,6 +435,27 @@ final class APIClient {
                            body: ["skill": skill], as: OkResponse.self)
     }
 
+    func builtinPlugins() async throws -> BuiltinPluginsConfig {
+        try await get("/plugins/builtin")
+    }
+    func saveBuiltinPlugins(subagents: BuiltinSubagentConfig, terminal: BuiltinTerminalConfig,
+                            autoApprovalReview: Bool) async throws -> BuiltinPluginsConfig {
+        let body: [String: Any] = [
+            "subagents": [
+                "max_depth": subagents.max_depth ?? 3,
+                "max_parallel": subagents.max_parallel ?? 4,
+                "default_model": subagents.default_model ?? "same",
+                "allow_model_choice": subagents.allow_model_choice ?? true,
+            ],
+            "terminal": [
+                "max_sessions": terminal.max_sessions ?? 16,
+                "timeout_seconds": terminal.timeout_seconds ?? 120,
+                "max_output_chars": terminal.max_output_chars ?? 200000,
+            ],
+            "auto_approval_review": autoApprovalReview,
+        ]
+        return try await send("POST", "/plugins/builtin", body: body, as: BuiltinPluginsConfig.self)
+    }
     func plugins() async throws -> [PluginRow] { try await get("/plugins") }
     func pluginDetail(_ name: String) async throws -> PluginDetail {
         try await get("/plugins/\(APIClient.enc(name))")

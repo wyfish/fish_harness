@@ -597,10 +597,18 @@ struct ChatView: View {
         guard let query = atQuery else { return [] }
         let needle = query.lowercased()
         let entries = model.workspaceFiles?.entries ?? []
-        guard !needle.isEmpty else { return entries }
-        return entries.filter {
+        var out: [WorkspaceEntry] = needle.isEmpty ? entries : entries.filter {
             $0.name.lowercased().contains(needle) || $0.path.lowercased().contains(needle)
         }
+        for plugin in model.plugins where needle.isEmpty || plugin.name.lowercased().contains(needle) || "plugin".contains(needle) {
+            out.append(WorkspaceEntry(name: "plugin:\(plugin.name)", path: "plugin:\(plugin.name)",
+                                      is_dir: false, size: nil, ext: "plugin"))
+        }
+        for session in model.sessions where needle.isEmpty || session.id.lowercased().contains(needle) || "session".contains(needle) {
+            out.append(WorkspaceEntry(name: "session:\(session.id)", path: "session:\(session.id)",
+                                      is_dir: false, size: nil, ext: "session"))
+        }
+        return out
     }
 
     private var slashExact: SlashCommand? {
@@ -1050,6 +1058,20 @@ struct ChatView: View {
                     modelChip
                     reasoningChip
                     Menu {
+                        ForEach(ComposerModeCatalog.modes, id: \.id) { item in
+                            Button(item.label) { model.setComposerMode(item.id) }
+                        }
+                    } label: {
+                        Text(model.composerModeLabel).font(FishFont.compact).lineLimit(1)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("工作模式")
+                    Text(ComposerModeCatalog.accessLabel(model.doctor?.permission_mode))
+                        .font(FishFont.compact).foregroundStyle(.secondary).lineLimit(1)
+                    Text("\(model.composerTokenEstimate) tokens")
+                        .font(FishFont.compact).foregroundStyle(.secondary).lineLimit(1)
+                    Menu {
                         if model.currentSessionId != nil {
                             Button("压缩当前会话") { Task { await model.compactCurrentSession() } }
                         }
@@ -1085,6 +1107,9 @@ struct ChatView: View {
         } isTargeted: { targeted in
             state.dropTargeted = targeted
         }
+        .background(ComposerHistoryKeyMonitor(enabled: model.chatInput.isEmpty,
+                                             onUp: { model.recallPreviousInput() },
+                                             onDown: { model.recallNextInput() }))
         .padding(.horizontal, 22)
         .padding(.bottom, 12)
         .padding(.top, 6)

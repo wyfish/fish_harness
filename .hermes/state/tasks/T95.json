@@ -1,0 +1,33 @@
+{
+  "id": "T95",
+  "type": "code",
+  "objective": "第一波测试、桌面构建/实测、文档、证据与提交。",
+  "scope": "src/fish_harness/desktop_api.py, desktop/FishHarnessApp.swift, desktop/APIClient.swift, desktop/ShellViews.swift, desktop/SessionMenuViews.swift, desktop/Views2.swift, desktop/ComposerExtras.swift, desktop/Models.swift, tests/test_r39_wave1_composer_sessions_plugins_cron.py, README.md, docs/DESIGN.md, docs/REVIEW.md",
+  "files": [
+    "src/fish_harness/desktop_api.py",
+    "desktop/FishHarnessApp.swift",
+    "desktop/APIClient.swift",
+    "desktop/ShellViews.swift",
+    "desktop/SessionMenuViews.swift",
+    "desktop/Views2.swift",
+    "desktop/ComposerExtras.swift",
+    "desktop/Models.swift",
+    "tests/test_r39_wave1_composer_sessions_plugins_cron.py",
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r39_wave1_composer_sessions_plugins_cron.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T94"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r39",
+  "status": "complete"
+}

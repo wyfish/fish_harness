@@ -311,3 +311,8 @@
 - FISH_SNAPSHOT_PATH 导出 PNG 2400×1712，基线差分 changed_ratio 0.0020 PASS；视觉核对正常。
 - MCP 外部真实服务器（npx server-everything）13 tools PASS；live OpenAI 实测 403，诚实记录未通过。
 - 测试 3 项新增；RED 3 失败 0 错误 → GREEN 477/477；TDD valid。
+
+## r39 — 四波第一波（T94–T95）
+
+- Composer 模式/引用/召回/token；会话分组排序与归档全部；内置插件配置 API+UI；自动化搜索/状态筛选/推荐。
+- 测试 7 项；RED 7 失败 0 错误 → GREEN 484/484；TDD valid。

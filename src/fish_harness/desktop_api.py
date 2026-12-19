@@ -63,11 +63,90 @@ def _bool(value, default=False) -> bool:
     return str(value).lower() in ("1", "true", "yes", "on")
 
 
+COMPOSER_MODES = ("standard", "chat", "ptc", "minimal", "creator")
+
+
+def _apply_composer_mode(cfg: dict, mode) -> dict:
+    value = str(mode if mode is not None else "standard").strip().lower() or "standard"
+    if value not in COMPOSER_MODES:
+        raise ValueError(f"invalid composer mode: {value!r}")
+    merged = dict(cfg or {})
+    merged["composer_mode"] = value
+    if value in ("chat", "minimal"):
+        merged["permission_mode"] = "read-only"
+    return merged
+
+
+def _expand_references(home: pathlib.Path, cfg: dict, cwd, text: str) -> str:
+    raw = str(text or "")
+    if "@" not in raw:
+        return raw
+    notes: list[str] = []
+    try:
+        plugin_names = re.findall(r"@plugin:([a-zA-Z0-9_-]+)", raw)
+    except Exception:
+        plugin_names = []
+    if plugin_names:
+        try:
+            manager = PluginManager(home, cwd=str(cwd), config=cfg)
+            dirs = manager.discover()
+            for name in dict.fromkeys(plugin_names):
+                path = dirs.get(name)
+                if path is None:
+                    notes.append(f"Referenced plugin: {name} (not installed)")
+                    continue
+                manifest = load_manifest(path) or {}
+                notes.append(
+                    f"Referenced plugin: {name} (path={path}, enabled={manager.enabled(name)}, "
+                    f"version={manifest.get('version', '')})")
+        except Exception:
+            pass
+    for sid in dict.fromkeys(re.findall(r"@session:([A-Za-z0-9_-]+)", raw)):
+        try:
+            index = ConversationIndex(home)
+            row = index.get(sid)
+            if row is None:
+                notes.append(f"Referenced session: {sid} (not found)")
+                continue
+            excerpt = ""
+            try:
+                events = index.sessions.open(sid).events
+                for event in reversed(events):
+                    if event.type in ("assistant_message", "user_message", "assistant_delta"):
+                        data = event.data or {}
+                        snippet = str(data.get("text") or data.get("content") or "").strip()
+                        if snippet:
+                            excerpt = snippet[:400]
+                            break
+            except Exception:
+                excerpt = ""
+            notes.append(
+                f"Referenced session: {sid} (title={row.get('title') or row.get('id')}, "
+                f"excerpt={excerpt or '(empty)'})")
+        except Exception:
+            pass
+    for sname in dict.fromkeys(re.findall(r"@skill:([a-zA-Z0-9_-]+)", raw)):
+        try:
+            from .skillhub import SkillHub
+            detail = SkillHub(home, cwd).skill_detail(sname)
+            if detail:
+                notes.append(f"Referenced skill: {sname} (path={detail.get('path')}, "
+                             f"description={detail.get('description', '')[:200]})")
+            else:
+                notes.append(f"Referenced skill: {sname} (not found)")
+        except Exception:
+            pass
+    if not notes:
+        return raw
+    return raw + "\n\n" + "\n".join(notes)
+
+
 def _run_turn(console, home: pathlib.Path, cfg: dict, text: str, session_id: str,
               agent: str | None = None) -> str:
     from .agent import FishRuntime
     from .types import UserInput
 
+    text = _expand_references(home, cfg, console.cwd, text)
     runtime = FishRuntime(console.cwd, config=cfg, home=home, provider=None, agent=agent)
     try:
         session = runtime.sessions.open(session_id)
@@ -165,6 +244,14 @@ def _sessions(console, home, query, method, segs, body):
         if data is None:
             raise KeyError(f"unknown session: {segs[1]}")
         return 200, data
+    if method == "POST" and segs[1] == "archive-all" and len(segs) == 2:
+        count = 0
+        for row in index.list(include_archived=True):
+            if row.get("archived"):
+                continue
+            if index.archive(str(row.get("id")), True):
+                count += 1
+        return 200, {"ok": True, "archived": count}
     sid = segs[1]
     if len(segs) == 2:
         if method == "GET":
@@ -190,6 +277,9 @@ def _sessions(console, home, query, method, segs, body):
         if overrides:
             row = index.update_settings(sid, **overrides)
         cfg = _apply_session_overrides(cfg, row)
+        if "mode" in body and body.get("mode") is not None:
+            cfg = _apply_composer_mode(cfg, body.get("mode"))
+        text = _expand_references(home, cfg, console.cwd, text)
         job_id = _TURN_JOBS.start(console, home, cfg, text, sid, agent=row.get("agent"))
         return 200, {"job_id": job_id, "session_id": sid}
     if method == "POST" and action == "chat":
@@ -202,6 +292,8 @@ def _sessions(console, home, query, method, segs, body):
         if overrides:
             row = index.update_settings(sid, **overrides)
         cfg = _apply_session_overrides(cfg, row)
+        if "mode" in body and body.get("mode") is not None:
+            cfg = _apply_composer_mode(cfg, body.get("mode"))
         reply = _run_turn(console, home, cfg, text, sid, agent=row.get("agent"))
         index.sync()
         return 200, {"reply": reply, "session_id": sid}
@@ -595,6 +687,59 @@ def _skills(console, home, query, method, segs, body):
 def _plugins(console, home, query, method, segs, body):
     cfg = effective_config(console, home)
     manager = PluginManager(home, cwd=str(console.cwd), config=cfg)
+    if len(segs) >= 2 and segs[1] == "builtin":
+        import copy
+        data = settings.load_home_config(home)
+        defaults = {
+            "subagents": {"max_depth": 3, "max_parallel": 4,
+                          "default_model": "same", "allow_model_choice": True},
+            "terminal": {"max_sessions": 16, "timeout_seconds": 120,
+                         "max_output_chars": 200000},
+            "auto_approval_review": False,
+        }
+        stored = data.get("builtin_plugins") if isinstance(data.get("builtin_plugins"), dict) else {}
+        merged = copy.deepcopy(defaults)
+        for section in ("subagents", "terminal"):
+            if isinstance(stored.get(section), dict):
+                merged[section].update(stored[section])
+        if "auto_approval_review" in stored:
+            merged["auto_approval_review"] = bool(stored["auto_approval_review"])
+        if method == "GET" and len(segs) == 2:
+            return 200, merged
+        if method in ("POST", "PUT") and len(segs) == 2:
+            body_sub = body.get("subagents") if isinstance(body.get("subagents"), dict) else None
+            body_term = body.get("terminal") if isinstance(body.get("terminal"), dict) else None
+            if body_sub:
+                for key, lo, hi in (("max_depth", 1, 16), ("max_parallel", 1, 64)):
+                    if key in body_sub:
+                        try:
+                            value = int(body_sub[key])
+                        except (TypeError, ValueError):
+                            return 400, {"error": f"subagents.{key} must be an integer"}
+                        if value < lo or value > hi:
+                            return 400, {"error": f"subagents.{key} out of range"}
+                        merged["subagents"][key] = value
+                if "default_model" in body_sub:
+                    merged["subagents"]["default_model"] = str(body_sub.get("default_model") or "same")
+                if "allow_model_choice" in body_sub:
+                    merged["subagents"]["allow_model_choice"] = _bool(body_sub.get("allow_model_choice"), True)
+            if body_term:
+                for key, lo, hi in (("max_sessions", 1, 64), ("timeout_seconds", 1, 3600),
+                                    ("max_output_chars", 1000, 2000000)):
+                    if key in body_term:
+                        try:
+                            value = int(body_term[key])
+                        except (TypeError, ValueError):
+                            return 400, {"error": f"terminal.{key} must be an integer"}
+                        if value < lo or value > hi:
+                            return 400, {"error": f"terminal.{key} out of range"}
+                        merged["terminal"][key] = value
+            if "auto_approval_review" in body:
+                merged["auto_approval_review"] = _bool(body.get("auto_approval_review"), False)
+            data["builtin_plugins"] = merged
+            settings.save_home_config(home, data)
+            return 200, merged
+        return None
     if method == "GET" and len(segs) == 1:
         return 200, [{"name": name, "path": str(path), "enabled": manager.enabled(name)}
                      for name, path in manager.discover().items()]
@@ -1808,6 +1953,8 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
             cfg = effective_config(console, home)
             overrides = _overrides_from_body(body, cfg)
             cfg.update(overrides)
+            if "mode" in body and body.get("mode") is not None:
+                cfg = _apply_composer_mode(cfg, body.get("mode"))
             workspace = body.get("workspace")
             workdir = pathlib.Path(console.cwd)
             workspace_slug = None
