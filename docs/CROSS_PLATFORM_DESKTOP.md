@@ -56,3 +56,10 @@ npm run smoke
 - `desktop/ShellViews.swift`：`GeometryReader` 检测 `<1024px`，侧栏改为浮层（`NarrowSidebarState` + 遮罩 + 左上角“打开导航”按钮），`ChatView` 在窄窗隐藏 `ChatSessionSidebar` 与 `RightOverviewPanel`，对话区使用 `min(380, geo.size.width)` 最小宽度，仅保留消息区与输入区。
 - `desktop/FishHarnessApp.swift`：支持 `FISH_WINDOW_WIDTH` / `FISH_WINDOW_HEIGHT` 测试窗口尺寸。
 - 重建 `dist/FishHarness.app`；400×620 实测快照 `/tmp/r49_narrow.png`（400×652 2x? 实际 400×652），视觉确认仅显示对话区、输入框、发送按钮和“打开导航”按钮。
+
+
+## Swift legacy 窄窗细节修复（r50）
+
+- 底部状态条不再出现横向滚动条：`ResponsiveBar` 增加 `fishHideScrollIndicators` 环境开关（状态条置 true，仍保留原有响应式回退能力）；窄窗下状态条只显示工作区、permission_mode 与设置入口，隐藏审批/模型/版本长文本以避免溢出。宽窗仍显示完整信息。
+- 窄窗顶部为折叠按钮保留独立顶栏（约 46px 高），对话标题栏位于其下方，不再与“打开导航”按钮重叠；侧栏浮层打开时覆盖顶栏区域。
+- 重建 `dist/FishHarness.app`；400×620 快照 `/tmp/r50_narrow.png` 视觉确认：按钮不重叠标题栏、状态条无左右滚动条、仍仅对话区域。

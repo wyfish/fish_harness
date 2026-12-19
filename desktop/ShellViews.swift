@@ -152,8 +152,31 @@ struct ContentView: View {
             Group {
                 if narrow {
                     ZStack(alignment: .topLeading) {
-                        detailRoot
-                            .environment(\.fishNarrow, true)
+                        VStack(spacing: 0) {
+                            // Reserve a dedicated narrow top bar so the collapse button
+                            // never overlaps the chat title bar.
+                            HStack(spacing: 0) {
+                                if !narrowState.show {
+                                    Button {
+                                        withAnimation(.easeOut(duration: 0.15)) { narrowState.show = true }
+                                    } label: {
+                                        Image(systemName: "line.3.horizontal")
+                                            .font(.system(size: 15, weight: .medium))
+                                            .frame(width: 38, height: 34)
+                                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("打开导航")
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.leading, 10)
+                            .padding(.top, 8)
+                            .padding(.bottom, 4)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            detailRoot
+                                .environment(\.fishNarrow, true)
+                        }
                         if narrowState.show {
                             Color.black.opacity(0.35)
                                 .ignoresSafeArea()
@@ -162,22 +185,10 @@ struct ContentView: View {
                                 }
                             SidebarView()
                                 .frame(width: min(280, geo.size.width * 0.85))
+                                .frame(maxHeight: .infinity, alignment: .top)
                                 .background(Color(nsColor: .windowBackgroundColor))
                                 .shadow(radius: 12)
                                 .transition(.move(edge: .leading))
-                        } else {
-                            Button {
-                                withAnimation(.easeOut(duration: 0.15)) { narrowState.show = true }
-                            } label: {
-                                Image(systemName: "line.3.horizontal")
-                                    .font(.system(size: 15, weight: .medium))
-                                    .frame(width: 38, height: 34)
-                                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.leading, 10)
-                            .padding(.top, 8)
-                            .accessibilityLabel("打开导航")
                         }
                     }
                     .onChange(of: narrow) { isNarrow in
@@ -560,6 +571,7 @@ struct SettingsHomeView: View {
 
 struct StatusBarView: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.fishNarrow) private var narrow
 
     private var workspaceLabel: String {
         if !model.chatWorkspace.isEmpty { return model.chatWorkspace }
@@ -571,14 +583,21 @@ struct StatusBarView: View {
             HStack(spacing: 14) {
                 Label(workspaceLabel, systemImage: "folder")
                     .lineLimit(1)
+                    .truncationMode(.middle)
+                    .layoutPriority(1)
                 Spacer(minLength: 8)
                 if let doctor = model.doctor {
-                    Text("审批：\(doctor.approval_policy ?? "—")")
+                    if !narrow {
+                        Text("审批：\(doctor.approval_policy ?? "—")")
+                    }
                     Text(doctor.permission_mode ?? "—")
+                        .lineLimit(1)
                 }
-                Text("模型：\(model.chatProvider.isEmpty ? "—" : model.chatProvider):\(model.chatModel.isEmpty ? "默认" : model.chatModel)")
-                    .lineLimit(1)
-                Text("v\(model.overview?.version ?? "0.2.0")")
+                if !narrow {
+                    Text("模型：\(model.chatProvider.isEmpty ? "—" : model.chatProvider):\(model.chatModel.isEmpty ? "默认" : model.chatModel)")
+                        .lineLimit(1)
+                    Text("v\(model.overview?.version ?? "0.2.0")")
+                }
                 Button {
                     model.selected = .settings
                 } label: {
@@ -588,6 +607,7 @@ struct StatusBarView: View {
                 .accessibilityLabel("设置")
             }
         }
+        .environment(\.fishHideScrollIndicators, true)
         .font(FishFont.meta)
         .foregroundStyle(.secondary)
         .padding(.horizontal, 12)

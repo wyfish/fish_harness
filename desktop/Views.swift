@@ -134,20 +134,41 @@ struct AdaptiveScrollView<Content: View>: View {
     }
 }
 
+private struct FishHideScrollIndicatorsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var fishHideScrollIndicators: Bool {
+        get { self[FishHideScrollIndicatorsKey.self] }
+        set { self[FishHideScrollIndicatorsKey.self] = newValue }
+    }
+}
+
 /// Toolbar row that stays as-is when it fits and becomes horizontally scrollable
 /// when the window is narrow or the font scale grows.
 struct ResponsiveBar<Content: View>: View {
     private let content: Content
+    @Environment(\.fishHideScrollIndicators) private var hideScrollIndicators
 
     init(@ViewBuilder content: () -> Content) {
         self.content = content()
     }
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            content
-            ScrollView(.horizontal, showsIndicators: true) {
-                content.fixedSize(horizontal: true, vertical: false)
+        if hideScrollIndicators {
+            ViewThatFits(in: .horizontal) {
+                content
+                ScrollView(.horizontal, showsIndicators: false) {
+                    content.fixedSize(horizontal: true, vertical: false)
+                }
+            }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                content
+                ScrollView(.horizontal, showsIndicators: true) {
+                    content.fixedSize(horizontal: true, vertical: false)
+                }
             }
         }
     }
