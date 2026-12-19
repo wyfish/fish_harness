@@ -143,6 +143,23 @@ final class APIClient {
     func deleteSession(_ id: String) async throws {
         _ = try await send("DELETE", "/sessions/\(APIClient.enc(id))", as: OkResponse.self)
     }
+    func setSessionUnread(_ id: String, unread: Bool) async throws {
+        _ = try await send("POST", "/sessions/\(APIClient.enc(id))/unread",
+                           body: ["unread": unread], as: OkResponse.self)
+    }
+    func setSessionColor(_ id: String, color: String?) async throws {
+        let body: [String: Any] = ["color": color ?? NSNull()]
+        _ = try await send("POST", "/sessions/\(APIClient.enc(id))/color", body: body,
+                           as: OkResponse.self)
+    }
+    func moveSessionWorkspace(_ id: String, workspaceId: String?) async throws {
+        let body: [String: Any] = ["workspace_id": workspaceId ?? NSNull()]
+        _ = try await send("POST", "/sessions/\(APIClient.enc(id))/workspace", body: body,
+                           as: OkResponse.self)
+    }
+    func exportSession(_ id: String) async throws -> SessionExportResponse {
+        try await get("/sessions/\(APIClient.enc(id))/export")
+    }
 
     func agents() async throws -> [AgentSpec] { try await get("/agents") }
     func currentAgent() async throws -> AgentSpec { try await get("/agents/current") }

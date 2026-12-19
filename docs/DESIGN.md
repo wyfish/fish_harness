@@ -400,3 +400,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 新增 `weixin.py`：iLink QR start/status、WeixinAdapter（getupdates / sendmessage / context_token / sync buf 0600）；`MessagingStore` 微信平台字段、`start_weixin_qr`/`poll_weixin_qr` 自动保存与启用、Weixin 账号文件 0600；desktop_api QR 路由；企业微信目录。
 - 桌面 ConnectionsViews：微信 sheet `微信扫码登录`（CoreImage QRCodeView、刷新、浏览器打开、状态轮询、关闭取消）；Models/APIClient QR 类型与方法；build 链接 CoreImage。
 - 测试：test_r18_wechat_connection.py 5 项 + mock iLink 服务器；全量 401；真实 iLink 二维码端点与 App 显示实测。
+
+## v0.18 对话菜单与会话侧栏（r19）
+
+- 后端：ConversationIndex 新增 unread/color/workspace/export_markdown 与迁移；desktop_api unread/color/workspace/export 路由；rename 允许空标题。
+- 桌面：SessionMenuViews.swift（SessionSidebarState、SessionMenuContent、ChatSessionSidebar、SessionSidebarRow、颜色面板、年龄/标题 helper）；ShellViews ChatView 集成侧栏/顶部会话操作/重命名与删除 alert；AppModel archivedSessions、unread/color/workspace/export/fork/copy/terminal；Models/APIClient 对应字段与方法。
+- 测试：test_r19_chat_menu.py 4 项；全量 405；桌面重建 + AX 实测会话侧栏。

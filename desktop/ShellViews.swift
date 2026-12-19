@@ -581,14 +581,26 @@ struct StatusBarView: View {
 struct ChatView: View {
     @EnvironmentObject var model: AppModel
     @StateObject private var state = ChatShellState()
+    @StateObject private var sessionState = SessionSidebarState()
 
     private var currentTitle: String {
         if let sid = model.currentSessionId,
-           let row = model.sessions.first(where: { $0.id == sid }),
-           let title = row.title, !title.isEmpty {
-            return title
+           let row = model.sessions.first(where: { $0.id == sid })
+            ?? model.archivedSessions.first(where: { $0.id == sid }) {
+            return sessionDisplayTitle(row)
         }
         return "新对话"
+    }
+
+    private var currentSessionRow: SessionRow? {
+        guard let sid = model.currentSessionId else { return nil }
+        return model.sessions.first(where: { $0.id == sid })
+            ?? model.archivedSessions.first(where: { $0.id == sid })
+    }
+
+    private var deleteAlertTitle: String {
+        guard let target = sessionState.deleteTarget else { return "无标题会话" }
+        return sessionDisplayTitle(target)
     }
 
     private var workspaceLabel: String {
@@ -604,6 +616,11 @@ struct ChatView: View {
             topBar
             Divider()
             HStack(spacing: 0) {
+                if sessionState.showSidebar {
+                    ChatSessionSidebar(state: sessionState)
+                        .frame(width: 256)
+                    Divider()
+                }
                 VStack(spacing: 0) {
                     messageList
                     composer
@@ -617,10 +634,47 @@ struct ChatView: View {
             }
         }
         .sheet(isPresented: $state.showLinkSheet) { linkSheet }
+        .alert("重命名会话", isPresented: Binding(
+            get: { sessionState.renameTarget != nil },
+            set: { if !$0 { sessionState.renameTarget = nil } })) {
+            TextField("无标题会话", text: $sessionState.renameTitle)
+            Button("取消", role: .cancel) { sessionState.renameTarget = nil }
+            Button("保存") {
+                if let target = sessionState.renameTarget {
+                    let title = sessionState.renameTitle
+                    sessionState.renameTarget = nil
+                    Task { await model.renameSession(target.id, title: title) }
+                }
+            }
+        } message: {
+            Text("留空则清除。")
+        }
+        .alert("删除会话？", isPresented: Binding(
+            get: { sessionState.deleteTarget != nil },
+            set: { if !$0 { sessionState.deleteTarget = nil } })) {
+            Button("取消", role: .cancel) { sessionState.deleteTarget = nil }
+            Button("删除", role: .destructive) {
+                if let target = sessionState.deleteTarget {
+                    sessionState.deleteTarget = nil
+                    Task { await model.deleteSession(target.id) }
+                }
+            }
+        } message: {
+            Text("这将永久删除“\(deleteAlertTitle)”，且无法撤销。")
+        }
     }
 
     private var topBar: some View {
         HStack(spacing: 10) {
+            Button {
+                sessionState.showSidebar.toggle()
+            } label: {
+                Image(systemName: "sidebar.left").font(FishFont.ui)
+            }
+            .buttonStyle(.borderless)
+            .help(sessionState.showSidebar ? "隐藏会话列表" : "显示会话列表")
+            .accessibilityLabel(sessionState.showSidebar ? "隐藏会话列表" : "显示会话列表")
+
             Menu {
                 Button("新建对话") { model.newChat() }
                 Divider()
@@ -648,6 +702,18 @@ struct ChatView: View {
             .buttonStyle(.borderless)
             .help("新建对话")
             .accessibilityLabel("新建对话")
+
+            if let session = currentSessionRow {
+                Menu {
+                    SessionMenuContent(session: session, state: sessionState)
+                } label: {
+                    Image(systemName: "ellipsis.circle").font(FishFont.ui)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("会话操作")
+                .accessibilityLabel("会话操作")
+            }
 
             Menu {
                 Button("当前目录") { model.chatWorkspace = "" }

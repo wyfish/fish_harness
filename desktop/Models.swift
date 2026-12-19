@@ -137,6 +137,15 @@ struct SessionRow: Codable, Identifiable, Hashable {
     var message_count: Int?
     var pinned: Bool?
     var archived: Bool?
+    var unread: Bool?
+    var color: String?
+}
+
+struct SessionExportResponse: Codable {
+    var session_id: String
+    var title: String
+    var filename: String
+    var markdown: String
 }
 
 struct EventRow: Codable, Identifiable {

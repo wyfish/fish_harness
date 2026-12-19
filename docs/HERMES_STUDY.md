@@ -151,3 +151,9 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 - 官方说明：扫码登录连接 iLink 机器人身份（...@im.bot），普通微信群通常无法邀请；私聊最稳定；媒体走加密 CDN（Fish 暂仅文本）。
 - 企业微信（WeCom）目录含 AI Bot `WECOM_BOT_ID/SECRET`、允许用户、WebSocket、默认会话与自建应用回调高级字段。
 - Fish 桌面端在平台 sheet 提供原生 CoreImage 二维码展示与扫码状态轮询；真实 iLink 获取二维码与等待状态已实测。
+
+## 16. r19 对话菜单（会话侧栏 + 会话操作菜单）
+
+- 参考 Hermes `session-actions-menu.tsx` / `session-row.tsx` / zh `sidebar.row` 文案：菜单顺序 `在终端中打开`、`重命名…`、置顶、未读、外观色板、复制 ID、分支、导出、移动到项目（Fish 映射到工作区）、归档、删除确认。
+- 会话侧栏：搜索、筛选（全部/已置顶/未读/已归档）、分区、空态、未读点、颜色条、年龄、agent 标签、kebab + 右键菜单、重命名/删除弹窗。
+- Fish 单窗口单机模型：Hermes 的新标签页/新窗口/分屏菜单在 Fish 中不适用（未伪造），终端打开在本机 cwd 启动 Terminal；项目映射为 Fish 工作区。

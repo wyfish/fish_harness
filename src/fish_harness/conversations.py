@@ -45,7 +45,9 @@ class ConversationIndex:
                     updated_at TEXT,
                     message_count INTEGER DEFAULT 0,
                     pinned INTEGER DEFAULT 0,
-                    archived INTEGER DEFAULT 0
+                    archived INTEGER DEFAULT 0,
+                    unread INTEGER DEFAULT 0,
+                    color TEXT
                 );
                 CREATE TABLE IF NOT EXISTS messages (
                     session_id TEXT NOT NULL,
@@ -63,12 +65,14 @@ class ConversationIndex:
             )
             self._conn.commit()
             columns = {row["name"] for row in self._conn.execute("PRAGMA table_info(conversations)").fetchall()}
-            if "reasoning_effort" not in columns:
-                try:
-                    self._conn.execute("ALTER TABLE conversations ADD COLUMN reasoning_effort TEXT")
-                    self._conn.commit()
-                except sqlite3.OperationalError:
-                    pass
+            for column, ddl in (("reasoning_effort", "TEXT"), ("unread", "INTEGER DEFAULT 0"),
+                                ("color", "TEXT")):
+                if column not in columns:
+                    try:
+                        self._conn.execute(f"ALTER TABLE conversations ADD COLUMN {column} {ddl}")
+                        self._conn.commit()
+                    except sqlite3.OperationalError:
+                        pass
 
     # -- helpers ----------------------------------------------------------
     def _row(self, row) -> dict:
@@ -80,6 +84,7 @@ class ConversationIndex:
             "parent_id": row["parent_id"], "created_at": row["created_at"],
             "updated_at": row["updated_at"], "message_count": row["message_count"],
             "pinned": bool(row["pinned"]), "archived": bool(row["archived"]),
+            "unread": bool(row["unread"]), "color": row["color"],
         }
 
     def _fetch(self, session_id: str):
@@ -123,18 +128,22 @@ class ConversationIndex:
             title_source = "manual" if meta.get("title") else "default"
         pinned = existing["pinned"] if existing is not None else 0
         archived = existing["archived"] if existing is not None else 0
+        unread = existing["unread"] if existing is not None else 0
+        color = existing["color"] if existing is not None else None
+        workspace_id = meta.get("workspace_id") if meta.get("workspace_id") is not None else (
+            existing["workspace_id"] if existing is not None else None)
         with self._lock:
             self._conn.execute(
                 """INSERT OR REPLACE INTO conversations
                    (id, title, title_source, source, agent, workspace_id, model, provider,
                     reasoning_effort, cwd, parent_id, created_at, updated_at, message_count,
-                    pinned, archived)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    pinned, archived, unread, color)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (session_id, title, title_source, str(meta.get("source") or "cli"),
-                 meta.get("agent"), meta.get("workspace_id"), meta.get("model"),
+                 meta.get("agent"), workspace_id, meta.get("model"),
                  meta.get("provider"), meta.get("reasoning_effort"), meta.get("cwd"),
                  meta.get("parent_id") or log.parent_id, created_at, updated_at, len(messages),
-                 pinned, archived))
+                 pinned, archived, unread, color))
             self._conn.execute("DELETE FROM messages WHERE session_id=?", (session_id,))
             self._conn.executemany(
                 "INSERT INTO messages (session_id, seq, role, content, ts) VALUES (?, ?, ?, ?, ?)",
@@ -279,6 +288,66 @@ class ConversationIndex:
                                (1 if archived else 0, session_id))
             self._conn.commit()
         return True
+
+    def set_unread(self, session_id: str, unread: bool = True) -> bool:
+        if not self.get(session_id):
+            return False
+        with self._lock:
+            self._conn.execute("UPDATE conversations SET unread=? WHERE id=?",
+                               (1 if unread else 0, session_id))
+            self._conn.commit()
+        return True
+
+    def set_color(self, session_id: str, color: str | None = None) -> bool:
+        if not self.get(session_id):
+            return False
+        value = str(color).strip() if color not in (None, "") else None
+        with self._lock:
+            self._conn.execute("UPDATE conversations SET color=? WHERE id=?",
+                               (value, session_id))
+            self._conn.commit()
+        return True
+
+    def set_workspace(self, session_id: str, workspace_id: str | None = None) -> bool:
+        if not self.get(session_id):
+            return False
+        value = str(workspace_id).strip() if workspace_id not in (None, "") else None
+        with self._lock:
+            self._conn.execute("UPDATE conversations SET workspace_id=? WHERE id=?",
+                               (value, session_id))
+            self._conn.commit()
+        return True
+
+    def export_markdown(self, session_id: str) -> dict | None:
+        row = self.get(session_id)
+        if row is None:
+            return None
+        try:
+            log = self.sessions.open(session_id)
+        except (OSError, ValueError, KeyError):
+            return None
+        title = row.get("title") or "无标题会话"
+        lines = [f"# {title}", "",
+                 f"- 会话 ID: `{session_id}`",
+                 f"- 模型: {row.get('model') or '—'}",
+                 f"- 创建时间: {row.get('created_at') or '—'}",
+                 f"- 更新时间: {row.get('updated_at') or '—'}", ""]
+        for event in log.events:
+            data = event.data or {}
+            if event.type == "user_message":
+                text = str(data.get("text") or "")
+                lines.extend(["## 用户", "", text, ""])
+            elif event.type == "assistant_message":
+                text = str(data.get("text") or "")
+                if text:
+                    lines.extend(["## 助手", "", text, ""])
+            elif event.type == "compaction":
+                summary = str(data.get("summary") or "")
+                lines.extend(["> [上下文压缩]", "", summary, ""])
+        slug = "".join(ch if (ch.isalnum() or ch in "-_") else "-" for ch in title).strip("-")[:50]
+        filename = f"{slug or session_id}.md"
+        return {"session_id": session_id, "title": title, "filename": filename,
+                "markdown": "\n".join(lines).rstrip() + "\n"}
 
     def delete(self, session_id: str) -> bool:
         try:

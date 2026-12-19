@@ -73,6 +73,7 @@ final class AppModel: ObservableObject {
     @Published var doctor: DoctorInfo?
 
     @Published var sessions: [SessionRow] = []
+    @Published var archivedSessions: [SessionRow] = []
     @Published var sessionQuery = ""
     @Published var searchHits: [SearchHit] = []
     @Published var currentSessionId: String?
@@ -236,6 +237,7 @@ final class AppModel: ObservableObject {
             overview = try await client.overview()
             doctor = try await client.doctor()
             sessions = try await client.sessions(all: false)
+            archivedSessions = ((try? await client.sessions(all: true)) ?? []).filter { $0.archived == true }
             agents = try await client.agents()
             agentSections = (try? await client.agentSections())?.sections ?? []
             activeAgentName = (try? await client.currentAgent())?.name
@@ -431,6 +433,16 @@ final class AppModel: ObservableObject {
                     return nil
                 }
             }
+            let wasUnread = sessions.first(where: { $0.id == id })?.unread == true
+                || archivedSessions.first(where: { $0.id == id })?.unread == true
+                || detail.session.unread == true
+            if wasUnread {
+                try? await client.setSessionUnread(id, unread: false)
+                if let idx = sessions.firstIndex(where: { $0.id == id }) { sessions[idx].unread = false }
+                if let idx = archivedSessions.firstIndex(where: { $0.id == id }) {
+                    archivedSessions[idx].unread = false
+                }
+            }
         } catch { fail(error) }
         selected = .chat
     }
@@ -470,6 +482,71 @@ final class AppModel: ObservableObject {
             try await client.deleteSession(id)
             if currentSessionId == id { newChat() }
             await refreshAll()
+        } catch { fail(error) }
+    }
+
+    func setSessionUnread(_ id: String, unread: Bool) async {
+        do {
+            try await client.setSessionUnread(id, unread: unread)
+            await refreshAll()
+            flash(unread ? "已标记为未读" : "已标记为已读")
+        } catch { fail(error) }
+    }
+
+    func setSessionColor(_ id: String, color: String?) async {
+        do {
+            try await client.setSessionColor(id, color: color)
+            await refreshAll()
+        } catch { fail(error) }
+    }
+
+    func moveSessionWorkspace(_ id: String, workspaceId: String?) async {
+        do {
+            try await client.moveSessionWorkspace(id, workspaceId: workspaceId)
+            await refreshAll()
+            let name = workspaces.first(where: { $0.id == workspaceId })?.name ?? "当前目录"
+            flash("已移动到工作区：\(name)")
+        } catch { fail(error) }
+    }
+
+    func forkSession(_ id: String) async {
+        do {
+            let row = try await client.forkSession(id)
+            await refreshAll()
+            await openSession(row.id)
+            flash("已分支会话")
+        } catch { fail(error) }
+    }
+
+    func copySessionId(_ id: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(id, forType: .string)
+        flash("已复制会话 ID")
+    }
+
+    func exportSession(_ id: String) async {
+        do {
+            let payload = try await client.exportSession(id)
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = payload.filename
+            panel.canCreateDirectories = true
+            if panel.runModal() == .OK, let url = panel.url {
+                try payload.markdown.write(to: url, atomically: true, encoding: .utf8)
+                flash("已导出会话")
+            }
+        } catch { fail(error) }
+    }
+
+    func openSessionInTerminal(_ id: String) async {
+        let row = sessions.first(where: { $0.id == id })
+            ?? archivedSessions.first(where: { $0.id == id })
+        let cwd = row?.cwd ?? overview?.cwd ?? FileManager.default.currentDirectoryPath
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        process.arguments = ["-a", "Terminal", cwd]
+        do {
+            try process.run()
+            flash("已在终端中打开")
         } catch { fail(error) }
     }
 

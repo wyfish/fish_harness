@@ -152,6 +152,11 @@ def _sessions(console, home, query, method, segs, body):
         if not q:
             return 400, {"error": "q is required"}
         return 200, index.search(q)
+    if method == "GET" and len(segs) == 3 and segs[2] == "export":
+        data = index.export_markdown(segs[1])
+        if data is None:
+            raise KeyError(f"unknown session: {segs[1]}")
+        return 200, data
     sid = segs[1]
     if len(segs) == 2:
         if method == "GET":
@@ -195,12 +200,32 @@ def _sessions(console, home, query, method, segs, body):
         updated = index.update_settings(sid, **payload)
         return 200, updated
     if method == "POST" and action == "rename":
-        title = body.get("title")
-        if not title:
+        if "title" not in body:
             return 400, {"error": "title is required"}
-        if not index.rename(sid, str(title)):
+        title = body.get("title")
+        text = "" if title is None else str(title)
+        if not index.rename(sid, text):
             raise KeyError(f"unknown session: {sid}")
         return 200, {"ok": True}
+    if method == "POST" and action == "unread":
+        unread = _bool(body.get("unread"), True)
+        if not index.set_unread(sid, unread):
+            raise KeyError(f"unknown session: {sid}")
+        return 200, {"ok": True, "unread": unread}
+    if method == "POST" and action == "color":
+        color = body.get("color")
+        value = "" if color in (None, "") else str(color).strip()
+        if value and value not in _SESSION_COLORS:
+            return 400, {"error": f"unsupported session color: {value}"}
+        if not index.set_color(sid, value or None):
+            raise KeyError(f"unknown session: {sid}")
+        return 200, {"ok": True, "color": value}
+    if method == "POST" and action == "workspace":
+        workspace_id = body.get("workspace_id")
+        value = "" if workspace_id in (None, "") else str(workspace_id).strip()
+        if not index.set_workspace(sid, value or None):
+            raise KeyError(f"unknown session: {sid}")
+        return 200, {"ok": True, "workspace_id": value or None}
     if method == "POST" and action == "pin":
         if not index.pin(sid, _bool(body.get("pinned"), True)):
             raise KeyError(f"unknown session: {sid}")
@@ -864,6 +889,8 @@ def _gateway(console, home, query, method, segs, body):
         return 200, {"approved": True}
     return None
 
+
+_SESSION_COLORS = {"red", "orange", "yellow", "green", "blue", "purple", "pink", "gray"}
 
 _IMAGE_EXTS = {"png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "heic", "heif", "tif", "tiff"}
 _LIBRARY_SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", ".hermes",

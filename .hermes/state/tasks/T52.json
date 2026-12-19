@@ -1,0 +1,30 @@
+{
+  "id": "T52",
+  "type": "code",
+  "objective": "Hermes 对话菜单复刻：会话索引 unread/color/workspace/export 后端与 API；ChatView 会话侧栏、会话操作菜单、重命名/删除确认、导出/终端/分支/外观/工作区动作。",
+  "scope": "src/fish_harness/conversations.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/SessionMenuViews.swift, scripts/build_desktop_app.sh, tests/test_r19_chat_menu.py",
+  "files": [
+    "src/fish_harness/conversations.py",
+    "src/fish_harness/desktop_api.py",
+    "desktop/Models.swift",
+    "desktop/APIClient.swift",
+    "desktop/FishHarnessApp.swift",
+    "desktop/ShellViews.swift",
+    "desktop/SessionMenuViews.swift",
+    "scripts/build_desktop_app.sh",
+    "tests/test_r19_chat_menu.py"
+  ],
+  "checks": [
+    "tests/test_r19_chat_menu.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T50"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r19",
+  "status": "complete"
+}

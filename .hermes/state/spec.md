@@ -349,3 +349,17 @@ Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal
 |---|---|
 | AC-71 | 消息平台新增 `weixin`（微信（Weixin），排第一）与 `wecom`（企业微信（WeCom））：weixin 字段 WEIXIN_ACCOUNT_ID/WEIXIN_TOKEN（必填，token secret）/WEIXIN_BASE_URL/WEIXIN_DM_POLICY/WEIXIN_ALLOWED_USERS/WEIXIN_HOME_CHANNEL/WEIXIN_ALLOW_ALL_USERS/WEIXIN_GROUP_POLICY；wecom 字段 WECOM_BOT_ID/WECOM_SECRET（必填 secret）/WECOM_ALLOWED_USERS/WebSocket/回调高级字段；凭据 0600、不回显。`weixin.py` 实现 iLink QR start/status（wait/scanned/scaned_but_redirect/expired/confirmed，含 token 保存）与 WeixinAdapter（poll getupdates + sync buf 0600 + context_token 0600；send sendmessage 回显 context_token；空文本/错误 ret 返回失败）；`MessagingStore.start_weixin_qr`/`poll_weixin_qr` 确认后自动保存 WEIXIN_* 并启用、写 `home/weixin/accounts/<id>.json`（0600）。API `POST /connections/messaging/weixin/qr/start|status`（status 不回显 token）。 |
 | AC-72 | 桌面端微信平台 sheet 新增 `微信扫码登录` 区：`获取二维码`/`刷新二维码`、CoreImage `QRCodeView` 渲染二维码、显示 liteapp URL 与 `在浏览器中打开二维码`、状态文案 `等待微信扫码…`/`已扫码，请在微信中确认…`/`二维码已过期，请刷新`/`已连接微信`；轮询 1.2s，确认后更新平台状态/刷新面板/提示；关闭 sheet 取消轮询。新增 tests/test_r18_wechat_connection.py（5：平台字段、QR 流程与 0600 凭据、适配器 poll/send/context token、API QR/掩码、UI/CoreImage 构建）；全量 401 通过；真实 iLink `get_bot_qrcode` 实测可获取二维码且 App 显示等待扫码；TDD/证据/文档/提交。 |
+
+---
+
+# Spec Revision r19 — Hermes 对话菜单复刻（会话侧栏 + 会话操作菜单）
+
+## Background
+用户要求复刻 Hermes 桌面端“对话”菜单功能。已参考 Hermes `app/chat/sidebar/session-actions-menu.tsx`、`session-row.tsx`、`portal-list`/`zh.ts` sidebar copy：会话行 kebab/右键菜单（终端打开、重命名…、置顶、未读、外观、复制 ID、分支、导出、移动到项目、归档/取消归档、删除确认），会话侧栏搜索/筛选/已置顶/已归档/空态/未读点/颜色条/时间年龄。
+
+## Acceptance Criteria (r19, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-73 | 会话索引扩展：conversations 表新增 `unread`、`color` 列（迁移兼容旧库）；`_row` 输出 unread/color；`_index_session` 重建保留 unread/color/workspace；新增 `set_unread`、`set_color`、`set_workspace`、`export_markdown`（标题/会话 ID/模型/时间 + 用户/助手消息 + 压缩摘要，文件名 .md，无标题为 无标题会话）。API：`POST /sessions/{id}/unread|color|workspace`（color 仅 red/orange/yellow/green/blue/purple/pink/gray，null/空清空；workspace null 清空）、`GET /sessions/{id}/export`、`POST /sessions/{id}/rename` 允许空标题清除（缺少 title 仍 400）。 |
+| AC-74 | 桌面端 Chat 复刻 Hermes 对话菜单：ChatView 新增可折叠会话侧栏（显示/隐藏会话列表）含 `搜索会话…`、筛选菜单（全部/已置顶/未读/已归档）、`新建对话`、刷新；分区 `已置顶`/`会话`/`未读`/`已归档会话`；空态 `暂无会话`/`没有会话匹配“…”`/`没有会话符合这些筛选条件`/全部置顶提示；行显示颜色条、置顶图钉、未读点、标题或 `无标题会话`、时间年龄（刚刚/N分/N时/N天）、agent 标签；行 kebab 菜单与右键 contextMenu 共用 Hermes 顺序：`在终端中打开`、`重命名…`、`置顶/取消置顶`、`标记为未读/已读`、`外观`（无颜色 + 8 色）、`复制 ID`、`分支`、`导出`、`移动到工作区`（当前目录（无工作区）+ workspaces）、`归档/取消归档`、`删除`；顶部标题菜单旁新增当前会话 `会话操作` 菜单；重命名 alert `重命名会话` / placeholder `无标题会话` / `留空则清除。`；删除确认 `删除会话？` / `这将永久删除“X”，且无法撤销。`；打开会话自动标记已读；导出用 NSSavePanel 保存 markdown；终端打开在会话 cwd 启动 Terminal；AppModel 加载 archivedSessions；Models/APIClient 增加字段与方法；新增 tests/test_r19_chat_menu.py（4）全过；全量 405 通过；桌面重建 + AX 实测会话侧栏 12 条会话；文档/TDD/证据/提交。 |

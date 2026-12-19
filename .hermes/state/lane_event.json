@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r18: WeChat messaging platform connection (weixin/wecom) and verify MCP/messaging tests",
-  "task_hash": "82c58bd1638e",
+  "task": "fish_harness r19: replicate Hermes desktop Chat menu/conversation experience",
+  "task_hash": "bc2f14f0fd73",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-18T23:49:35.193295+00:00",
+  "recorded_at": "2026-12-19T00:00:37.564229+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "ad030b5a2656a3a7",
-  "sig": "d04ff094f2a74fc58d7a4fde86c1d43f4e15ba48cbe775b90e4b8018a7da0151"
+  "router_engagement": "5c1156499fffef7b",
+  "sig": "71d8377af1ef8ff49c0055591467b3849850d408ad36cc440586e1af678b9ee7"
 }

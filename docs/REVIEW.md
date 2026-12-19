@@ -193,3 +193,9 @@
 - 后端：weixin.py（QR 登录、WeixinAdapter 文本 poll/send/context_token）、MessagingStore weixin/wecom 平台与 QR 保存启用、desktop_api QR 路由。
 - 桌面：微信扫码登录区、CoreImage 二维码、状态轮询、关闭取消；企微目录。
 - 测试：test_r18_wechat_connection.py 5 项（本地 mock iLink）；RED 5 失败 0 错误 → GREEN 401/401；TDD valid；真实 iLink QR 获取/轮询实测；App 实测显示二维码与等待扫码。
+
+## r19 — 对话菜单与会话侧栏（T52–T53）
+
+- 后端：会话 unread/color/workspace/export markdown + 迁移；API；rename 空标题清除。
+- 桌面：会话侧栏（搜索/筛选/分区/行/菜单）、顶部会话操作菜单、重命名/删除 alert、导出 NSSavePanel、终端/分支/颜色/工作区/复制 ID/未读。
+- 测试：test_r19_chat_menu.py 4 项；RED 4 失败 0 错误 → GREEN 405/405；TDD valid；AX 实测侧栏 12 条会话。

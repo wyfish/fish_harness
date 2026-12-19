@@ -480,6 +480,24 @@ the fish Desktop shell was restructured to follow the same information architect
 - **实测**：真实调用腾讯 `https://ilinkai.weixin.qq.com/ilink/bot/get_bot_qrcode` 成功获取二维码并进入 `waiting` 轮询；App 的微信 sheet 实测显示二维码图片与 liteapp URL。
 - **测试**：`tests/test_r18_wechat_connection.py`（5：平台字段、QR 流程与 0600 凭据、适配器 poll/send/context token、QR API 与掩码、UI/CoreImage 构建），使用本地 mock iLink HTTP 服务；全量 401 通过；MCP/gateway/连接/微信定向 23 项通过。
 
+### 对话菜单与会话侧栏（r19）
+
+参考 Hermes 桌面端 `app/chat/sidebar/session-actions-menu.tsx`、`session-row.tsx` 与 zh sidebar 文案，复刻“对话”菜单功能：
+
+- **会话侧栏（ChatView 新增，可折叠）**：
+  - 顶栏 `显示会话列表`/`隐藏会话列表` 开关；侧栏含 `搜索会话…`（标题/agent/模型/工作目录/ID）、`筛选会话`（全部/已置顶/未读/已归档）、`新建对话`、刷新。
+  - 分区：`已置顶`、`会话`、`未读`、`已归档会话`；空态 `暂无会话`、`没有会话匹配“…”`、`没有会话符合这些筛选条件`；全部置顶提示 `这里的全部已置顶。取消置顶某个对话即可在最近中显示。`
+  - 会话行：颜色条（外观）、置顶图钉、未读点、标题或 `无标题会话`、时间年龄（`刚刚`/`N分`/`N时`/`N天`）、agent 标签；点击打开并自动标记已读；行 kebab 与右键菜单共用会话操作。
+- **会话操作菜单（Hermes 顺序）**：
+  `在终端中打开`、`重命名…`、`置顶`/`取消置顶`、`标记为未读`/`标记为已读`、`外观`（`无颜色` + 红/橙/黄/绿/蓝/紫/粉/灰）、`复制 ID`、`分支`、`导出`、`移动到工作区`（`当前目录（无工作区）` + 工作区列表）、`归档`/`取消归档`、`删除`。
+  - 顶部标题菜单旁也有当前会话的 `会话操作` 菜单。
+  - 重命名：弹窗 `重命名会话`、placeholder `无标题会话`、说明 `留空则清除。`、取消/保存；留空清除标题。
+  - 删除确认：`删除会话？`、说明 `这将永久删除“X”，且无法撤销。`、取消/删除。
+  - 导出：后端生成 Markdown（标题、会话 ID、模型、时间、用户/助手消息、压缩摘要）并弹出 NSSavePanel 保存 `.md`。
+  - 终端：在会话 cwd 启动 Terminal；复制 ID 写入剪贴板；分支调用 fork 并打开新会话。
+- **后端**：conversations 表新增 `unread`、`color`（旧库自动 ALTER 迁移）；`set_unread`/`set_color`/`set_workspace`/`export_markdown`；重建索引保留 unread/color/workspace；API 新增 `/sessions/{id}/unread|color|workspace` 与 `GET /sessions/{id}/export`，`rename` 允许空标题清除。
+- **测试**：`tests/test_r19_chat_menu.py`（4）；全量 405 通过；桌面重建 + AX 实测会话侧栏显示 12 条会话与 `会话操作`/`隐藏会话列表` 控件。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -542,7 +560,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (401 tests, offline)
+tests/                    unittest suite (405 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 
