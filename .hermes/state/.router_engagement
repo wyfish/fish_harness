@@ -1,1 +1,1 @@
-{"nonce": "80496472e6a394fbaead99506a081c0b", "route": "full", "task": "fish_harness r22 closeout: commit workspace panel, Cmd-K palette, composer enhancements", "created_at": "1797641294", "consumed": true, "sig": "24cce77b7d4c5a4bc5cf8263ddd300b6", "consumed_at": "1797641295"}
+{"nonce": "782f6a6ff8c6ca00e7a9da186baef6e0", "route": "full", "task": "fish_harness r23b closeout: commit SSE direct streaming", "created_at": "1797642680", "consumed": true, "sig": "81d40ce2d6054b3778a93292a8ca709e", "consumed_at": "1797642681"}

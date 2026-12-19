@@ -170,4 +170,8 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 ## 19. r23 借鉴 Hermes 桌面端的流式对话/工具卡片/审批
 
 - 参考 Hermes `chat/composer` 的流式/停止/队列、工具调用展示、`shell/approval-mode-menu` 的审批交互：Fish 用后台 turn job + 轮询事件实现流式文本、推理、工具卡片、审批允许/拒绝、中断停止。
-- 尚未实现：消息队列/steer UI（后端有 /steer；UI 仍为单条发送）、SSE 直推（当前 120ms 轮询）、持久终端、Review churn/ship、Browser 预览。
+- 尚未实现：消息队列/steer UI（后端有 /steer；UI 仍为单条发送）、持久终端、Review churn/ship、Browser 预览。
+
+## 20. r23b SSE 直连
+
+- 桌面端不再轮询 /runs/{id}，改为 GET /api/v1/runs/{id}/stream SSE 直读（URLSession.bytes），事件帧 update/done/keepalive；后续工具卡片/审批/流式文本更新全部由 SSE push 驱动。

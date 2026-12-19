@@ -421,3 +421,17 @@ Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal
 | AC-82 | AgentLoop 在 `config["stream_responses"]` 且 provider 有 complete_stream 时调用流式并发出 `assistant_delta`/`reasoning_delta` 事件，否则维持原同步调用（默认行为不变，旧测试不受影响）。 |
 | AC-83 | 流式任务：新增 `stream_jobs.TurnJobManager`（后台线程 FishRuntime+Thread，运行 cfg.stream_responses=True；捕获 thread/event；审批 handler 发 `approval_request` 阻塞等待 decision；支持 get(since)/decide/interrupt/steer、状态 running/completed/aborted/error/timeout、完成后 ConversationIndex.sync）。API：`POST /sessions/{id}/chat/stream`（空文本 400、未知会话 404）、`GET /runs/{id}?since=`（增量 events、pending_approvals）、`POST /runs/{id}/approvals/{request_id}`、`POST /runs/{id}/interrupt`、`POST /runs/{id}/steer`；未知 job/审批 404、重复审批 404。 |
 | AC-84 | 桌面端：Models 增加 ChatToolCall/ChatMessage reasoning/toolCalls/streaming、RunHandle/RunApproval/RunStatusResponse、JSONValue bool/objectValue；APIClient 增加 startSessionChatStream/runStatus/runApproval/interruptRun/steerRun；AppModel sendChat 改流式轮询（创建会话、处理 assistant_delta/reasoning_delta/assistant_message/tool_result/error/turn_aborted、runApprovals、stopChat/decideApproval、openSession 重建工具调用与结果）；MessageBubble 渲染思考过程/ToolCallCard/正在生成；Composer 显示 ApprovalCard（允许/拒绝）并 chatBusy 时显示停止按钮（stop.fill，停止生成）；测试 tests/test_r23_streaming_tools_approval.py（6）全过；全量 418 通过；桌面重建 + 实测；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r23b — 桌面端流式改为 SSE 直连
+
+## Background
+用户要求在继续 r24 前把桌面端聊天从 120ms 轮询改为 SSE 直连。后端新增 `/api/v1/runs/{id}/stream` SSE（event: update / event: done / keepalive），桌面端用 URLSession AsyncBytes 直读解析。
+
+## Acceptance Criteria (r23b, material ≤3)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-85 | 后端 SSE：`stream_jobs.TurnJobManager.wait` 基于条件变量等待新事件/状态变化（超时返回 None），`run_signature` 用于变化检测；`desktop_api.run_event_stream(job_id,since)` 生成 SSE 帧（`event: update` 增量 JSON、`event: done` 终止、空闲 `: keepalive`），游标推进后不重复发空 update；webui `GET /api/v1/runs/{id}/stream?since=N` 直接写 `text/event-stream; charset=utf-8`、`Cache-Control: no-cache`、`X-Accel-Buffering: no`、`Connection: close`，逐帧 flush，未知 job 404；原 JSON polling `/runs/{id}` 保留兼容。 |
+| AC-86 | 桌面端：`APIClient.streamRunEvents(jobId,since)` 返回 `AsyncThrowingStream<RunStatusResponse,Error>`，用 `URLSession.bytes(for:)` 逐行解析 SSE（忽略 `:` 心跳与 `event:` 行，按 `data:` 累积并在 event/空行边界 flush；URLSession lines 跳过空行时也能正确帧切分；非 2xx 抛 APIError），流结束/取消清理；`AppModel.sendChat` 改用 `for try await status in client.streamRunEvents(handle.job_id, since: 0)`，处理事件/审批/终止状态，未收到终止状态追加 `流式连接已中断`；源码中无 120ms 轮询 sleep；tests/test_r23_sse_stream.py（3）全过；全量 421 通过；桌面重建 + 临时 echo home AX 实测发送得到 `echo: ...` 无中断提示；文档/TDD/证据/提交。 |

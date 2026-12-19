@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r22 closeout: commit workspace panel, Cmd-K palette, composer enhancements",
-  "task_hash": "e20e44978808",
+  "task": "fish_harness r23b closeout: commit SSE direct streaming",
+  "task_hash": "3236aa10e8e6",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T00:48:15.341932+00:00",
+  "recorded_at": "2026-12-19T01:11:21.859812+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "80496472e6a394fb",
-  "sig": "6f828eb366f9a2fa2d0ee4e50363cf6883f8f386a7cc90b40f448024fd66026a"
+  "router_engagement": "782f6a6ff8c6ca00",
+  "sig": "7c92b558d8698f90091b33fc1351b9f3386b89c853f8ef5d4fd3ec69109aa3eb"
 }

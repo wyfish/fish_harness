@@ -935,6 +935,58 @@ _WORKSPACE_MAX_PREVIEW = 200_000
 _WORKSPACE_MAX_IMAGE = 2_000_000
 
 
+def run_event_stream(job_id: str, since: int = 0):
+    """Server-Sent Events generator for a streaming turn job.
+
+    Yields concrete SSE frames (``event: update`` with a JSON snapshot,
+    ``: keepalive`` comments while idle, and a final ``event: done`` frame).
+    """
+    from .stream_jobs import run_signature
+
+    snapshot = _TURN_JOBS.get(job_id, since)
+    if snapshot is None:
+        raise KeyError(f"unknown run: {job_id}")
+    last_seq = max(0, int(since or 0))
+    last_signature = None
+    while True:
+        snapshot = _TURN_JOBS.get(job_id, last_seq)
+        if snapshot is None:
+            break
+        signature = run_signature(snapshot)
+        if signature != last_signature:
+            payload = {
+                "job_id": job_id,
+                "session_id": snapshot.get("session_id"),
+                "status": snapshot.get("status"),
+                "reply": snapshot.get("reply") or "",
+                "error": snapshot.get("error") or "",
+                "events": snapshot.get("events") or [],
+                "pending_approvals": snapshot.get("pending_approvals") or [],
+            }
+            yield "event: update\ndata: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
+            for item in payload["events"]:
+                try:
+                    last_seq = max(last_seq, int(item.get("seq") or 0))
+                except (TypeError, ValueError):
+                    continue
+            # Recompute from the post-advance cursor so the next loop iteration
+            # does not emit an empty duplicate update.
+            advanced = _TURN_JOBS.get(job_id, last_seq)
+            last_signature = run_signature(advanced) if advanced is not None else signature
+        if snapshot.get("status") != "running":
+            done_payload = {
+                "job_id": job_id,
+                "status": snapshot.get("status"),
+                "reply": snapshot.get("reply") or "",
+                "error": snapshot.get("error") or "",
+            }
+            yield "event: done\ndata: " + json.dumps(done_payload, ensure_ascii=False) + "\n\n"
+            break
+        if _TURN_JOBS.wait(job_id, last_seq, last_signature, timeout=1.0) is not None:
+            continue
+        yield ": keepalive\n\n"
+
+
 def _runs(console, home, query, method, segs, body):
     """Polling and control surface for streaming turn jobs."""
     if len(segs) < 2:

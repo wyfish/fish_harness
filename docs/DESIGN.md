@@ -427,3 +427,11 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - desktop_api.py：/sessions/{id}/chat/stream、/runs/{id} 及 approvals/interrupt/steer 路由。
 - 桌面：Models/APIClient/AppModel 流式轮询与审批/停止；Views MessageBubble 工具卡片/思考/正在生成；ComposerExtras ApprovalCard/ToolCallCard；ShellViews 审批卡与停止按钮。
 - 测试：tests/test_r23_streaming_tools_approval.py 6 项；全量 418；实测 echo 流式对话。
+
+## v0.23 SSE 直连流式对话（r23b）
+
+- webui.py：GET /api/v1/runs/{id}/stream 直写 SSE（update/done/keepalive，逐帧 flush，Connection: close）。
+- desktop_api.py：run_event_stream 生成器 + TurnJobManager.wait/run_signature 变化检测。
+- APIClient.swift：streamRunEvents AsyncThrowingStream + URLSession.bytes.lines 解析（event/data 边界 flush）。
+- FishHarnessApp.swift：sendChat for-await SSE，删除 120ms 轮询；未终止显示流式连接已中断。
+- 测试：test_r23_sse_stream.py 3 项；全量 421；echo SSE 实测通过。

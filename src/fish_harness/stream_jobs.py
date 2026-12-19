@@ -16,6 +16,19 @@ from .conversations import ConversationIndex
 from .types import Interrupt, Steer, UserInput
 
 
+def run_signature(snapshot: dict):
+    """Comparable observable state of a job snapshot for SSE change detection."""
+    events = snapshot.get("events") or []
+    pending = snapshot.get("pending_approvals") or []
+    return (
+        tuple(int(ev.get("seq") or 0) for ev in events),
+        snapshot.get("status"),
+        tuple(item.get("request_id") for item in pending),
+        snapshot.get("reply") or "",
+        snapshot.get("error") or "",
+    )
+
+
 class TurnJobManager:
     def __init__(self, max_jobs: int = 60):
         self._lock = threading.RLock()
@@ -110,6 +123,10 @@ class TurnJobManager:
                 finished = thread.wait_idle(timeout=float(run_cfg.get("turn_timeout_seconds", 300) or 300))
                 reply = thread.log.last_assistant_text() if thread.log is not None else ""
                 aborted = any(item.get("type") == "turn_aborted" for item in job["events"])
+                try:
+                    ConversationIndex(home).sync()
+                except Exception:
+                    pass
                 with self._lock:
                     job["reply"] = reply
                     if not finished:
@@ -119,10 +136,6 @@ class TurnJobManager:
                         job["status"] = "aborted"
                     else:
                         job["status"] = "completed"
-                try:
-                    ConversationIndex(home).sync()
-                except Exception:
-                    pass
             except Exception as exc:
                 with self._lock:
                     job["status"] = "error"
@@ -170,6 +183,31 @@ class TurnJobManager:
                 "events": events,
                 "pending_approvals": pending,
             }
+
+    def wait(self, job_id: str, since: int, last_signature, timeout: float = 1.0):
+        """Block until the job produces a new event/state change, or timeout.
+
+        Returns the fresh snapshot when the observable signature changed, or
+        ``None`` on timeout (used by SSE to emit keepalive comments).
+        """
+        deadline = time.time() + max(0.05, float(timeout))
+        while True:
+            snapshot = self.get(job_id, since)
+            if snapshot is None:
+                return None
+            if run_signature(snapshot) != last_signature:
+                return snapshot
+            remaining = deadline - time.time()
+            if remaining <= 0:
+                return None
+            with self._lock:
+                job = self._jobs.get(job_id)
+                condition = job.get("cond") if job is not None else None
+            if condition is None:
+                time.sleep(min(0.05, remaining))
+                continue
+            with condition:
+                condition.wait(timeout=min(0.25, max(0.01, remaining)))
 
     def decide(self, job_id: str, request_id: str, allow: bool) -> bool:
         with self._lock:

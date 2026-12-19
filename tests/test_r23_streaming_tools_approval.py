@@ -300,7 +300,7 @@ class StreamingUIDesktopSourceTests(unittest.TestCase):
                      "/chat/stream", "/runs/", "/approvals/", "/interrupt", "/steer"]:
             self.assertIn(text, self.client)
         for text in ["activeRunId", "runApprovals", "applyStreamEvent", "applyToolResult", "parsedToolCalls",
-                     "stopChat", "decideApproval", "startSessionChatStream", "runStatus",
+                     "stopChat", "decideApproval", "startSessionChatStream", "streamRunEvents",
                      "assistant_delta", "reasoning_delta", "assistant_message", "tool_result",
                      "正在停止生成…", "已允许工具调用", "已拒绝工具调用"]:
             self.assertIn(text, self.app, f"FishHarnessApp missing {text}")

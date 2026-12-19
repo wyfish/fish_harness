@@ -197,11 +197,39 @@ class ConsoleServer:
                                                        query or {}, body or {})
                 self._json(status, payload)
 
+            def _stream_run(self, job_id: str, since: int) -> None:
+                from . import desktop_api
+
+                if desktop_api._TURN_JOBS.get(job_id, since) is None:
+                    self._json(404, {"error": f"unknown run: {job_id}"})
+                    return
+                self.close_connection = True
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("X-Accel-Buffering", "no")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                try:
+                    for chunk in desktop_api.run_event_stream(job_id, since):
+                        self.wfile.write(chunk.encode("utf-8"))
+                        self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    return
+
             def do_GET(self):  # noqa: N802
                 path = urlsplit(self.path).path
                 query = parse_qs(urlsplit(self.path).query)
                 if not self._authorized():
                     self._json(401, {"error": "unauthorized"})
+                    return
+                if path.startswith("/api/v1/runs/") and path.endswith("/stream"):
+                    job_id = path[len("/api/v1/runs/"):-len("/stream")].strip("/")
+                    try:
+                        since = int((query.get("since") or ["0"])[0])
+                    except (TypeError, ValueError):
+                        since = 0
+                    self._stream_run(job_id, since)
                     return
                 if path.startswith("/api/v1/"):
                     self._v1("GET", path, query)

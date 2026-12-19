@@ -399,20 +399,19 @@ final class AppModel: ObservableObject {
                 provider: chatProvider.isEmpty ? nil : chatProvider,
                 reasoningEffort: chatReasoningEffort)
             activeRunId = handle.job_id
-            var lastSeq = 0
             var liveText = ""
             var liveReasoning = ""
             var streamIndex: Int?
             var finalStatus = "completed"
-            while true {
-                let status = try await client.runStatus(handle.job_id, since: lastSeq)
+            var sawTerminal = false
+            for try await status in client.streamRunEvents(handle.job_id, since: 0) {
                 for event in status.events {
-                    lastSeq = max(lastSeq, event.seq)
                     applyStreamEvent(event, liveText: &liveText, liveReasoning: &liveReasoning,
                                      streamIndex: &streamIndex)
                 }
                 runApprovals = status.pending_approvals ?? []
                 if ["completed", "error", "aborted", "timeout"].contains(status.status) {
+                    sawTerminal = true
                     finalStatus = status.status
                     if status.status == "error" {
                         let message = (status.error ?? "").isEmpty ? "未知错误" : (status.error ?? "")
@@ -422,7 +421,10 @@ final class AppModel: ObservableObject {
                     }
                     break
                 }
-                try? await Task.sleep(nanoseconds: 120_000_000)
+            }
+            if !sawTerminal {
+                finalStatus = "error"
+                messages.append(ChatMessage(role: "system", text: "流式连接已中断"))
             }
             if let idx = streamIndex, idx < messages.count {
                 messages[idx].streaming = false

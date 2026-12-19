@@ -532,11 +532,24 @@ the fish Desktop shell was restructured to follow the same information architect
     - `POST /api/v1/runs/{job_id}/approvals/{request_id}` `{allow: bool}`
     - `POST /api/v1/runs/{job_id}/interrupt`、`POST /api/v1/runs/{job_id}/steer` `{text}`
 - **桌面端流式聊天**：
-  - AppModel `sendChat` 改为创建会话 → 启动流式任务 → 120ms 轮询增量事件：渲染 `assistant_delta`（流式文本）、`reasoning_delta`（思考过程）、`assistant_message`（最终文本 + tool_calls）、`tool_result`（结果/错误）、`error`、`turn_aborted`；`openSession` 重建工具调用与结果。
+  - AppModel `sendChat` 改为创建会话 → 启动流式任务 → **SSE 直连**读取增量事件（r23b）：渲染 `assistant_delta`（流式文本）、`reasoning_delta`（思考过程）、`assistant_message`（最终文本 + tool_calls）、`tool_result`（结果/错误）、`error`、`turn_aborted`；`openSession` 重建工具调用与结果。
   - `MessageBubble` 渲染思考过程、工具调用卡片（`ToolCallCard`：工具名、参数、运行中/完成/失败、结果预览）和 `正在生成…`。
   - 审批：Composer 上方显示 `ApprovalCard`（`需要审批`、工具名、原因、参数、`允许`/`拒绝`），调用审批 API。
   - 停止：生成中发送按钮变为 `停止生成`（stop.fill），调用 interrupt。
 - **测试**：`tests/test_r23_streaming_tools_approval.py`（6 项：流式任务事件与回复、中断、审批允许/拒绝、OpenAI SSE 流式解析、模型/客户端/App 接线、UI 工具卡片/审批/停止）；全量 418 通过；桌面重建 + 实测 echo 流式对话（AX 实测发送 `hello stream ui` 得到 `echo: hello stream ui`）。
+
+### SSE 直连流式对话（r23b）
+
+- 后端新增 SSE 端点 `GET /api/v1/runs/{job_id}/stream?since=N`：
+  - `Content-Type: text/event-stream; charset=utf-8`、`Cache-Control: no-cache`、`X-Accel-Buffering: no`
+  - 事件帧：`event: update`（增量 events + status + pending_approvals + reply/error）、`event: done`、空闲 `: keepalive`
+  - `TurnJobManager.wait` 用条件变量等待新事件/状态变化，`run_signature` 做变化检测；游标推进后不重复发空 update；未知 job 404
+  - 原 JSON 轮询 `/runs/{id}` 保留兼容
+- 桌面端改为真 SSE 直连：
+  - `APIClient.streamRunEvents(jobId, since)` 返回 `AsyncThrowingStream<RunStatusResponse, Error>`，使用 `URLSession.bytes(for:)` 逐行读取
+  - 忽略 `:` 心跳与 `event:` 行；按 `data:` 累积并在 `event:`/空行边界 flush（兼容 URLSession `bytes.lines` 跳过空行的情况）；非 2xx 抛 APIError
+  - `AppModel.sendChat` 使用 `for try await status in client.streamRunEvents(...)`，移除 120ms 轮询；流意外结束显示 `流式连接已中断`
+- 测试：`tests/test_r23_sse_stream.py`（3：SSE 生成器、HTTP SSE 端点/404、客户端源码不用轮询）；全量 421 通过；临时 echo home 桌面实测 SSE 对话成功（`hello sse ui 3` → `echo: hello sse ui 3`）。
 
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
@@ -600,7 +613,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (418 tests, offline)
+tests/                    unittest suite (421 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

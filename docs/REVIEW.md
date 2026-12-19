@@ -217,3 +217,9 @@
 - providers/loop：SSE complete_stream 与流式事件；stream_jobs TurnJobManager 与 runs API。
 - 桌面：流式轮询聊天、思考过程、工具卡片、审批卡片、停止按钮；openSession 重建工具卡片。
 - 测试：test_r23_streaming_tools_approval.py 6 项；RED 6 失败 0 错误 → GREEN 418/418；TDD valid；实测 echo 流式对话。
+
+## r23b — SSE 直连流式对话（T62–T63）
+
+- 后端：/runs/{id}/stream SSE、TurnJobManager.wait/run_signature、逐帧 flush、400/404 与 keepalive。
+- 桌面：APIClient streamRunEvents（URLSession.bytes.lines，event/data 边界 flush）、AppModel for-await，移除 120ms 轮询。
+- 测试：test_r23_sse_stream.py 3 项；RED 4 失败 0 错误 → GREEN 421/421；TDD valid；echo SSE 实测成功。

@@ -113,6 +113,68 @@ final class APIClient {
     func runStatus(_ jobId: String, since: Int) async throws -> RunStatusResponse {
         try await get("/runs/\(APIClient.enc(jobId))?since=\(since)")
     }
+    /// Direct Server-Sent Events stream for a running turn job.
+    /// Yields `RunStatusResponse` snapshots as the backend flushes `event: update` frames.
+    func streamRunEvents(_ jobId: String, since: Int = 0) -> AsyncThrowingStream<RunStatusResponse, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    let request = try self.makeRequest(
+                        "GET", "/runs/\(APIClient.enc(jobId))/stream?since=\(since)", body: nil)
+                    let (bytes, response) = try await self.session.bytes(for: request)
+                    guard let http = response as? HTTPURLResponse else {
+                        throw APIError(message: "响应无效")
+                    }
+                    if !(200..<300).contains(http.statusCode) {
+                        var data = Data()
+                        for try await byte in bytes {
+                            data.append(byte)
+                            if data.count > 4096 { break }
+                        }
+                        var message = "HTTP \(http.statusCode)"
+                        if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                           let err = obj["error"] as? String {
+                            message = err
+                        }
+                        throw APIError(message: message)
+                    }
+                    var dataLines: [String] = []
+                    func flushPayload() {
+                        guard !dataLines.isEmpty else { return }
+                        let joined = dataLines.joined(separator: "\n")
+                        dataLines.removeAll()
+                        if let payload = joined.data(using: .utf8),
+                           let status = try? self.decode(RunStatusResponse.self, from: payload) {
+                            continuation.yield(status)
+                        }
+                    }
+                    for try await line in bytes.lines {
+                        if line.isEmpty {
+                            flushPayload()
+                            continue
+                        }
+                        if line.hasPrefix(":") { continue }
+                        if line.hasPrefix("event:") {
+                            // URLSession's AsyncBytes.lines may skip blank separator lines,
+                            // so flush the previous data frame at each new event boundary.
+                            flushPayload()
+                            continue
+                        }
+                        if line.hasPrefix("data:") {
+                            dataLines.append(String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces))
+                        }
+                    }
+                    flushPayload()
+                    continuation.finish()
+                } catch is CancellationError {
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
     func runApproval(_ jobId: String, requestId: String, allow: Bool) async throws {
         _ = try await send("POST", "/runs/\(APIClient.enc(jobId))/approvals/\(APIClient.enc(requestId))",
                            body: ["allow": allow], as: OkResponse.self)
