@@ -601,3 +601,7 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 ## v0.48 窄窗对齐 Hermes（r48）
 
 - Electron minWidth 400 / minHeight 620；below wide (<1024px) sidebar sheet，chat-only stage，--chat-min-width 28rem；reveal/scrim；默认对话页；smoke 实测 400 宽布局。
+
+## v0.49 Swift legacy 窄窗同步（r49）
+
+- 旧 `dist/FishHarness.app` 也可拖至 400×620：below 1024px 隐藏侧栏/会话列表/右侧面板，仅对话区 + 浮层导航按钮；已重建并视觉验证 400px 快照。

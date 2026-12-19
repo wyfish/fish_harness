@@ -13,6 +13,21 @@ final class SettingsHomeState: ObservableObject {
     @Published var showBanner = true
 }
 
+final class NarrowSidebarState: ObservableObject {
+    @Published var show = false
+}
+
+private struct FishNarrowWindowKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var fishNarrow: Bool {
+        get { self[FishNarrowWindowKey.self] }
+        set { self[FishNarrowWindowKey.self] = newValue }
+    }
+}
+
 final class ChatShellState: ObservableObject {
     @Published var showModelPicker = false
     @Published var showRightPanel = true
@@ -96,39 +111,85 @@ struct SidebarNavRow: View {
 struct ContentView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var appearance: AppearanceStore
+    @StateObject private var narrowState = NarrowSidebarState()
+
+    private var detailRoot: some View {
+        ZStack(alignment: .top) {
+            VStack(spacing: 0) {
+                if !primarySidebarSections.contains(model.selected) && model.selected != .settings {
+                    HStack {
+                        Button {
+                            model.selected = .settings
+                        } label: {
+                            Label("返回设置", systemImage: "chevron.left")
+                                .font(FishFont.ui)
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    Divider()
+                }
+                detailView
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                Divider()
+                statusBar
+            }
+            if model.booting {
+                ProgressView("正在启动 fish_harness 后端…")
+                    .padding(18)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .padding(.top, 40)
+            }
+        }
+    }
 
     var body: some View {
-        NavigationSplitView {
-            SidebarView()
-        } detail: {
-            ZStack(alignment: .top) {
-                VStack(spacing: 0) {
-                    if !primarySidebarSections.contains(model.selected) && model.selected != .settings {
-                        HStack {
+        GeometryReader { geo in
+            let narrow = geo.size.width < 1024
+            Group {
+                if narrow {
+                    ZStack(alignment: .topLeading) {
+                        detailRoot
+                            .environment(\.fishNarrow, true)
+                        if narrowState.show {
+                            Color.black.opacity(0.35)
+                                .ignoresSafeArea()
+                                .onTapGesture {
+                                    withAnimation(.easeOut(duration: 0.15)) { narrowState.show = false }
+                                }
+                            SidebarView()
+                                .frame(width: min(280, geo.size.width * 0.85))
+                                .background(Color(nsColor: .windowBackgroundColor))
+                                .shadow(radius: 12)
+                                .transition(.move(edge: .leading))
+                        } else {
                             Button {
-                                model.selected = .settings
+                                withAnimation(.easeOut(duration: 0.15)) { narrowState.show = true }
                             } label: {
-                                Label("返回设置", systemImage: "chevron.left")
-                                    .font(FishFont.ui)
+                                Image(systemName: "line.3.horizontal")
+                                    .font(.system(size: 15, weight: .medium))
+                                    .frame(width: 38, height: 34)
+                                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
                             }
                             .buttonStyle(.plain)
-                            .foregroundStyle(.secondary)
-                            Spacer()
+                            .padding(.leading, 10)
+                            .padding(.top, 8)
+                            .accessibilityLabel("打开导航")
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        Divider()
                     }
-                    detailView
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    Divider()
-                    statusBar
-                }
-                if model.booting {
-                    ProgressView("正在启动 fish_harness 后端…")
-                        .padding(18)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-                        .padding(.top, 40)
+                    .onChange(of: narrow) { isNarrow in
+                        if !isNarrow { narrowState.show = false }
+                    }
+                } else {
+                    NavigationSplitView {
+                        SidebarView()
+                    } detail: {
+                        detailRoot
+                            .environment(\.fishNarrow, false)
+                    }
                 }
             }
         }
@@ -540,6 +601,7 @@ struct StatusBarView: View {
 struct ChatView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var appearance: AppearanceStore
+    @Environment(\.fishNarrow) private var narrow
     @StateObject private var state = ChatShellState()
     @StateObject private var sessionState = SessionSidebarState()
 
@@ -658,7 +720,7 @@ struct ChatView: View {
             GeometryReader { geo in
                 let handleWidth: CGFloat = 10
                 let centerMinWidth: CGFloat = 380
-                let leftWidth: CGFloat = sessionState.showSidebar
+                let leftWidth: CGFloat = (sessionState.showSidebar && !narrow)
                     ? min(256, max(150, geo.size.width * 0.24)) : 0
                 let maxRightWidth: CGFloat = min(
                     CGFloat(AppearanceStore.maxRightPanelWidth),
@@ -669,7 +731,7 @@ struct ChatView: View {
                     ? min(max(CGFloat(appearance.rightPanelWidth), CGFloat(AppearanceStore.minRightPanelWidth)), maxRightWidth)
                     : 0
                 HStack(spacing: 0) {
-                    if sessionState.showSidebar {
+                    if sessionState.showSidebar && !narrow {
                         ChatSessionSidebar(state: sessionState)
                             .frame(width: leftWidth)
                         Divider()
@@ -679,7 +741,7 @@ struct ChatView: View {
                         composer
                     }
                     .frame(minWidth: centerMinWidth, maxWidth: .infinity, maxHeight: .infinity)
-                    if state.showRightPanel {
+                    if state.showRightPanel && !narrow {
                         rightPanelResizeHandle(totalWidth: geo.size.width, leftWidth: leftWidth, handleWidth: handleWidth)
                         RightOverviewPanel(showPanel: $state.showRightPanel)
                             .frame(width: rightWidth)

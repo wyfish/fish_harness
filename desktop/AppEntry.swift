@@ -11,10 +11,11 @@ struct FishHarnessApp: App {
             ContentView()
                 .environmentObject(model)
                 .environmentObject(appearance)
-                .frame(minWidth: 1200, minHeight: 620)
+                .frame(minWidth: 400, minHeight: 620)
                 .task { await model.boot() }
         }
         .windowResizability(.contentMinSize)
+        .defaultSize(width: 1200, height: 800)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("新建对话") { model.newChat() }

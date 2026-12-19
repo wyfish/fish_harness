@@ -364,3 +364,7 @@
 
 - 400×620 最小窗口；<1024px 侧栏 sheet 折叠、隐藏会话列表、仅对话区；28rem chat-min-width；窄窗 reveal/scrim；默认对话页。
 - 验证：npm typecheck/test/build/smoke；Electron smoke narrow 字段 sidebarHidden/chatSessionsHidden/chatPageVisible/composerVisible/chatMinWidth；Python 528 tests。
+
+## r49 — Swift legacy 窄窗同步
+
+- 修复 Swift legacy 最小窗口 1200 无法缩窄；<1024 隐藏侧栏、ChatView 隐藏会话侧栏/右面板；400px 快照视觉确认仅对话区。

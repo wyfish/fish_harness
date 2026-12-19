@@ -1412,6 +1412,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 window.titleVisibility = .hidden
                 window.titlebarAppearsTransparent = true
                 window.title = ""
+                let env = ProcessInfo.processInfo.environment
+                if let w = env["FISH_WINDOW_WIDTH"].flatMap(Double.init),
+                   let h = env["FISH_WINDOW_HEIGHT"].flatMap(Double.init), w >= 400, h >= 620 {
+                    window.setContentSize(NSSize(width: w, height: h))
+                }
                 window.makeKeyAndOrderFront(nil)
             }
             self.captureSnapshotIfRequested()

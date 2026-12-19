@@ -48,3 +48,11 @@ npm run smoke
 - Electron 主窗口最小尺寸 400×620（对齐 Hermes `window-state.ts` 的 `MIN_WIDTH=400`、`MIN_HEIGHT=620`）。
 - 宽度 < 1024px（Hermes `below wide`）时：侧栏变为 overlay sheet（`transform: translateX(-105%)` + `visibility: hidden`），默认仅显示全宽对话区；`.chat-sessions` 隐藏；对话区使用 `--chat-min-width: 28rem`（Hermes 令牌）；左上角显示 `.sidebar-reveal`“打开导航”按钮，点击 `.sidebar-scrim` 关闭。
 - 默认页为“对话”；宽窗（≥1024px）恢复固定侧栏；`npm run smoke` 实测 400×620 窄窗：`sidebarHidden=true`、`chatSessionsHidden=true`、`chatPageVisible=true`、`composerVisible=true`、`revealVisible=true`、`chatMinWidth=384`。
+
+
+## Swift legacy 窄窗同步（r49）
+
+- `desktop/AppEntry.swift`：`frame(minWidth: 400, minHeight: 620)` + `.defaultSize(width: 1200, height: 800)`，窗口可真正拖到 400px。
+- `desktop/ShellViews.swift`：`GeometryReader` 检测 `<1024px`，侧栏改为浮层（`NarrowSidebarState` + 遮罩 + 左上角“打开导航”按钮），`ChatView` 在窄窗隐藏 `ChatSessionSidebar` 与 `RightOverviewPanel`，对话区使用 `min(380, geo.size.width)` 最小宽度，仅保留消息区与输入区。
+- `desktop/FishHarnessApp.swift`：支持 `FISH_WINDOW_WIDTH` / `FISH_WINDOW_HEIGHT` 测试窗口尺寸。
+- 重建 `dist/FishHarness.app`；400×620 实测快照 `/tmp/r49_narrow.png`（400×652 2x? 实际 400×652），视觉确认仅显示对话区、输入框、发送按钮和“打开导航”按钮。
