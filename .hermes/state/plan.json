@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r36",
+  "plan_revision": "r37",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r36",
+  "spec_revision": "r37",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -255,7 +255,9 @@
     "AC-118",
     "AC-119",
     "AC-120",
-    "AC-121"
+    "AC-121",
+    "AC-122",
+    "AC-123"
   ],
   "tasks": [
     {
@@ -2519,6 +2521,63 @@
         "T88"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T90",
+      "type": "code",
+      "objective": "实现终端 styled ANSI 输出、可配置上限、Swift 属性渲染与输入法组合、布局持久化。",
+      "scope": "src/fish_harness/terminals.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/WorkspacePanelViews.swift, desktop/TerminalSurfaceView.swift, tests/test_r37_terminal_persistence_ansi_ime.py",
+      "files": [
+        "src/fish_harness/terminals.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/WorkspacePanelViews.swift",
+        "desktop/TerminalSurfaceView.swift",
+        "tests/test_r37_terminal_persistence_ansi_ime.py"
+      ],
+      "checks": [
+        "tests/test_r37_terminal_persistence_ansi_ime.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T88"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T91",
+      "type": "code",
+      "objective": "r37 测试、AX 持久化实测、文档、证据与提交。",
+      "scope": "src/fish_harness/terminals.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/WorkspacePanelViews.swift, desktop/TerminalSurfaceView.swift, tests/test_r37_terminal_persistence_ansi_ime.py, README.md, docs/DESIGN.md, docs/REVIEW.md",
+      "files": [
+        "src/fish_harness/terminals.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/WorkspacePanelViews.swift",
+        "desktop/TerminalSurfaceView.swift",
+        "tests/test_r37_terminal_persistence_ansi_ime.py",
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r37_terminal_persistence_ansi_ime.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T90"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2554,7 +2613,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r36 complete; continue remaining E2E boundaries",
+  "next": "r37 complete; continue remaining E2E boundaries",
   "revisions": {
     "r11": {
       "tasks": [

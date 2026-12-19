@@ -1,0 +1,32 @@
+{
+  "id": "T91",
+  "type": "code",
+  "objective": "r37 测试、AX 持久化实测、文档、证据与提交。",
+  "scope": "src/fish_harness/terminals.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/WorkspacePanelViews.swift, desktop/TerminalSurfaceView.swift, tests/test_r37_terminal_persistence_ansi_ime.py, README.md, docs/DESIGN.md, docs/REVIEW.md",
+  "files": [
+    "src/fish_harness/terminals.py",
+    "src/fish_harness/desktop_api.py",
+    "desktop/Models.swift",
+    "desktop/APIClient.swift",
+    "desktop/FishHarnessApp.swift",
+    "desktop/WorkspacePanelViews.swift",
+    "desktop/TerminalSurfaceView.swift",
+    "tests/test_r37_terminal_persistence_ansi_ime.py",
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r37_terminal_persistence_ansi_ime.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T90"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r37",
+  "status": "complete"
+}

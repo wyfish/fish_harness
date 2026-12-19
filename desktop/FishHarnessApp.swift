@@ -99,6 +99,8 @@ final class AppModel: ObservableObject {
     @Published var splitTerminalId: String?
     private var terminalSequence = 0
     private var terminalWriteTasks: [String: Task<Void, Never>] = [:]
+    private var didRestoreTerminalLayout = false
+    private let terminalLayoutKey = "fish.layout.terminalLayout"
 
     var terminalPollKey: String { terminalTabs.map { $0.id }.joined(separator: ",") }
     var terminalInput: String {
@@ -290,6 +292,7 @@ final class AppModel: ObservableObject {
             client.setPort(port)
             backendPort = port
             await refreshAll()
+            await restoreTerminalLayoutIfNeeded()
         } catch {
             backendError = error.localizedDescription
             errorMessage = error.localizedDescription
@@ -557,7 +560,8 @@ final class AppModel: ObservableObject {
             let tab = TerminalTab(id: snapshot.id, title: "终端 \(terminalSequence)",
                                   output: snapshot.output ?? "", cursor: snapshot.cursor ?? 0,
                                   alive: snapshot.alive ?? true, shell: snapshot.shell,
-                                  cwd: snapshot.cwd)
+                                  cwd: snapshot.cwd, styled: snapshot.styled ?? "",
+                                  styledCursor: snapshot.styled_cursor ?? 0)
             let previousActive = activeTerminalId
             terminalTabs.append(tab)
             if terminalSplit && splitTerminalId == nil, let previous = previousActive,
@@ -568,6 +572,7 @@ final class AppModel: ObservableObject {
                 activeTerminalId = snapshot.id
             }
             terminalError = nil
+            saveTerminalLayout()
         } catch { terminalError = error.localizedDescription }
     }
 
@@ -584,6 +589,7 @@ final class AppModel: ObservableObject {
             activeTerminalId = id
         }
         terminalError = nil
+        saveTerminalLayout()
     }
 
     func assignSplitTerminal(_ id: String) {
@@ -595,12 +601,14 @@ final class AppModel: ObservableObject {
             return
         }
         splitTerminalId = id
+        saveTerminalLayout()
     }
 
     func toggleTerminalSplit() {
         if terminalSplit {
             terminalSplit = false
             splitTerminalId = nil
+            saveTerminalLayout()
             return
         }
         terminalSplit = true
@@ -609,6 +617,7 @@ final class AppModel: ObservableObject {
         } else {
             splitTerminalId = nil
         }
+        saveTerminalLayout()
     }
 
     func moveTerminalTab(draggedId: String, before targetId: String) {
@@ -622,6 +631,7 @@ final class AppModel: ObservableObject {
         }
         let insertion = from < target ? targetAfter + 1 : targetAfter
         terminalTabs.insert(tab, at: min(insertion, terminalTabs.count))
+        saveTerminalLayout()
     }
 
     func beginTerminalRename(_ id: String) {
@@ -634,6 +644,7 @@ final class AppModel: ObservableObject {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let index = terminalTabs.firstIndex(where: { $0.id == id }) else { return }
         terminalTabs[index].title = trimmed
+        saveTerminalLayout()
     }
 
     func commitTerminalRename() {
@@ -656,8 +667,9 @@ final class AppModel: ObservableObject {
         for id in terminalTabs.map({ $0.id }) {
             guard let startIndex = terminalTabs.firstIndex(where: { $0.id == id }) else { continue }
             let since = terminalTabs[startIndex].cursor
+            let styledSince = terminalTabs[startIndex].styledCursor
             do {
-                let snapshot = try await client.terminalSnapshot(id, since: since)
+                let snapshot = try await client.terminalSnapshot(id, since: since, styledSince: styledSince)
                 guard let index = terminalTabs.firstIndex(where: { $0.id == id }) else { continue }
                 if let output = snapshot.output, !output.isEmpty {
                     terminalTabs[index].output += output
@@ -666,6 +678,13 @@ final class AppModel: ObservableObject {
                     }
                 }
                 terminalTabs[index].cursor = snapshot.cursor ?? terminalTabs[index].cursor
+                if let styled = snapshot.styled, !styled.isEmpty {
+                    terminalTabs[index].styled += styled
+                    if terminalTabs[index].styled.count > 200_000 {
+                        terminalTabs[index].styled = String(terminalTabs[index].styled.suffix(200_000))
+                    }
+                }
+                terminalTabs[index].styledCursor = snapshot.styled_cursor ?? terminalTabs[index].styledCursor
                 terminalTabs[index].alive = snapshot.alive ?? false
                 terminalTabs[index].shell = snapshot.shell ?? terminalTabs[index].shell
                 terminalTabs[index].cwd = snapshot.cwd ?? terminalTabs[index].cwd
@@ -755,10 +774,12 @@ final class AppModel: ObservableObject {
             terminalTabs[index] = TerminalTab(id: snapshot.id, title: title,
                                               output: snapshot.output ?? "", cursor: snapshot.cursor ?? 0,
                                               alive: snapshot.alive ?? true, shell: snapshot.shell,
-                                              cwd: snapshot.cwd)
+                                              cwd: snapshot.cwd, styled: snapshot.styled ?? "",
+                                              styledCursor: snapshot.styled_cursor ?? 0)
             if splitTerminalId == id { splitTerminalId = snapshot.id }
             activeTerminalId = snapshot.id
             terminalError = nil
+            saveTerminalLayout()
         } catch { terminalError = error.localizedDescription }
     }
 
@@ -799,6 +820,66 @@ final class AppModel: ObservableObject {
             if splitTerminalId == nil { terminalSplit = false }
         }
         terminalError = nil
+        if terminalTabs.isEmpty { clearTerminalLayoutIfEmpty() }
+        saveTerminalLayout()
+    }
+
+    func clearTerminalLayoutIfEmpty() {
+        if terminalTabs.isEmpty {
+            activeTerminalId = nil
+            terminalSplit = false
+            splitTerminalId = nil
+            saveTerminalLayout()
+        }
+    }
+
+    // MARK: terminal layout persistence
+
+    func saveTerminalLayout() {
+        let entries = terminalTabs.map { TerminalLayoutEntry(title: $0.title, cwd: $0.cwd) }
+        let activeIndex = activeTerminalId.flatMap { active in terminalTabs.firstIndex(where: { $0.id == active }) } ?? 0
+        let splitIndex = splitTerminalId.flatMap { split in terminalTabs.firstIndex(where: { $0.id == split }) }
+        let layout = TerminalLayoutState(entries: entries, activeIndex: activeIndex,
+                                         splitIndex: splitIndex, split: terminalSplit && splitIndex != nil)
+        if let data = try? JSONEncoder().encode(layout) {
+            UserDefaults.standard.set(data, forKey: terminalLayoutKey)
+        }
+    }
+
+    func restoreTerminalLayoutIfNeeded() async {
+        guard !didRestoreTerminalLayout else { return }
+        didRestoreTerminalLayout = true
+        guard terminalTabs.isEmpty,
+              let data = UserDefaults.standard.data(forKey: terminalLayoutKey),
+              let layout = try? JSONDecoder().decode(TerminalLayoutState.self, from: data),
+              !layout.entries.isEmpty else { return }
+        var restored: [TerminalTab] = []
+        for entry in layout.entries.prefix(16) {
+            var snap = try? await client.createTerminal(cwd: entry.cwd)
+            if snap == nil, entry.cwd != nil {
+                snap = try? await client.createTerminal(cwd: nil)
+            }
+            guard let snapshot = snap else { continue }
+            terminalSequence += 1
+            restored.append(TerminalTab(id: snapshot.id, title: entry.title,
+                                        output: snapshot.output ?? "", cursor: snapshot.cursor ?? 0,
+                                        alive: snapshot.alive ?? true, shell: snapshot.shell,
+                                        cwd: snapshot.cwd, styled: snapshot.styled ?? "",
+                                        styledCursor: snapshot.styled_cursor ?? 0))
+        }
+        guard !restored.isEmpty else { return }
+        terminalTabs = restored
+        let activeIndex = max(0, min(layout.activeIndex, restored.count - 1))
+        activeTerminalId = restored[activeIndex].id
+        if layout.split, let splitIndex = layout.splitIndex,
+           splitIndex >= 0, splitIndex < restored.count, splitIndex != activeIndex {
+            terminalSplit = true
+            splitTerminalId = restored[splitIndex].id
+        } else {
+            terminalSplit = false
+            splitTerminalId = nil
+        }
+        saveTerminalLayout()
     }
 
     private func parsedToolCalls(_ data: [String: JSONValue]) -> [ChatToolCall] {

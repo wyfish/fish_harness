@@ -626,3 +626,17 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 |---|---|
 | AC-120 | `SkillHub.create_skill(name, description, body)` 新建用户技能并拒绝重复/非法名/私钥内容；`save_skill` 编辑已有技能（含已安装技能同步更新 lock 哈希使审计仍通过）；`search` 全文匹配 SKILL.md 与引用文件并返回 match/snippet。CLI 增加 `skills create/edit`。Desktop API `POST /skills`、`PUT /skills/{name}`、GET /skills?query=全文；桌面技能页有“新建技能”与详情编辑保存，APIClient 有 createSkill/updateSkillContent。 |
 | AC-121 | `GET /library?q=部署说明` 返回 semantic=true 与按语义分数排序的 files，notes.md 命中且带 score/snippet；英文同义词 deployment guide 命中；不相关文件不误命中；原有元数据搜索仍工作。新增 tests/test_r36_skills_library.py 7 项并通过，全量测试通过，桌面构建/文档/证据/提交。 |
+
+---
+
+# Spec Revision r37 — 终端持久化、可配置上限、ANSI 彩色与输入法组合
+
+## Background
+补齐边界：终端标签/分屏不跨应用重启持久化；后端终端上限 8；终端无 ANSI 彩色；输入法逐字组合未接入。后端新增 styled 增量流（保留 SGR 颜色、剥离其他 CSI），Swift 以 NSAttributedString 渲染颜色；TerminalKeyTextView 接入 NSTextInputClient 组合输入（interpretKeyEvents / marked text）；AppModel 持久化 terminal layout 并在启动时按保存的 cwd/title 重建标签、active/split 状态；终端上限默认 16 且支持 FISH_TERMINAL_MAX_SESSIONS 配置。全屏 TUI/VT 光标定位仍不在本轮范围（清洗输出）。
+
+## Acceptance Criteria (r37, material ≤2)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-122 | terminals.py `max_sessions()` 默认 ≥16、支持 FISH_TERMINAL_MAX_SESSIONS、非法值回退；TerminalTextFilter(preserve_sgr=True) 保留 SGR 并继续剥离光标/清屏等 CSI；snapshot 输出 plain `output`（无 ESC）与独立 `styled`/`styled_cursor`；`GET /terminals/{id}` 传递 styled_since；桌面 TerminalTab/TerminalSnapshot/APIClient 接线 styled；TerminalSurfaceView AnsiTextRenderer 解析 SGR 并 setAttributedString 渲染。 |
+| AC-123 | AppModel 持久化 fish.layout.terminalLayout（TerminalLayoutEntry/State，title/cwd/activeIndex/splitIndex/split），启动 boot 调用 restoreTerminalLayoutIfNeeded 重建标签与分屏，关闭清空；TerminalKeyTextView 实现 insertText/setMarkedText/unmarkText/hasMarkedText/markedRange/selectedRange/firstRect/interpretKeyEvents 支持输入法组合；新增 tests/test_r37_terminal_persistence_ansi_ime.py 6 项全过，全量测试通过，桌面构建/文档/证据/提交。 |

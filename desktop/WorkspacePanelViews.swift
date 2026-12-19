@@ -483,6 +483,7 @@ struct RightOverviewPanel: View {
                 GeometryReader { geo in
                     TerminalSurface(
                         output: tab.output,
+                        styled: tab.styled,
                         alive: tab.alive,
                         fontScale: appearance.fontScale,
                         onSend: { keys in model.sendTerminalKeys(keys, tabId: id) }

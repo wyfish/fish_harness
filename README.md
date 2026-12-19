@@ -709,6 +709,15 @@ the fish Desktop shell was restructured to follow the same information architect
 - 资源库：`GET /library?q=` 升级为本地语义相关性搜索（零依赖：CJK 二元组/单字 + 英文词干 + 同义词扩展 + 短语加权），返回 `semantic: true`、`score`、`match`、`snippet`；支持“部署说明”→“安装与发布配置指南”、英文 deployment guide 等同义查询，原元数据搜索保留。
 - 测试：`tests/test_r36_skills_library.py` 7 项；全量 468 通过。
 
+### 终端持久化/ANSI 彩色/输入法组合（r37）
+
+- 布局持久化：桌面端把终端标签标题/工作目录、active/split 状态编码存到 `fish.layout.terminalLayout`；启动 boot 时按保存内容重建 PTY 标签（cwd 失效时回退默认目录）并恢复激活/分屏；关闭最后一个终端时清空布局。
+- 上限：后端默认终端上限 16，可用 `FISH_TERMINAL_MAX_SESSIONS`（1–64）调整；超限仍返回 `too many open terminals`。
+- ANSI 彩色：后端新增独立 `styled` 增量流（`styled_cursor`，保留 SGR 颜色、剥离其它 CSI/光标控制，plain `output` 仍无 ESC）；`GET /terminals/{id}?since=&styled_since=` 返回两路；桌面 `TerminalTab.styled` + `AnsiTextRenderer` 解析 SGR（16/256/真彩色、加粗/斜体/下划线/背景）并用 `NSAttributedString` 渲染。
+- 输入法：`TerminalKeyTextView` 接入 `interpretKeyEvents` + `insertText`/`setMarkedText`/`unmarkText`/`hasMarkedText`/`markedRange`/`selectedRange`/`firstRect`，支持中文输入法组合提交后送入 PTY；特殊键/Ctrl/Option 仍走原始字节编码。
+- 实测：AX 启动恢复 `R37恢复终端` 成功（默认 layout 注入后启动）；全量 474 测试通过。
+- 仍有限制：未实现 VT100 全屏网格/光标定位（全屏 TUI 如 vim/top 的 alternate screen 不完整，ANSI 颜色/基础行编辑可用）。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -771,7 +780,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (468 tests, offline)
+tests/                    unittest suite (474 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

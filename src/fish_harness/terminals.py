@@ -20,8 +20,18 @@ import time
 import uuid
 
 MAX_BUFFER_CHARS = 200_000
-MAX_SESSIONS = 8
+DEFAULT_MAX_SESSIONS = 16
+MAX_SESSIONS = DEFAULT_MAX_SESSIONS
 ALLOWED_SHELLS = ("/bin/zsh", "/bin/bash", "/bin/sh")
+
+
+def max_sessions() -> int:
+    raw = os.environ.get("FISH_TERMINAL_MAX_SESSIONS", "")
+    try:
+        value = int(str(raw).strip()) if str(raw).strip() else DEFAULT_MAX_SESSIONS
+    except (TypeError, ValueError):
+        value = DEFAULT_MAX_SESSIONS
+    return max(1, min(64, value))
 
 
 def _is_utf8(value: str | None) -> bool:
@@ -51,9 +61,11 @@ class TerminalTextFilter:
     line replacement so zsh prompts / progress bars do not leave garbage.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, preserve_sgr: bool = False) -> None:
         self._state = "normal"
         self._pending_cr = False
+        self._preserve_sgr = bool(preserve_sgr)
+        self._csi_params = ""
 
     @staticmethod
     def _erase_current_line(buffer: str) -> str:
@@ -98,6 +110,7 @@ class TerminalTextFilter:
             elif state == "esc":
                 if ch == "[":
                     self._state = "csi"
+                    self._csi_params = ""
                 elif ch == "]":
                     self._state = "osc"
                 elif ch in "()*+#%":
@@ -108,7 +121,12 @@ class TerminalTextFilter:
                 self._state = "normal"
             elif state == "csi":
                 if "@" <= ch <= "~":
+                    if self._preserve_sgr and ch == "m":
+                        out.append("\x1b[" + self._csi_params + "m")
+                    self._csi_params = ""
                     self._state = "normal"
+                elif len(self._csi_params) < 32:
+                    self._csi_params += ch
             elif state == "osc":
                 if ch == "\x07":
                     self._state = "normal"
@@ -134,7 +152,11 @@ class TerminalSession:
         self._buffer = ""
         self._base = 0
         self._total = 0
+        self._styled_buffer = ""
+        self._styled_base = 0
+        self._styled_total = 0
         self._text_filter = TerminalTextFilter()
+        self._styled_filter = TerminalTextFilter(preserve_sgr=True)
         self._alive = True
         self._exit_code: int | None = None
         self._closed = False
@@ -185,6 +207,13 @@ class TerminalSession:
         if len(self._buffer) > MAX_BUFFER_CHARS:
             self._buffer = self._buffer[-MAX_BUFFER_CHARS:]
         self._base = max(0, self._total - len(self._buffer))
+        styled_old_len = len(self._styled_buffer)
+        styled_merged = self._styled_filter.feed(text, self._styled_buffer)
+        self._styled_total = max(0, self._styled_total + len(styled_merged) - styled_old_len)
+        self._styled_buffer = styled_merged
+        if len(self._styled_buffer) > MAX_BUFFER_CHARS:
+            self._styled_buffer = self._styled_buffer[-MAX_BUFFER_CHARS:]
+        self._styled_base = max(0, self._styled_total - len(self._styled_buffer))
 
     def _read_loop(self) -> None:
         decoder = codecs.getincrementaldecoder("utf-8")("replace")
@@ -253,7 +282,7 @@ class TerminalSession:
             except OSError:
                 return False
 
-    def snapshot(self, since: int | None = None) -> dict:
+    def snapshot(self, since: int | None = None, styled_since: int | None = None) -> dict:
         with self._lock:
             cursor = self._total if since is None else max(0, int(since or 0))
             if cursor < self._base:
@@ -265,6 +294,16 @@ class TerminalSession:
             else:
                 output = self._buffer[cursor - self._base:]
                 next_cursor = self._total
+            scursor = self._styled_total if styled_since is None else max(0, int(styled_since or 0))
+            if scursor < self._styled_base:
+                styled = self._styled_buffer
+                next_scursor = self._styled_total
+            elif scursor >= self._styled_total:
+                styled = ""
+                next_scursor = self._styled_total
+            else:
+                styled = self._styled_buffer[scursor - self._styled_base:]
+                next_scursor = self._styled_total
             exit_code = self._exit_code
             if exit_code is None:
                 try:
@@ -281,6 +320,8 @@ class TerminalSession:
                 "rows": self.rows,
                 "output": output,
                 "cursor": next_cursor,
+                "styled": styled,
+                "styled_cursor": next_scursor,
             }
 
     def close(self) -> None:
@@ -354,7 +395,7 @@ class TerminalManager:
             raise ValueError(f"unsupported shell: {chosen}")
         with self._lock:
             live = [session for session in self._sessions.values() if session._alive]
-            if len(live) >= MAX_SESSIONS:
+            if len(live) >= max_sessions():
                 raise ValueError("too many open terminals")
             session_id = uuid.uuid4().hex[:10]
             session = TerminalSession(session_id, str(target), chosen, env=env,
@@ -366,11 +407,12 @@ class TerminalManager:
         with self._lock:
             return self._sessions.get(session_id)
 
-    def snapshot(self, session_id: str, since: int | None = None) -> dict | None:
+    def snapshot(self, session_id: str, since: int | None = None,
+                 styled_since: int | None = None) -> dict | None:
         session = self._get(session_id)
         if session is None:
             return None
-        return session.snapshot(since=since)
+        return session.snapshot(since=since, styled_since=styled_since)
 
     def write(self, session_id: str, text: str) -> bool | None:
         session = self._get(session_id)

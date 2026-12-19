@@ -1,0 +1,29 @@
+{
+  "id": "T90",
+  "type": "code",
+  "objective": "实现终端 styled ANSI 输出、可配置上限、Swift 属性渲染与输入法组合、布局持久化。",
+  "scope": "src/fish_harness/terminals.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/WorkspacePanelViews.swift, desktop/TerminalSurfaceView.swift, tests/test_r37_terminal_persistence_ansi_ime.py",
+  "files": [
+    "src/fish_harness/terminals.py",
+    "src/fish_harness/desktop_api.py",
+    "desktop/Models.swift",
+    "desktop/APIClient.swift",
+    "desktop/FishHarnessApp.swift",
+    "desktop/WorkspacePanelViews.swift",
+    "desktop/TerminalSurfaceView.swift",
+    "tests/test_r37_terminal_persistence_ansi_ime.py"
+  ],
+  "checks": [
+    "tests/test_r37_terminal_persistence_ansi_ime.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T88"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r37",
+  "status": "complete"
+}

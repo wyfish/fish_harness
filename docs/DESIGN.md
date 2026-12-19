@@ -528,3 +528,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - desktop_api.py: POST /skills、PUT /skills/{name}；_semantic_terms/_semantic_score/_term_in_text + _library semantic ranking（score/match/snippet）。
 - CLI: skills create/edit（--description/--body/--from-file）；Swift: createSkill/updateSkillContent；Views2 新建技能 sheet、详情编辑/保存修改、全文搜索占位文案。
 - 测试：tests/test_r36_skills_library.py 7 项；全量 468。
+
+## v0.37 终端持久化/ANSI/IME（r37）
+
+- terminals.py: max_sessions()（默认 16、env 1–64）；TerminalTextFilter(preserve_sgr)；TerminalSession 双流 plain/styled；snapshot(since, styled_since) 返回 styled/styled_cursor；desktop_api 透传 styled_since。
+- Swift: Models TerminalTab styled/styledCursor + TerminalLayoutEntry/State；APIClient styledSince；AppModel save/restoreTerminalLayoutIfNeeded（fish.layout.terminalLayout）；WorkspacePanelViews 传 styled；TerminalSurfaceView AnsiTextRenderer SGR 解析 + NSAttributedString；TerminalKeyTextView IME NSTextInputClient 回调。
+- 测试：tests/test_r37_terminal_persistence_ansi_ime.py 6 项；全量 474；AX 恢复布局实测。

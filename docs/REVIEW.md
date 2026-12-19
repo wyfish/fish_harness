@@ -298,3 +298,9 @@
 - SkillHub create/save/search 全文（含引用文件）；CLI/API/桌面 UI 接线；已安装技能编辑后 lock/audit 一致。
 - 资源库零依赖语义排序（CJK 二元组+同义词+短语），API 返回 semantic/score/match/snippet。
 - 测试 7 项新增；RED 7 失败 0 错误 → GREEN 468/468；TDD valid。
+
+## r37 — 终端持久化/ANSI 彩色/输入法组合（T90–T91）
+
+- 终端上限 16 可配置；styled 流保留 SGR 不改 plain 输出；Swift AnsiTextRenderer 着色；IKE 组合输入回调；terminal layout 持久化并在 boot 恢复（AX 实测 R37恢复终端）。
+- 限制：全屏 TUI/光标网格仍未实现。
+- 测试 6 项新增；RED 6 失败 0 错误 → GREEN 474/474；TDD valid。

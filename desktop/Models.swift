@@ -414,6 +414,8 @@ struct TerminalSnapshot: Codable, Identifiable {
     var rows: Int?
     var output: String?
     var cursor: Int?
+    var styled: String?
+    var styled_cursor: Int?
 }
 
 struct TerminalListResponse: Codable {
@@ -429,6 +431,20 @@ struct TerminalTab: Identifiable, Hashable {
     var alive: Bool = true
     var shell: String?
     var cwd: String?
+    var styled: String = ""
+    var styledCursor: Int = 0
+}
+
+struct TerminalLayoutEntry: Codable, Hashable {
+    var title: String
+    var cwd: String?
+}
+
+struct TerminalLayoutState: Codable, Hashable {
+    var entries: [TerminalLayoutEntry]
+    var activeIndex: Int
+    var splitIndex: Int?
+    var split: Bool
 }
 
 struct WorkspaceRow: Codable, Identifiable, Hashable {

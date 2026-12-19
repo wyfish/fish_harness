@@ -600,8 +600,8 @@ final class APIClient {
         if let cwd = cwd, !cwd.isEmpty { body["cwd"] = cwd }
         return try await send("POST", "/terminals", body: body, as: TerminalSnapshot.self)
     }
-    func terminalSnapshot(_ id: String, since: Int) async throws -> TerminalSnapshot {
-        try await get("/terminals/\(APIClient.enc(id))?since=\(since)")
+    func terminalSnapshot(_ id: String, since: Int, styledSince: Int = 0) async throws -> TerminalSnapshot {
+        try await get("/terminals/\(APIClient.enc(id))?since=\(since)&styled_since=\(styledSince)")
     }
     func terminalInput(_ id: String, text: String) async throws {
         _ = try await send("POST", "/terminals/\(APIClient.enc(id))/input",

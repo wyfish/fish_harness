@@ -85,6 +85,7 @@ final class TerminalKeyTextView: NSTextView {
     var keyHandler: ((String) -> Void)?
     var focusHandler: (() -> Void)?
     var blurHandler: (() -> Void)?
+    private var markedText = ""
 
     override var acceptsFirstResponder: Bool { true }
 
@@ -114,11 +115,66 @@ final class TerminalKeyTextView: NSTextView {
             super.keyDown(with: event)
             return
         }
-        if let sequence = TerminalKeyEncoder.sequence(for: event) {
-            keyHandler?(sequence)
+        let modifiers = event.modifierFlags.intersection([.control, .option, .shift])
+        let specialCodes: Set<UInt16> = [36, 76, 51, 117, 48, 53, 123, 124, 125, 126,
+                                         115, 119, 116, 121, 122, 120, 99, 118,
+                                         96, 97, 98, 100, 101, 109, 103, 111]
+        if specialCodes.contains(event.keyCode) || modifiers.contains(.control) || modifiers.contains(.option) {
+            if let sequence = TerminalKeyEncoder.sequence(for: event) {
+                markedText = ""
+                keyHandler?(sequence)
+                return
+            }
+        }
+        interpretKeyEvents([event])
+    }
+
+    override func insertText(_ string: Any, replacementRange: NSRange) {
+        markedText = ""
+        if let text = string as? String, !text.isEmpty {
+            keyHandler?(text)
+        }
+    }
+
+    override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        markedText = (string as? String) ?? ""
+    }
+
+    override func unmarkText() {
+        markedText = ""
+    }
+
+    override func hasMarkedText() -> Bool {
+        !markedText.isEmpty
+    }
+
+    override func markedRange() -> NSRange {
+        markedText.isEmpty ? NSRange(location: NSNotFound, length: 0)
+            : NSRange(location: 0, length: markedText.utf16.count)
+    }
+
+    override func selectedRange() -> NSRange {
+        NSRange(location: markedText.utf16.count, length: 0)
+    }
+
+    override func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
+        let local = NSRect(x: 8, y: 8, width: 1, height: 18)
+        if let window = self.window {
+            return window.convertToScreen(convert(local, to: nil))
+        }
+        return local
+    }
+
+    override func characterIndex(for point: NSPoint) -> Int {
+        0
+    }
+
+    override func doCommand(by selector: Selector) {
+        if selector == #selector(NSResponder.cancelOperation(_:)) {
+            unmarkText()
             return
         }
-        super.keyDown(with: event)
+        super.doCommand(by: selector)
     }
 
     override func paste(_ sender: Any?) {
@@ -130,8 +186,139 @@ final class TerminalKeyTextView: NSTextView {
     }
 }
 
+struct AnsiTextStyle {
+    var foreground: NSColor?
+    var background: NSColor?
+    var bold = false
+    var italic = false
+    var underline = false
+    var dim = false
+}
+
+enum AnsiTextRenderer {
+    static func ansiColor(_ index: Int) -> NSColor {
+        let table: [(CGFloat, CGFloat, CGFloat)] = [
+            (0.10, 0.10, 0.10), (0.80, 0.20, 0.20), (0.20, 0.70, 0.25), (0.80, 0.70, 0.15),
+            (0.25, 0.40, 0.85), (0.70, 0.25, 0.75), (0.20, 0.70, 0.75), (0.80, 0.80, 0.80),
+            (0.45, 0.45, 0.45), (0.95, 0.35, 0.35), (0.35, 0.85, 0.40), (0.95, 0.85, 0.35),
+            (0.45, 0.60, 0.98), (0.90, 0.45, 0.95), (0.35, 0.85, 0.90), (0.95, 0.95, 0.95),
+        ]
+        let c = table[max(0, min(15, index))]
+        return NSColor(calibratedRed: c.0, green: c.1, blue: c.2, alpha: 1)
+    }
+
+    static func color256(_ value: Int) -> NSColor {
+        if value < 16 { return ansiColor(value) }
+        if value < 232 {
+            let n = value - 16
+            let r = n / 36, g = (n / 6) % 6, b = n % 6
+            let levels: [CGFloat] = [0, 0.37, 0.55, 0.72, 0.87, 1.0]
+            return NSColor(calibratedRed: levels[r], green: levels[g], blue: levels[b], alpha: 1)
+        }
+        let gray = CGFloat(max(0, min(23, value - 232))) / 23.0
+        return NSColor(calibratedWhite: gray, alpha: 1)
+    }
+
+    static func parseSGR(_ params: String, state: inout AnsiTextStyle) {
+        let parts = params.split(separator: ";", omittingEmptySubsequences: false).map { Int($0) ?? 0 }
+        let codes = parts.isEmpty ? [0] : parts
+        var i = 0
+        while i < codes.count {
+            let code = codes[i]
+            switch code {
+            case 0: state = AnsiTextStyle()
+            case 1: state.bold = true
+            case 2: state.dim = true
+            case 3: state.italic = true
+            case 4: state.underline = true
+            case 22: state.bold = false; state.dim = false
+            case 23: state.italic = false
+            case 24: state.underline = false
+            case 30...37: state.foreground = ansiColor(code - 30)
+            case 39: state.foreground = nil
+            case 40...47: state.background = ansiColor(code - 40)
+            case 49: state.background = nil
+            case 90...97: state.foreground = ansiColor(code - 90 + 8)
+            case 100...107: state.background = ansiColor(code - 100 + 8)
+            case 38, 48:
+                let isForeground = code == 38
+                if i + 1 < codes.count {
+                    if codes[i + 1] == 5, i + 2 < codes.count {
+                        let c = color256(codes[i + 2])
+                        if isForeground { state.foreground = c } else { state.background = c }
+                        i += 2
+                    } else if codes[i + 1] == 2, i + 4 < codes.count {
+                        let c = NSColor(calibratedRed: CGFloat(codes[i + 2]) / 255.0,
+                                        green: CGFloat(codes[i + 3]) / 255.0,
+                                        blue: CGFloat(codes[i + 4]) / 255.0, alpha: 1)
+                        if isForeground { state.foreground = c } else { state.background = c }
+                        i += 4
+                    }
+                }
+            default: break
+            }
+            i += 1
+        }
+    }
+
+    static func attributed(_ text: String, font: NSFont, defaultColor: NSColor) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+        var state = AnsiTextStyle()
+        var buffer = ""
+        let chars = Array(text)
+        var index = 0
+
+        func flush() {
+            guard !buffer.isEmpty else { return }
+            var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: defaultColor]
+            if state.bold || state.italic {
+                var traits: NSFontTraitMask = []
+                if state.bold { traits.insert(.boldFontMask) }
+                if state.italic { traits.insert(.italicFontMask) }
+                attrs[.font] = NSFontManager.shared.convert(font, toHaveTrait: traits)
+            }
+            if let fg = state.foreground {
+                attrs[.foregroundColor] = state.dim ? fg.withAlphaComponent(0.65) : fg
+            }
+            if let bg = state.background { attrs[.backgroundColor] = bg }
+            if state.underline { attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+            result.append(NSAttributedString(string: buffer, attributes: attrs))
+            buffer = ""
+        }
+
+        while index < chars.count {
+            let ch = chars[index]
+            if ch == "\u{1b}", index + 1 < chars.count, chars[index + 1] == "[" {
+                var j = index + 2
+                var params = ""
+                while j < chars.count, !(chars[j] >= "@" && chars[j] <= "~") {
+                    params.append(chars[j])
+                    j += 1
+                }
+                if j < chars.count, chars[j] == "m" {
+                    flush()
+                    var next = state
+                    parseSGR(params, state: &next)
+                    state = next
+                }
+                index = min(chars.count, j + 1)
+                continue
+            }
+            if ch == "\u{1b}" {
+                index += 2
+                continue
+            }
+            buffer.append(ch)
+            index += 1
+        }
+        flush()
+        return result
+    }
+}
+
 struct TerminalSurfaceRepresentable: NSViewRepresentable {
     let output: String
+    let styled: String
     let alive: Bool
     let fontScale: Double
     let onSend: (String) -> Void
@@ -191,18 +378,20 @@ struct TerminalSurfaceRepresentable: NSViewRepresentable {
         textView.blurHandler = onBlur
 
         let rendered: String
-        if output.isEmpty && !alive {
+        if output.isEmpty && styled.isEmpty && !alive {
             rendered = "终端已退出"
         } else {
-            rendered = output
+            rendered = styled.isEmpty ? output : styled
         }
         if context.coordinator.lastOutput != rendered {
             let clip = scrollView.contentView.bounds
             let documentHeight = textView.frame.height
             let atBottom = clip.maxY >= documentHeight - 28 || documentHeight <= clip.height + 28
             context.coordinator.lastOutput = rendered
-            textView.string = rendered
-            textView.font = NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
+            let mono = NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
+            let attributed = AnsiTextRenderer.attributed(rendered, font: mono, defaultColor: .textColor)
+            textView.textStorage?.setAttributedString(attributed)
+            textView.font = mono
             textView.textColor = .textColor
             textView.textContainerInset = NSSize(width: 8, height: 8)
             if atBottom {
@@ -226,6 +415,7 @@ final class TerminalFocusState: ObservableObject {
 /// to the PTY shell, no bottom input field or send button.
 struct TerminalSurface: View {
     let output: String
+    let styled: String
     let alive: Bool
     let fontScale: Double
     let onSend: (String) -> Void
@@ -235,6 +425,7 @@ struct TerminalSurface: View {
         ZStack {
             TerminalSurfaceRepresentable(
                 output: output,
+                styled: styled,
                 alive: alive,
                 fontScale: fontScale,
                 onSend: onSend,

@@ -1151,7 +1151,12 @@ def _terminals(console, home, query, method, segs, body):
                 since = None if since_raw is None else int(since_raw)
             except (TypeError, ValueError):
                 since = None
-            snapshot = _TERMINALS.snapshot(session_id, since)
+            styled_raw = _first(query, "styled_since")
+            try:
+                styled_since = None if styled_raw is None else int(styled_raw)
+            except (TypeError, ValueError):
+                styled_since = None
+            snapshot = _TERMINALS.snapshot(session_id, since, styled_since)
             if snapshot is None:
                 raise KeyError(f"unknown terminal: {session_id}")
             return 200, snapshot
