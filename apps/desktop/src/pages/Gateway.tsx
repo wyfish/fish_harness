@@ -52,7 +52,7 @@ export default function GatewayPage({ api, notify }: { api: FishAPI; notify: Not
               {['telegram', 'weixin', 'qq', 'feishu', 'http', 'filequeue', 'memory'].map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
             <button className="small secondary" onClick={() => void loadPairs()}>查看待配对</button>
-            <input placeholder="配对码" value={pairCode} onChange={(e) => setPairCode(e.target.value)} />
+            <input aria-label="配对码" placeholder="配对码" value={pairCode} onChange={(e) => setPairCode(e.target.value)} />
             <button onClick={async () => { try { await api.pairApprove(platform, pairCode); setPairCode(''); notify('已批准配对'); await load() } catch (err: any) { notify(err.message) } }}>批准配对</button>
           </div>
           {pairs.length > 0 && <Pre value={pairs} limit={2000} />}
@@ -63,7 +63,7 @@ export default function GatewayPage({ api, notify }: { api: FishAPI; notify: Not
       </Card>
       <Card title="远程设备" actions={<button className="secondary" onClick={() => void loadRemote()}>刷新设备</button>}>
         <div className="row gap wrap">
-          <input value={remoteName} onChange={(e) => setRemoteName(e.target.value)} placeholder="设备名称" />
+          <input aria-label="设备名称" value={remoteName} onChange={(e) => setRemoteName(e.target.value)} placeholder="设备名称" />
           <button onClick={async () => { try { const res = await api.remotePairStart(remoteName); setCode(res.code || ''); await loadRemote() } catch (err: any) { notify(err.message) } }}>生成配对码</button>
           {code && <code className="pair-code">{code}</code>}
         </div>
@@ -78,7 +78,7 @@ export default function GatewayPage({ api, notify }: { api: FishAPI; notify: Not
       </Card>
       <Card title="远程客户端调试">
         <div className="row gap wrap">
-          <input className="grow" type="password" placeholder="设备 token" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
+          <input aria-label="设备 token" className="grow" type="password" placeholder="设备 token" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
           <button onClick={async () => {
             try { const res = await api.remoteClientStatus(token); setClientStatus(res); notify(`设备 ${res.device?.name || res.device?.id} · 待处理 ${res.messages_pending ?? 0}`) } catch (err: any) { notify(err.message) }
           }}>远程客户端状态</button>
@@ -88,7 +88,7 @@ export default function GatewayPage({ api, notify }: { api: FishAPI; notify: Not
         </div>
         {clientStatus && <Pre value={clientStatus} limit={1500} />}
         <div className="row gap wrap">
-          <input className="grow" placeholder="通过远程客户端发送文本…" value={sendText} onChange={(e) => setSendText(e.target.value)} />
+          <input aria-label="通过远程客户端发送文本" className="grow" placeholder="通过远程客户端发送文本…" value={sendText} onChange={(e) => setSendText(e.target.value)} />
           <button className="secondary" onClick={async () => {
             if (!sendText.trim()) return
             try { await api.remoteClientSend(token, sendText.trim()); setSendText(''); notify('已发送远程消息') } catch (err: any) { notify(err.message) }

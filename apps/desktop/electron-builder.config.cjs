@@ -17,6 +17,7 @@ module.exports = {
   asar: true,
   mac: {
     target: ['dmg', 'zip'],
+    icon: 'build/icon.icns',
     category: 'public.app-category.developer-tools',
     hardenedRuntime: true,
     gatekeeperAssess: false,
@@ -25,10 +26,12 @@ module.exports = {
   },
   win: {
     target: ['nsis'],
+    icon: 'build/icon.ico',
   },
   linux: {
     target: ['AppImage', 'deb'],
     category: 'Development',
+    icon: 'build/icons',
   },
   nsis: {
     oneClick: false,

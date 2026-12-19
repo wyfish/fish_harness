@@ -451,7 +451,7 @@ export default function Chat(props: ChatProps) {
       <div className={`chat-layout ${rightVisible ? 'with-right' : ''}`}>
         <aside className="chat-sessions">
           <div className="row gap">
-            <input placeholder="搜索会话…" value={sessionQuery} onChange={(e) => setSessionQuery(e.target.value)} />
+            <input aria-label="搜索会话" placeholder="搜索会话…" value={sessionQuery} onChange={(e) => setSessionQuery(e.target.value)} />
             <button className="small" onClick={newChat} title="新建对话">＋</button>
           </div>
           <div className="session-groups">
@@ -610,7 +610,7 @@ function SessionRow({ row, active, workspaces, api, onSelect, onAction }: {
           <button onClick={() => { setMenu(false); void onAction(() => api.setSessionUnread(row.id, !row.unread), row.unread ? '已标为已读' : '已标为未读') }}>{row.unread ? '标为已读' : '标为未读'}</button>
           <button onClick={() => { setMenu(false); void onAction(() => api.archiveSession(row.id, !row.archived), '已归档') }}>归档</button>
           <button onClick={() => { setMenu(false); navigator.clipboard?.writeText(row.id); }}>复制会话 ID</button>
-          <select defaultValue="" onChange={(e) => {
+          <select aria-label="移动到工作区" defaultValue="" onChange={(e) => {
             const value = e.target.value
             setMenu(false)
             void onAction(() => api.moveSessionWorkspace(row.id, value || null), '已移动工作区')

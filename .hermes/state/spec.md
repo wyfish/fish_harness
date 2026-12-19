@@ -874,3 +874,14 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-181 | macOS 原生壳：hiddenInset 标题栏与拖拽区、主题匹配 backgroundColor、窗口 bounds 持久化、原生确认对话框、完整应用菜单（设置…⌘,/新建对话⌘N/显示隐藏侧栏⌘B/关于）、菜单事件接线。 |
 | AC-182 | 信息架构：设置首页→概览并移除开发诊断/架构说明（运行环境进诊断）；Agents 去除重复新建入口、空数据禁用清除；Market 首次空态 CTA、批量操作禁用；Cron 新建任务/下次运行预览；侧栏工作区空态 CTA；状态栏术语本地化；0 计数隐藏。 |
 | AC-183 | 验证：test_r60 + r58/r59 更新；npm typecheck/vitest/smoke；Python 全量；TDD valid；重开 Electron 截图检查。 |
+
+---
+
+# Spec Revision r61 — 完成剩余 UX 优化
+
+| ID | 可观察结果 |
+|---|---|
+| AC-184 | TokenField/ColorWell 落地：Agents 技能/禁用工具/MCP/插件改为可增删 token 输入；头像颜色使用带色值/预设的 ColorWell；ui 组件可访问（role=group/aria-label/移除按钮）。 |
+| AC-185 | 路由懒加载 + Suspense；Sessions/Agents/Market/Cron 骨架屏；Sessions 搜索 useDeferredValue；归档/置顶支持 Undo；后端离线横幅与重试；toast 支持 action。 |
+| AC-186 | Electron smoke 增加运行时 a11y 审计（无名按钮/无标签输入/tab aria-selected/dialog aria-modal 等）并输出 a11y 统计；补齐剩余 aria-label/htmlFor；index lang=zh-CN。 |
+| AC-187 | CSS 增加 token/color/skeleton/offline/toast-action/field-control 与 content-visibility 长列表优化；验证 test_r61 + 全量测试 + smoke + TDD valid。 |

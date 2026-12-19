@@ -1129,3 +1129,56 @@ pre { background: var(--dsw-alias-interactive-bg-hover); border: 0.5px solid var
   :root { --dsw-alias-border-l2: rgba(0, 0, 0, 0.30); --dsw-alias-border-l3: rgba(0, 0, 0, 0.36); --dsw-alias-interactive-bg-hover: rgba(38, 49, 72, 0.12); }
   :root[data-theme='dark'] { --dsw-alias-border-l2: rgba(255, 255, 255, 0.30); --dsw-alias-border-l3: rgba(255, 255, 255, 0.36); }
 }
+
+
+/* r61: token fields, color well, skeletons, offline banner, undo toast, list rendering */
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.field > label { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }
+.field-control { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.token-field {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 36px; padding: 4px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l3); border-radius: 8px; background: var(--dsw-alias-bg-layer-1);
+}
+.token-field:focus-within { border-color: var(--dsw-alias-state-business-primary); box-shadow: 0 0 0 2px var(--dsw-alias-state-business-tertiary); }
+.token-field input { flex: 1; min-width: 120px; height: 26px; min-height: 26px; padding: 2px 4px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.token-field input:focus { border: 0; box-shadow: none; outline: none; }
+.token-chip {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 4px 0 8px;
+  border-radius: 6px; background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-label-primary);
+  font-size: 12px; line-height: 20px;
+}
+.token-remove { width: 18px; height: 18px; min-width: 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font-size: 13px; line-height: 1; }
+.token-remove:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.token-presets { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.token-preset { height: 22px; padding: 0 7px; border: 0; border-radius: 6px; background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); font-size: 11px; }
+
+.color-well { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; }
+.color-well input[type='color'] { width: 40px; height: 32px; min-width: 40px; min-height: 32px; padding: 2px; border-radius: 8px; }
+.color-well code { font-size: 12px; color: var(--dsw-alias-label-tertiary); }
+.color-swatches { display: flex; flex-wrap: wrap; gap: 4px; }
+.color-swatch { width: 22px; height: 22px; min-width: 22px; padding: 0; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l3); }
+.color-swatch.active { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: 1px; }
+
+.skeleton { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
+.skeleton-row {
+  height: 42px; border-radius: 8px;
+  background: linear-gradient(90deg, var(--dsw-alias-interactive-bg-hover) 25%, var(--dsw-alias-border-l1) 37%, var(--dsw-alias-interactive-bg-hover) 63%);
+  background-size: 400% 100%; animation: skeleton-pulse 1.4s ease infinite;
+}
+@keyframes skeleton-pulse { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+
+.offline-banner {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 180;
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+  border: 0.5px solid rgba(255, 115, 115, 0.42); border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-state-error-primary);
+  box-shadow: var(--dsw-elevation-prominent); font-size: 12px;
+}
+.toast { display: flex; align-items: center; gap: 10px; }
+.toast-action { height: 26px; padding: 0 10px; border-radius: 7px; border: 0; background: var(--dsw-alias-state-business-tertiary); color: var(--dsw-alias-state-business-text); font-size: 12px; font-weight: 600; }
+.page-loading { padding: 32px; color: var(--dsw-alias-label-tertiary); font-size: 13px; }
+
+.list-row, .cron-job, .workspace-node { content-visibility: auto; contain-intrinsic-size: auto 48px; }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-row { animation: none; }
+}

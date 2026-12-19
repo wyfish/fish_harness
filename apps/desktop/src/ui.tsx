@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 
-export type Notify = (message: string) => void
+export type Notify = (message: string, action?: { label: string; run: () => void | Promise<void> }) => void
 
 export function short(value: any, limit = 2000) {
   try { return JSON.stringify(value, null, 2).slice(0, limit) } catch { return String(value).slice(0, limit) }
@@ -83,6 +83,97 @@ export function useLocalState<T>(key: string, initial: T): [T, (value: T) => voi
     try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* ignore */ }
   }
   return [value, update]
+}
+
+
+const COLOR_PRESETS = ['#4176e6', '#7aaaff', '#22c55e', '#f59e0b', '#ef4444', '#a78bfa', '#0f1115', '#64748b']
+
+export function TokenField({ id, value, onChange, placeholder, label, presets }: {
+  id?: string
+  value: string
+  onChange: (value: string) => void
+  placeholder?: string
+  label?: string
+  presets?: string[]
+}) {
+  const tokens = value.split(',').map((item) => item.trim()).filter(Boolean)
+  const [draft, setDraft] = useState('')
+  const add = (raw: string) => {
+    const parts = raw.split(/[,\n]/).map((item) => item.trim()).filter(Boolean)
+    if (!parts.length) return
+    onChange(Array.from(new Set([...tokens, ...parts])).join(', '))
+    setDraft('')
+  }
+  const remove = (token: string) => onChange(tokens.filter((item) => item !== token).join(', '))
+  return (
+    <div className="token-field" role="group" aria-label={label || placeholder || '标签'}>
+      {tokens.map((token) => (
+        <span className="token-chip" key={token}>
+          <span>{token}</span>
+          <button type="button" className="token-remove" aria-label={`移除 ${token}`} onClick={() => remove(token)}>×</button>
+        </span>
+      ))}
+      <input
+        id={id}
+        aria-label={label || placeholder || '添加标签'}
+        value={draft}
+        placeholder={tokens.length ? (placeholder || '添加…') : (placeholder || '输入后回车添加')}
+        onChange={(event) => {
+          const next = event.target.value
+          if (next.includes(',') || next.includes('\n')) add(next)
+          else setDraft(next)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') { event.preventDefault(); add(draft) }
+          else if (event.key === 'Backspace' && !draft && tokens.length) remove(tokens[tokens.length - 1])
+        }}
+        onBlur={() => { if (draft.trim()) add(draft) }}
+      />
+      {presets && presets.length > 0 && (
+        <span className="token-presets">
+          {presets.filter((item) => !tokens.includes(item)).slice(0, 5).map((item) => (
+            <button type="button" key={item} className="token-preset" onClick={() => add(item)}>{item}</button>
+          ))}
+        </span>
+      )}
+    </div>
+  )
+}
+
+export function ColorWell({ id, value, onChange, label }: {
+  id?: string
+  value: string
+  onChange: (value: string) => void
+  label?: string
+}) {
+  const current = value || '#4176e6'
+  return (
+    <div className="color-well" role="group" aria-label={label || '颜色'}>
+      <input id={id} type="color" aria-label={label || '颜色选择器'} value={current} onChange={(event) => onChange(event.target.value)} />
+      <code>{current}</code>
+      <div className="color-swatches" role="group" aria-label="预设颜色">
+        {COLOR_PRESETS.map((color) => (
+          <button
+            type="button"
+            key={color}
+            className={`color-swatch ${current.toLowerCase() === color ? 'active' : ''}`}
+            style={{ background: color }}
+            aria-label={`选择颜色 ${color}`}
+            aria-pressed={current.toLowerCase() === color}
+            onClick={() => onChange(color)}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function Skeleton({ rows = 3, label = '正在加载' }: { rows?: number; label?: string }) {
+  return (
+    <div className="skeleton" role="status" aria-live="polite" aria-label={label}>
+      {Array.from({ length: rows }).map((_, index) => <div className="skeleton-row" key={index} />)}
+    </div>
+  )
 }
 
 export type PromptOptions = {

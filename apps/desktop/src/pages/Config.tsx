@@ -52,29 +52,29 @@ export default function ConfigPage({ api, notify, onChanged }: { api: FishAPI; n
     const value = values[field.key]
     const set = (next: any) => setValues((prev) => ({ ...prev, [field.key]: next }))
     if (field.type === 'bool') {
-      return <input type="checkbox" checked={Boolean(value)} onChange={(e) => set(e.target.checked)} />
+      return <input type="checkbox" aria-label="启用此项" checked={Boolean(value)} onChange={(e) => set(e.target.checked)} />
     }
     if (field.type === 'select') {
       return (
-        <select value={String(value ?? '')} onChange={(e) => set(e.target.value)}>
+        <select aria-label="配置选项" value={String(value ?? '')} onChange={(e) => set(e.target.value)}>
           {(field.options || []).map((opt: string) => <option key={opt} value={opt}>{opt}</option>)}
         </select>
       )
     }
     if (field.type === 'number') {
-      return <input type="number" value={value ?? ''} onChange={(e) => set(e.target.value === '' ? '' : Number(e.target.value))} />
+      return <input type="number" aria-label="数值" value={value ?? ''} onChange={(e) => set(e.target.value === '' ? '' : Number(e.target.value))} />
     }
     if (field.type === 'textarea') {
-      return <textarea rows={3} value={value ?? ''} onChange={(e) => set(e.target.value)} />
+      return <textarea aria-label="配置文本" rows={3} value={value ?? ''} onChange={(e) => set(e.target.value)} />
     }
-    return <input value={value ?? ''} onChange={(e) => set(e.target.value)} />
+    return <input aria-label="配置值" value={value ?? ''} onChange={(e) => set(e.target.value)} />
   }
 
   return (
     <div className="page">
       <PageHeader title="配置" subtitle="模型、上下文、记忆、工具与安全配置（类型化编辑 + Raw 高级模式）" actions={
         <>
-          <input placeholder="搜索配置项（上下文、压缩、记忆、权限…）" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input aria-label="搜索配置项（上下文、压缩、记忆、权限）" placeholder="搜索配置项（上下文、压缩、记忆、权限…）" value={query} onChange={(e) => setQuery(e.target.value)} />
           <button className="secondary" onClick={() => void load()}>刷新</button>
           <button className="secondary" onClick={() => setShowRaw(!showRaw)}>{showRaw ? '隐藏 Raw' : 'Raw 高级编辑'}</button>
         </>
@@ -88,7 +88,7 @@ export default function ConfigPage({ api, notify, onChanged }: { api: FishAPI; n
             notify('已写入 Raw 配置'); await load(); await onChanged?.()
           } catch (err: any) { notify(`Raw 配置保存失败：${err.message}`) }
         }}>保存 Raw</button>}>
-          <textarea rows={14} value={rawText} onChange={(e) => setRawText(e.target.value)} />
+          <textarea aria-label="原始配置 JSON" rows={14} value={rawText} onChange={(e) => setRawText(e.target.value)} />
           <div className="muted small">当前 raw config：{JSON.stringify(raw).slice(0, 400)}</div>
         </Card>
       )}

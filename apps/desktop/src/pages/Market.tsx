@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FishAPI } from '../api'
-import { Badge, Card, Empty, PageHeader, Pre, confirmDanger, short, type Notify } from '../ui'
+import { Badge, Card, Empty, PageHeader, Pre, Skeleton, confirmDanger, short, type Notify } from '../ui'
 
 type Props = { api: FishAPI; notify: Notify; onChanged?: () => Promise<void> | void }
 
@@ -33,9 +33,12 @@ function SkillsPane({ api, notify, onChanged }: Props) {
   const [creating, setCreating] = useState(false)
   const [newSkill, setNewSkill] = useState({ name: '', description: '', content: '' })
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
 
   const load = async () => {
+    setLoading(true)
     try { setSkills(await api.skills(query.trim()) || []); setError('') } catch (err: any) { setError(err.message) }
+    setLoading(false)
   }
   const loadTaps = async () => { try { setTaps(await api.taps() || {}) } catch { /* ignore */ } }
   useEffect(() => { void load() }, [query])
@@ -142,13 +145,14 @@ function SkillsPane({ api, notify, onChanged }: Props) {
         </Card>
       ) : (
         <div className="grid-2">
+          {loading && !skills.length && <Skeleton rows={4} label="正在加载技能" />}
           {skills.map((skill: any) => (
             <Card key={skill.name} title={skill.name} actions={<button className="small secondary" onClick={() => void openDetail(skill.name)}>查看 / 编辑</button>}>
               <div className="muted">{skill.description || '（无描述）'}</div>
               <div className="row gap wrap"><Badge>{skill.source || 'installed'}</Badge>{skill.version && <Badge>v{skill.version}</Badge>}</div>
             </Card>
           ))}
-          {!skills.length && (
+          {!loading && !skills.length && (
             <div className="empty-state">
               <strong>还没有安装技能</strong>
               <span className="muted small">从 Git、URL、本地目录或 zip 安装技能，安装后会显示在这里。</span>
@@ -172,7 +176,7 @@ function SkillsPane({ api, notify, onChanged }: Props) {
             <div className="list-row" key={name}>
               <div><strong>{name}</strong><div className="muted small">{typeof info === 'string' ? info : info?.location || short(info, 160)}</div></div>
               <div className="row gap">
-                <input placeholder="技能名" onKeyDown={async (e) => {
+                <input aria-label="技能名" placeholder="技能名" onKeyDown={async (e) => {
                   if (e.key !== 'Enter') return
                   const target = (e.target as HTMLInputElement).value.trim()
                   if (!target) return
@@ -266,14 +270,14 @@ function PluginsPane({ api, notify, onChanged }: Props) {
           </div>
           <div className="row gap wrap">
             <button onClick={() => safe(() => api.updateCUAConfig(cuaForm), '已保存 CUA 配置')}>保存 CUA 配置</button>
-            <input placeholder="应用名称（例如 Calendar）" value={cuaApp} onChange={(e) => setCuaApp(e.target.value)} />
+            <input aria-label="应用名称（例如 Calendar）" placeholder="应用名称（例如 Calendar）" value={cuaApp} onChange={(e) => setCuaApp(e.target.value)} />
             <button onClick={() => safe(() => api.saveCUAPermission(cuaApp, true), '已授权应用')}>授权应用</button>
             <button className="secondary" onClick={() => safe(() => api.clearCUAPermissions(), '已清空应用权限')}>清空权限</button>
           </div>
           <div className="muted small">已保存的应用权限</div>
           <div className="row gap wrap">{(cua?.saved_apps || []).map((item: any) => <Badge key={item.app}>{item.app}</Badge>)}</div>
           <div className="row gap wrap">
-            <input placeholder="任务描述，例如：读取日历今天日程" value={cuaTask} onChange={(e) => setCuaTask(e.target.value)} />
+            <input aria-label="任务描述，例如：读取日历今天日程" placeholder="任务描述，例如：读取日历今天日程" value={cuaTask} onChange={(e) => setCuaTask(e.target.value)} />
             <button className="secondary" onClick={async () => { try { setCuaPlan(await api.planCUA(cuaTask, cuaApp)); } catch (err: any) { notify(err.message) } }}>生成计划</button>
           </div>
           {cuaPlan && <Pre value={cuaPlan} limit={3000} />}
@@ -298,7 +302,7 @@ function PluginsPane({ api, notify, onChanged }: Props) {
           </div>}
           <div className="row gap wrap">
             <button onClick={() => safe(() => api.updateVoiceConfig({ input_enabled: !!voice.input_enabled, output_enabled: !!voice.output_enabled, provider: voice.provider, base_url: voice.base_url, model: voice.model, tts_model: voice.tts_model, voice: voice.voice, api_key_env: voice.api_key_env }), '已保存语音设置')}>保存语音设置</button>
-            <input placeholder="朗读文本" value={voiceText} onChange={(e) => setVoiceText(e.target.value)} />
+            <input aria-label="朗读文本" placeholder="朗读文本" value={voiceText} onChange={(e) => setVoiceText(e.target.value)} />
             <button className="secondary" onClick={() => safe(() => api.voiceSpeak(voiceText), '已调用朗读')}>朗读</button>
           </div>
         </Card>
@@ -306,10 +310,10 @@ function PluginsPane({ api, notify, onChanged }: Props) {
       {tab === 'discover' && (
         <Card title="发现插件 / 插件索引">
           <div className="row gap wrap">
-            <input placeholder="搜索发现…" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input aria-label="搜索发现" placeholder="搜索发现…" value={query} onChange={(e) => setQuery(e.target.value)} />
             <button onClick={() => safe(async () => { const res = await api.discoverPlugins(query); setDiscover(res.plugins || []) }, '已搜索')}>搜索</button>
-            <input placeholder="索引名称" value={indexName} onChange={(e) => setIndexName(e.target.value)} />
-            <input placeholder="索引地址（本地路径或 https URL）" value={indexLocation} onChange={(e) => setIndexLocation(e.target.value)} />
+            <input aria-label="索引名称" placeholder="索引名称" value={indexName} onChange={(e) => setIndexName(e.target.value)} />
+            <input aria-label="索引地址（本地路径或 https URL）" placeholder="索引地址（本地路径或 https URL）" value={indexLocation} onChange={(e) => setIndexLocation(e.target.value)} />
             <button className="secondary" onClick={() => safe(() => api.addPluginIndex(indexName, indexLocation), '已添加索引')}>添加索引</button>
           </div>
           <div className="muted small">索引：{JSON.stringify(indexes).slice(0, 500)}</div>
@@ -336,7 +340,7 @@ function PluginsPane({ api, notify, onChanged }: Props) {
         <>
           <Card title="安装插件">
             <div className="row gap wrap">
-              <input className="grow" placeholder="插件目录 / zip / Git 地址" value={pluginSource} onChange={(e) => setPluginSource(e.target.value)} />
+              <input aria-label="插件目录 / zip / Git 地址" className="grow" placeholder="插件目录 / zip / Git 地址" value={pluginSource} onChange={(e) => setPluginSource(e.target.value)} />
               <button onClick={() => safe(async () => { await api.installPlugin(pluginSource); setPluginSource('') }, '已安装插件')}>安装插件</button>
             </div>
           </Card>

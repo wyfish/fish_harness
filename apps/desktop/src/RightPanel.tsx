@@ -308,13 +308,13 @@ function TerminalPane({ api, notify }: { api: FishAPI; notify: Notify }) {
         <div className="terminal-split">
           <div className="pane-col">
             <div className="row gap wrap">
-              <select value={active?.id || ''} onChange={(e) => setActiveId(e.target.value)}>{tabs.map((tab) => <option key={tab.id} value={tab.id}>{tab.title}</option>)}</select>
+              <select aria-label="当前终端标签" value={active?.id || ''} onChange={(e) => setActiveId(e.target.value)}>{tabs.map((tab) => <option key={tab.id} value={tab.id}>{tab.title}</option>)}</select>
             </div>
             {active && renderPane(active)}
           </div>
           <div className="pane-col">
             <div className="row gap wrap">
-              <select value={splitId} onChange={(e) => setSplitId(e.target.value)}><option value="">选择终端</option>{tabs.map((tab) => <option key={tab.id} value={tab.id}>{tab.title}</option>)}</select>
+              <select aria-label="分屏终端标签" value={splitId} onChange={(e) => setSplitId(e.target.value)}><option value="">选择终端</option>{tabs.map((tab) => <option key={tab.id} value={tab.id}>{tab.title}</option>)}</select>
             </div>
             {second ? renderPane(second) : <Empty>选择第二个终端标签</Empty>}
           </div>
@@ -361,7 +361,7 @@ function SideChatPane({ api, sessionId, notify }: { api: FishAPI; sessionId: str
         {!messages.length && <Empty>在侧栏开启一个不影响主对话上下文的独立会话。</Empty>}
       </div>
       <div className="composer">
-        <textarea value={input} placeholder="给侧栏 Fish 发消息…" onChange={(e) => setInput(e.target.value)}
+        <textarea aria-label="给侧栏 Fish 发消息" value={input} placeholder="给侧栏 Fish 发消息…" onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send() } }} />
         <button onClick={() => void send()} disabled={busy || !input.trim()}>{busy ? '…' : '发送'}</button>
       </div>

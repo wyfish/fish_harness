@@ -61,10 +61,10 @@ export default function ModelsPage({ api, notify, onChanged }: { api: FishAPI; n
             <select value={selectedProvider} onChange={(e) => setSelectedProvider(e.target.value)}>
               {providerNames.map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
-            <input placeholder="筛选模型…" value={modelQuery} onChange={(e) => setModelQuery(e.target.value)} />
+            <input aria-label="筛选模型" placeholder="筛选模型…" value={modelQuery} onChange={(e) => setModelQuery(e.target.value)} />
           </div>
           <div className="row gap wrap">
-            <input placeholder="模型 ID（缺失模型会自动加入提供商）" value={newModel} onChange={(e) => setNewModel(e.target.value)} />
+            <input aria-label="模型 ID（缺失模型会自动加入提供商）" placeholder="模型 ID（缺失模型会自动加入提供商）" value={newModel} onChange={(e) => setNewModel(e.target.value)} />
             <button onClick={async () => {
               if (!newModel.trim() || !selectedProvider) return
               try { await api.setModel(newModel.trim(), selectedProvider); notify(`当前模型已设为 ${selectedProvider}:${newModel.trim()}`); setNewModel(''); await load(); await onChanged?.() } catch (err: any) { notify(err.message) }
@@ -88,7 +88,7 @@ export default function ModelsPage({ api, notify, onChanged }: { api: FishAPI; n
         </Card>
         <Card title="目录搜索">
           <div className="row gap wrap">
-            <input className="grow" placeholder="搜索模型 / 提供商…" value={catalogQuery} onChange={(e) => setCatalogQuery(e.target.value)} />
+            <input aria-label="搜索模型 / 提供商" className="grow" placeholder="搜索模型 / 提供商…" value={catalogQuery} onChange={(e) => setCatalogQuery(e.target.value)} />
             <button onClick={async () => {
               try { setCatalog(await api.catalog(catalogQuery, '')) } catch (err: any) { notify(err.message) }
             }}>搜索目录</button>
@@ -132,7 +132,7 @@ export default function ModelsPage({ api, notify, onChanged }: { api: FishAPI; n
                 }}>删除</button>
               </div>
               <div className="row gap wrap">
-                <input type="password" placeholder="设置 API key（仅写入 .env，不显示）" value={keyValue} onChange={(e) => setKeyValue(e.target.value)} autoComplete="off" />
+                <input aria-label="设置 API key" type="password" placeholder="设置 API key（仅写入 .env，不显示）" value={keyValue} onChange={(e) => setKeyValue(e.target.value)} autoComplete="off" />
                 <button className="small secondary" onClick={async () => {
                   if (!keyValue) return
                   try { await api.setProviderKey(name, keyValue); setKeyValue(''); notify('密钥已保存（0600）'); await load() } catch (err: any) { notify(err.message) }

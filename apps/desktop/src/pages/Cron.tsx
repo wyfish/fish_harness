@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FishAPI } from '../api'
-import { Badge, Card, Empty, PageHeader, confirmDanger, short, type Notify } from '../ui'
+import { Badge, Card, Empty, PageHeader, Skeleton, confirmDanger, short, type Notify } from '../ui'
 
 const EMPTY_JOB = { name: '', schedule: 'every 30m', mode: 'prompt', prompt: '', script: '' }
 
@@ -17,8 +17,10 @@ export default function CronPage({ api, notify, onChanged }: { api: FishAPI; not
   const [inboxQuery, setInboxQuery] = useState('')
   const [draft, setDraft] = useState<any>(EMPTY_JOB)
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
 
   const load = async () => {
+    setLoading(true)
     try {
       const [j, t, i] = await Promise.all([api.cronJobs(), api.cronTemplates(), api.inbox()])
       setJobs(j || [])
@@ -26,6 +28,7 @@ export default function CronPage({ api, notify, onChanged }: { api: FishAPI; not
       setInbox(i || { items: [], unread: 0 })
       setError('')
     } catch (err: any) { setError(err.message) }
+    setLoading(false)
   }
   useEffect(() => { void load() }, [])
 
@@ -102,7 +105,7 @@ export default function CronPage({ api, notify, onChanged }: { api: FishAPI; not
         <Card title="运行结果" actions={
           <>
             {Boolean(inbox.unread) && <Badge tone="danger">{inbox.unread} 条错误未处理</Badge>}
-            <input placeholder="搜索收件" value={inboxQuery} onChange={(e) => setInboxQuery(e.target.value)} />
+            <input aria-label="搜索收件" placeholder="搜索收件" value={inboxQuery} onChange={(e) => setInboxQuery(e.target.value)} />
             <button className="small secondary" onClick={() => void load()}>刷新</button>
           </>
         }>
@@ -129,7 +132,8 @@ export default function CronPage({ api, notify, onChanged }: { api: FishAPI; not
       ) : (
         <div className="cron-layout">
           <aside className="cron-side">
-            {!jobs.length && (
+            {loading && !jobs.length && <Skeleton rows={4} label="正在加载例行任务" />}
+            {!loading && !jobs.length && (
               <div className="empty-state">
                 <strong>暂无例行任务</strong>
                 <span className="muted small">设置时间后让智能体自动完成工作，结果会发送到运行结果。</span>

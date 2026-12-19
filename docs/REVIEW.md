@@ -419,3 +419,8 @@
 - 对比度 ≥4.5:1；状态栏/后端状态 12px；主题跟随系统。
 - 可访问性语义与 live region、ErrorBoundary、tablist/tab、dialog 焦点陷阱；hiddenInset 窗口 + bounds 持久化 + 原生菜单/About + 菜单事件；设置/Agents/Market/Cron/侧栏空态与 CTA、状态术语本地化。
 - 验证：test_r60 + r58/r59；npm typecheck/vitest 9/smoke；Python 553 tests OK（skipped 94）；TDD valid。
+
+## r61 — 剩余 UX 优化收尾
+
+- TokenField / ColorWell、Agents 表单升级；13 页面 lazy+Suspense；Skeleton；Sessions 搜索 deferred；Undo（归档/置顶）；离线横幅；全页面运行时 a11y 审计（0 issues）；三平台 App 图标。
+- 验证：test_r61；npm typecheck / vitest 9 / Electron smoke（含 a11y_issues=0）；Python 558 tests OK（skipped 94）；TDD valid。

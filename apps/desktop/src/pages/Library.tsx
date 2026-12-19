@@ -20,7 +20,7 @@ export default function LibraryPage({ api, notify }: { api: FishAPI; notify: Not
       <PageHeader title="资源库" subtitle="会话与工作区中的图片、文件与链接" actions={<button className="secondary" onClick={() => void load()}>刷新</button>} />
       {error && <div className="error">{error}</div>}
       <div className="row gap wrap">
-        <input className="grow" placeholder="搜索资源库…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input aria-label="搜索资源库" className="grow" placeholder="搜索资源库…" value={query} onChange={(e) => setQuery(e.target.value)} />
         <span className="muted small">根目录：{data?.root || '—'} · 共 {data?.total ?? 0} 项</span>
       </div>
       <div className="tabs">

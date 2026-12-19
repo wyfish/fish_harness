@@ -1,18 +1,19 @@
-import { Component, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
+import { Component, lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
 import { FishAPI, getDesktopConfig, type DesktopConfig } from './api'
 import Chat from './Chat'
-import AgentsPage from './pages/Agents'
-import WorkspacesPage from './pages/Workspaces'
-import CronPage from './pages/Cron'
-import MarketPage from './pages/Market'
-import McpPage from './pages/Mcp'
-import ConnectionsPage from './pages/Connections'
-import GatewayPage from './pages/Gateway'
-import ModelsPage from './pages/Models'
-import ConfigPage from './pages/Config'
-import LibraryPage from './pages/Library'
-import SettingsPage from './pages/Settings'
-import { Badge, Card, DialogHost, Empty, PageHeader, Pre, Stat, confirmDanger, promptText, type Notify } from './ui'
+import { Badge, Card, DialogHost, Empty, PageHeader, Pre, Skeleton, Stat, confirmDanger, promptText, type Notify } from './ui'
+
+const AgentsPage = lazy(() => import('./pages/Agents'))
+const WorkspacesPage = lazy(() => import('./pages/Workspaces'))
+const CronPage = lazy(() => import('./pages/Cron'))
+const MarketPage = lazy(() => import('./pages/Market'))
+const McpPage = lazy(() => import('./pages/Mcp'))
+const ConnectionsPage = lazy(() => import('./pages/Connections'))
+const GatewayPage = lazy(() => import('./pages/Gateway'))
+const ModelsPage = lazy(() => import('./pages/Models'))
+const ConfigPage = lazy(() => import('./pages/Config'))
+const LibraryPage = lazy(() => import('./pages/Library'))
+const SettingsPage = lazy(() => import('./pages/Settings'))
 
 type PageId = 'chat' | 'overview' | 'sessions' | 'agents' | 'connections' | 'market' | 'library'
   | 'cron' | 'workspaces' | 'mcp' | 'gateway' | 'models' | 'config' | 'settings'
@@ -85,16 +86,16 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 export default function App() {
   const [config, setConfig] = useState<DesktopConfig | null>(null)
   const [bootError, setBootError] = useState('')
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState<{ message: string; action?: { label: string; run: () => void | Promise<void> } } | null>(null)
   useEffect(() => {
     getDesktopConfig().then(setConfig).catch((err: any) => setBootError(String(err?.message || err)))
   }, [])
   useEffect(() => {
     if (config) document.documentElement.dataset.platform = config.platform
   }, [config])
-  const notify: Notify = (message) => {
-    setToast(message)
-    window.setTimeout(() => setToast(''), 3200)
+  const notify: Notify = (message, action) => {
+    setToast({ message, action })
+    window.setTimeout(() => setToast(null), action ? 6000 : 3200)
   }
   if (bootError) return <div className="boot-error">配置加载失败：{bootError}</div>
   if (!config) return <div className="boot">Fish Harness 正在启动…</div>
@@ -102,7 +103,12 @@ export default function App() {
   return (
     <ErrorBoundary>
       <Shell api={api} config={config} notify={notify} />
-      {toast && <div className="toast" role="status" aria-live="polite" aria-atomic="true">{toast}</div>}
+      {toast && (
+        <div className="toast" role="status" aria-live="polite" aria-atomic="true">
+          <span>{toast.message}</span>
+          {toast.action && <button className="toast-action" onClick={() => { void toast.action?.run(); setToast(null) }}>{toast.action.label}</button>}
+        </div>
+      )}
       <DialogHost />
     </ErrorBoundary>
   )
@@ -128,6 +134,7 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
   const [paletteQuery, setPaletteQuery] = useState('')
   const [openSessionRequest, setOpenSessionRequest] = useState<{ id: string; nonce: number } | null>(null)
   const [newChatNonce, setNewChatNonce] = useState(0)
+  const [backendOffline, setBackendOffline] = useState(false)
   const paletteInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -176,8 +183,9 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
     try {
       const [o, d, s, w] = await Promise.all([api.overview(), api.doctor(), api.sessions(), api.workspaces()])
       setOverview(o); setDoctor(d); setSessions(s || []); setWorkspaces(w || [])
+      setBackendOffline(false)
       window.__FISH_READY__ = true
-    } catch (err: any) { notify(`刷新失败：${err.message}`) }
+    } catch (err: any) { setBackendOffline(true); notify(`本地后端不可用：${err.message}`) }
   }
   useEffect(() => { void refreshAll(); const timer = window.setInterval(() => { void refreshAll() }, 15000); return () => window.clearInterval(timer) }, [])
 
@@ -381,7 +389,14 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
           <div className="backend-line"><span className="status-dot" /> 本地后端 127.0.0.1</div>
         </div>
       </aside>
+      {backendOffline && (
+        <div className="offline-banner" role="alert">
+          <span>本地后端暂不可用，正在自动重试…</span>
+          <button className="small secondary" onClick={() => void refreshAll()}>立即重试</button>
+        </div>
+      )}
       <main className={`main ${page === 'chat' ? 'main-chat' : ''}`} data-page={page}>
+        <Suspense fallback={<div className="page-loading" role="status" aria-live="polite">正在加载页面…</div>}>
         {page === 'chat' && <Chat api={api} config={config} notify={notify} overview={overview} doctor={doctor} workspaces={workspaces} sessions={sessions}
           refreshAll={refreshAll} onOpenPage={navigate} openSessionRequest={openSessionRequest} newChatNonce={newChatNonce} />}
         {page === 'overview' && <OverviewPage api={api} overview={overview} doctor={doctor} refreshAll={refreshAll} onOpenPage={navigate} />}
@@ -398,6 +413,7 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
         {page === 'mcp' && <McpPage api={api} notify={notify} />}
         {page === 'settings' && <SettingsPage api={api} config={config} notify={notify} theme={theme} setTheme={setThemeState}
           fontScale={fontScale} setFontScale={(value) => setFontScaleState(value)} onOpenPage={navigate} onChanged={refreshAll} />}
+        </Suspense>
       </main>
       <footer className="status-bar" aria-live="polite">
         <span title="当前工作目录">📁 {overview?.cwd || '—'}</span>
@@ -459,29 +475,48 @@ function OverviewPage({ api, overview, doctor, refreshAll, onOpenPage }: { api: 
 function SessionsPage({ api, sessions, refreshAll, notify, onOpenSession }: { api: FishAPI; sessions: any[]; refreshAll: () => Promise<void>; notify: Notify; onOpenSession: (id: string) => void }) {
   const [all, setAll] = useState(true)
   const [query, setQuery] = useState('')
+  const deferredQuery = useDeferredValue(query)
   const [rows, setRows] = useState<any[]>(sessions)
+  const [loading, setLoading] = useState(true)
   useEffect(() => { setRows(sessions) }, [sessions])
   useEffect(() => {
-    api.sessions(all).then((data) => setRows(data || [])).catch(() => null)
+    setLoading(true)
+    api.sessions(all).then((data) => setRows(data || [])).catch(() => null).finally(() => setLoading(false))
   }, [all])
-  const filtered = rows.filter((row) => !query.trim() || `${row.title || ''} ${row.id} ${row.workspace_id || ''}`.toLowerCase().includes(query.trim().toLowerCase()))
+  const filtered = rows.filter((row) => !deferredQuery.trim() || `${row.title || ''} ${row.id} ${row.workspace_id || ''}`.toLowerCase().includes(deferredQuery.trim().toLowerCase()))
   const act = async (fn: () => Promise<any>, ok: string) => {
     try { await fn(); notify(ok); await refreshAll(); setRows(await api.sessions(all)) } catch (err: any) { notify(`失败：${err.message}`) }
+  }
+  const refreshRows = async () => { await refreshAll(); setRows(await api.sessions(all)) }
+  const toggleArchive = async (row: any) => {
+    try {
+      await api.archiveSession(row.id, !row.archived)
+      await refreshRows()
+      notify(row.archived ? '已取消归档' : '已归档', { label: '撤销', run: async () => { await api.archiveSession(row.id, !!row.archived); await refreshRows() } })
+    } catch (err: any) { notify(`失败：${err.message}`) }
+  }
+  const togglePin = async (row: any) => {
+    try {
+      await api.pinSession(row.id, !row.pinned)
+      await refreshRows()
+      notify(row.pinned ? '已取消置顶' : '已置顶', { label: '撤销', run: async () => { await api.pinSession(row.id, !!row.pinned); await refreshRows() } })
+    } catch (err: any) { notify(`失败：${err.message}`) }
   }
   return (
     <div className="page">
       <PageHeader title="会话" subtitle="搜索、重命名、分叉、置顶、归档与导出全部会话" actions={
         <>
           <button onClick={() => void act(async () => { const row = await api.createSession({ title: '新会话' }); onOpenSession(row.id) }, '已创建会话')}>新建会话</button>
-          <button className="secondary" onClick={() => void (async () => { await refreshAll(); setRows(await api.sessions(all)) })()}>刷新</button>
+          <button className="secondary" onClick={() => void refreshRows()}>刷新</button>
           <button className="secondary" onClick={async () => { if (await confirmDanger('归档全部会话？', '全部归档')) void act(() => api.archiveAllSessions(), '已归档全部会话') }}>全部归档</button>
         </>
       } />
       <div className="row gap wrap">
-        <input placeholder="搜索会话…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input aria-label="搜索会话" placeholder="搜索会话…" value={query} onChange={(e) => setQuery(e.target.value)} />
         <label className="row gap"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> 包含已归档</label>
       </div>
       <div className="list">
+        {loading && !filtered.length && <Skeleton rows={4} label="正在加载会话" />}
         {filtered.map((row: any) => (
           <div className="list-row" key={row.id}>
             <div>
@@ -492,8 +527,8 @@ function SessionsPage({ api, sessions, refreshAll, notify, onOpenSession }: { ap
               <button className="small" onClick={() => onOpenSession(row.id)}>打开</button>
               <button className="small secondary" onClick={async () => { const title = await promptText({ title: '重命名会话', label: '会话标题', defaultValue: row.title || '', required: true, confirmLabel: '重命名' }); if (title?.trim()) void act(() => api.renameSession(row.id, title.trim()), '已重命名') }}>重命名</button>
               <button className="small secondary" onClick={() => void act(async () => { const fork = await api.forkSession(row.id); onOpenSession(fork.id) }, '已分叉')}>分叉</button>
-              <button className="small secondary" onClick={() => void act(() => api.pinSession(row.id, !row.pinned), row.pinned ? '已取消置顶' : '已置顶')}>{row.pinned ? '取消置顶' : '置顶'}</button>
-              <button className="small secondary" onClick={() => void act(() => api.archiveSession(row.id, !row.archived), row.archived ? '已取消归档' : '已归档')}>{row.archived ? '取消归档' : '归档'}</button>
+              <button className="small secondary" onClick={() => void togglePin(row)}>{row.pinned ? '取消置顶' : '置顶'}</button>
+              <button className="small secondary" onClick={() => void toggleArchive(row)}>{row.archived ? '取消归档' : '归档'}</button>
               <button className="small secondary" onClick={() => void act(async () => {
                 const payload = await api.exportSession(row.id)
                 const blob = new Blob([payload.markdown || ''], { type: 'text/markdown;charset=utf-8' })

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FishAPI } from '../api'
-import { Badge, Card, Empty, PageHeader, confirmDanger, promptText, type Notify } from '../ui'
+import { Badge, Card, ColorWell, Empty, PageHeader, Skeleton, TokenField, confirmDanger, promptText, type Notify } from '../ui'
 
 const TOOLSETS = [
   ['file', '文件'], ['shell', '终端'], ['skills', '技能'], ['memory', '记忆'], ['agent', '委派'],
@@ -24,8 +24,10 @@ export default function AgentsPage({ api, notify, onChanged }: { api: FishAPI; n
   const [editing, setEditing] = useState('')
   const [error, setError] = useState('')
   const [newSection, setNewSection] = useState('')
+  const [loading, setLoading] = useState(true)
 
   const load = async () => {
+    setLoading(true)
     try {
       const [list, sec, cur, ws] = await Promise.all([api.agents(), api.agentSections(), api.currentAgent().catch(() => null), api.workspaces()])
       setAgents(list || [])
@@ -34,6 +36,7 @@ export default function AgentsPage({ api, notify, onChanged }: { api: FishAPI; n
       setWorkspaces(ws || [])
       setError('')
     } catch (err: any) { setError(err.message) }
+    setLoading(false)
   }
   useEffect(() => { void load() }, [])
 
@@ -96,6 +99,7 @@ export default function AgentsPage({ api, notify, onChanged }: { api: FishAPI; n
               }}>添加</button>
             </div>
           }>
+            {loading && !sections.length && <Skeleton rows={2} label="正在加载分区" />}
             {sections.map((section: any) => (
               <div className="list-row" key={section.id}>
                 <span>{section.name}</span>
@@ -116,6 +120,7 @@ export default function AgentsPage({ api, notify, onChanged }: { api: FishAPI; n
             {!sections.length && <Empty>暂无分区</Empty>}
           </Card>
           <Card title={`智能体（${agents.length}）`} actions={<button className="small secondary" disabled={!agents.length} onClick={() => api.clearActiveAgent().then(() => { notify('已清除当前智能体'); return load() })}>清除当前</button>}>
+            {loading && !agents.length && <Skeleton rows={3} label="正在加载智能体" />}
             {agents.map((agent: any) => (
               <div className={`agent-row ${editing === agent.name ? 'active' : ''}`} key={agent.name}>
                 <button className="agent-main" onClick={() => edit(agent)}>
@@ -155,11 +160,11 @@ export default function AgentsPage({ api, notify, onChanged }: { api: FishAPI; n
               <option value="">未分区</option>
               {sections.map((sec: any) => <option key={sec.id} value={sec.id}>{sec.name}</option>)}
             </select></label>
-            <label>头像颜色<input type="color" value={draft.avatar_color || '#4cc2ff'} onChange={(e) => setDraft({ ...draft, avatar_color: e.target.value })} /></label>
-            <label>技能（逗号分隔）<input value={draft.skills || ''} onChange={(e) => setDraft({ ...draft, skills: e.target.value })} placeholder="全部技能可留空" /></label>
-            <label>禁用工具（逗号分隔）<input value={draft.disabled_tools || ''} onChange={(e) => setDraft({ ...draft, disabled_tools: e.target.value })} /></label>
-            <label>MCP 服务器（逗号分隔）<input value={draft.mcp_servers || ''} onChange={(e) => setDraft({ ...draft, mcp_servers: e.target.value })} /></label>
-            <label>插件（逗号分隔）<input value={draft.plugins || ''} onChange={(e) => setDraft({ ...draft, plugins: e.target.value })} /></label>
+            <div className="field"><label htmlFor="agent-avatar-color">头像颜色</label><ColorWell id="agent-avatar-color" label="头像颜色" value={draft.avatar_color || '#4176e6'} onChange={(value) => setDraft({ ...draft, avatar_color: value })} /></div>
+            <div className="field"><label htmlFor="agent-skills">技能</label><TokenField id="agent-skills" label="智能体技能" value={draft.skills || ''} onChange={(value) => setDraft({ ...draft, skills: value })} placeholder="输入技能名回车添加；留空表示全部" /></div>
+            <div className="field"><label htmlFor="agent-disabled-tools">禁用工具</label><TokenField id="agent-disabled-tools" label="禁用工具" value={draft.disabled_tools || ''} onChange={(value) => setDraft({ ...draft, disabled_tools: value })} placeholder="输入工具名回车添加" /></div>
+            <div className="field"><label htmlFor="agent-mcp-servers">MCP 服务器</label><TokenField id="agent-mcp-servers" label="MCP 服务器" value={draft.mcp_servers || ''} onChange={(value) => setDraft({ ...draft, mcp_servers: value })} placeholder="输入 MCP 服务器名回车添加" /></div>
+            <div className="field"><label htmlFor="agent-plugins">插件</label><TokenField id="agent-plugins" label="插件" value={draft.plugins || ''} onChange={(value) => setDraft({ ...draft, plugins: value })} placeholder="输入插件名回车添加" /></div>
           </div>
           <div>
             <div className="muted small">工具集</div>

@@ -96,7 +96,7 @@ export default function McpPage({ api, notify }: { api: FishAPI; notify: Notify 
           <label>来源<select value={importSource} onChange={(e) => setImportSource(e.target.value)}>
             <option value="claude">Claude Desktop</option><option value="cursor">Cursor</option><option value="codex">Codex</option><option value="hermes">Hermes</option>
           </select></label>
-          <input placeholder="可选路径" value={importPath} onChange={(e) => setImportPath(e.target.value)} />
+          <input aria-label="可选路径" placeholder="可选路径" value={importPath} onChange={(e) => setImportPath(e.target.value)} />
           <button className="secondary" onClick={async () => {
             try { const res = await api.importMcpConfig({ source: importSource, path: importPath || null }); notify(`已导入 ${res.count ?? 0} 个服务器`); await load() } catch (err: any) { notify(err.message) }
           }}>导入配置</button>
@@ -137,8 +137,8 @@ export default function McpPage({ api, notify }: { api: FishAPI; notify: Notify 
             <div className="list-row" key={tool.name}><div><strong>{tool.name}</strong><div className="muted small">{tool.description || ''}</div></div><Badge tone={tool.allowed ? 'ok' : 'warn'}>{tool.allowed ? '允许' : '过滤'}</Badge></div>
           ))}</div>
           <div className="row gap wrap">
-            <input placeholder="include（逗号分隔，留空表示全部）" id="mcp-include" />
-            <input placeholder="exclude（逗号分隔）" id="mcp-exclude" />
+            <input aria-label="include（逗号分隔，留空表示全部）" placeholder="include（逗号分隔，留空表示全部）" id="mcp-include" />
+            <input aria-label="exclude（逗号分隔）" placeholder="exclude（逗号分隔）" id="mcp-exclude" />
             <button className="small" onClick={async () => {
               const inc = (document.getElementById('mcp-include') as HTMLInputElement)?.value || ''
               const exc = (document.getElementById('mcp-exclude') as HTMLInputElement)?.value || ''

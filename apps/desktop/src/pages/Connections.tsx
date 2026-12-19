@@ -34,7 +34,7 @@ function AppsPane({ api, notify }: { api: FishAPI; notify: Notify }) {
     <div className="pane-col">
       {error && <div className="error">{error}</div>}
       <div className="row gap wrap">
-        <input placeholder="搜索应用…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input aria-label="搜索应用" placeholder="搜索应用…" value={query} onChange={(e) => setQuery(e.target.value)} />
         <button className="secondary" onClick={() => void load()}>刷新</button>
       </div>
       <Card title="连接应用账号">
@@ -227,8 +227,8 @@ function ConnectorsPane({ api, notify }: { api: FishAPI; notify: Notify }) {
         {authUrl && <div className="kv"><span>授权地址</span><code>{authUrl}</code></div>}
         {stateToken && <div className="kv"><span>state</span><code>{stateToken}</code></div>}
         <div className="row gap wrap">
-          <input placeholder="授权码" value={code} onChange={(e) => setCode(e.target.value)} />
-          <input placeholder="state" value={callbackState} onChange={(e) => setCallbackState(e.target.value)} />
+          <input aria-label="授权码" placeholder="授权码" value={code} onChange={(e) => setCode(e.target.value)} />
+          <input aria-label="state" placeholder="state" value={callbackState} onChange={(e) => setCallbackState(e.target.value)} />
           <button onClick={() => void finish()} disabled={!code || !callbackState}>完成授权回调</button>
         </div>
         {status && <div className="muted">{status}</div>}

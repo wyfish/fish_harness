@@ -252,6 +252,48 @@ async function waitForRenderer(win, timeoutMs = 20000) {
   return false
 }
 
+
+async function a11yAudit(win) {
+  return win.webContents.executeJavaScript(`(() => {
+    const visible = (el) => {
+      const style = getComputedStyle(el)
+      const rect = el.getBoundingClientRect()
+      return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0
+    }
+    const accessibleName = (el) => {
+      if (el.getAttribute('aria-label')) return el.getAttribute('aria-label').trim()
+      const labelledby = el.getAttribute('aria-labelledby')
+      if (labelledby) {
+        const text = labelledby.split(/\\s+/).map((id) => document.getElementById(id)?.textContent || '').join(' ').trim()
+        if (text) return text
+      }
+      if (el.labels && el.labels.length) {
+        const text = Array.from(el.labels).map((label) => label.textContent || '').join(' ').trim()
+        if (text) return text
+      }
+      if (el.getAttribute('title')) return el.getAttribute('title').trim()
+      const text = (el.innerText || el.textContent || '').trim()
+      if (text) return text
+      const imageAlt = el.querySelector('img[alt]')?.getAttribute('alt')?.trim()
+      return imageAlt || ''
+    }
+    const buttons = Array.from(document.querySelectorAll('button, [role="button"], a[href]')).filter(visible)
+    const unnamedButtons = buttons.filter((el) => !accessibleName(el)).map((el) => el.outerHTML.slice(0, 140))
+    const fields = Array.from(document.querySelectorAll('input:not([type="hidden"]), select, textarea')).filter(visible)
+    const unlabeledInputs = fields.filter((el) => !accessibleName(el)).map((el) => el.outerHTML.slice(0, 140))
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]')).filter(visible)
+    const tabWithoutState = tabs.filter((el) => !el.hasAttribute('aria-selected')).map((el) => el.outerHTML.slice(0, 140))
+    const dialogs = Array.from(document.querySelectorAll('[role="dialog"]')).filter(visible)
+    const dialogWithoutModal = dialogs.filter((el) => el.getAttribute('aria-modal') !== 'true').map((el) => el.outerHTML.slice(0, 140))
+    const images = Array.from(document.querySelectorAll('img')).filter(visible)
+    const imagesWithoutAlt = images.filter((el) => !el.hasAttribute('alt')).map((el) => el.outerHTML.slice(0, 140))
+    const positiveTabindex = Array.from(document.querySelectorAll('[tabindex]')).filter((el) => Number(el.getAttribute('tabindex')) > 0).length
+    const issueCount = unnamedButtons.length + unlabeledInputs.length + tabWithoutState.length + dialogWithoutModal.length + imagesWithoutAlt.length + positiveTabindex
+    return { buttons: buttons.length, fields: fields.length, tabs: tabs.length, dialogs: dialogs.length, images: images.length,
+      unnamedButtons, unlabeledInputs, tabWithoutState, dialogWithoutModal, imagesWithoutAlt, positiveTabindex, issueCount }
+  })()`)
+}
+
 async function runSmoke() {
   let code = 1
   try {
@@ -346,11 +388,14 @@ async function runSmoke() {
         || !(parity.workspaceTop >= parity.navBottom) || parity.workspaceGap > 24) {
       throw new Error('parity layout check failed: ' + JSON.stringify(parity))
     }
+    const a11y = await a11yAudit(win)
+    if (a11y.issueCount > 0) throw new Error('a11y issues: ' + JSON.stringify(a11y))
     const pageResults = []
+    let pageA11yIssues = 0
     for (const page of ['overview', 'sessions', 'agents', 'connections', 'market', 'library', 'cron', 'workspaces', 'mcp', 'gateway', 'models', 'config', 'settings', 'chat']) {
       const target = pathToFileURL(path.join(APP_ROOT, 'dist', 'index.html')).href + `?page=${page}`
       await win.loadURL(target)
-      await new Promise((resolve) => setTimeout(resolve, 450))
+      await new Promise((resolve) => setTimeout(resolve, 650))
       const state = await win.webContents.executeJavaScript(`(() => {
         const main = document.querySelector('.main')
         const root = document.querySelector('.page')
@@ -358,6 +403,9 @@ async function runSmoke() {
       })()`)
       pageResults.push({ page, ...state })
       if (state.page !== page || state.text < 10) throw new Error('page render failed: ' + JSON.stringify({ page, state }))
+      const pageAudit = await a11yAudit(win)
+      pageA11yIssues += pageAudit.issueCount
+      if (pageAudit.issueCount > 0) throw new Error('a11y issues on ' + page + ': ' + JSON.stringify(pageAudit))
     }
     const schemaResp = await fetch(`${info.baseUrl}/config/schema`, { headers })
     const schema = await schemaResp.json()
@@ -382,6 +430,8 @@ async function runSmoke() {
       baseUrl: info.baseUrl,
       narrow,
       parity,
+      a11y,
+      a11y_issues: a11y.issueCount + pageA11yIssues,
       pages_checked: pageResults.length,
       show_reasoning_default: showReasoning.default,
     }
@@ -421,6 +471,9 @@ if (!gotLock) {
       const info = await startBackend()
       registerConfigHandler(info)
       registerDialogHandlers()
+      if (process.platform === 'darwin' && app.dock && fs.existsSync(path.join(APP_ROOT, 'build', 'icon.png'))) {
+        app.dock.setIcon(path.join(APP_ROOT, 'build', 'icon.png'))
+      }
       app.setAboutPanelOptions({
         applicationName: 'Fish Harness',
         applicationVersion: app.getVersion(),

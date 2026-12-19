@@ -38,16 +38,16 @@ export default function WorkspacesPage({ api, notify, onChanged }: { api: FishAP
       {error && <div className="error">{error}</div>}
       <Card title="添加工作区">
         <div className="row gap wrap">
-          <input placeholder="名称" value={name} onChange={(e) => setName(e.target.value)} />
-          <input placeholder="目录路径" value={path} onChange={(e) => setPath(e.target.value)} />
+          <input aria-label="名称" placeholder="名称" value={name} onChange={(e) => setName(e.target.value)} />
+          <input aria-label="目录路径" placeholder="目录路径" value={path} onChange={(e) => setPath(e.target.value)} />
           <button className="secondary" onClick={() => void pickDirectory()}>选择目录…</button>
-          <input placeholder="描述（可选）" value={description} onChange={(e) => setDescription(e.target.value)} />
+          <input aria-label="描述（可选）" placeholder="描述（可选）" value={description} onChange={(e) => setDescription(e.target.value)} />
           <button onClick={() => void add()}>添加工作区</button>
         </div>
       </Card>
       <Card title="解析路径所属工作区">
         <div className="row gap wrap">
-          <input placeholder="输入目录路径" value={resolvePath} onChange={(e) => setResolvePath(e.target.value)} />
+          <input aria-label="输入目录路径" placeholder="输入目录路径" value={resolvePath} onChange={(e) => setResolvePath(e.target.value)} />
           <button className="secondary" onClick={async () => {
             if (!resolvePath.trim()) return
             try { setResolved(await api.resolveWorkspace(resolvePath.trim())) } catch (err: any) { setError(err.message) }

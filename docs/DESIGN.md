@@ -649,3 +649,12 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 信息架构：设置“设置首页”→概览并移除开发诊断/架构说明（运行环境进诊断）；Agents 去除重复顶部新建按钮、0 智能体禁用“清除当前”、表单吸底操作栏；Market 首次空态 CTA、批量操作空数据禁用、索引源表单移入卡片体并加标签；Cron 新建任务主按钮、空态 CTA、下次运行预览、调度 aria-describedby；侧栏工作区空态 CTA；0 计数隐藏；状态栏术语本地化（按需审批/工作区可写）。
 - 主题：外观支持 跟随系统 / 浅色 / 深色。
 - 记录：`docs/UX_REMEDIATION_R60.md`。仍属后续：完整 i18n、所有页面表单 Token/ColorWell、路由懒加载、axe-core/VoiceOver 自动化与人工验收。
+
+## v0.61 剩余 UX 优化收尾（r61）
+
+- 控件：`TokenField`（可增删 token、粘贴/逗号拆分、键盘 Backspace/Enter、aria-label、移除按钮 aria-label）替换 Agents 技能/禁用工具/MCP/插件逗号输入；`ColorWell`（原生 color input + 色值 + 预设 swatches）替换头像颜色方块。
+- 性能：除 Chat 外的 13 个页面改 `React.lazy` + `Suspense`（构建产出独立 chunk，主 chunk 从 ~294KB 降到 ~215KB raw）；Sessions/Agents/Market/Cron 骨架屏 `Skeleton`；Sessions 搜索 `useDeferredValue`；列表行使用 CSS `content-visibility: auto` 跳过屏外渲染。
+- 反馈：后端离线横幅 `offline-banner`（自动重试 + 立即重试）；toast 支持撤销按钮；Sessions 归档/置顶支持 Undo（“撤销”）。
+- 可访问性：补齐页面输入/选择器 aria-label（运行时审计全覆盖）；Electron smoke 增加 `a11yAudit`：对 chat 与 14 个页面逐一检查可见按钮/输入的可访问名称、tab aria-selected、dialog aria-modal、图片 alt、正 tabindex；当前全部 `issueCount=0`。
+- 图标：生成 `build/icon.png / icon.icns / icon.ico / icons/*`，electron-builder 配置三平台图标，开发态 macOS Dock 设置图标。
+- 仍需外部条件/人工：Developer ID 签名与公证（需 Apple 凭据）、自动更新服务端（需发布渠道）、完整英文等多语言翻译（产品文案 pass）、VoiceOver 实机人工听测。

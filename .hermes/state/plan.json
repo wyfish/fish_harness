@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r60",
+  "plan_revision": "r61",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r60",
+  "spec_revision": "r61",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -317,7 +317,11 @@
     "AC-180",
     "AC-181",
     "AC-182",
-    "AC-183"
+    "AC-183",
+    "AC-184",
+    "AC-185",
+    "AC-186",
+    "AC-187"
   ],
   "tasks": [
     {
@@ -3642,6 +3646,50 @@
       "parallel_eligible": false,
       "depends_on": [
         "T126"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T130",
+      "type": "code",
+      "objective": "完成剩余 UX 优化（控件、懒加载、骨架屏、Undo、离线、a11y 审计）并验证。",
+      "scope": "apps/desktop/src, apps/desktop/electron, tests/",
+      "files": [
+        "apps/desktop/src/ui.tsx",
+        "apps/desktop/src/App.tsx",
+        "apps/desktop/src/pages/Agents.tsx"
+      ],
+      "checks": [
+        "tests/test_r61_ux_remaining.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T128"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T131",
+      "type": "code",
+      "objective": "r61 文档/证据/提交。",
+      "scope": "apps/desktop/src, apps/desktop/electron, tests/",
+      "files": [
+        "apps/desktop/src/ui.tsx",
+        "apps/desktop/src/App.tsx",
+        "apps/desktop/src/pages/Agents.tsx"
+      ],
+      "checks": [
+        "tests/test_r61_ux_remaining.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T128"
       ],
       "reviewer": "reviewer-1"
     }
