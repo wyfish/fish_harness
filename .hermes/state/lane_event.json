@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "next-stage cua voice remote oauth",
-  "task_hash": "305fd5ffce4b",
+  "task": "desktop modularization XCTest signing notarization",
+  "task_hash": "bbaf2fb4d54e",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T08:35:47.782851+00:00",
+  "recorded_at": "2026-12-19T08:48:19.879429+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "d31fa9c7561d0253",
-  "sig": "46aaf27bcad57dc114cf4ea51929a5404316ba6b2a624819260ce61d20572ef8"
+  "router_engagement": "ca1e044ee51e82c4",
+  "sig": "81059ef31ca98b783bbee0a3c39b1959f04bc1e4b3b1d1dfeca9f1fcefa50fe3"
 }

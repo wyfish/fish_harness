@@ -36,5 +36,9 @@
 	<string>fish_harness 0.2.0 — 本地智能体 Harness 平台</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Fish Harness 使用麦克风进行语音输入。</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Fish Harness 需要自动化权限以执行经你授权的电脑操作。</string>
 </dict>
 </plist>

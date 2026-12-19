@@ -764,7 +764,7 @@ the fish Desktop shell was restructured to follow the same information architect
 - P1 接口边界：worktree 路径限制在仓库父目录并校验 branch；MCP 导入拒绝敏感路径/超大文件/非 JSON；插件索引拒绝回环/私网 URL 与重定向；远程配对 claim 5 次/60 秒限流。
 - 发布卫生：版本统一 0.2.0、补 MIT LICENSE、README 测试数修正、新增 `.github/workflows/ci.yml`；构建脚本支持 `FISH_EMBED_PYTHON` 内嵌独立 Python 运行时，App 优先使用 `Contents/Resources/python/bin/python3`。
 - 真实模型 E2E：`scripts/e2e/deepseek_e2e.py` 使用真实 `deepseek-flash` 完成工具调用写文件 + 认证桌面 HTTP 对话，结果见 `docs/E2E_R43_DEEPSEEK.md`。
-- 测试：tests/test_r43_p0_p1_hardening.py 10 项；r44 后全量 515。
+- 测试：tests/test_r43_p0_p1_hardening.py 10 项；r44 后全量 515；r45 后全量 518。
 
 ### 下一阶段优先级（r44）
 
@@ -773,6 +773,17 @@ the fish Desktop shell was restructured to follow the same information architect
 - 远程客户端传输：配对 claim 返回的设备 token 可用于 `GET /remote/client/status`、`GET/POST /remote/client/messages`（HTTP header `X-Fish-Device-Token`）；缺失/未知 token 401、撤销设备 403，消息按设备持久化并可拉取。
 - 连接器 OAuth：`GET /connectors/{id}/oauth/start` 读取 `FISH_OAUTH_<ID>_CLIENT_ID/CLIENT_SECRET/AUTH_URL/TOKEN_URL/REDIRECT_URI/SCOPES` 生成授权 URL 与一次性 state；`POST /connectors/{id}/oauth/callback` 校验 state、交换 token、以 0600 保存到 `home/connections/<id>.json` 并标记 enabled/connected，响应不回显 token/secret。
 - 测试：tests/test_r44_next_stage_cua_voice_remote_oauth.py 5 项；全量 515。
+
+### 桌面拆模块、Swift XCTest 与签名公证流水线（r45）
+
+- Swift Core 模块：`desktop/Core`（SwiftPM 包 `FishDesktopCore`）提供无 UI 的 `DesktopLogic`（token 估算、provider 归一、reasoning 文案、会话标题/年龄）；`FishHarnessApp.swift` 与 `SessionMenuViews.swift` 改为调用该模块。
+- Swift XCTest：`desktop/Core/Tests/FishDesktopCoreTests/DesktopCoreTests.swift`（XCTest + `@testable import FishDesktopCore`，5 个用例）；`scripts/test_desktop.sh` 在工具链提供 XCTest 时运行 `swift test --package-path desktop/Core`，在仅安装 Command Line Tools（无 XCTest）
+
+  的机器上回退到纯 Swift 自测运行器 `SelfTestMain.swift`，输出 `Executed 5 tests, with 0 failures`。
+- 入口拆分：`desktop/AppEntry.swift` 承载 `FishHarnessApp` / `SmokeRunner` / `Launcher`；`AppDelegate`（含 `FISH_SNAPSHOT_PATH` 快照）保留在 `FishHarnessApp.swift`；build 脚本编译 Core 源码与 AppEntry。
+- Developer ID 签名/Notarization：新增 `desktop/FishHarness.entitlements`、Info.plist 麦克风/AppleEvents 说明、`scripts/sign_notarize.sh`（`codesign --options runtime --timestamp --entitlements` 签名内嵌 runtime/helper/App、`notarytool submit --wait`、`stapler staple/validate`、`spctl --assess`，`--preflight/--sign-only/--notarize-only`）。
+- 当前本机 `security find-identity` 无有效 Developer ID Application 证书、无 notary 凭据，`scripts/sign_notarize.sh --preflight` 如实返回 `SIGNING_PREFLIGHT_BLOCKED`（`DEVELOPER_ID_MISSING` / `NOTARY_CREDENTIALS_MISSING`），未伪造签名或公证结果。
+- 测试：tests/test_r45_desktop_modules_xctest_notarize.py 3 项；全量 518。
 
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 

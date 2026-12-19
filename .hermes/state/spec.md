@@ -735,3 +735,16 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-138 | 远程客户端传输：`/remote/client/status`、`/remote/client/messages` 需要 `X-Fish-Device-Token`（不支持返回 401，撤销后 403）；消息按设备存储并可拉取；`/remote/pair/start|claim` 复用。 |
 | AC-139 | 连接器 OAuth：`GET /connectors/{id}/oauth/start` 用环境变量 client_id/secret/auth_url/token_url/redirect_uri/scopes 生成授权 URL+一次性 state；`POST /connectors/{id}/oauth/callback` 校验 state、交换 token、以 0600 保存到 connections/<id>.json、标记 connector enabled+connected，响应不回显 token/secret；缺失配置 400。 |
 | AC-140 | 测试 5 项新增；全量 515 测试、构建、文档、证据、提交；TDD valid。 |
+
+---
+
+# Spec Revision r45 — 桌面拆模块、Swift XCTest、Developer ID 签名/Notarization 流水线
+
+## Acceptance Criteria (r45)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-141 | `desktop/Core` 为 SwiftPM 包：`FishDesktopCore` 库提供 `DesktopLogic` 纯逻辑（token 估算、provider 归一、reasoning 文案、会话标题/年龄）；AppModel/SessionMenuViews 调用该模块；`swift test --package-path desktop/Core` 的 XCTest（import XCTest + @testable import FishDesktopCore）通过且输出 0 failures。 |
+| AC-142 | 桌面入口拆分：`desktop/AppEntry.swift` 承载 FishHarnessApp/SmokeRunner/Launcher，AppDelegate（含 FISH_SNAPSHOT_PATH）保留在 FishHarnessApp.swift；build 脚本编译 AppEntry.swift 与 Core 源码。 |
+| AC-143 | Developer ID 签名/Notarization 流水线：`desktop/FishHarness.entitlements`、Info.plist 麦克风说明、`scripts/sign_notarize.sh`（--options runtime/--timestamp/--entitlements、components 签名、notarytool submit --wait、stapler staple/validate、spctl assess、preflight 身份/凭据检查且不泄漏密钥）；无证书时 --preflight 明确输出 DEVELOPER_ID_MISSING/NOTARY_CREDENTIALS_MISSING。 |
+| AC-144 | 测试 3 项新增；全量 518 测试、桌面构建（内嵌运行时）、文档、证据、提交；TDD valid。 |

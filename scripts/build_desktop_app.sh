@@ -22,9 +22,11 @@ echo "[2/4] compile SwiftUI app" >&2
 swiftc -O -swift-version 5 -target "$TARGET" -sdk "$SDK_PATH" -parse-as-library \
   -framework SwiftUI -framework AppKit -framework Foundation -framework CoreImage -framework WebKit \
   -o "$APP/Contents/MacOS/FishHarness" \
+  "$ROOT/desktop/Core/Sources/FishDesktopCore/DesktopCore.swift" \
   "$ROOT/desktop/Models.swift" \
   "$ROOT/desktop/APIClient.swift" \
   "$ROOT/desktop/FishHarnessApp.swift" \
+  "$ROOT/desktop/AppEntry.swift" \
   "$ROOT/desktop/Views.swift" \
   "$ROOT/desktop/Views2.swift" \
   "$ROOT/desktop/ShellViews.swift" \

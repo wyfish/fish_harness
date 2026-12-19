@@ -342,3 +342,9 @@
 
 - CUA helper/TCC/审计；语音 OpenAI-compatible STT/TTS；远程设备 token HTTP 传输；连接器 OAuth 流程。
 - 测试 5 项新增；RED 5 失败 0 错误 → GREEN 515/515；TDD valid。
+
+## r45 — 桌面拆模块 + Swift XCTest + 签名公证流水线（T106–T107）
+
+- FishDesktopCore SwiftPM 模块/XCTest（本地 CLT 无 XCTest 回退自测）；AppEntry 拆分；sign_notarize.sh/entitlements/preflight。
+- 本机无 Developer ID 证书/notary 凭据，preflight 如实 BLOCKED；未伪造签名/公证。
+- 测试 3 项新增；GREEN 518/518；TDD valid。

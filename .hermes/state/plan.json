@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r44",
+  "plan_revision": "r45",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r44",
+  "spec_revision": "r45",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -274,7 +274,11 @@
     "AC-137",
     "AC-138",
     "AC-139",
-    "AC-140"
+    "AC-140",
+    "AC-141",
+    "AC-142",
+    "AC-143",
+    "AC-144"
   ],
   "tasks": [
     {
@@ -3010,6 +3014,69 @@
         "T104"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T106",
+      "type": "code",
+      "objective": "实现桌面 Core 模块/XCTest、AppEntry 拆分、签名公证流水线。",
+      "scope": "desktop/Core/Package.swift, desktop/Core/Sources/FishDesktopCore/DesktopCore.swift, desktop/Core/Tests/FishDesktopCoreTests/DesktopCoreTests.swift, desktop/AppEntry.swift, desktop/FishHarnessApp.swift, desktop/SessionMenuViews.swift, desktop/Models.swift, desktop/FishHarness.entitlements, desktop/Info.plist, scripts/build_desktop_app.sh, scripts/sign_notarize.sh, .github/workflows/ci.yml",
+      "files": [
+        "desktop/Core/Package.swift",
+        "desktop/Core/Sources/FishDesktopCore/DesktopCore.swift",
+        "desktop/Core/Tests/FishDesktopCoreTests/DesktopCoreTests.swift",
+        "desktop/AppEntry.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/SessionMenuViews.swift",
+        "desktop/Models.swift",
+        "desktop/FishHarness.entitlements",
+        "desktop/Info.plist",
+        "scripts/build_desktop_app.sh",
+        "scripts/sign_notarize.sh",
+        ".github/workflows/ci.yml"
+      ],
+      "checks": [
+        "tests/test_r45_desktop_modules_xctest_notarize.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T104"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T107",
+      "type": "code",
+      "objective": "r45 测试/构建/preflight/文档/证据/提交。",
+      "scope": "desktop/Core/Package.swift, desktop/Core/Sources/FishDesktopCore/DesktopCore.swift, desktop/Core/Tests/FishDesktopCoreTests/DesktopCoreTests.swift, desktop/AppEntry.swift, desktop/FishHarnessApp.swift, desktop/SessionMenuViews.swift, desktop/Models.swift, desktop/FishHarness.entitlements, desktop/Info.plist, scripts/build_desktop_app.sh, scripts/sign_notarize.sh, .github/workflows/ci.yml, tests/test_r45_desktop_modules_xctest_notarize.py",
+      "files": [
+        "desktop/Core/Package.swift",
+        "desktop/Core/Sources/FishDesktopCore/DesktopCore.swift",
+        "desktop/Core/Tests/FishDesktopCoreTests/DesktopCoreTests.swift",
+        "desktop/AppEntry.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/SessionMenuViews.swift",
+        "desktop/Models.swift",
+        "desktop/FishHarness.entitlements",
+        "desktop/Info.plist",
+        "scripts/build_desktop_app.sh",
+        "scripts/sign_notarize.sh",
+        ".github/workflows/ci.yml",
+        "tests/test_r45_desktop_modules_xctest_notarize.py"
+      ],
+      "checks": [
+        "tests/test_r45_desktop_modules_xctest_notarize.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T106"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -3045,7 +3112,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "next-stage priorities implemented",
+  "next": "desktop module + XCTest + signing pipeline",
   "revisions": {
     "r11": {
       "tasks": [

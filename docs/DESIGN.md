@@ -578,3 +578,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 语音：provider=openai 的 /audio/transcriptions multipart 与 /audio/speech 保存音频；config 不回显 key。
 - 远程：/remote/client/status|messages 使用 X-Fish-Device-Token 设备认证，撤销 403，消息持久化。
 - OAuth：/connectors/{id}/oauth/start|callback 一次性 state、token 交换、0600 token 文件、enabled+connected。
+
+## v0.45 桌面拆模块 + Swift XCTest + 签名公证（r45）
+
+- desktop/Core: FishDesktopCore SwiftPM 包 + DesktopLogic 纯逻辑；AppModel/SessionMenuViews 复用；XCTest 用例 5 个 + 本地无 XCTest 时 SelfTestMain 回退。
+- AppEntry.swift 拆分 FishHarnessApp/SmokeRunner/Launcher（AppDelegate 与快照保留）。
+- sign_notarize.sh + entitlements + Info.plist usage + RELEASE_SIGNING.md；preflight 如实报告缺证书/凭据。

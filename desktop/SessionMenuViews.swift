@@ -22,24 +22,13 @@ enum SessionColorPalette {
 }
 
 func sessionDisplayTitle(_ row: SessionRow) -> String {
-    let title = (row.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    return title.isEmpty ? "无标题会话" : title
+    // DesktopLogic.sessionTitle returns "无标题会话" when the title is empty.
+    DesktopLogic.sessionTitle(row.title)
 }
 
 func sessionAgeLabel(_ timestamp: String?) -> String {
-    guard let timestamp = timestamp, !timestamp.isEmpty else { return "" }
-    let withFraction = ISO8601DateFormatter()
-    withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    let plain = ISO8601DateFormatter()
-    plain.formatOptions = [.withInternetDateTime]
-    guard let date = withFraction.date(from: timestamp) ?? plain.date(from: timestamp) else {
-        return ""
-    }
-    let seconds = max(0, Int(Date().timeIntervalSince(date)))
-    if seconds < 60 { return "刚刚" }
-    if seconds < 3600 { return "\(seconds / 60)分" }
-    if seconds < 86400 { return "\(seconds / 3600)时" }
-    return "\(seconds / 86400)天"
+    // DesktopLogic.sessionAge returns "刚刚", "N分", "N时", "N天".
+    DesktopLogic.sessionAge(timestamp: timestamp)
 }
 
 @MainActor
