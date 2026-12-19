@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r33: align chat page header title with other PageHeaders",
-  "task_hash": "35a893b529e7",
+  "task": "fish_harness r34: full end-to-end test of all features (CLI/API/core/desktop) + fix E2E findings",
+  "task_hash": "dbe6f33c6e35",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T04:37:49.681527+00:00",
+  "recorded_at": "2026-12-19T05:25:41.649216+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "aa8d28ef3c3c4c6e",
-  "sig": "0450223ad52d7670750150880acd73a76e1dcd45c0d46c1735f9f6604dc46402"
+  "router_engagement": "4bdf8bacb5f1e05d",
+  "sig": "ef8fb13350258cb8bd762b3d7a40522cf8a88e975b590c323a702c22b59bebdb"
 }

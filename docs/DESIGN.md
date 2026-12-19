@@ -509,3 +509,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 
 - ShellViews ChatView：拆出 chatTitleBlock / chatHeaderActions；标题 Menu 使用 FishFont.display + bold；工作区/智能体菜单放入副标题行；topBar 用 ViewThatFits + 18/12 内边距 + 横向滚动兜底，与 PageHeader 对齐；保留全部会话操作按钮。
 - 测试：test_r33 3 项 + r30 更新；全量 456；TDD valid；AX 实测标题位置与高度同其它页面 PageHeader。
+
+## v0.34 端到端测试（r34）
+
+- scripts/e2e/{cli_e2e,api_e2e,core_e2e}.py：隔离临时 home/work，真实子进程、HTTP/SSE、工具/权限/审批/压缩/子代理/MCP。
+- 修复：cli.py cmd_workspace resolve 使用 arg or name or "."；FishHarnessApp CommandGroup(replacing: .appSettings) 绑定设置…⌘,。
+- 测试：tests/test_r34_e2e_regressions.py 3 项；全量 459；报告 docs/E2E_REPORT_R34.md。

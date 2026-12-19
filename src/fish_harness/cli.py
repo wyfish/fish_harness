@@ -1011,7 +1011,7 @@ def cmd_workspace(args) -> int:
             return 1
         return 0 if ok else 1
     if action == "resolve":
-        ws = store.resolve_path(arg or ".")
+        ws = store.resolve_path(arg or name or ".")
         print(json.dumps(ws, ensure_ascii=False) if ws else "none")
         return 0 if ws else 1
     return 2

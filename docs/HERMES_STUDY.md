@@ -232,3 +232,7 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 
 - 其它页面主区域标题使用 PageHeader（FishFont.display 30pt bold + 18/12 padding + ViewThatFits）；对话页标题统一为同字号/字重/内边距和位置，标题菜单保留切换会话；工作区/智能体菜单作为副标题行。
 - 未做额外交互变化，仅视觉与布局对齐。
+
+## 31. r34 端到端测试
+
+- 对整套平台做隔离 E2E：CLI/平台命令、Desktop HTTP API + SSE、核心工具/权限/审批/压缩/子代理/MCP、原生桌面 AX 页面与交互；详见 docs/E2E_REPORT_R34.md。

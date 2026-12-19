@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r33",
+  "plan_revision": "r34",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r33",
+  "spec_revision": "r34",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -249,7 +249,9 @@
     "AC-112",
     "AC-113",
     "AC-114",
-    "AC-115"
+    "AC-115",
+    "AC-116",
+    "AC-117"
   ],
   "tasks": [
     {
@@ -2370,6 +2372,51 @@
         "T82"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T84",
+      "type": "code",
+      "objective": "修复 workspace resolve 单参数与 ⌘, 设置快捷键；新增 r34 回归测试。",
+      "scope": "src/fish_harness/cli.py, desktop/FishHarnessApp.swift, tests/test_r34_e2e_regressions.py",
+      "files": [
+        "src/fish_harness/cli.py",
+        "desktop/FishHarnessApp.swift",
+        "tests/test_r34_e2e_regressions.py"
+      ],
+      "checks": [
+        "tests/test_r34_e2e_regressions.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T82"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T85",
+      "type": "code",
+      "objective": "r34 E2E 报告、文档、TDD/证据/提交与桌面复测。",
+      "scope": "README.md, docs/DESIGN.md, docs/REVIEW.md, docs/E2E_REPORT_R34.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/REVIEW.md",
+        "docs/E2E_REPORT_R34.md"
+      ],
+      "checks": [
+        "tests/test_r34_e2e_regressions.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T84"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2405,7 +2452,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r33 complete; candidate frozen after evidence",
+  "next": "r34 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

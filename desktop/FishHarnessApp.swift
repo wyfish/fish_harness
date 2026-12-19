@@ -1194,7 +1194,10 @@ struct FishHarnessApp: App {
                 Button("技能") { model.select(.skills) }.keyboardShortcut("7", modifiers: .command)
                 Button("插件") { model.select(.plugins) }.keyboardShortcut("8", modifiers: .command)
                 Button("MCP") { model.select(.mcp) }.keyboardShortcut("9", modifiers: .command)
-                Button("设置") { model.select(.settings) }.keyboardShortcut(",", modifiers: .command)
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("设置…") { model.select(.settings) }
+                    .keyboardShortcut(",", modifiers: .command)
             }
             CommandMenu("应用") {
                 Button("命令面板…") { model.showCommandPalette = true }

@@ -584,3 +584,17 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 |---|---|
 | AC-114 | ChatView 头部重构：`chatTitleBlock` 标题 Menu 使用 `Text(currentTitle).font(FishFont.display).fontWeight(.bold).lineLimit(1)` + chevron，help `切换会话`，accessibilityLabel `当前对话：\(currentTitle)，切换会话`；第二行工作区/智能体菜单样式与 subtitle 一致；`chatHeaderActions` 保留侧栏切换/新建对话/会话操作菜单/压缩/右侧栏切换，包 ResponsiveBar；`topBar` 用 `ViewThatFits(in: .horizontal)` + 横向滚动兜底，`padding(.horizontal, 18)` + `padding(.vertical, 12)` + maxWidth infinity leading，对齐 PageHeader；旧小号 `Text(currentTitle).fontWeight(.medium)` 移除。 |
 | AC-115 | 测试与实测：`tests/test_r33_chat_title_header_alignment.py`（3 项）；r30 断言更新；全量 456 通过；桌面重建；AX 实测对话标题菜单 x=861,y=94,高度 35 与 智能体/例行任务页 PageHeader 标题同位置同高度（30pt display 字重 bold），工作区/智能体行位于 y=131 副标题位；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r34 — 整套 Fish Harness 端到端测试与回归修复
+
+## Background
+用户要求端到端测试整套 Fish Harness 所有功能。执行 CLI/平台 18 项、HTTP API 15 项、核心运行时 8 项、原生桌面 App/--smoke AX 实测与全量 456 单元测试；发现并修复 CLI `workspace resolve <path>` 单参数无法解析与 ⌘, 设置快捷键被系统默认 Settings 命令遮蔽两个缺陷。
+
+## Acceptance Criteria (r34, material ≤2)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-116 | `fish workspace resolve <path>` 单位置参数即可按最长前缀解析工作区；两位置参数兼容；未知路径返回 1 + `none`。桌面设置快捷键改由 `CommandGroup(replacing: .appSettings)` 绑定 `Button("设置…")` ⌘,，移除“前往”菜单重复快捷键；AX 实测 ⌘, 打开设置。 |
+| AC-117 | E2E 证据：CLI 18/18、API 15/15、核心 8/8、桌面 AX 页面/Sheet/终端/拖拽/聊天实测 + `--smoke` SMOKE_OK；`tests/test_r34_e2e_regressions.py` 3 项通过；全量 459 通过；文档/证据/提交。 |

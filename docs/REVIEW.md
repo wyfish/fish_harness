@@ -280,3 +280,9 @@
 - ChatView chatTitleBlock 使用 FishFont.display bold 标题菜单 + 副标题行工作区/智能体；chatHeaderActions 保留全部操作；topBar 同 PageHeader ViewThatFits/18/12 padding。
 - AX 实测对话标题菜单 x=861 y=94 高 35，与智能体/例行任务标题一致。
 - 测试：test_r33 3 项；RED 3 失败 0 错误 → GREEN 456/456；TDD valid。
+
+## r34 — 全套端到端测试与回归修复（T84–T85）
+
+- 执行：CLI 18/18、Desktop API 15/15、Core 8/8、桌面 AX 全页面/Sheet/终端/拖拽/⌘K/⌘,/--smoke、全量 459 单测；隔离 `/tmp/fish_e2e_*_r34`，离线 provider。
+- 修复：workspace resolve 单参数；⌘, 绑定到 .appSettings；回归测试 tests/test_r34_e2e_regressions.py。
+- 报告：docs/E2E_REPORT_R34.md；脚本：scripts/e2e/*.py；TDD valid；证据见 .hermes/state/evidence。

@@ -1,0 +1,25 @@
+{
+  "id": "T85",
+  "type": "code",
+  "objective": "r34 E2E 报告、文档、TDD/证据/提交与桌面复测。",
+  "scope": "README.md, docs/DESIGN.md, docs/REVIEW.md, docs/E2E_REPORT_R34.md",
+  "files": [
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/REVIEW.md",
+    "docs/E2E_REPORT_R34.md"
+  ],
+  "checks": [
+    "tests/test_r34_e2e_regressions.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T84"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r34",
+  "status": "complete"
+}

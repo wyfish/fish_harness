@@ -686,6 +686,16 @@ the fish Desktop shell was restructured to follow the same information architect
 - AX 实测对话标题菜单位置 `x=861,y=94`、高度 35，与“智能体”“例行任务”等页面 PageHeader 标题位置和高度一致；工作区/智能体行位于副标题基线。
 - 测试：`tests/test_r33_chat_title_header_alignment.py`（3 项）+ r30 更新；全量 456 通过。
 
+### 全套端到端测试（r34）
+
+- 新增可复现 E2E 脚本（隔离临时 HOME/CWD，离线 provider）：
+  - `scripts/e2e/cli_e2e.py`：CLI/平台 18 项（doctor/init/run/exec/repl/app-server/sessions/config/provider/model/profile/workspace/agent/skills/plugins/mcp/cron/gateway/catalog/context/learn 等）。
+  - `scripts/e2e/api_e2e.py`：真实 `desktop-backend` 进程 15 项（chat/SSE/会话/agents/sections/workspaces/cron+inbox/skills+taps/plugins/mcp/models/profiles/config/connections/library/workspace panel+git/terminals/web）。
+  - `scripts/e2e/core_e2e.py`：核心运行时 8 项（真实工具往返/越界拒绝/read-only/审批允许拒绝/压缩/子代理/MCP 工具/技能+上下文）。
+- 桌面 App AX 实测：全部页面与设置子页、Sheet（技能详情/资源库预览/连接 Gmail）、直接终端输入、右侧边栏拖拽、⌘K 命令面板、⌘, 设置、`--smoke`。
+- E2E 修复：`fish workspace resolve <path>` 单参数路径解析；⌘, 设置命令改由标准 `.appSettings` 命令组绑定。
+- 结果：CLI 18/18、API 15/15、核心 8/8、桌面实测通过；全量 459 测试通过；详细报告见 `docs/E2E_REPORT_R34.md`。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -748,7 +758,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (456 tests, offline)
+tests/                    unittest suite (459 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 
