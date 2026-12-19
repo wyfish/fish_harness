@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r41",
+  "plan_revision": "r42",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r41",
+  "spec_revision": "r42",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -265,7 +265,9 @@
     "AC-128",
     "AC-129",
     "AC-130",
-    "AC-131"
+    "AC-131",
+    "AC-132",
+    "AC-133"
   ],
   "tasks": [
     {
@@ -2819,6 +2821,61 @@
         "T98"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T100",
+      "type": "code",
+      "objective": "实现第四波 CUA/语音/远程配对后端与桌面 UI 接线。",
+      "scope": "src/fish_harness/wave4_api.py, src/fish_harness/desktop_api.py, desktop/APIClient.swift, desktop/Models.swift, desktop/Views2.swift, desktop/FishHarnessApp.swift, tests/test_r42_wave4_cua_voice_remote.py",
+      "files": [
+        "src/fish_harness/wave4_api.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/APIClient.swift",
+        "desktop/Models.swift",
+        "desktop/Views2.swift",
+        "desktop/FishHarnessApp.swift",
+        "tests/test_r42_wave4_cua_voice_remote.py"
+      ],
+      "checks": [
+        "tests/test_r42_wave4_cua_voice_remote.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T98"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T101",
+      "type": "code",
+      "objective": "第四波测试、构建、文档、证据与提交；四波总结。",
+      "scope": "src/fish_harness/wave4_api.py, src/fish_harness/desktop_api.py, desktop/APIClient.swift, desktop/Models.swift, desktop/Views2.swift, desktop/FishHarnessApp.swift, tests/test_r42_wave4_cua_voice_remote.py, README.md, docs/DESIGN.md, docs/REVIEW.md",
+      "files": [
+        "src/fish_harness/wave4_api.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/APIClient.swift",
+        "desktop/Models.swift",
+        "desktop/Views2.swift",
+        "desktop/FishHarnessApp.swift",
+        "tests/test_r42_wave4_cua_voice_remote.py",
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r42_wave4_cua_voice_remote.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T100"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2854,7 +2911,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "wave 3 complete; wave 4 next",
+  "next": "all four waves complete",
   "revisions": {
     "r11": {
       "tasks": [

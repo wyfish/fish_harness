@@ -559,3 +559,8 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - wave3_api.py: worktrees/reviews/connectors/creator/mcp_import/plugin indexes+discover+install；desktop_api 路由集成。
 - im.py FeishuAdapter/QQAdapter；ReviewWorktreeViews.swift + AppSection.reviews；PluginsView 发现/连接器/创造模式；APIClient/Models 扩展；build 加入新文件。
 - 测试 tests/test_r41_* 7 项；全量 495。
+
+## v0.42 第四波（r42）
+
+- wave4_api.py: cua（默认 opt-in、per-app 权限、dry-run/helper gate）、voice（STT/TTS 命令钩子、开关）、remote（一次性配对码、设备 token hash、列表/撤销）；desktop_api 路由。
+- Swift: Models CUA/Voice/Remote；APIClient 12 个方法；PluginsView 自动电脑操作与语音配置；GatewayView 远程连接；测试 tests/test_r42_* 5 项；全量 500。

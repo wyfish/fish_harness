@@ -25,6 +25,7 @@ from .im import Gateway, PairingStore
 from .mcp import McpManager
 from .pluginsys import PluginManager, load_manifest
 from . import wave3_api as wave3
+from . import wave4_api as wave4
 from .sandbox import sandbox_available
 from .scheduler import CronStore, Scheduler, parse_schedule
 from .skillhub import SkillHub
@@ -2069,7 +2070,8 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
                    "inbox": _inbox, "workspace": _workspace_panel, "runs": _runs,
                    "terminals": _terminals, "worktrees": wave3._worktrees,
                    "reviews": wave3._reviews, "connectors": wave3._connectors,
-                   "creator": wave3._creator}.get(head)
+                   "creator": wave3._creator, "cua": wave4.cua, "voice": wave4.voice,
+                   "remote": wave4.remote}.get(head)
         if handler is None:
             return 404, {"error": "not found"}
         result = handler(console, home, query, method, segs, body)

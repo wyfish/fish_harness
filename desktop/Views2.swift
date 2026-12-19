@@ -982,6 +982,18 @@ final class PluginsViewState: ObservableObject {
     @Published var indexName = ""
     @Published var indexLocation = ""
     @Published var connectorItems: [ConnectorItem] = []
+    @Published var cuaStatus: CUAStatus?
+    @Published var cuaEnabled = false
+    @Published var cuaShowPreviews = true
+    @Published var cuaShowAnimations = true
+    @Published var cuaAllowSystemInput = false
+    @Published var cuaApp = ""
+    @Published var voiceInputEnabled = false
+    @Published var voiceOutputEnabled = false
+    @Published var voiceText = ""
+    @Published var voiceTranscript = ""
+    @Published var remoteCode = ""
+    @Published var remoteDevices: [RemoteDevice] = []
 
     func loadBuiltin(_ cfg: BuiltinPluginsConfig) {
         maxDepth = String(cfg.subagents?.max_depth ?? 3)
@@ -1040,7 +1052,22 @@ struct PluginsView: View {
             .labelsHidden()
             .frame(width: 460)
             .padding(.vertical, 8)
-            .onAppear { state.loadBuiltin(model.builtinPlugins) }
+            .onAppear {
+                state.loadBuiltin(model.builtinPlugins)
+                Task {
+                    if let cua = try? await model.client.cuaStatus() {
+                        state.cuaStatus = cua
+                        state.cuaEnabled = cua.enabled ?? false
+                        state.cuaShowPreviews = cua.preferences?["show_previews"] ?? true
+                        state.cuaShowAnimations = cua.preferences?["show_animations"] ?? true
+                        state.cuaAllowSystemInput = cua.preferences?["allow_system_input"] ?? false
+                    }
+                    if let voice = try? await model.client.voiceConfig() {
+                        state.voiceInputEnabled = voice.input_enabled ?? false
+                        state.voiceOutputEnabled = voice.output_enabled ?? false
+                    }
+                }
+            }
             Divider()
             if state.tab == "builtin" {
                 AdaptiveScrollView {
@@ -1064,6 +1091,61 @@ struct PluginsView: View {
                         }
                         GroupBox("审批") {
                             Toggle("自动授权审查", isOn: $state.autoReview)
+                        }
+                        GroupBox("自动电脑操作") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Toggle("启用自动电脑操作（opt-in）", isOn: $state.cuaEnabled)
+                                Text("系统权限：屏幕录制 / 辅助功能（需在系统设置中授权）")
+                                    .font(FishFont.meta).foregroundStyle(.secondary)
+                                Toggle("实时预览", isOn: $state.cuaShowPreviews)
+                                Toggle("显示虚拟指针与操作动画", isOn: $state.cuaShowAnimations)
+                                Toggle("允许系统鼠标键盘", isOn: $state.cuaAllowSystemInput)
+                                TextField("应用名称（例如 Calendar）", text: $state.cuaApp).textFieldStyle(.roundedBorder)
+                                HStack {
+                                    Button("保存 CUA 配置") {
+                                        Task {
+                                            state.cuaStatus = try? await model.client.updateCUAConfig(
+                                                enabled: state.cuaEnabled, showPreviews: state.cuaShowPreviews,
+                                                showAnimations: state.cuaShowAnimations,
+                                                allowSystemInput: state.cuaAllowSystemInput)
+                                        }
+                                    }
+                                    Button("授权应用") {
+                                        Task {
+                                            state.cuaStatus = try? await model.client.saveCUAPermission(
+                                                app: state.cuaApp, allowed: true)
+                                        }
+                                    }
+                                    .disabled(state.cuaApp.isEmpty)
+                                }
+                                Text("已保存的应用权限").font(FishFont.meta).foregroundStyle(.secondary)
+                                ForEach(state.cuaStatus?.saved_apps ?? []) { item in
+                                    Text(item.app).font(FishFont.mono)
+                                }
+                            }.padding(6)
+                        }
+                        GroupBox("语音输入与语音朗读") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Toggle("启用语音输入", isOn: $state.voiceInputEnabled)
+                                Toggle("启用语音朗读", isOn: $state.voiceOutputEnabled)
+                                HStack {
+                                    TextField("朗读文本", text: $state.voiceText).textFieldStyle(.roundedBorder)
+                                    Button("朗读") {
+                                        Task { _ = try? await model.client.voiceSpeak(text: state.voiceText) }
+                                    }
+                                    .disabled(state.voiceText.isEmpty)
+                                }
+                                if !state.voiceTranscript.isEmpty {
+                                    Text("转写：\(state.voiceTranscript)").font(FishFont.meta)
+                                }
+                                Button("保存语音设置") {
+                                    Task {
+                                        _ = try? await model.client.updateVoiceConfig(
+                                            inputEnabled: state.voiceInputEnabled,
+                                            outputEnabled: state.voiceOutputEnabled)
+                                    }
+                                }
+                            }.padding(6)
                         }
                         Button("保存内置配置") {
                             Task {
@@ -2382,6 +2464,8 @@ struct ProfilesView: View {
 final class GatewayViewState: ObservableObject {
     @Published var platform: String = "telegram"
     @Published var code: String = ""
+    @Published var remoteCode: String = ""
+    @Published var remoteDevices: [RemoteDevice] = []
 }
 struct GatewayView: View {
 @StateObject private var state = GatewayViewState()
@@ -2436,6 +2520,43 @@ struct GatewayView: View {
                         }
                         .padding(6)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    GroupBox("远程连接") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("设备配对：生成一次性配对码，在移动/远程客户端确认后登记设备。")
+                                .font(FishFont.ui).foregroundStyle(.secondary)
+                            HStack {
+                                Button("生成配对码") {
+                                    Task {
+                                        if let start = try? await model.client.remotePairStart(name: "desktop") {
+                                            state.remoteCode = start.code ?? ""
+                                        }
+                                    }
+                                }
+                                if !state.remoteCode.isEmpty {
+                                    Text("配对码：\(state.remoteCode)").font(FishFont.mono).textSelection(.enabled)
+                                }
+                                Button("刷新设备") {
+                                    Task { state.remoteDevices = (try? await model.client.remoteDevices())?.devices ?? [] }
+                                }
+                            }
+                            Text("设备配对与已登记设备").font(FishFont.meta).foregroundStyle(.secondary)
+                            ForEach(state.remoteDevices) { device in
+                                HStack {
+                                    Text(device.name ?? device.id).font(FishFont.ui)
+                                    Text(device.id).font(FishFont.mono).foregroundStyle(.secondary)
+                                    if device.revoked == true { Badge(text: "已撤销") }
+                                    Spacer()
+                                    Button("清除配对") {
+                                        Task {
+                                            _ = try? await model.client.remoteRevoke(device.id)
+                                            state.remoteDevices = (try? await model.client.remoteDevices())?.devices ?? []
+                                        }
+                                    }
+                                    .font(FishFont.meta)
+                                }
+                            }
+                        }.padding(6)
                     }
                     Text("网关适配器运行于 `fish gateway run`；路由与配对状态保存在 ~/.fish_harness/gateway 与 ~/.fish_harness/pairing。")
                         .font(FishFont.ui).foregroundStyle(.secondary)

@@ -326,3 +326,8 @@
 
 - PR/MR + worktree、连接器目录/MCP 导入、插件 Discover 索引、Feishu/Lark/QQ 适配器、Creator 草稿；桌面审阅页与插件页 UI。
 - 测试 7 项；RED 7 失败 0 错误 → GREEN 495/495；TDD valid。
+
+## r42 — 四波第四波（T100–T101）
+
+- CUA opt-in/权限/dry-run；语音 STT/TTS 命令钩子；远程设备一次性配对/撤销；桌面插件与网关 UI。
+- 测试 5 项；RED 5 失败 0 错误 → GREEN 500/500；TDD valid。

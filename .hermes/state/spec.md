@@ -696,3 +696,17 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 |---|---|
 | AC-130 | 后端 worktree 创建/列表/删除（真实 git worktree）与 GET /reviews（provider/available/items）；POST /mcp/import 解析 mcpServers 并写入 home mcp_servers；GET /connectors（linear/notion/feishu/wecom/dingtalk 等）与 POST /connectors/{id} 启用持久化；插件索引 POST/GET /plugins/indexes、GET /plugins/discover、POST /plugins/discover/install（真实安装）；POST /creator/draft 返回 skill/plugin 预览不落盘、/creator/save 落盘；FeishuAdapter/QQAdapter 通过本地 HTTP 验证发送。 |
 | AC-131 | Swift 新增 ReviewWorktreeViews.swift（代码审阅/PR/MR/worktree UI）与 .reviews 页面；PluginsView 增加 发现/插件索引/连接器/导入 MCP/创造模式 草稿 UI；APIClient/Models 对应方法/结构；构建包含新文件；新增测试 7 项全过，全量/构建/证据/提交。 |
+
+---
+
+# Spec Revision r42 — 四波第四波（CUA opt-in、语音输入/朗读、远程设备配对）
+
+## Background
+第四波：按建议以 opt-in 插件边界实现自动电脑操作（默认关闭、按应用授权、dry-run/需要原生 helper）、语音输入/朗读命令钩子、远程 Web 设备配对码（一次性、设备列表、撤销）。
+
+## Acceptance Criteria (r42, material ≤2)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-132 | 后端 `GET /cua/status` 默认 disabled；POST /cua/config 保存 enabled/show_previews/show_animations/allow_system_input；disabled 时 /cua/plan 403；启用后 /cua/plan 报告 app_allowed/requires_approval；/cua/permissions 增删应用授权；/cua/act dry_run 成功，非 dry_run 403/501（无原生 helper）；/voice/config 开关、/voice/transcribe 通过 FISH_VOICE_TRANSCRIBE_CMD、/voice/speak 通过 FISH_VOICE_TTS_CMD（关闭时 403）；/remote/pair/start、/pair/claim 一次性配对码、/remote/devices、/revoke 设备撤销。 |
+| AC-133 | Swift APIClient/Models 接入全部接口；桌面 Plugins/Gateway UI 增加自动电脑操作（权限/偏好/已保存应用）、语音输入/朗读、远程连接（生成配对码/设备配对/清除配对）UI；新增测试 5 项全过；全量/构建/证据/提交。 |

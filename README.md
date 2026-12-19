@@ -750,6 +750,13 @@ the fish Desktop shell was restructured to follow the same information architect
 - 创造模式：`POST /creator/draft` 预览技能/插件文件，`POST /creator/save` 落盘技能或插件；桌面插件页“创造模式”草稿/保存。
 - 测试：tests/test_r41_wave3_reviews_connectors_im_creator.py 7 项；全量 495。
 
+### 第四波：CUA opt-in、语音、远程设备配对（r42）
+
+- 自动电脑操作（CUA）：`GET /cua/status` 默认 disabled；`POST /cua/config` 启用并保存实时预览/虚拟指针/允许系统鼠标键盘偏好；`POST /cua/permissions` 按应用授权、`DELETE /cua/permissions` 清空；`/cua/plan` 在 disabled 时 403、启用后返回 app_allowed/requires_approval/steps；`/cua/act` 仅 dry-run 安全返回，真实执行需要原生 helper（当前返回 501）。桌面插件页“自动电脑操作”配置/权限面板。
+- 语音：`GET/POST /voice/config` 开关；`/voice/transcribe` 通过 `FISH_VOICE_TRANSCRIBE_CMD` 调用外部 STT 命令；`/voice/speak` 通过 `FISH_VOICE_TTS_CMD`（缺省用系统 `say`）朗读；关闭时 403。桌面插件页“语音输入与语音朗读”配置区。
+- 远程连接：`POST /remote/pair/start` 生成一次性配对码（10 分钟），`POST /remote/pair/claim` 设备登记并返回一次性 token（只存 sha256），`GET /remote/devices`、`POST /remote/devices/{id}/revoke` 撤销；桌面“网关”页“远程连接”生成配对码/设备列表/清除配对。
+- 测试：tests/test_r42_wave4_cua_voice_remote.py 5 项；全量 500。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -812,7 +819,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (495 tests, offline)
+tests/                    unittest suite (500 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

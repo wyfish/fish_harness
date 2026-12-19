@@ -260,6 +260,66 @@ struct ConnectorCatalogResponse: Codable {
     var count: Int?
 }
 
+struct CUAAppPermission: Codable, Identifiable, Hashable {
+    var app: String
+    var allowed: Bool?
+    var updated_at: String?
+    var id: String { app }
+}
+
+struct CUAStatus: Codable {
+    var enabled: Bool?
+    var preferences: [String: Bool]?
+    var saved_apps: [CUAAppPermission]?
+    var native_helper: Bool?
+    var note: String?
+}
+
+struct CUAPlanResponse: Codable {
+    var task: String?
+    var app: String?
+    var app_allowed: Bool?
+    var requires_approval: Bool?
+    var steps: [JSONValue]?
+    var dry_run: Bool?
+    var error: String?
+}
+
+struct VoiceConfig: Codable {
+    var input_enabled: Bool?
+    var output_enabled: Bool?
+}
+
+struct VoiceTranscriptResponse: Codable {
+    var text: String?
+    var provider: String?
+}
+
+struct RemotePairStart: Codable {
+    var code: String?
+    var expires_in: Int?
+    var name: String?
+}
+
+struct RemoteDevice: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String?
+    var created_at: String?
+    var last_seen_at: String?
+    var revoked: Bool?
+}
+
+struct RemoteClaimResponse: Codable {
+    var device: RemoteDevice?
+    var device_id: String?
+    var token: String?
+}
+
+struct RemoteDevicesResponse: Codable {
+    var devices: [RemoteDevice]?
+    var count: Int?
+}
+
 struct BuiltinSubagentConfig: Codable, Hashable {
     var max_depth: Int?
     var max_parallel: Int?

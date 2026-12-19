@@ -483,6 +483,56 @@ final class APIClient {
         try await send("POST", "/connectors/\(APIClient.enc(id))",
                        body: ["enabled": enabled], as: ConnectorItem.self)
     }
+    func cuaStatus() async throws -> CUAStatus {
+        try await get("/cua/status")
+    }
+    func updateCUAConfig(enabled: Bool, showPreviews: Bool, showAnimations: Bool,
+                         allowSystemInput: Bool) async throws -> CUAStatus {
+        try await send("POST", "/cua/config",
+                       body: ["enabled": enabled, "show_previews": showPreviews,
+                              "show_animations": showAnimations,
+                              "allow_system_input": allowSystemInput], as: CUAStatus.self)
+    }
+    func saveCUAPermission(app: String, allowed: Bool) async throws -> CUAStatus {
+        try await send("POST", "/cua/permissions", body: ["app": app, "allowed": allowed],
+                       as: CUAStatus.self)
+    }
+    func planCUA(task: String, app: String) async throws -> CUAPlanResponse {
+        try await send("POST", "/cua/plan", body: ["task": task, "app": app], as: CUAPlanResponse.self)
+    }
+    func actCUA(action: String, app: String, dryRun: Bool = true) async throws -> CUAPlanResponse {
+        try await send("POST", "/cua/act", body: ["action": action, "app": app, "dry_run": dryRun],
+                       as: CUAPlanResponse.self)
+    }
+    func voiceConfig() async throws -> VoiceConfig {
+        try await get("/voice/config")
+    }
+    func updateVoiceConfig(inputEnabled: Bool, outputEnabled: Bool) async throws -> VoiceConfig {
+        try await send("POST", "/voice/config",
+                       body: ["input_enabled": inputEnabled, "output_enabled": outputEnabled],
+                       as: VoiceConfig.self)
+    }
+    func voiceTranscribe(audioBase64: String, filename: String = "audio.wav") async throws -> VoiceTranscriptResponse {
+        try await send("POST", "/voice/transcribe",
+                       body: ["audio_base64": audioBase64, "filename": filename],
+                       as: VoiceTranscriptResponse.self)
+    }
+    func voiceSpeak(text: String) async throws -> OkResponse {
+        try await send("POST", "/voice/speak", body: ["text": text], as: OkResponse.self)
+    }
+    func remotePairStart(name: String = "desktop") async throws -> RemotePairStart {
+        try await send("POST", "/remote/pair/start", body: ["name": name], as: RemotePairStart.self)
+    }
+    func remotePairClaim(code: String, name: String) async throws -> RemoteClaimResponse {
+        try await send("POST", "/remote/pair/claim", body: ["code": code, "name": name],
+                       as: RemoteClaimResponse.self)
+    }
+    func remoteDevices() async throws -> RemoteDevicesResponse {
+        try await get("/remote/devices")
+    }
+    func remoteRevoke(_ id: String) async throws -> OkResponse {
+        try await send("POST", "/remote/devices/\(APIClient.enc(id))/revoke", body: [:], as: OkResponse.self)
+    }
     func importMcpConfig(source: String = "claude", path: String? = nil) async throws -> McpImportResponse {
         var body: [String: Any] = ["source": source]
         if let path = path, !path.isEmpty { body["path"] = path }

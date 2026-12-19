@@ -1,0 +1,31 @@
+{
+  "id": "T101",
+  "type": "code",
+  "objective": "第四波测试、构建、文档、证据与提交；四波总结。",
+  "scope": "src/fish_harness/wave4_api.py, src/fish_harness/desktop_api.py, desktop/APIClient.swift, desktop/Models.swift, desktop/Views2.swift, desktop/FishHarnessApp.swift, tests/test_r42_wave4_cua_voice_remote.py, README.md, docs/DESIGN.md, docs/REVIEW.md",
+  "files": [
+    "src/fish_harness/wave4_api.py",
+    "src/fish_harness/desktop_api.py",
+    "desktop/APIClient.swift",
+    "desktop/Models.swift",
+    "desktop/Views2.swift",
+    "desktop/FishHarnessApp.swift",
+    "tests/test_r42_wave4_cua_voice_remote.py",
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r42_wave4_cua_voice_remote.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T100"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r42",
+  "status": "complete"
+}
