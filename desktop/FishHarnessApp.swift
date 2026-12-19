@@ -92,11 +92,18 @@ final class AppModel: ObservableObject {
     @Published var runApprovals: [RunApproval] = []
     @Published var terminalTabs: [TerminalTab] = []
     @Published var activeTerminalId: String?
-    @Published var terminalInput = ""
     @Published var terminalError: String?
+    @Published var renameTerminalId: String?
+    @Published var renameDraft = ""
+    @Published var terminalSplit = false
+    @Published var splitTerminalId: String?
     private var terminalSequence = 0
 
     var terminalPollKey: String { terminalTabs.map { $0.id }.joined(separator: ",") }
+    var terminalInput: String {
+        get { terminalInput(for: activeTerminalId) }
+        set { if let id = activeTerminalId { setTerminalInput(newValue, for: id) } }
+    }
     var terminalId: String? {
         get { activeTerminalId }
         set { activeTerminalId = newValue }
@@ -118,6 +125,25 @@ final class AppModel: ObservableObject {
     }
     var activeTerminalTitle: String {
         activeTerminalIndex.map { terminalTabs[$0].title } ?? "终端"
+    }
+
+    func terminalTab(_ id: String?) -> TerminalTab? {
+        guard let id = id else { return nil }
+        return terminalTabs.first { $0.id == id }
+    }
+
+    func terminalTitle(for id: String?) -> String? {
+        terminalTab(id)?.title
+    }
+
+    func terminalInput(for id: String?) -> String {
+        guard let id = id, let tab = terminalTabs.first(where: { $0.id == id }) else { return "" }
+        return tab.input
+    }
+
+    func setTerminalInput(_ text: String, for id: String) {
+        guard let index = terminalTabs.firstIndex(where: { $0.id == id }) else { return }
+        terminalTabs[index].input = text
     }
     var activeTerminalShell: String? {
         activeTerminalIndex.flatMap { terminalTabs[$0].shell }
@@ -531,8 +557,15 @@ final class AppModel: ObservableObject {
                                   output: snapshot.output ?? "", cursor: snapshot.cursor ?? 0,
                                   alive: snapshot.alive ?? true, shell: snapshot.shell,
                                   cwd: snapshot.cwd)
+            let previousActive = activeTerminalId
             terminalTabs.append(tab)
-            activeTerminalId = snapshot.id
+            if terminalSplit && splitTerminalId == nil, let previous = previousActive,
+               terminalTabs.contains(where: { $0.id == previous }) {
+                splitTerminalId = snapshot.id
+                activeTerminalId = previous
+            } else {
+                activeTerminalId = snapshot.id
+            }
             terminalError = nil
         } catch { terminalError = error.localizedDescription }
     }
@@ -543,8 +576,75 @@ final class AppModel: ObservableObject {
 
     func selectTerminalTab(_ id: String) {
         guard terminalTabs.contains(where: { $0.id == id }) else { return }
-        activeTerminalId = id
+        if terminalSplit, splitTerminalId == id, let previous = activeTerminalId {
+            activeTerminalId = id
+            splitTerminalId = previous
+        } else {
+            activeTerminalId = id
+        }
         terminalError = nil
+    }
+
+    func assignSplitTerminal(_ id: String) {
+        guard terminalTabs.contains(where: { $0.id == id }) else { return }
+        if id == activeTerminalId {
+            if let other = terminalTabs.first(where: { $0.id != activeTerminalId }) {
+                splitTerminalId = other.id
+            }
+            return
+        }
+        splitTerminalId = id
+    }
+
+    func toggleTerminalSplit() {
+        if terminalSplit {
+            terminalSplit = false
+            splitTerminalId = nil
+            return
+        }
+        terminalSplit = true
+        if let other = terminalTabs.first(where: { $0.id != activeTerminalId }) {
+            splitTerminalId = other.id
+        } else {
+            splitTerminalId = nil
+        }
+    }
+
+    func moveTerminalTab(draggedId: String, before targetId: String) {
+        guard draggedId != targetId,
+              let from = terminalTabs.firstIndex(where: { $0.id == draggedId }),
+              let target = terminalTabs.firstIndex(where: { $0.id == targetId }) else { return }
+        let tab = terminalTabs.remove(at: from)
+        guard let targetAfter = terminalTabs.firstIndex(where: { $0.id == targetId }) else {
+            terminalTabs.append(tab)
+            return
+        }
+        let insertion = from < target ? targetAfter + 1 : targetAfter
+        terminalTabs.insert(tab, at: min(insertion, terminalTabs.count))
+    }
+
+    func beginTerminalRename(_ id: String) {
+        guard let tab = terminalTabs.first(where: { $0.id == id }) else { return }
+        renameTerminalId = id
+        renameDraft = tab.title
+    }
+
+    func renameTerminalTab(_ id: String, title: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let index = terminalTabs.firstIndex(where: { $0.id == id }) else { return }
+        terminalTabs[index].title = trimmed
+    }
+
+    func commitTerminalRename() {
+        guard let id = renameTerminalId else { return }
+        renameTerminalTab(id, title: renameDraft)
+        renameTerminalId = nil
+        renameDraft = ""
+    }
+
+    func cancelTerminalRename() {
+        renameTerminalId = nil
+        renameDraft = ""
     }
 
     func pollTerminalOnce() async {
@@ -586,13 +686,20 @@ final class AppModel: ObservableObject {
     }
 
     func sendTerminalInput() async {
-        guard let index = activeTerminalIndex, terminalTabs[index].alive else { return }
-        let id = terminalTabs[index].id
-        let text = terminalInput
+        guard let id = activeTerminalId else { return }
+        await sendTerminalInput(tabId: id)
+    }
+
+    func sendTerminalInput(tabId: String) async {
+        guard let index = terminalTabs.firstIndex(where: { $0.id == tabId }),
+              terminalTabs[index].alive else { return }
+        let text = terminalTabs[index].input
         guard !text.isEmpty else { return }
         do {
-            try await client.terminalInput(id, text: text + "\n")
-            terminalInput = ""
+            try await client.terminalInput(tabId, text: text + "\n")
+            if let current = terminalTabs.firstIndex(where: { $0.id == tabId }) {
+                terminalTabs[current].input = ""
+            }
             await pollTerminalTabsOnce()
         } catch { terminalError = error.localizedDescription }
     }
@@ -623,6 +730,7 @@ final class AppModel: ObservableObject {
                                               output: snapshot.output ?? "", cursor: snapshot.cursor ?? 0,
                                               alive: snapshot.alive ?? true, shell: snapshot.shell,
                                               cwd: snapshot.cwd)
+            if splitTerminalId == id { splitTerminalId = snapshot.id }
             activeTerminalId = snapshot.id
             terminalError = nil
         } catch { terminalError = error.localizedDescription }
@@ -636,13 +744,31 @@ final class AppModel: ObservableObject {
     func closeTerminalTab(_ id: String) async {
         _ = try? await client.closeTerminal(id)
         guard let index = terminalTabs.firstIndex(where: { $0.id == id }) else { return }
+        let wasActive = activeTerminalId == id
+        let wasSplit = splitTerminalId == id
         terminalTabs.remove(at: index)
-        if activeTerminalId == id {
+        if wasSplit { splitTerminalId = nil }
+        if wasActive {
             if terminalTabs.isEmpty {
                 activeTerminalId = nil
             } else {
-                activeTerminalId = terminalTabs[min(index, terminalTabs.count - 1)].id
+                let candidates = terminalTabs.enumerated().filter { $0.element.id != splitTerminalId }
+                if !candidates.isEmpty {
+                    activeTerminalId = candidates[min(index, candidates.count - 1)].element.id
+                } else {
+                    activeTerminalId = terminalTabs.first?.id
+                }
             }
+        }
+        if renameTerminalId == id { cancelTerminalRename() }
+        if terminalTabs.count < 2 {
+            terminalSplit = false
+            splitTerminalId = nil
+        } else if terminalSplit {
+            if splitTerminalId == nil || splitTerminalId == activeTerminalId {
+                splitTerminalId = terminalTabs.first(where: { $0.id != activeTerminalId })?.id
+            }
+            if splitTerminalId == nil { terminalSplit = false }
         }
         terminalError = nil
     }

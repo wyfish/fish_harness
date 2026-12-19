@@ -1,0 +1,25 @@
+{
+  "id": "T75",
+  "type": "code",
+  "objective": "r29 文档、TDD/证据/提交与桌面分屏/重命名实测。",
+  "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+  "files": [
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/HERMES_STUDY.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r29_terminal_tabs_extras.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T74"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r29",
+  "status": "complete"
+}

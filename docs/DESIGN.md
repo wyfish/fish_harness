@@ -472,3 +472,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - Models TerminalTab；AppModel terminalTabs/activeTerminalId/terminalPollKey/addTerminal/selectTerminalTab/closeTerminalTab/pollTerminalTabsOnce；兼容 terminalId/Output/Cursor/Alive 计算属性。
 - WorkspacePanelViews 终端标签条（新建/切换/右键关闭/存活点）+ 全标签轮询 .task(id: terminalPollKey)；空态提示。
 - 测试：tests/test_r28_terminal_tabs.py 3 项；全量 437；TDD valid；AX 实测多标签。
+
+## v0.29 终端标签拖拽/分屏/重命名（r29）
+
+- TerminalTab.input + AppModel terminalInput(for:)/setTerminalInput/sendTerminalInput(tabId:) 支持左右分屏独立输入。
+- AppModel moveTerminalTab（拖拽重排）、terminalSplit/splitTerminalId/toggleTerminalSplit/assignSplitTerminal（分屏状态与关闭/重启清理）、renameTerminalId/renameDraft/begin/commit/cancelTerminalRename（重命名）。
+- WorkspacePanelViews 标签 .draggable/.dropDestination、内联重命名条、分屏按钮、terminalColumn 左右 pane（独立输出/输入/Menu/关闭右侧）、右键重命名。
+- 测试：tests/test_r29_terminal_tabs_extras.py 2 项 + r24/r28 断言更新；全量 439；TDD valid；AX 实测分屏/重命名。

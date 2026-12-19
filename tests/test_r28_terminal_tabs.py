@@ -141,8 +141,8 @@ class MultiTerminalSourceTests(unittest.TestCase):
                      "func addTerminal", "func selectTerminalTab", "func closeTerminalTab",
                      "func pollTerminalTabsOnce", "terminalTabs.append(tab)",
                      '"终端 \\(terminalSequence)"', "activeTerminalTitle", "activeTerminalShell",
-                     "activeTerminalCwd", "terminalTabs.remove(at: index)",
-                     "terminalTabs[min(index, terminalTabs.count - 1)].id"]:
+                     "activeTerminalCwd",                     "terminalTabs.remove(at: index)",
+                     "candidates[min(index, candidates.count - 1)].element.id"]:
             self.assertTrue(text in self.app, f"FishHarnessApp missing {text}")
         self.assertNotIn("terminalInfo =", self.app)
         # The old single-session polling loop is replaced by all-tab polling.

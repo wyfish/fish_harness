@@ -620,6 +620,20 @@ the fish Desktop shell was restructured to follow the same information architect
   - 空态提示可同时打开多个标签；顶部状态显示当前标签标题；保留中断（Ctrl-C）/重启/清空/关闭/输入框。
 - **测试**：`tests/test_r28_terminal_tabs.py`（3：两终端独立输入/增量输出/独立 resize/单关闭、状态模型接线、面板标签条 UI）；全量 437 通过；桌面重建；AX 实测创建多个标签（终端 1/2/3）并可切换。
 
+### 终端标签拖拽排序、分屏与重命名（r29）
+
+- **拖拽排序**：
+  - 标签支持 SwiftUI `.draggable(tab.id)` + `.dropDestination(for: String.self)`，拖到另一标签上即重排；AppModel `moveTerminalTab(draggedId:before:)` 支持向左前插/向右后插（可拖到末尾），标签顺序变化不会影响活动标签或分屏目标。
+- **分屏（并排两个终端）**：
+  - 顶部 `分屏 / 取消分屏` 按钮（help `切换终端分屏`）；`terminalSplit` + `splitTerminalId` 状态。
+  - 左 pane 显示当前 active 标签，右 pane 显示 split 标签；各有独立输出、输入框与 cursor（`TerminalTab.input` + `terminalInputBinding` + `sendTerminalInput(tabId:)`）。
+  - 左右 pane 顶部分别提供 `选择左侧终端` / `选择右侧终端` 菜单与 `关闭右侧终端` 按钮；顶部标签选择到右侧标签时自动交换左右。
+  - 仅 1 个标签时分屏显示右侧占位，新建终端会填到右侧并保留左侧；只剩 1 个标签时自动退出分屏；关闭/重启会同步清理或迁移分屏目标。
+- **重命名**：
+  - 顶部铅笔按钮（help `重命名当前终端`）或标签右键 `重命名 终端 N` 打开内联重命名条：`重命名终端` + `终端名称` 输入框 + `保存` / `取消`；空名不保存，回车/保存生效。
+  - 重命名后标签、分屏 pane 标题同步更新；右键菜单仍保留 `关闭 终端 N`。
+- **测试**：`tests/test_r29_terminal_tabs_extras.py`（2）；更新 r24/r28 断言；全量 439 通过；桌面重建；AX 实测分屏（左侧·终端 2 / 右侧·终端 1）与重命名（BuildTerm 保存生效）。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -682,7 +696,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (437 tests, offline)
+tests/                    unittest suite (439 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

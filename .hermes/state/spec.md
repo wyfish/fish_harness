@@ -510,3 +510,18 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-99 | 后端多会话独立性：`POST /terminals` 可创建多个会话；各会话输入/输出/cursor/尺寸互不影响；`GET /terminals` 列出全部；`DELETE /terminal/{id}` 或 `POST .../close` 仅关闭目标会话且其他会话继续可交互；已关闭会话返回 404。 |
 | AC-100 | 桌面状态模型：Models 新增 `TerminalTab{id,title,output,cursor,alive,shell,cwd}`；AppModel 以 `terminalTabs`+`activeTerminalId` 为真源，保留 `terminalId/terminalOutput/terminalCursor/terminalAlive` 兼容计算属性；`terminalSequence` 生成 `终端 N`；新增 `addTerminal`/`selectTerminalTab`/`closeTerminalTab`/`pollTerminalTabsOnce`/`terminalPollKey`/`activeTerminalTitle/Shell/Cwd`；`startTerminal` 追加标签并激活；`restartTerminal` 原位替换标签 id 并保留标题；关闭标签后选择相邻标签或清空 active。 |
 | AC-101 | 终端面板 UI：标签条（横向滚动）显示每个 `终端 N`、存活圆点、选中高亮、`切换到 终端 N` help、右键 `关闭 终端 N`；`新建终端` + 按钮；空态提示可同时打开多个标签；`.task(id: model.terminalPollKey)` 驱动全部标签轮询；顶部状态显示当前标题；保留中断/重启/清空/关闭按钮与输入框；tests/test_r28_terminal_tabs.py（3）全过；全量 437 通过；桌面重建 + AX 实测创建多个标签；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r29 — 终端标签拖拽排序、分屏与重命名
+
+## Background
+多终端标签支持拖拽重排、侧向分屏并排查看两个会话（独立输入与输出），以及为标签重命名（顶部铅笔按钮或标签右键菜单，内联重命名条保存/取消）。
+
+## Acceptance Criteria (r29, material ≤3)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-102 | 拖拽排序：`TerminalTab` 新增每标签 `input`；AppModel `moveTerminalTab(draggedId:before:)` 在移除后按 from<target 插入 targetAfter+1、否则 targetAfter；桌面标签条 `.draggable(tab.id)` + `.dropDestination(for: String.self)` 调用 moveTerminalTab，支持拖到任意标签位置（含拖到末尾）。 |
+| AC-103 | 分屏：AppModel `terminalSplit`/`splitTerminalId`/`toggleTerminalSplit`/`assignSplitTerminal`；只有 1 个标签时进入分屏显示右侧占位并可在新建终端时保持左 pane、右侧取新会话；≥2 标签自动选另一标签为右 pane；选择已在右 pane 的标签时交换左右；关闭标签时清理/重选分屏目标，剩 <2 标签自动退出分屏；重启当前标签同步更新 splitTerminalId；面板 `分屏/取消分屏` 按钮（help 切换终端分屏）、左右列 `左侧/右侧 · 标题`、`选择左侧终端`/`选择右侧终端` 菜单、`关闭右侧终端`、独立输出 ScrollView 与输入框（`terminalInputBinding`/`sendTerminalInput(tabId:)`）。 |
+| AC-104 | 重命名：AppModel `renameTerminalId`/`renameDraft`/`beginTerminalRename`/`renameTerminalTab`/`commitTerminalRename`/`cancelTerminalRename`；顶部铅笔按钮（help 重命名当前终端）与标签右键 `重命名 终端 N` 打开内联重命名条（`重命名终端`、`TextField("终端名称", text: $model.renameDraft)`、`保存`、`取消`），空名不保存；关闭/重启/分屏下标题保留；tests/test_r29_terminal_tabs_extras.py（2）全过；r24/r28 断言更新；全量 439 通过；桌面重建 + AX 实测分屏与重命名；文档/TDD/证据/提交。 |

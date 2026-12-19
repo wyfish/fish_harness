@@ -151,7 +151,7 @@ class TerminalAndSettingsSourceTests(unittest.TestCase):
         for text in ['("terminal", "终端", "切换到终端")', "case \"terminal\": terminalPane",
                      "terminalPane", "终端运行中", "发送中断（Ctrl-C）", "重启终端", "清空终端",
                      "关闭终端", "启动终端", "输入命令…", "发送终端输入", "pollTerminalLoop",
-                     'TextField("输入命令…", text: $model.terminalInput)']:
+                     'TextField("输入命令…", text: terminalInputBinding(id))']:
             self.assertIn(text, self.panel, f"WorkspacePanelViews missing {text}")
         for text in ["class TerminalManager", "pty.openpty", "subprocess.Popen",
                      "def snapshot", "def write", "def resize", "def close", "MAX_BUFFER_CHARS",

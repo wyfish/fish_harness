@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r28",
+  "plan_revision": "r29",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r28",
+  "spec_revision": "r29",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -235,7 +235,10 @@
     "AC-98",
     "AC-99",
     "AC-100",
-    "AC-101"
+    "AC-101",
+    "AC-102",
+    "AC-103",
+    "AC-104"
   ],
   "tasks": [
     {
@@ -2108,6 +2111,54 @@
         "T72"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T74",
+      "type": "code",
+      "objective": "实现终端标签拖拽排序、分屏、重命名与每标签独立输入；更新测试并新增 r29 测试。",
+      "scope": "desktop/Models.swift, desktop/FishHarnessApp.swift, desktop/WorkspacePanelViews.swift, tests/test_r29_terminal_tabs_extras.py, tests/test_r24_terminal_steer_appearance.py, tests/test_r28_terminal_tabs.py",
+      "files": [
+        "desktop/Models.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/WorkspacePanelViews.swift",
+        "tests/test_r29_terminal_tabs_extras.py",
+        "tests/test_r24_terminal_steer_appearance.py",
+        "tests/test_r28_terminal_tabs.py"
+      ],
+      "checks": [
+        "tests/test_r29_terminal_tabs_extras.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T72"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T75",
+      "type": "code",
+      "objective": "r29 文档、TDD/证据/提交与桌面分屏/重命名实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r29_terminal_tabs_extras.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T74"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2143,7 +2194,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r28 complete; candidate frozen after evidence",
+  "next": "r29 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

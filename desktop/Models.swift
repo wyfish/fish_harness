@@ -424,6 +424,7 @@ struct TerminalTab: Identifiable, Hashable {
     var id: String
     var title: String
     var output: String = ""
+    var input: String = ""
     var cursor: Int = 0
     var alive: Bool = true
     var shell: String?

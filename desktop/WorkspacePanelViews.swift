@@ -250,7 +250,16 @@ struct RightOverviewPanel: View {
                             .buttonStyle(.plain)
                             .help("切换到 \(tab.title)")
                             .accessibilityLabel("切换到 \(tab.title)")
+                            .draggable(tab.id)
+                            .dropDestination(for: String.self) { items, _ in
+                                guard let dragged = items.first else { return false }
+                                model.moveTerminalTab(draggedId: dragged, before: tab.id)
+                                return true
+                            }
                             .contextMenu {
+                                Button("重命名 \(tab.title)") {
+                                    model.beginTerminalRename(tab.id)
+                                }
                                 Button("关闭 \(tab.title)", role: .destructive) {
                                     Task { await model.closeTerminalTab(tab.id) }
                                 }
@@ -284,6 +293,25 @@ struct RightOverviewPanel: View {
                         .lineLimit(1)
                 }
                 Spacer()
+                Button(model.terminalSplit ? "取消分屏" : "分屏") {
+                    model.toggleTerminalSplit()
+                }
+                .font(FishFont.meta)
+                .buttonStyle(.bordered)
+                .disabled(model.terminalTabs.isEmpty)
+                .help("切换终端分屏")
+                .accessibilityLabel("切换终端分屏")
+
+                Button {
+                    if let id = model.activeTerminalId { model.beginTerminalRename(id) }
+                } label: {
+                    Image(systemName: "pencil").font(FishFont.meta)
+                }
+                .buttonStyle(.borderless)
+                .disabled(model.activeTerminalId == nil)
+                .help("重命名当前终端")
+                .accessibilityLabel("重命名当前终端")
+
                 Button {
                     Task { await model.interruptTerminal() }
                 } label: {
@@ -325,6 +353,23 @@ struct RightOverviewPanel: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             Divider()
+            if model.renameTerminalId != nil {
+                HStack(spacing: 6) {
+                    Text("重命名终端").font(FishFont.meta).foregroundStyle(.secondary)
+                    TextField("终端名称", text: $model.renameDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .font(FishFont.meta)
+                        .onSubmit { model.commitTerminalRename() }
+                    Button("保存") { model.commitTerminalRename() }
+                        .font(FishFont.meta)
+                        .disabled(model.renameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("取消") { model.cancelTerminalRename() }
+                        .font(FishFont.meta)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                Divider()
+            }
             if let error = model.terminalError {
                 Text(error).font(FishFont.meta).foregroundStyle(.red)
                     .padding(.horizontal, 10).padding(.vertical, 5)
@@ -340,39 +385,127 @@ struct RightOverviewPanel: View {
                         .help("启动终端")
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if model.terminalSplit {
+                HStack(spacing: 0) {
+                    terminalColumn(model.activeTerminalId, side: "左侧")
+                    Divider()
+                    terminalColumn(model.splitTerminalId, side: "右侧")
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        Text(model.terminalOutput.isEmpty ? "（等待终端输出…）" : model.terminalOutput)
-                            .font(FishFont.mono)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(8)
-                            .id("terminal-bottom")
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .onChange(of: model.terminalOutput) { _ in
-                        proxy.scrollTo("terminal-bottom", anchor: .bottom)
-                    }
-                }
-                Divider()
-                HStack(spacing: 6) {
-                    TextField("输入命令…", text: $model.terminalInput)
-                        .textFieldStyle(.plain)
-                        .font(FishFont.mono)
-                        .onSubmit { Task { await model.sendTerminalInput() } }
-                    Button("发送") { Task { await model.sendTerminalInput() } }
-                        .font(FishFont.meta)
-                        .disabled(!model.terminalAlive || model.terminalInput.isEmpty)
-                        .help("发送终端输入")
-                        .accessibilityLabel("发送终端输入")
-                }
-                .padding(8)
+                terminalColumn(model.activeTerminalId, side: nil)
             }
         }
         .task(id: model.terminalPollKey) {
             await model.pollTerminalLoop()
         }
+    }
+
+    @ViewBuilder
+    private func terminalColumn(_ tabId: String?, side: String?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let side = side {
+                HStack(spacing: 6) {
+                    if let id = tabId, let tab = model.terminalTab(id) {
+                        Circle()
+                            .fill(tab.alive ? Color.green : Color.secondary.opacity(0.5))
+                            .frame(width: 6, height: 6)
+                        Text("\(side) · \(tab.title)")
+                            .font(FishFont.meta).fontWeight(.semibold).lineLimit(1)
+                        Spacer()
+                        if side == "右侧" {
+                            Menu("选择右侧终端") {
+                                ForEach(model.terminalTabs) { candidate in
+                                    Button(candidate.title) { model.assignSplitTerminal(candidate.id) }
+                                }
+                            }
+                            .font(FishFont.meta)
+                            .menuStyle(.borderlessButton)
+                            .fixedSize()
+                            Button {
+                                Task { await model.closeTerminalTab(id) }
+                            } label: {
+                                Image(systemName: "xmark").font(FishFont.meta)
+                            }
+                            .buttonStyle(.borderless)
+                            .help("关闭右侧终端")
+                            .accessibilityLabel("关闭右侧终端")
+                        } else {
+                            Menu("选择左侧终端") {
+                                ForEach(model.terminalTabs) { candidate in
+                                    Button(candidate.title) { model.selectTerminalTab(candidate.id) }
+                                }
+                            }
+                            .font(FishFont.meta)
+                            .menuStyle(.borderlessButton)
+                            .fixedSize()
+                        }
+                    } else {
+                        Text(side == "右侧" ? "右侧 · 未选择终端" : "左侧 · 未启动")
+                            .font(FishFont.meta).foregroundStyle(.secondary)
+                        Spacer()
+                        if side == "右侧" {
+                            Menu("选择右侧终端") {
+                                ForEach(model.terminalTabs) { candidate in
+                                    Button(candidate.title) { model.assignSplitTerminal(candidate.id) }
+                                }
+                            }
+                            .font(FishFont.meta)
+                            .menuStyle(.borderlessButton)
+                            .fixedSize()
+                        }
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                Divider()
+            }
+            if let id = tabId, let tab = model.terminalTab(id) {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        Text(tab.output.isEmpty ? "（等待终端输出…）" : tab.output)
+                            .font(FishFont.mono)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(8)
+                            .id("terminal-bottom-\(id)")
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .onChange(of: tab.output) { _ in
+                        proxy.scrollTo("terminal-bottom-\(id)", anchor: .bottom)
+                    }
+                }
+                Divider()
+                HStack(spacing: 6) {
+                    TextField("输入命令…", text: terminalInputBinding(id))
+                        .textFieldStyle(.plain)
+                        .font(FishFont.mono)
+                        .onSubmit { Task { await model.sendTerminalInput(tabId: id) } }
+                    Button("发送") { Task { await model.sendTerminalInput(tabId: id) } }
+                        .font(FishFont.meta)
+                        .disabled(!tab.alive || model.terminalInput(for: id).isEmpty)
+                        .help("发送终端输入")
+                        .accessibilityLabel("发送终端输入")
+                }
+                .padding(8)
+            } else {
+                VStack(spacing: 8) {
+                    Text("选择要并排显示的终端")
+                        .font(FishFont.ui).foregroundStyle(.secondary)
+                    Button("新建终端") { Task { await model.startTerminal() } }
+                        .font(FishFont.ui)
+                        .help("新建终端")
+                        .accessibilityLabel("新建终端")
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private func terminalInputBinding(_ id: String) -> Binding<String> {
+        Binding(get: { model.terminalInput(for: id) },
+                set: { model.setTerminalInput($0, for: id) })
     }
 
     @ViewBuilder

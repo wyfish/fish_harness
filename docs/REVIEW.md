@@ -252,3 +252,8 @@
 
 - 桌面：TerminalTab + AppModel 多标签状态/全标签轮询/关闭相邻/重启原位；WorkspacePanelViews 标签条（新建/切换/右键关闭/存活点/空态提示）。
 - 测试：test_r28_terminal_tabs.py 3 项（后端两终端独立性与关闭；状态接线；面板 UI）；RED 2 失败 0 错误 → GREEN 437/437；TDD valid；桌面重建 + AX 实测终端 1/2/3。
+
+## r29 — 终端标签拖拽排序、分屏与重命名（T74–T75）
+
+- 能力：标签拖拽排序（moveTerminalTab）、左右分屏（独立输入/输出、选择/关闭右侧、自动交换/清理）、标签重命名（铅笔/右键、内联条、空名保护）。
+- 测试：test_r29_terminal_tabs_extras.py 2 项；更新 r24/r28 断言；RED 4 失败 0 错误 → GREEN 439/439；TDD valid；AX 实测分屏与重命名。

@@ -1,0 +1,27 @@
+{
+  "id": "T74",
+  "type": "code",
+  "objective": "实现终端标签拖拽排序、分屏、重命名与每标签独立输入；更新测试并新增 r29 测试。",
+  "scope": "desktop/Models.swift, desktop/FishHarnessApp.swift, desktop/WorkspacePanelViews.swift, tests/test_r29_terminal_tabs_extras.py, tests/test_r24_terminal_steer_appearance.py, tests/test_r28_terminal_tabs.py",
+  "files": [
+    "desktop/Models.swift",
+    "desktop/FishHarnessApp.swift",
+    "desktop/WorkspacePanelViews.swift",
+    "tests/test_r29_terminal_tabs_extras.py",
+    "tests/test_r24_terminal_steer_appearance.py",
+    "tests/test_r28_terminal_tabs.py"
+  ],
+  "checks": [
+    "tests/test_r29_terminal_tabs_extras.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T72"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r29",
+  "status": "complete"
+}
