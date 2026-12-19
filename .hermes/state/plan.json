@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r24",
+  "plan_revision": "r25",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r24",
+  "spec_revision": "r25",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -223,7 +223,10 @@
     "AC-86",
     "AC-87",
     "AC-88",
-    "AC-89"
+    "AC-89",
+    "AC-90",
+    "AC-91",
+    "AC-92"
   ],
   "tasks": [
     {
@@ -1900,6 +1903,57 @@
         "T64"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T66",
+      "type": "code",
+      "objective": "实现例行任务模板/日志详情与资源库搜索/预览+路径加固；新增 r25 测试。",
+      "scope": "src/fish_harness/routines.py, src/fish_harness/scheduler.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/Views2.swift, desktop/HermesPages.swift, tests/test_r25_routines_library.py",
+      "files": [
+        "src/fish_harness/routines.py",
+        "src/fish_harness/scheduler.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/Views2.swift",
+        "desktop/HermesPages.swift",
+        "tests/test_r25_routines_library.py"
+      ],
+      "checks": [
+        "tests/test_r25_routines_library.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T64"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T67",
+      "type": "code",
+      "objective": "r25 文档、TDD/证据/提交与桌面例行任务/资源库实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r25_routines_library.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T66"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -1935,7 +1989,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r24 complete; candidate frozen after evidence",
+  "next": "r25 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

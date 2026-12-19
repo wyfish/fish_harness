@@ -256,6 +256,8 @@ struct MarketView: View {
 final class LibraryState: ObservableObject {
     @Published var tab = "all"
     @Published var query = ""
+    @Published var preview: LibraryPreview?
+    @Published var previewLoading = false
 }
 
 struct LibraryView: View {
@@ -297,8 +299,14 @@ struct LibraryView: View {
                     .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.12)))
                     .frame(width: 240)
                 }
-                if let root = model.library?.root {
-                    Text("工作区：\(root)").font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)
+                HStack(spacing: 8) {
+                    if let root = model.library?.root {
+                        Text("工作区：\(root)").font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    if !state.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text("匹配 \(allImages.count + allFiles.count + allLinks.count) 项")
+                            .font(FishFont.meta).foregroundStyle(.secondary)
+                    }
                 }
             }
             .padding(.horizontal, 24)
@@ -325,6 +333,9 @@ struct LibraryView: View {
                 .padding(24)
                 .frame(maxWidth: 1080, alignment: .leading)
             }
+        }
+        .sheet(item: $state.preview) { preview in
+            LibraryPreviewSheet(preview: preview)
         }
     }
 
@@ -373,7 +384,12 @@ struct LibraryView: View {
                         Text(item.label).font(FishFont.ui).fontWeight(.medium).lineLimit(1)
                         Text((item.dir ?? "") + (item.modified?.prefix(16).description ?? ""))
                             .font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)
-                        Button("在访达中显示") { revealInFinder(item) }.font(FishFont.meta)
+                        HStack(spacing: 8) {
+                            Button("预览") { openPreview(item) }.font(FishFont.meta)
+                                .help("预览图片 \(item.label)")
+                                .accessibilityLabel("预览图片 \(item.label)")
+                            Button("在访达中显示") { revealInFinder(item) }.font(FishFont.meta)
+                        }
                     }
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .controlBackgroundColor)))
@@ -392,7 +408,7 @@ struct LibraryView: View {
                     Text("名称").font(FishFont.meta).foregroundStyle(.secondary).frame(width: 220, alignment: .leading)
                     Text("路径").font(FishFont.meta).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                     Text("大小").font(FishFont.meta).foregroundStyle(.secondary).frame(width: 70, alignment: .trailing)
-                    Text("操作").font(FishFont.meta).foregroundStyle(.secondary).frame(width: 110, alignment: .trailing)
+                    Text("操作").font(FishFont.meta).foregroundStyle(.secondary).frame(width: 170, alignment: .trailing)
                 }
                 .padding(.vertical, 6)
                 Divider()
@@ -407,10 +423,16 @@ struct LibraryView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                         Text(byteLabel(item.size ?? 0)).font(FishFont.meta).foregroundStyle(.secondary)
                             .frame(width: 70, alignment: .trailing)
-                        Button("在访达中显示") { revealInFinder(item) }
-                            .font(FishFont.meta)
-                            .frame(width: 110, alignment: .trailing)
-                            .disabled(item.path == nil)
+                        HStack(spacing: 8) {
+                            Button("预览") { openPreview(item) }
+                                .font(FishFont.meta)
+                                .help("预览文件 \(item.label)")
+                                .accessibilityLabel("预览文件 \(item.label)")
+                            Button("在访达中显示") { revealInFinder(item) }
+                                .font(FishFont.meta)
+                                .disabled(item.path == nil)
+                        }
+                        .frame(width: 170, alignment: .trailing)
                     }
                     .padding(.vertical, 6)
                     Divider()
@@ -453,6 +475,23 @@ struct LibraryView: View {
         return "\(size) B"
     }
 
+    private func openPreview(_ item: LibraryItem) {
+        let path = item.value
+        state.previewLoading = true
+        Task {
+            do {
+                let preview = try await model.client.libraryPreview(path: path)
+                await MainActor.run {
+                    state.previewLoading = false
+                    state.preview = preview
+                }
+            } catch {
+                await MainActor.run { state.previewLoading = false }
+                model.fail(error)
+            }
+        }
+    }
+
     private func revealInFinder(_ item: LibraryItem) {
         guard let path = item.path else { return }
         NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
@@ -466,6 +505,52 @@ struct LibraryView: View {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(value, forType: .string)
         model.flash("已复制链接")
+    }
+}
+
+struct LibraryPreviewSheet: View {
+    let preview: LibraryPreview
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(preview.name ?? preview.path).font(FishFont.section)
+                    Text(preview.path).font(FishFont.meta).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+                Button("关闭") { dismiss() }.font(FishFont.ui)
+            }
+            .padding(16)
+            Divider()
+            ScrollView {
+                Group {
+                    if preview.too_large == true {
+                        Text("文件过大，无法预览。").font(FishFont.ui).foregroundStyle(.secondary)
+                    } else if preview.kind == "image", let b64 = preview.base64, let data = Data(base64Encoded: b64),
+                              let image = NSImage(data: data) {
+                        Image(nsImage: image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: .infinity, maxHeight: 460)
+                    } else if preview.kind == "binary" {
+                        Text("二进制文件，无法以文本预览。").font(FishFont.ui).foregroundStyle(.secondary)
+                    } else {
+                        Text(preview.content ?? "").font(FishFont.mono)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(16)
+            }
+            if preview.truncated == true {
+                Divider()
+                Text("内容已截断，仅显示前 200 KB。").font(FishFont.meta).foregroundStyle(.secondary)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+            }
+        }
+        .frame(minWidth: 620, minHeight: 440)
     }
 }
 

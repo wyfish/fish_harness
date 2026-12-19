@@ -364,6 +364,20 @@ final class APIClient {
     func cronLogs(_ id: String) async throws -> [CronLog] {
         try await get("/cron/\(APIClient.enc(id))/logs")
     }
+    func cronLogDetail(_ id: String, executionId: String) async throws -> CronLog {
+        try await get("/cron/\(APIClient.enc(id))/logs/\(APIClient.enc(executionId))")
+    }
+    func cronTemplates() async throws -> [CronTemplate] {
+        let response: CronTemplateListResponse = try await get("/cron/templates")
+        return response.templates
+    }
+    func createCronFromTemplate(_ templateId: String, name: String? = nil,
+                                schedule: String? = nil) async throws -> CronJob {
+        var body: [String: Any] = ["template_id": templateId]
+        if let name = name, !name.isEmpty { body["name"] = name }
+        if let schedule = schedule, !schedule.isEmpty { body["schedule"] = schedule }
+        return try await send("POST", "/cron/from-template", body: body, as: CronJob.self)
+    }
 
     func skills(query: String? = nil) async throws -> [SkillEntry] {
         if let query = query, !query.isEmpty {
@@ -530,6 +544,9 @@ final class APIClient {
     }
 
     func library() async throws -> LibraryResponse { try await get("/library") }
+    func libraryPreview(path: String) async throws -> LibraryPreview {
+        try await get("/library/preview?path=" + APIClient.enc(path))
+    }
     func inbox() async throws -> InboxResponse { try await get("/inbox") }
 
     func workspaceFiles(path: String = "") async throws -> WorkspaceFilesResponse {

@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r24: persistent terminal panel, composer queue/steer UI, appearance and keybindings settings",
-  "task_hash": "b44195ee0471",
+  "task": "fish_harness r25 closeout: routines templates, library search/preview, docs, evidence",
+  "task_hash": "a764dfb14338",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T01:13:56.935397+00:00",
+  "recorded_at": "2026-12-19T01:57:32.216212+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "48b06345c94f63ed",
-  "sig": "3446e2d53c39cb60371ab68279b242acbd50025829096d9071059b1db504ce95"
+  "router_engagement": "bf6dea3a0601a63a",
+  "sig": "de45225347b7b64c071365b924ffea3a917655c86a9468f3211df8dd21cee1df"
 }

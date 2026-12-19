@@ -1,1 +1,1 @@
-{"nonce": "48b06345c94f63ed5d18831d524b4204", "route": "full", "task": "fish_harness r24: persistent terminal panel, composer queue/steer UI, appearance and keybindings settings", "created_at": "1797642835", "consumed": true, "sig": "1dc4b11465718eb12ebe7e8cff36a59e", "consumed_at": "1797642836"}
+{"nonce": "bf6dea3a0601a63ae9d2af032685edb9", "route": "full", "task": "fish_harness r25 closeout: routines templates, library search/preview, docs, evidence", "created_at": "1797645451", "consumed": true, "sig": "990ad6c4b23d6e623a19b33a082cb48c", "consumed_at": "1797645452"}

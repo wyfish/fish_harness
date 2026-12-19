@@ -443,3 +443,11 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - Composer steer：AppModel.steerChat / ShellViews 排队发送/提示。
 - AppearanceSettingsView：AppearanceStore（UserDefaults 持久化、主题/字号/界面模式/命令面板快捷键）、FishFont 动态缩放、AppSection .appearance、preferredColorScheme、动态 ⌘K/⌘P。
 - 测试：tests/test_r24_terminal_steer_appearance.py 4 项；全量 425；AX 实测终端。
+
+## v0.25 例行任务模板/日志详情 + 资源库搜索/预览（r25）
+
+- routines.py：6 个模板与 create_from_template；desktop_api /cron/templates、/cron/from-template。
+- scheduler.py：logs duration_ms 与单条日志 log(job_id, execution_id)；desktop_api /cron/{id}/logs/{eid}。
+- desktop：Views2 CronView 模板卡片与日志展开详情；Models CronTemplate/CronLog.duration_ms/APIClient cronTemplates/createCronFromTemplate/cronLogDetail。
+- library：q 搜索、路径仅工作区相对、/library/preview（文本/图片/binary/截断）；HermesPages 预览 sheet 与匹配计数。
+- 测试：tests/test_r25_routines_library.py 4 项；全量 429；TDD valid。

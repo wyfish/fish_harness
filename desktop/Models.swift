@@ -466,6 +466,25 @@ struct CronLog: Codable, Identifiable {
     var exit_code: Int?
     var output: String?
     var error: String?
+    var duration_ms: Int?
+}
+
+struct CronTemplate: Codable, Identifiable, Hashable {
+    var id: String
+    var name: String
+    var description: String
+    var category: String?
+    var icon: String?
+    var schedule: String
+    var mode: String?
+    var prompt: String?
+    var script: String?
+    var deliver: String?
+    var tags: [String]?
+}
+
+struct CronTemplateListResponse: Codable {
+    var templates: [CronTemplate]
 }
 
 struct CronRunResult: Codable {
@@ -777,6 +796,23 @@ struct LibraryResponse: Codable {
     var images: [LibraryItem]
     var files: [LibraryItem]
     var links: [LibraryItem]
+    var query: String?
+    var total: Int?
+}
+
+struct LibraryPreview: Codable, Identifiable {
+    var path: String
+    var name: String?
+    var size: Int?
+    var ext: String?
+    var modified: String?
+    var kind: String?
+    var content: String?
+    var base64: String?
+    var mime: String?
+    var truncated: Bool?
+    var too_large: Bool?
+    var id: String { path }
 }
 
 struct InboxItem: Codable, Identifiable, Hashable {

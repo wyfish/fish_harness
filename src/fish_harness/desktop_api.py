@@ -27,6 +27,7 @@ from .pluginsys import PluginManager, load_manifest
 from .sandbox import sandbox_available
 from .scheduler import CronStore, Scheduler, parse_schedule
 from .skillhub import SkillHub
+from .routines import create_from_template, get_template, list_templates
 from .stream_jobs import TurnJobManager
 from .terminals import TerminalManager
 from .workspaces import WorkspaceStore
@@ -442,6 +443,25 @@ def _cron(console, home, query, method, segs, body):
     store = CronStore(home)
     if method == "GET" and len(segs) == 1:
         return 200, store.jobs()
+    if method == "GET" and len(segs) == 2 and segs[1] == "templates":
+        return 200, {"templates": list_templates()}
+    if method == "POST" and len(segs) == 2 and segs[1] == "from-template":
+        template_id = str(body.get("template_id") or "").strip()
+        if not template_id:
+            return 400, {"error": "template_id is required"}
+        if get_template(template_id) is None:
+            raise KeyError(f"unknown template: {template_id}")
+        try:
+            job = create_from_template(
+                store, template_id,
+                name=body.get("name") or None,
+                schedule=body.get("schedule") or None,
+                workdir=body.get("workdir") or str(console.cwd),
+                deliver=body.get("deliver") or None,
+            )
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+        return 201, job
     if method == "POST" and len(segs) == 1:
         schedule = body.get("schedule")
         if not schedule:
@@ -482,6 +502,13 @@ def _cron(console, home, query, method, segs, body):
     if action == "logs":
         if store.get(job_id) is None:
             raise KeyError(f"unknown job: {job_id}")
+        if len(segs) >= 4:
+            if method != "GET":
+                return None
+            entry = sched.log(job_id, segs[3])
+            if entry is None:
+                raise KeyError(f"unknown execution: {segs[3]}")
+            return 200, entry
         return 200, sched.logs(job_id, limit=int(_first(query, "limit", "20") or 20))
     return None
 
@@ -1277,12 +1304,61 @@ def _library(console, home, query, method, segs, body):
     """Workspace artifact library (images/files) plus links found in session logs."""
     if method != "GET":
         return 405, {"error": "method not allowed"}
-    root = pathlib.Path(console.cwd)
+    base_path = pathlib.Path(console.cwd)
+    base = base_path.resolve()
+    action = segs[1] if len(segs) > 1 else ""
+    if action == "preview":
+        rel = str(_first(query, "path", "") or "")
+        if not rel:
+            return 400, {"error": "path is required"}
+        try:
+            target = _workspace_relative(base, rel)
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+        if not target.is_file():
+            raise KeyError(f"unknown file: {rel}")
+        stat = target.stat()
+        ext = target.suffix.lower().lstrip(".")
+        payload = {"path": str(target.relative_to(base)), "name": target.name,
+                   "size": stat.st_size, "ext": ext, "modified": _iso_mtime(target),
+                   "truncated": False, "content": "", "kind": "text"}
+        if ext in _IMAGE_EXTS:
+            if stat.st_size > _WORKSPACE_MAX_IMAGE:
+                return 200, {**payload, "kind": "image", "too_large": True}
+            try:
+                raw = target.read_bytes()
+            except OSError as exc:
+                raise ValueError(f"cannot read file: {exc}")
+            fmt = "png" if ext == "png" else ("jpeg" if ext in ("jpg", "jpeg") else ext)
+            return 200, {**payload, "kind": "image", "mime": f"image/{fmt}",
+                         "base64": base64.b64encode(raw).decode("ascii")}
+        try:
+            raw = target.read_bytes()
+        except OSError as exc:
+            raise ValueError(f"cannot read file: {exc}")
+        truncated = len(raw) > _WORKSPACE_MAX_PREVIEW
+        sample = raw[:_WORKSPACE_MAX_PREVIEW]
+        try:
+            text = sample.decode("utf-8")
+            kind = "text"
+        except UnicodeDecodeError:
+            kind = "binary"
+            text = ""
+        if ext in ("md", "markdown"):
+            kind = "markdown"
+        elif ext in _WORKSPACE_TEXT_EXTS and kind == "binary":
+            text = sample.decode("utf-8", errors="replace")
+            kind = "text"
+        return 200, {**payload, "kind": kind, "content": text, "truncated": truncated}
+    root = base_path
     requested = _first(query, "path")
     if requested:
-        candidate = pathlib.Path(str(requested)).expanduser()
-        if candidate.is_dir():
-            root = candidate
+        try:
+            root = _workspace_relative(base, str(requested))
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+        if not root.is_dir():
+            return 400, {"error": "not a directory"}
     images: list[dict] = []
     files: list[dict] = []
     budget = 2000
@@ -1355,7 +1431,24 @@ def _library(console, home, query, method, segs, body):
                     break
             if len(links) >= 120:
                 break
-    return 200, {"root": str(root), "images": images[:400], "files": files[:800], "links": links}
+    q = str(_first(query, "q", "") or "").strip().lower()
+
+    def match(item: dict) -> bool:
+        if not q:
+            return True
+        haystack = " ".join([
+            str(item.get("label") or ""), str(item.get("value") or ""),
+            str(item.get("dir") or ""), str(item.get("sessionTitle") or ""),
+            str(item.get("path") or ""),
+        ]).lower()
+        return q in haystack
+
+    if q:
+        images = [item for item in images if match(item)]
+        files = [item for item in files if match(item)]
+        links = [item for item in links if match(item)]
+    return 200, {"root": str(root), "images": images[:400], "files": files[:800], "links": links,
+                 "query": q, "total": len(images) + len(files) + len(links)}
 
 
 def _inbox(console, home, query, method, segs, body):

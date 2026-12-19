@@ -564,6 +564,22 @@ the fish Desktop shell was restructured to follow the same information architect
   - 新增设置页 `外观与键位`（AppSection `.appearance`，接入设置首页与命令面板）：主题、字号、界面模式、快捷键列表。
 - **测试**：`tests/test_r24_terminal_steer_appearance.py`（4）；更新 r10/r11/r22 断言；全量 425 通过；桌面重建 + AX 实测终端。
 
+### 例行任务模板与日志详情、资源库搜索与安全预览（r25）
+
+- **例行任务模板**：
+  - `routines.py` 6 个内置模板：`每日简报`、`每周回顾`、`仓库健康巡检`、`依赖与安全提醒`、`磁盘与构建产物清理提醒`、`收件箱整理`（含分类、图标、调度、提示词）。
+  - `GET /api/v1/cron/templates` 返回 `{templates:[...]}`；`POST /api/v1/cron/from-template` 支持模板创建与名称/调度覆盖（缺 template_id 400、未知模板 404、非法调度 400）。
+  - CronView 新增 `从模板开始` 横向模板卡片：`使用模板` 填充表单，`立即创建` 直接创建并选中。
+- **执行日志详情**：
+  - `Scheduler.logs` 增加 `duration_ms`，新增 `Scheduler.log(job_id, execution_id)` 与 `GET /api/v1/cron/{id}/logs/{execution_id}`。
+  - 日志条目支持 `查看完整输出` / `收起输出`，展开显示 `执行详情`（耗时、退出码、开始/结束、错误、完整输出）。
+- **资源库搜索与安全预览**：
+  - 后端 `GET /library?q=` 大小写不敏感过滤 images/files/links（label/value/dir/sessionTitle/path），返回 `query` 与 `total`。
+  - 路径加固：`path` 仅允许工作区内相对目录；绝对路径、`../` 越界、非目录均 400。
+  - 新增 `GET /api/v1/library/preview?path=`：缺失 path 400、目录/文件缺失 404、越界 400；文本/markdown 200k 截断、图片 base64（2MB 上限）、binary、too_large。
+  - LibraryView 图片/文件行增加 `预览` 按钮与 `LibraryPreviewSheet`（图片/文本/二进制/过大/截断提示），搜索时显示 `匹配 N 项`。
+- **测试**：`tests/test_r25_routines_library.py`（4）；全量 429 通过；桌面重建。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -626,7 +642,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (425 tests, offline)
+tests/                    unittest suite (429 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

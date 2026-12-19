@@ -1,0 +1,25 @@
+{
+  "id": "T67",
+  "type": "code",
+  "objective": "r25 文档、TDD/证据/提交与桌面例行任务/资源库实测。",
+  "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+  "files": [
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/HERMES_STUDY.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r25_routines_library.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T66"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r25",
+  "status": "complete"
+}

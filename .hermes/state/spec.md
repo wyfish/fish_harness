@@ -450,3 +450,18 @@ Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal
 | AC-87 | 持久终端：`terminals.TerminalManager`（pty.openpty + subprocess start_new_session，/bin/zsh|/bin/bash|/bin/sh 白名单，cwd 限制在工作区内，MAX_SESSIONS=8，200k 缓冲，reader 线程，增量 cursor，write/resize/close/close_all）；API `GET/POST /terminals`、`GET/DELETE /terminals/{id}?since=`、`POST /terminals/{id}/input|resize|close`（未知 404、缺 text/cols/rows/shell/cwd 越界 400、已退出写入 400）；右侧面板新增 `终端` tab（帮助 切换到终端；启动/重启/清空/关闭/发送中断 Ctrl-C、输出等宽可选中、`输入命令…` + 发送终端输入、250ms 轮询增量输出）；运行时实测 `echo R24_TERM_OK` 输出可见并可关闭。 |
 | AC-88 | Composer 排队/steer：生成中 Enter 或 `排队发送` 调用 AppModel.steerChat → APIClient.steerRun → `POST /runs/{id}/steer`，本地追加用户消息并提示 `已排队，将在下一步生效`；Composer 显示 `生成中，输入内容将排队引导下一步`；停止按钮保留。 |
 | AC-89 | 外观与键位：`AppearanceStore`（UserDefaults 持久化 fish.appearance.theme/fontScale/interfaceMode/commandPaletteKey；theme system/light/dark → colorScheme；fontScale 0.85-1.25；interfaceMode standard/simple 隐藏设置说明；commandPaletteKey k/p；resetDefaults）；FishFont 所有 token 按 fontScale 动态缩放；新增 `AppearanceSettingsView` 设置页（主题/界面字号/界面模式/键盘快捷键/恢复默认/KeyBindingRow）；新增 AppSection `.appearance`（外观与键位）并接入设置首页、命令面板与 detailView；FishHarnessApp 注入 AppearanceStore，命令面板 ⌘K/⌘P 动态键，ContentView preferredColorScheme；测试 tests/test_r24_terminal_steer_appearance.py（4）全过；更新 r11/r10/r22 断言；全量 425 通过；桌面重建 + AX 实测终端；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r25 — 例行任务模板/日志详情 + 资源库搜索/预览与路径加固
+
+## Background
+Routines 页面增加内置模板（一键填充或直接创建）与完整执行日志详情；资源库后端增加 q 搜索与安全预览（路径限工作区相对、绝对路径/穿越 400），桌面端增加预览 sheet 与匹配计数。
+
+## Acceptance Criteria (r25, material ≤4)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-90 | 例行任务模板与日志详情：`routines.py` 6 个模板（daily-brief/weekly-review/repo-health/dependency-watch/disk-cleanup/inbox-digest，含 id/name/description/category/icon/schedule/mode/prompt/tags）；`GET /api/v1/cron/templates` 返回 `{templates:[...]}`；`POST /api/v1/cron/from-template`（缺 template_id 400、未知模板 404、非法 schedule 400、成功 201 创建 scheduled 任务并继承 prompt/调度/deliver/workdir）；`Scheduler.logs` 增加 duration_ms，新增 `Scheduler.log(job_id, execution_id)`；`GET /api/v1/cron/{id}/logs/{execution_id}` 返回完整日志（未知 job/execution 404）；CronView 新增 从模板开始 卡片（使用模板填充、立即创建调用 API）、日志 查看完整输出/收起输出/执行详情/耗时/退出码/错误。 |
+| AC-91 | 资源库后端：`_library` path 仅允许工作区内相对目录（绝对路径/../越界/非目录 400）；q 大小写不敏感过滤 images/files/links（label/value/dir/sessionTitle/path），返回 query/total；新增 `GET /api/v1/library/preview?path=`（缺失 path 400、目录/缺失 404、越界/绝对路径 400；文本/markdown 200k 截断、图片 base64≤2MB、binary、too_large）。 |
+| AC-92 | 资源库桌面端：`LibraryPreview` 模型与 APIClient.libraryPreview；LibraryView 预览按钮（预览图片/预览文件）、LibraryPreviewSheet（关闭、图片/文本/二进制/过大/截断提示）、匹配 N 项计数、sheet 绑定；Models/APIClient/AppModel/CronView 接线；tests/test_r25_routines_library.py（4）全过；全量 429 通过；桌面重建；文档/TDD/证据/提交。 |

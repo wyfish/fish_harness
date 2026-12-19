@@ -1,0 +1,30 @@
+{
+  "id": "T66",
+  "type": "code",
+  "objective": "实现例行任务模板/日志详情与资源库搜索/预览+路径加固；新增 r25 测试。",
+  "scope": "src/fish_harness/routines.py, src/fish_harness/scheduler.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/Views2.swift, desktop/HermesPages.swift, tests/test_r25_routines_library.py",
+  "files": [
+    "src/fish_harness/routines.py",
+    "src/fish_harness/scheduler.py",
+    "src/fish_harness/desktop_api.py",
+    "desktop/Models.swift",
+    "desktop/APIClient.swift",
+    "desktop/FishHarnessApp.swift",
+    "desktop/Views2.swift",
+    "desktop/HermesPages.swift",
+    "tests/test_r25_routines_library.py"
+  ],
+  "checks": [
+    "tests/test_r25_routines_library.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T64"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r25",
+  "status": "complete"
+}

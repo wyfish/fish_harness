@@ -475,9 +475,27 @@ class Scheduler:
     def remove(self, job_id: str) -> bool:
         return self.store.delete(job_id)
 
+    @staticmethod
+    def _execution_dict(row) -> dict:
+        item = dict(row)
+        try:
+            start = _parse_dt(item.get("started_at"))
+            finish = _parse_dt(item.get("finished_at"))
+            item["duration_ms"] = max(0, int((finish - start).total_seconds() * 1000))
+        except Exception:
+            item["duration_ms"] = None
+        return item
+
     def logs(self, job_id: str, limit: int = 20) -> list[dict]:
         with self._lock:
             rows = self._conn.execute(
                 "SELECT * FROM executions WHERE job_id=? ORDER BY started_at DESC, id DESC LIMIT ?",
                 (job_id, int(limit))).fetchall()
-        return [dict(row) for row in rows]
+        return [self._execution_dict(row) for row in rows]
+
+    def log(self, job_id: str, execution_id: str) -> dict | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM executions WHERE job_id=? AND id=?",
+                (job_id, str(execution_id))).fetchone()
+        return self._execution_dict(row) if row is not None else None

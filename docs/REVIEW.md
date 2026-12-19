@@ -229,3 +229,9 @@
 - 后端：TerminalManager PTY 会话与 /terminals API（输入/增量输出/resize/close/安全校验）。
 - 桌面：右侧终端 tab；Composer 生成中 steer 排队；AppearanceStore + 外观与键位设置页 + 动态 FishFont + 主题/快捷键。
 - 测试：test_r24_terminal_steer_appearance.py 4 项；更新 r10/r11/r22；RED 7 失败 0 错误 → GREEN 425/425；TDD valid；AX 实测终端 echo R24_TERM_OK。
+
+## r25 — 例行任务模板/日志详情 + 资源库搜索预览（T66–T67）
+
+- 后端：routines.py 6 模板、/cron/templates、/cron/from-template、Scheduler duration_ms/log、/cron/{id}/logs/{eid}；library q 搜索、路径加固、/library/preview。
+- 桌面：CronView 模板卡片/日志展开详情；LibraryView 预览按钮/sheet/匹配计数；Models/APIClient/AppModel 接线。
+- 测试：test_r25_routines_library.py 4 项；RED 4 失败 0 错误 → GREEN 429/429；TDD valid；桌面重建。

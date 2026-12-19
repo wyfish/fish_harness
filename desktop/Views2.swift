@@ -206,6 +206,8 @@ final class CronViewState: ObservableObject {
     @Published var mode: String = "prompt"
     @Published var prompt: String = ""
     @Published var script: String = ""
+    @Published var expandedLogId: String?
+    @Published var templateId: String?
 }
 struct CronView: View {
 @StateObject private var state = CronViewState()
@@ -283,6 +285,7 @@ struct CronView: View {
                     .padding(12)
                 }
                 .frame(minWidth: 220, idealWidth: 250)
+                .task { await model.loadCronTemplates() }
                 .onChange(of: selected) { id in
                     guard let id = id else { logs = []; return }
                     loadLogs(id)
@@ -335,14 +338,37 @@ struct CronView: View {
                             }
                             Text("执行日志").font(FishFont.ui).foregroundStyle(.secondary)
                             ForEach(logs) { entry in
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack {
+                                let expanded = state.expandedLogId == entry.id
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 6) {
                                         Text(entry.started_at?.prefix(19) ?? "").font(FishFont.meta).foregroundStyle(.secondary)
                                         Badge(text: entry.status == "ok" ? "成功" : (entry.status ?? "?"), color: entry.status == "ok" ? .green : .red)
+                                        if let ms = entry.duration_ms {
+                                            Text("耗时 \(ms) ms").font(FishFont.meta).foregroundStyle(.secondary)
+                                        }
                                         Spacer()
+                                        Button(expanded ? "收起输出" : "查看完整输出") {
+                                            state.expandedLogId = expanded ? nil : entry.id
+                                        }
+                                        .font(FishFont.meta)
+                                        .buttonStyle(.link)
+                                        .accessibilityLabel(expanded ? "收起输出" : "查看完整输出")
                                     }
-                                    Text((entry.output ?? entry.error ?? "").prefix(300)).font(FishFont.ui)
+                                    Text(expanded ? (entry.output ?? entry.error ?? "") : String((entry.output ?? entry.error ?? "").prefix(300)))
+                                        .font(expanded ? FishFont.mono : FishFont.ui)
                                         .textSelection(.enabled)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    if expanded {
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text("执行详情").font(FishFont.meta).fontWeight(.semibold).foregroundStyle(.secondary)
+                                            Text("退出码：\(entry.exit_code.map(String.init) ?? "—")").font(FishFont.meta).foregroundStyle(.secondary)
+                                            if let started = entry.started_at { Text("开始：\(started)").font(FishFont.meta).foregroundStyle(.secondary) }
+                                            if let finished = entry.finished_at { Text("结束：\(finished)").font(FishFont.meta).foregroundStyle(.secondary) }
+                                            if let error = entry.error, !error.isEmpty {
+                                                Text("错误：\(error)").font(FishFont.meta).foregroundStyle(.red).textSelection(.enabled)
+                                            }
+                                        }
+                                    }
                                 }
                                 .padding(6)
                                 .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
@@ -351,6 +377,22 @@ struct CronView: View {
                             Text("选择一个任务，或在下方新建。").foregroundStyle(.secondary)
                         }
                         Divider()
+                        if !model.cronTemplates.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("从模板开始").font(FishFont.section)
+                                Text("选择一个常见场景，自动填入名称、调度与提示词；也可以直接创建。")
+                                    .font(FishFont.meta).foregroundStyle(.secondary)
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(alignment: .top, spacing: 10) {
+                                        ForEach(model.cronTemplates) { template in
+                                            templateCard(template)
+                                        }
+                                    }
+                                    .padding(.vertical, 2)
+                                }
+                            }
+                            Divider()
+                        }
                         Text("新建例行任务").font(FishFont.section)
                         TextField("名称", text: $state.name).textFieldStyle(.roundedBorder)
                         HStack {
@@ -394,6 +436,58 @@ struct CronView: View {
                 }
             }
         }
+    }
+
+    private func templateCard(_ template: CronTemplate) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: template.icon ?? "calendar").font(FishFont.meta).foregroundStyle(Color.accentColor)
+                Text(template.name).font(FishFont.ui).fontWeight(.medium)
+                Spacer(minLength: 4)
+                if let category = template.category, !category.isEmpty {
+                    Text(category).font(FishFont.meta).foregroundStyle(.secondary)
+                }
+            }
+            Text(template.description).font(FishFont.meta).foregroundStyle(.secondary)
+                .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            Text(template.schedule).font(FishFont.meta).foregroundStyle(.tertiary)
+            HStack(spacing: 6) {
+                Button("使用模板") { applyTemplate(template) }
+                    .font(FishFont.meta)
+                    .buttonStyle(.bordered)
+                    .help("使用模板 \(template.name)")
+                    .accessibilityLabel("使用模板 \(template.name)")
+                Button("立即创建") { Task { await createFromTemplate(template) } }
+                    .font(FishFont.meta)
+                    .buttonStyle(.borderedProminent)
+                    .help("从模板创建 \(template.name)")
+                    .accessibilityLabel("从模板创建 \(template.name)")
+            }
+        }
+        .padding(10)
+        .frame(width: 240, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 9).fill(Color(nsColor: .controlBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 9).stroke(
+            state.templateId == template.id ? Color.accentColor.opacity(0.7) : Color.clear, lineWidth: 1))
+    }
+
+    private func applyTemplate(_ template: CronTemplate) {
+        state.templateId = template.id
+        name = template.name
+        schedule = template.schedule
+        mode = template.mode ?? "prompt"
+        prompt = template.prompt ?? ""
+        script = template.script ?? ""
+        model.flash("已填入模板：\(template.name)")
+    }
+
+    private func createFromTemplate(_ template: CronTemplate) async {
+        do {
+            let job = try await model.client.createCronFromTemplate(template.id)
+            await model.refreshAll()
+            selected = job.id
+            model.flash("已从模板创建：\(job.name ?? template.name)")
+        } catch { model.fail(error) }
     }
 
     private var groupedJobs: [(String, [CronJob])] {

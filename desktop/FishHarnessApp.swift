@@ -104,6 +104,7 @@ final class AppModel: ObservableObject {
     @Published var activeAgentName: String?
     @Published var workspaces: [WorkspaceRow] = []
     @Published var cronJobs: [CronJob] = []
+    @Published var cronTemplates: [CronTemplate] = []
     @Published var cronLogs: [CronLog] = []
     @Published var skills: [SkillEntry] = []
     @Published var taps: [String: TapEntry] = [:]
@@ -281,6 +282,10 @@ final class AppModel: ObservableObject {
         } catch {
             fail(error)
         }
+    }
+
+    func loadCronTemplates() async {
+        do { cronTemplates = try await client.cronTemplates() } catch { fail(error) }
     }
 
     func refreshOverview() async {
