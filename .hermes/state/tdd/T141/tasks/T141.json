@@ -1,0 +1,23 @@
+{
+  "id": "T141",
+  "type": "code",
+  "objective": "上下文 v2 产品化收尾：桌面上下文观测/恢复 UI+API、真实 provider 长程 eval、provider-aware 图片 offload 接入 loop。",
+  "scope": "src/fish_harness/{desktop_api.py,context_images.py,loop.py,providers.py,config.py}, scripts/context_eval.py, apps/desktop/src/{api.ts,pages/Settings.tsx}, tests/",
+  "files": [
+    "src/fish_harness/context_images.py",
+    "apps/desktop/src/pages/Settings.tsx"
+  ],
+  "checks": [
+    "tests/test_r72_productization.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T140"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r72",
+  "status": "complete"
+}

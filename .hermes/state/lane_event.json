@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "r71 context v2 hardening: meter/route/ledger wiring, summary safety, retention/archive, section budgets, locks, metrics, CLI restore",
-  "task_hash": "fabfef746dbd",
+  "task": "r72 context v2 productization: desktop context UI/API, live eval, provider-aware image offload",
+  "task_hash": "6ef629319872",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T15:51:06.690158+00:00",
+  "recorded_at": "2026-12-19T15:57:23.092881+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "d879ec744af98d6d",
-  "sig": "36ebb5330accb21ece5914a60af2ff82979b4c793e3d7ab691d6950615871afa"
+  "router_engagement": "d166c960527b2352",
+  "sig": "baf9f3d14a772ccab2ce17450162e51836f18f890c6d99fc019e278ccecc1b3a"
 }

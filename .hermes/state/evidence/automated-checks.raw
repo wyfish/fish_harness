@@ -12,14 +12,14 @@ model set to echo-model
 provider added: local
 provider removed: local
 hello
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpkfzzbcg4/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmp7pu_in1_/profiles/work
 active profile: work
 paused
 scheduled
 my-skill
 tap-skill
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmptp2qy6za/profiles/work
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpfbooxlyl/profiles/q
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpu415m7qt/profiles/work
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpg55lo8ba/profiles/q
 active profile: q
 cli-ws
 test_cli_agent_commands (test_agents.AgentStoreTests.test_cli_agent_commands) ... cannot delete the active agent; switch or clear first
@@ -308,7 +308,7 @@ test_stream_chat_job_events_reply_and_errors (test_r23_streaming_tools_approval.
 test_stream_interrupt_aborts_running_turn (test_r23_streaming_tools_approval.StreamJobAPITests.test_stream_interrupt_aborts_running_turn) ... ok
 test_stream_models_client_and_app_wiring (test_r23_streaming_tools_approval.StreamingUIDesktopSourceTests.test_stream_models_client_and_app_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_stream_ui_tool_cards_approval_and_stop (test_r23_streaming_tools_approval.StreamingUIDesktopSourceTests.test_stream_ui_tool_cards_approval_and_stop) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
-test_terminal_persistent_io_resize_close_and_guards (test_r24_terminal_steer_appearance.TerminalAPITests.test_terminal_persistent_io_resize_close_and_guards) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 51519 is still running
+test_terminal_persistent_io_resize_close_and_guards (test_r24_terminal_steer_appearance.TerminalAPITests.test_terminal_persistent_io_resize_close_and_guards) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 55610 is still running
   _warn("subprocess %s is still running" % self.pid,
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -319,13 +319,13 @@ test_library_search_preview_and_path_guards (test_r25_routines_library.LibraryAP
 test_routine_templates_from_template_and_log_details (test_r25_routines_library.RoutinesAPITests.test_routine_templates_from_template_and_log_details) ... ok
 test_library_backend_and_ui_wiring (test_r25_routines_library.RoutinesLibrarySourceTests.test_library_backend_and_ui_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_routines_backend_and_ui_wiring (test_r25_routines_library.RoutinesLibrarySourceTests.test_routines_backend_and_ui_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
-test_mcp_toolset_discovery_filters_and_logs (test_r26_mcp_tools_logs.McpToolsAndLogsTests.test_mcp_toolset_discovery_filters_and_logs) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:380: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='UTF-8'>
+test_mcp_toolset_discovery_filters_and_logs (test_r26_mcp_tools_logs.McpToolsAndLogsTests.test_mcp_toolset_discovery_filters_and_logs) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:380: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/Users/yuwang/fish_harness/src/fish_harness/mcp.py:403: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='UTF-8'>
+/Users/yuwang/fish_harness/src/fish_harness/mcp.py:403: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/Users/yuwang/fish_harness/src/fish_harness/mcp.py:410: ResourceWarning: unclosed file <_io.TextIOWrapper name=6 encoding='UTF-8'>
+/Users/yuwang/fish_harness/src/fish_harness/mcp.py:410: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -333,10 +333,10 @@ test_mcp_backend_tool_models_and_client_wiring (test_r26_mcp_tools_logs.McpTools
 test_mcp_toolset_and_logs_ui_wiring (test_r26_mcp_tools_logs.McpToolsSourceTests.test_mcp_toolset_and_logs_ui_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_skill_install_detail_list_and_file_preview (test_r27_skills_detail.SkillDetailAPITests.test_skill_install_detail_list_and_file_preview) ... ok
 test_skill_detail_backend_models_client_and_ui_wiring (test_r27_skills_detail.SkillDetailSourceTests.test_skill_detail_backend_models_client_and_ui_wiring) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
-test_two_terminals_are_independent_and_can_be_closed_individually (test_r28_terminal_tabs.MultiTerminalAPITests.test_two_terminals_are_independent_and_can_be_closed_individually) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 51528 is still running
+test_two_terminals_are_independent_and_can_be_closed_individually (test_r28_terminal_tabs.MultiTerminalAPITests.test_two_terminals_are_independent_and_can_be_closed_individually) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 55619 is still running
   _warn("subprocess %s is still running" % self.pid,
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 51529 is still running
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 55620 is still running
   _warn("subprocess %s is still running" % self.pid,
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -352,11 +352,11 @@ test_right_panel_width_state_persist_and_reset (test_r31_right_sidebar_resize_an
 test_terminal_utf8_and_ansi_filter_implementation (test_r31_right_sidebar_resize_and_terminal_utf8.RightSidebarResizeSourceTests.test_terminal_utf8_and_ansi_filter_implementation) ... skipped 'r57: legacy Swift desktop retired; Electron migration covers this UI'
 test_ensure_utf8_locale_overrides_c_and_preserves_utf8 (test_r31_right_sidebar_resize_and_terminal_utf8.TerminalTextUtf8Tests.test_ensure_utf8_locale_overrides_c_and_preserves_utf8) ... ok
 test_filter_strips_ansi_and_handles_cr_crlf_backspace_osc (test_r31_right_sidebar_resize_and_terminal_utf8.TerminalTextUtf8Tests.test_filter_strips_ansi_and_handles_cr_crlf_backspace_osc) ... ok
-test_terminal_chinese_survives_split_utf8_chunks_and_ansi (test_r31_right_sidebar_resize_and_terminal_utf8.TerminalTextUtf8Tests.test_terminal_chinese_survives_split_utf8_chunks_and_ansi) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 51530 is still running
+test_terminal_chinese_survives_split_utf8_chunks_and_ansi (test_r31_right_sidebar_resize_and_terminal_utf8.TerminalTextUtf8Tests.test_terminal_chinese_survives_split_utf8_chunks_and_ansi) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 55621 is still running
   _warn("subprocess %s is still running" % self.pid,
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_direct_raw_enter_echoes_command_and_runs_it (test_r32_title_and_direct_terminal.DirectTerminalBackendTests.test_direct_raw_enter_echoes_command_and_runs_it) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 51550 is still running
+test_direct_raw_enter_echoes_command_and_runs_it (test_r32_title_and_direct_terminal.DirectTerminalBackendTests.test_direct_raw_enter_echoes_command_and_runs_it) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 55641 is still running
   _warn("subprocess %s is still running" % self.pid,
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -380,11 +380,11 @@ test_create_edit_and_full_text_search_in_body_and_files (test_r36_skills_library
 test_create_rejects_duplicate_invalid_and_secrets (test_r36_skills_library.SkillAuthoringAndFullTextTests.test_create_rejects_duplicate_invalid_and_secrets) ... ok
 test_edit_installed_skill_updates_lock_and_audit_stays_ok (test_r36_skills_library.SkillAuthoringAndFullTextTests.test_edit_installed_skill_updates_lock_and_audit_stays_ok) ... ok
 test_filter_preserves_sgr_only_when_requested (test_r37_terminal_persistence_ansi_ime.TerminalLimitAndStyledOutputTests.test_filter_preserves_sgr_only_when_requested) ... ok
-test_max_sessions_default_extended_and_configurable (test_r37_terminal_persistence_ansi_ime.TerminalLimitAndStyledOutputTests.test_max_sessions_default_extended_and_configurable) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 51605 is still running
+test_max_sessions_default_extended_and_configurable (test_r37_terminal_persistence_ansi_ime.TerminalLimitAndStyledOutputTests.test_max_sessions_default_extended_and_configurable) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 55679 is still running
   _warn("subprocess %s is still running" % self.pid,
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_snapshot_exposes_styled_stream_without_polluting_plain_output (test_r37_terminal_persistence_ansi_ime.TerminalLimitAndStyledOutputTests.test_snapshot_exposes_styled_stream_without_polluting_plain_output) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 51606 is still running
+test_snapshot_exposes_styled_stream_without_polluting_plain_output (test_r37_terminal_persistence_ansi_ime.TerminalLimitAndStyledOutputTests.test_snapshot_exposes_styled_stream_without_polluting_plain_output) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/subprocess.py:1127: ResourceWarning: subprocess 55697 is still running
   _warn("subprocess %s is still running" % self.pid,
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -423,11 +423,11 @@ test_console_requires_token_rejects_cross_origin_and_non_json (test_r43_p0_p1_ha
 test_desktop_backend_generates_token_and_enforces_auth (test_r43_p0_p1_hardening.SecurityHardeningTests.test_desktop_backend_generates_token_and_enforces_auth) ... ok
 test_mcp_import_blocks_sensitive_and_oversized_files (test_r43_p0_p1_hardening.SecurityHardeningTests.test_mcp_import_blocks_sensitive_and_oversized_files) ... ok
 test_plugin_index_rejects_private_network_urls (test_r43_p0_p1_hardening.SecurityHardeningTests.test_plugin_index_rejects_private_network_urls) ... ok
-test_project_hooks_and_plugins_require_trust (test_r43_p0_p1_hardening.SecurityHardeningTests.test_project_hooks_and_plugins_require_trust) ... /private/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpejoz3xjv/work/.fish_harness/plugins/projplug/__init__.py:1: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpejoz3xjv/plugin-imported.txt' mode='w' encoding='UTF-8'>
-  open(r'/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpejoz3xjv/plugin-imported.txt','w').write('imported')
+test_project_hooks_and_plugins_require_trust (test_r43_p0_p1_hardening.SecurityHardeningTests.test_project_hooks_and_plugins_require_trust) ... /private/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpt5jvfvuj/work/.fish_harness/plugins/projplug/__init__.py:1: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpt5jvfvuj/plugin-imported.txt' mode='w' encoding='UTF-8'>
+  open(r'/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpt5jvfvuj/plugin-imported.txt','w').write('imported')
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpejoz3xjv/work/.fish_harness/plugins/projplug/__init__.py:1: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpejoz3xjv/plugin-imported.txt' mode='w' encoding='UTF-8'>
-  open(r'/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpejoz3xjv/plugin-imported.txt','w').write('imported')
+/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpt5jvfvuj/work/.fish_harness/plugins/projplug/__init__.py:1: ResourceWarning: unclosed file <_io.TextIOWrapper name='/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpt5jvfvuj/plugin-imported.txt' mode='w' encoding='UTF-8'>
+  open(r'/var/folders/18/8zt8n_3d10x8qbclx68y24bm0000gn/T/tmpt5jvfvuj/plugin-imported.txt','w').write('imported')
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
 test_remote_pair_claim_rate_limit (test_r43_p0_p1_hardening.SecurityHardeningTests.test_remote_pair_claim_rate_limit) ... ok
@@ -558,7 +558,7 @@ test_bundled_catalog_providers_and_models (test_r6_desktop_config.HermesCatalogT
 test_import_hermes_cli_json (test_r6_desktop_config.HermesImportTests.test_import_hermes_cli_json) ... ok
 test_import_hermes_config_providers_model_and_keys (test_r6_desktop_config.HermesImportTests.test_import_hermes_config_providers_model_and_keys) ... ok
 test_dotenv_keys_resolve_and_set (test_r6_desktop_config.ProviderKeyAndResolverTests.test_dotenv_keys_resolve_and_set) ... ok
-test_test_provider_offline_and_local_http (test_r6_desktop_config.ProviderKeyAndResolverTests.test_test_provider_offline_and_local_http) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=0, laddr=('127.0.0.1', 55884)>
+test_test_provider_offline_and_local_http (test_r6_desktop_config.ProviderKeyAndResolverTests.test_test_provider_offline_and_local_http) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=0, laddr=('127.0.0.1', 57281)>
   function, args, kwargs = self._cleanups.pop()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
@@ -585,26 +585,32 @@ test_model_catalog_route_policy_and_image_meter (test_r71_context_hardening.Mete
 test_cache_aware_prune_prefix_and_tail_tool_pairing (test_r71_context_hardening.RetentionSectionsAndPruningTests.test_cache_aware_prune_prefix_and_tail_tool_pairing) ... ok
 test_retention_archive_index_search_and_checkpoint_redaction (test_r71_context_hardening.RetentionSectionsAndPruningTests.test_retention_archive_index_search_and_checkpoint_redaction) ... ok
 test_section_budgets_shed_low_priority_sections_first (test_r71_context_hardening.RetentionSectionsAndPruningTests.test_section_budgets_shed_low_priority_sections_first) ... ok
+test_cli_context_list_and_restore_checkpoint (test_r72_productization.CliAndLiveEvalTests.test_cli_context_list_and_restore_checkpoint) ... ok
+test_live_eval_harness_with_injected_provider (test_r72_productization.CliAndLiveEvalTests.test_live_eval_harness_with_injected_provider) ... ok
+test_checkpoints_list_and_restore_branch_inline (test_r72_productization.DesktopContextApiTests.test_checkpoints_list_and_restore_branch_inline) ... ok
+test_settings_has_context_tab_and_restore_controls (test_r72_productization.DesktopSettingsUiSourceTests.test_settings_has_context_tab_and_restore_controls) ... ok
+test_prepare_messages_text_only_and_vision_budget (test_r72_productization.ImageOffloadIntegrationTests.test_prepare_messages_text_only_and_vision_budget) ... ok
+test_provider_capability_defaults_and_config (test_r72_productization.ImageOffloadIntegrationTests.test_provider_capability_defaults_and_config) ... ok
 test_add_rename_delete_models_and_default_fallback (test_r7_models.ModelCrudApiTests.test_add_rename_delete_models_and_default_fallback) ... ok
 test_bulk_add_models_skips_duplicates (test_r7_models.ModelCrudApiTests.test_bulk_add_models_skips_duplicates) ... ok
 test_missing_provider_or_model_errors (test_r7_models.ModelCrudApiTests.test_missing_provider_or_model_errors) ... ok
 test_models_endpoint_metadata (test_r7_models.ModelCrudApiTests.test_models_endpoint_metadata) ... ok
 test_set_model_adds_missing_model_to_provider (test_r7_models.ModelCrudApiTests.test_set_model_adds_missing_model_to_provider) ... ok
-test_fetch_provider_models_and_sync_endpoint (test_r7_models.ModelImportMergeTests.test_fetch_provider_models_and_sync_endpoint) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=0, laddr=('127.0.0.1', 55904)>
+test_fetch_provider_models_and_sync_endpoint (test_r7_models.ModelImportMergeTests.test_fetch_provider_models_and_sync_endpoint) ... /opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/case.py:657: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=0, laddr=('127.0.0.1', 57309)>
   function, args, kwargs = self._cleanups.pop()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
 test_import_merges_catalog_models_for_known_provider (test_r7_models.ModelImportMergeTests.test_import_merges_catalog_models_for_known_provider) ... ok
 test_reasoning_effort_and_model_in_payload (test_r8_chat_model.ProviderReasoningPayloadTests.test_reasoning_effort_and_model_in_payload) ... ok
-/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=0, laddr=('127.0.0.1', 55909)>
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=0, laddr=('127.0.0.1', 57314)>
   return self.run(*args, **kwds)
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 test_chat_uses_session_model_and_reasoning (test_r8_chat_model.SessionModelApiTests.test_chat_uses_session_model_and_reasoning) ... ok
-/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:107: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=0, laddr=('127.0.0.1', 55912)>
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:107: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=0, laddr=('127.0.0.1', 57317)>
   for index, test in enumerate(self):
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 test_session_settings_endpoint_validation_and_roundtrip (test_r8_chat_model.SessionModelApiTests.test_session_settings_endpoint_validation_and_roundtrip) ... ok
-/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=0, laddr=('127.0.0.1', 55921)>
+/opt/homebrew/Cellar/python@3.11/3.11.15_1/Frameworks/Python.framework/Versions/3.11/lib/python3.11/unittest/suite.py:84: ResourceWarning: unclosed <socket.socket fd=6, family=2, type=1, proto=0, laddr=('127.0.0.1', 57326)>
   return self.run(*args, **kwds)
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 test_create_accepts_reasoning_effort (test_r8_chat_model.SessionSettingsStorageTests.test_create_accepts_reasoning_effort) ... ok
@@ -717,7 +723,10 @@ ResourceWarning: Enable tracemalloc to get the object allocation traceback
   client.close()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ok
-test_mcp_unknown_trust_fails_closed_to_prompt (test_v02_fixes.FixTests.test_mcp_unknown_trust_fails_closed_to_prompt) ... ok
+test_mcp_unknown_trust_fails_closed_to_prompt (test_v02_fixes.FixTests.test_mcp_unknown_trust_fails_closed_to_prompt) ... /Users/yuwang/fish_harness/src/fish_harness/mcp.py:410: ResourceWarning: unclosed file <_io.TextIOWrapper name=8 encoding='UTF-8'>
+  client.close()
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
 test_pairing_prunes_expired_codes (test_v02_fixes.FixTests.test_pairing_prunes_expired_codes) ... ok
 test_plugin_unload_idempotent_and_invalid_name_safe (test_v02_fixes.FixTests.test_plugin_unload_idempotent_and_invalid_name_safe) ... ok
 test_profile_delete_cli_recovers (test_v02_fixes.FixTests.test_profile_delete_cli_recovers) ... ok
@@ -733,6 +742,6 @@ test_create_list_get_and_resolve_longest_prefix (test_workspaces.WorkspaceTests.
 test_partitions_active_archive_delete (test_workspaces.WorkspaceTests.test_partitions_active_archive_delete) ... ok
 
 ----------------------------------------------------------------------
-Ran 629 tests in 49.597s
+Ran 635 tests in 50.792s
 
 OK (skipped=94)

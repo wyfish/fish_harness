@@ -13,12 +13,13 @@ type Props = {
   onOpenPage: (page: string) => void
   onChanged: () => Promise<void> | void
 }
-type SettingsTab = 'home' | 'profiles' | 'appearance' | 'trust' | 'diagnostics'
+type SettingsTab = 'home' | 'profiles' | 'appearance' | 'trust' | 'context' | 'diagnostics'
 const TABS: { id: SettingsTab; label: string }[] = [
   { id: 'home', label: '概览' },
   { id: 'profiles', label: '配置档案' },
   { id: 'appearance', label: '外观与键位' },
   { id: 'trust', label: '项目信任' },
+  { id: 'context', label: '上下文管理' },
   { id: 'diagnostics', label: '诊断' },
 ]
 
@@ -47,6 +48,7 @@ export default function SettingsPage({ api, config, notify, theme, setTheme, fon
         {tab === 'profiles' && <ProfilesPane api={api} notify={notify} onChanged={onChanged} />}
         {tab === 'appearance' && <AppearancePane theme={theme} setTheme={setTheme} fontScale={fontScale} setFontScale={setFontScale} />}
         {tab === 'trust' && <TrustPane api={api} notify={notify} />}
+        {tab === 'context' && <ContextPane api={api} notify={notify} onChanged={onChanged} />}
         {tab === 'diagnostics' && <DiagnosticsPane api={api} config={config} />}
       </div>
     </div>
@@ -168,6 +170,99 @@ function TrustPane({ api, notify }: { api: FishAPI; notify: Notify }) {
         <div className="list-row" key={item}><code>{item}</code><button className="small danger" onClick={async () => { try { await api.revokeTrustedProject(item); await load() } catch (err: any) { notify(err.message) } }}>撤销信任</button></div>
       ))}{!projects.length && <Empty>暂无受信任项目</Empty>}</div>
     </Card>
+  )
+}
+
+function ContextPane({ api, notify, onChanged }: { api: FishAPI; notify: Notify; onChanged: () => Promise<void> | void }) {
+  const [sessions, setSessions] = useState<any[]>([])
+  const [sessionId, setSessionId] = useState('')
+  const [report, setReport] = useState<any>(null)
+  const [checkpoints, setCheckpoints] = useState<any[]>([])
+  const [error, setError] = useState('')
+  const load = async (sid: string) => {
+    if (!sid) { setReport(null); setCheckpoints([]); return }
+    try {
+      const [r, c] = await Promise.all([api.contextReport(sid), api.contextCheckpoints(sid).catch(() => ({ checkpoints: [] }))])
+      setReport(r); setCheckpoints(c?.checkpoints || []); setError('')
+    } catch (err: any) { setError(err.message) }
+  }
+  useEffect(() => {
+    api.sessions().then((rows: any[]) => {
+      const list = rows || []
+      setSessions(list)
+      if (list.length && !sessionId) { setSessionId(list[0].id); void load(list[0].id) }
+    }).catch((err: any) => setError(err.message))
+  }, [])
+  const restore = async (checkpoint: string, mode: 'branch' | 'inline') => {
+    if (!sessionId) return
+    try {
+      const result = await api.restoreContext(sessionId, checkpoint, mode)
+      notify(mode === 'branch' ? `已创建恢复分支：${result.session_id}` : '已原地恢复到该检查点')
+      await load(sessionId); await onChanged()
+    } catch (err: any) { notify(err.message) }
+  }
+  const metrics = report?.metrics || {}
+  const health = report?.health || {}
+  const timeline = report?.compaction_timeline || []
+  const ledger = report?.fact_ledger?.facts || []
+  return (
+    <div className="pane-col">
+      {error && <div className="error" role="alert">{error}</div>}
+      <Card title="会话上下文">
+        <div className="row gap wrap">
+          <label htmlFor="context-session" className="sr-only">选择会话</label>
+          <select id="context-session" value={sessionId} onChange={(e) => { const v = e.target.value; setSessionId(v); void load(v) }}>
+            <option value="">选择会话…</option>
+            {sessions.map((row: any) => <option key={row.id} value={row.id}>{row.title || row.id}</option>)}
+          </select>
+          <button className="secondary" disabled={!sessionId} onClick={() => void load(sessionId)}>刷新</button>
+        </div>
+      </Card>
+      {report && (
+        <>
+          <Card title="上下文指标">
+            <div className="kv"><span>窗口</span><span>{report.context_window} tokens</span></div>
+            <div className="kv"><span>当前占用</span><span>{report.current_tokens ?? report.history_tokens ?? 0} tokens · {Math.round((report.ratio || 0) * 100)}%</span></div>
+            <div className="kv"><span>压缩次数</span><span>{metrics.compactions ?? 0} · 节省 {metrics.tokens_saved ?? 0} tokens</span></div>
+            <div className="kv"><span>阻塞 / 降级 / Thrash</span><span>{metrics.blocked ?? 0} / {metrics.degraded ?? 0} / {metrics.thrashed ?? 0}</span></div>
+            <div className="kv"><span>健康</span><span>未闭合 start {health.orphan_start_count ?? 0} · 压缩事件 {health.compaction_count ?? 0}</span></div>
+            <div className="kv"><span>事实账本</span><span>{ledger.length} 条 · pinned {ledger.filter((f: any) => f.pinned).length}</span></div>
+            {report.drift_report?.drift && <Badge tone="warn">存在事实漂移/冲突</Badge>}
+          </Card>
+          <Card title="压缩时间线">
+            {timeline.length ? (
+              <div className="list">
+                {timeline.map((row: any, idx: number) => (
+                  <div className="list-row" key={idx}>
+                    <div><strong>{row.trigger || 'manual'}</strong> <span className="muted small">{row.tokens_before ?? '—'} → {row.tokens_after ?? '—'}</span></div>
+                    <div className="row gap">
+                      {row.degraded && <Badge tone="warn">降级</Badge>}
+                      {row.error && <Badge tone="danger">{row.error}</Badge>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : <Empty>该会话暂无压缩记录</Empty>}
+          </Card>
+          <Card title="检查点与恢复">
+            {checkpoints.length ? (
+              <div className="list">
+                {checkpoints.map((ck: any) => (
+                  <div className="list-row" key={ck.path}>
+                    <div><strong>{ck.created_at || ck.name}</strong><div className="muted small">{ck.reason || 'checkpoint'} · {ck.message_count} 条消息 · {ck.tokens_before} tokens</div></div>
+                    <div className="row gap">
+                      <button className="small" onClick={() => void restore(ck.path, 'branch')}>分支恢复</button>
+                      <button className="small secondary" onClick={() => void restore(ck.path, 'inline')}>原地恢复</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : <Empty>暂无检查点（压缩前会自动生成）</Empty>}
+          </Card>
+          <Card title="上下文报告"><Pre value={report} limit={3000} /></Card>
+        </>
+      )}
+    </div>
   )
 }
 

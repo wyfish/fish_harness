@@ -475,6 +475,44 @@ def _sessions(console, home, query, method, segs, body):
 def _context(console, home, query, method, segs, body):
     from .agent import FishRuntime
 
+    if len(segs) >= 2 and segs[1] == "checkpoints" and method == "GET":
+        from .context_checkpoint import ContextCheckpointStore
+        sid = _first(query, "session") or ""
+        root = pathlib.Path(home) / "context_checkpoints"
+        store = ContextCheckpointStore(root)
+        files = store.list(str(sid)) if sid else sorted(root.glob("*/*.json"))
+        rows = []
+        for path in files:
+            try:
+                data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            rows.append({"path": str(path), "name": pathlib.Path(path).name,
+                         "session_id": data.get("session_id", sid),
+                         "created_at": data.get("created_at"),
+                         "reason": data.get("reason", ""),
+                         "message_count": data.get("message_count", 0),
+                         "tokens_before": data.get("tokens_before", 0)})
+        return 200, {"session_id": str(sid), "checkpoints": rows, "count": len(rows)}
+    if len(segs) >= 2 and segs[1] == "restore" and method == "POST":
+        from .context_checkpoint import ContextCheckpointStore, restore_checkpoint
+        from .session import SessionStore
+        sid = str(body.get("session_id") or _first(query, "session") or "")
+        checkpoint = str(body.get("checkpoint") or "")
+        mode = str(body.get("mode") or "branch")
+        if not sid or not checkpoint:
+            return 400, {"error": "session_id and checkpoint are required"}
+        root = (pathlib.Path(home) / "context_checkpoints").resolve()
+        target = pathlib.Path(checkpoint).resolve()
+        if root not in target.parents and target != root:
+            return 400, {"error": "checkpoint must live under the context_checkpoints directory"}
+        try:
+            result = restore_checkpoint(
+                ContextCheckpointStore(root), SessionStore(pathlib.Path(home) / "sessions"),
+                sid, target, mode=mode)
+        except Exception as exc:
+            return 400, {"error": f"{type(exc).__name__}: {exc}"}
+        return 200, result
     if method != "GET":
         return None
     cfg = effective_config(console, home)

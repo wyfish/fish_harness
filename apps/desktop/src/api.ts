@@ -158,6 +158,10 @@ export class FishAPI {
   sessionCompaction(id: string) { return this.get(`/sessions/${encodePath(id)}/compaction`) }
   sessionTrajectory(id: string) { return this.get(`/sessions/${encodePath(id)}/trajectory`) }
   contextReport(session?: string) { return this.get('/context' + (session ? `?session=${encodePath(session)}` : '')) }
+  contextCheckpoints(session: string) { return this.get('/context/checkpoints?session=' + encodePath(session)) }
+  restoreContext(session: string, checkpoint: string, mode: 'branch' | 'inline' = 'branch') {
+    return this.post('/context/restore', { session_id: session, checkpoint, mode })
+  }
 
   // ---- agents ----
   agents() { return this.get('/agents') }

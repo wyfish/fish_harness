@@ -70,3 +70,47 @@ def apply_image_offload(messages, targets) -> list:
             except Exception:
                 pass
     return result
+
+
+def prepare_messages_for_provider(messages, provider=None, config: dict | None = None) -> tuple[list, dict]:
+    """Provider-aware image offload before a model call.
+
+    - Text-only provider: every image block is replaced with a path placeholder.
+    - Vision provider: keeps the newest ``max_images`` (or config budget) images
+      and offloads older ones so image tokens stay bounded.
+    Returns (messages_copy, report).
+    """
+    cfg = config or {}
+    if not cfg.get("context_image_offload", True):
+        return list(messages or []), {"enabled": False, "offloaded": 0, "supported": None,
+                                      "reason": "disabled"}
+    supports = bool(getattr(provider, "supports_images", cfg.get("provider_supports_images", False)))
+    max_images = int(getattr(provider, "max_images", 0) or cfg.get("provider_max_images", 0) or 0)
+    occurrences = []
+    for seq, message in enumerate(messages or []):
+        blocks = _blocks(message)
+        if not blocks:
+            continue
+        for index, block in enumerate(blocks):
+            if isinstance(block, dict) and block.get("type") == "image":
+                occurrences.append((seq, index))
+    if not occurrences:
+        return list(messages or []), {"enabled": True, "offloaded": 0, "supported": supports,
+                                      "reason": "no_images"}
+    if supports:
+        keep = max_images if max_images > 0 else len(occurrences)
+        to_offload = occurrences[:-keep] if keep > 0 else occurrences
+        reason = "image_budget"
+    else:
+        to_offload = occurrences
+        reason = "text_only_provider"
+    grouped: dict[int, list[int]] = {}
+    for seq, index in to_offload:
+        grouped.setdefault(seq, []).append(index)
+    targets = [{"seq": seq, "image_indexes": indexes} for seq, indexes in grouped.items()]
+    if not targets:
+        return list(messages or []), {"enabled": True, "offloaded": 0, "supported": supports,
+                                      "reason": "within_budget"}
+    result = apply_image_offload(messages, targets)
+    return result, {"enabled": True, "offloaded": len(to_offload), "supported": supports,
+                    "reason": reason, "targets": targets}

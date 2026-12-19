@@ -31,6 +31,8 @@ def _coerce(item) -> ProviderResponse:
 
 
 class MockProvider:
+    supports_images = False
+    max_images = 0
     """Deterministic offline provider: list of responses or a callable script."""
 
     def __init__(self, script=None):
@@ -62,6 +64,8 @@ class MockProvider:
 
 
 class EchoProvider:
+    supports_images = False
+    max_images = 0
     """Smoke-test provider: echoes the last user message."""
 
     def complete(self, messages, tools, model=None) -> ProviderResponse:
@@ -82,6 +86,8 @@ class EchoProvider:
 
 
 class OpenAICompatProvider:
+    supports_images = False
+    max_images = 0
     """Minimal OpenAI-compatible /chat/completions client (stdlib only)."""
 
     def __init__(self, base_url: str = "", api_key: str = "", model: str = "", timeout: int = 120,
@@ -228,8 +234,14 @@ def build_single_provider(config: dict, env=None):
         return EchoProvider()
     spec = models.resolve_provider(config, env=env)
     effort = str(config.get("reasoning_effort") or "")
-    return OpenAICompatProvider(spec.base_url, spec.api_key, spec.model, spec.timeout,
-                                reasoning_effort=effort)
+    provider = OpenAICompatProvider(spec.base_url, spec.api_key, spec.model, spec.timeout,
+                                    reasoning_effort=effort)
+    provider.supports_images = bool(config.get("provider_supports_images", False))
+    try:
+        provider.max_images = int(config.get("provider_max_images", 0) or 0)
+    except (TypeError, ValueError):
+        provider.max_images = 0
+    return provider
 
 
 def make_provider(config: dict):

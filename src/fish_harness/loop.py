@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 
 from .context_runtime import owner_record
 from .context_ledger import ContextFactLedger
+from .context_images import prepare_messages_for_provider
 from .context_meter import ContextMeter
 from .context_retention import index_archive, prune_tree
 
@@ -197,6 +198,11 @@ class AgentLoop:
             self._check_context_warning(thread)
 
             messages = self.build_messages(thread)
+            if self.config.get("context_image_offload", True):
+                messages, image_report = prepare_messages_for_provider(
+                    messages, self.provider, self.config)
+                if image_report.get("offloaded"):
+                    thread.emit_event("image_offload", **image_report)
             estimated_prompt = self._estimate_prompt_tokens(thread)
             schemas = self.pipeline.registry.schemas(
                 toolsets=self.config.get("toolsets"), denied=self.config.get("denied_tools"))

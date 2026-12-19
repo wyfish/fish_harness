@@ -478,3 +478,8 @@
 - 覆盖 16 项加固：meter/route/ledger 全链路、summary capability/schema/sanitize、retention/archive index、cache-aware prune、boot_id 锁、section 预算、图片 token、metrics、CLI restore、session_search archived。
 - 新增 tests/test_r71_context_hardening.py（11 tests）；全量 629 tests OK。
 - 剩余展示层：桌面 UI 时间线/恢复按钮、多模态 provider 自动 offload、shadow/真实 provider 评测门禁。
+
+## r72 — 上下文管理产品化收尾
+
+- 桌面 API+UI（上下文管理 tab、时间线、检查点分支/原地恢复）；provider-aware image offload；live eval（真实 deepseek-flash 1 轮通过）。
+- Python 635 tests OK；桌面 typecheck + 15 vitest OK；新增 tests/test_r72_productization.py（6 tests）。

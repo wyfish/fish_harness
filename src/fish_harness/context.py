@@ -901,8 +901,14 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
             outcome.cache_alignment = bool(
                 send_tools and (not tools or (outcome.tools_sent and bool(
                     getattr(provider, "supports_tool_choice_none", False)))))
-            summary = (getattr(response, "text", "") or "").strip()
-            outcome.finish_reason = str(getattr(response, "finish_reason", "") or "")
+            if isinstance(response, dict):
+                raw_text = response.get("text", "")
+                finish_reason = str(response.get("finish_reason") or "")
+            else:
+                raw_text = getattr(response, "text", "")
+                finish_reason = str(getattr(response, "finish_reason", "") or "")
+            summary = str(raw_text or "").strip()
+            outcome.finish_reason = finish_reason
             if summary:
                 outcome.route = getattr(provider, "name", "") or type(provider).__name__
                 outcome.attempts = [{"route": outcome.route, "ok": True, "kind": "ok",
@@ -916,7 +922,10 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                         max_input_chars=retry_chars, current_request=current_request,
                         system_prompt=system_prompt, cache_aligned=cache_aligned)
                     response = provider.complete(retry_prompt, tool_payload)
-                    summary = (getattr(response, "text", "") or "").strip()
+                    if isinstance(response, dict):
+                        summary = str(response.get("text", "") or "").strip()
+                    else:
+                        summary = (getattr(response, "text", "") or "").strip()
                     if summary:
                         outcome.attempts = [
                             {"route": getattr(provider, "name", "") or type(provider).__name__,

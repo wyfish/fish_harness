@@ -1,7 +1,9 @@
 """Phase 5 deterministic long-horizon context evaluation harness."""
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import pathlib
 import sys
 
@@ -54,5 +56,68 @@ def run_long_horizon_eval(rounds: int = 10) -> dict:
             "passed": bool(compactions >= max(1, rounds // 2) and retention >= 0.99)}
 
 
+def run_live_long_horizon_eval(rounds: int = 2, *, provider=None, home=None,
+                               cwd=None, config=None) -> dict:
+    """Run the long-horizon compaction loop against a configured real provider.
+
+    The API key is resolved by the normal provider config/env path and is never
+    printed or persisted by this script.
+    """
+    rounds = max(1, int(rounds or 2))
+    cfg = dict(config or {})
+    if provider is None:
+        from fish_harness.config import load_config
+        from fish_harness.providers import make_provider
+        home_path = pathlib.Path(home or os.environ.get("FISH_HARNESS_HOME")
+                                 or (pathlib.Path.home() / ".fish_harness"))
+        cfg = load_config(str(cwd or ROOT), home=str(home_path), env=dict(os.environ))
+        if config:
+            cfg.update(config)
+        provider = make_provider(cfg)
+    messages = [Message(role="user", content=PINNED + " live seed constraint", seq=1)]
+    ledger = ContextFactLedger()
+    ledger.ingest(messages)
+    policy = ContextPolicy(context_window=1200, threshold=0.45, tail_budget_ratio=0.1,
+                           prune_tool_min_chars=120, max_summary_chars=1500,
+                           max_input_chars=6000, min_tail_messages=1)
+    compactions = 0
+    degraded = 0
+    for round_index in range(rounds):
+        for step in range(3):
+            messages.append(Message(role="user", content=f"live round {round_index} step {step} "
+                                                          + "context detail " * 35,
+                                    seq=len(messages) + 1))
+            messages.append(Message(role="assistant", content="acknowledged " + "ok " * 25,
+                                    seq=len(messages) + 2))
+        outcome = staged_compact(messages, provider=provider, policy=policy, ledger=ledger)
+        if outcome.boundary and outcome.summary:
+            compactions += 1
+            if outcome.deterministic_fallback:
+                degraded += 1
+            messages = [Message(role="user", content=outcome.summary)]
+            messages.extend(outcome.tail)
+        ledger.ingest(messages)
+    final_text = "\n".join(m.content for m in messages)
+    missing = ledger.verify_summary(final_text)
+    retention = 1.0 - (len(missing) / max(1, len(ledger.pinned())))
+    return {"mode": "live", "rounds": rounds, "compactions": compactions,
+            "pinned_facts": len(ledger.pinned()), "pinned_fact_retention": round(retention, 4),
+            "degraded_summaries": degraded,
+            "provider": str(cfg.get("provider") or type(provider).__name__),
+            "model": str(cfg.get("model") or ""), "deterministic": False,
+            "passed": bool(compactions >= max(1, rounds) and retention >= 0.99 and degraded == 0)}
+
+
 if __name__ == "__main__":
-    print(json.dumps(run_long_horizon_eval(), ensure_ascii=False, indent=2))
+    parser = argparse.ArgumentParser(description="context long-horizon evaluation")
+    parser.add_argument("--live", action="store_true",
+                        help="use the configured real provider (no secrets printed)")
+    parser.add_argument("--rounds", type=int, default=0)
+    parser.add_argument("--home", default=None)
+    args = parser.parse_args()
+    if args.live:
+        result = run_live_long_horizon_eval(rounds=args.rounds or 2, home=args.home)
+    else:
+        result = run_long_horizon_eval(rounds=args.rounds or 10)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    raise SystemExit(0 if result.get("passed") else 1)

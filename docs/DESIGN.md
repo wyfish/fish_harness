@@ -746,3 +746,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 ## v0.71 上下文管理 v2 加固（r71）
 
 - meter/route/catalog 接入 loop、ledger 持久化+provenance、answered-route 摘要路由、summary capability/cache 标注、摘要脱敏+schema 校验、thrash 冷却、cache-aware prune、archive index/retention、checkpoint 脱敏+保留、boot_id 锁、section 预算、图片 token 计量、metrics、CLI restore/list-checkpoints、session_search archived。
+
+## v0.72 上下文管理产品化收尾（r72）
+
+- 桌面“设置 → 上下文管理”：指标、压缩时间线、检查点列表、分支/原地恢复；后端 checkpoints/restore API 含路径穿越校验。
+- live 长程评测 `scripts/context_eval.py --live`（deepseek-flash rounds=1 通过，密钥不输出）。
+- provider-aware 图片 offload 接入 loop（文本 provider 全 offload，视觉 provider 预算保留最新，事件 image_offload）。

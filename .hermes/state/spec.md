@@ -936,3 +936,10 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 - AC-206: summary capability tools gate、cache alignment 标注、secret 脱敏、schema 校验 fail-closed、thrash 冷却。
 - AC-207: retention/archive index+search、checkpoint redact/prune、boot_id 锁+wait、cache-aware prefix prune、section budgets、image tokens、metrics、CLI restore/list-checkpoints。
 - AC-208: 629 tests OK，T140 RED assertion failures only -> GREEN。
+
+## r72 — 上下文管理产品化收尾
+
+- AC-209: 桌面设置上下文管理 tab 展示指标/时间线/检查点并支持分支/原地恢复；/context/checkpoints 与 /context/restore API；路径穿越拒绝。
+- AC-210: provider-aware image offload 接入 loop（文本全 offload/视觉预算保留最新/可关闭/事件记录）。
+- AC-211: scripts/context_eval.py --live 真实 provider 评测；deepseek-flash rounds=1 通过；密钥不输出。
+- AC-212: Python 635 tests OK；桌面 typecheck + vitest 15 OK；live eval 实测通过。
