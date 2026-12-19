@@ -498,11 +498,11 @@ the fish Desktop shell was restructured to follow the same information architect
 - **后端**：conversations 表新增 `unread`、`color`（旧库自动 ALTER 迁移）；`set_unread`/`set_color`/`set_workspace`/`export_markdown`；重建索引保留 unread/color/workspace；API 新增 `/sessions/{id}/unread|color|workspace` 与 `GET /sessions/{id}/export`，`rename` 允许空标题清除。
 - **测试**：`tests/test_r19_chat_menu.py`（4）；全量 405 通过；桌面重建 + AX 实测会话侧栏显示 12 条会话与 `会话操作`/`隐藏会话列表` 控件。
 
-### 移除对话左侧常驻历史列表（r20）
+### 移除全局左侧导航栏下的对话历史（r21）
 
-- 按反馈移除 ChatView 左侧常驻的对话历史列表（`ChatSessionSidebar` / `SessionSidebarRow`）与 `显示/隐藏会话列表` 开关，对话区恢复全宽布局。
-- 会话操作菜单保留：顶部标题下拉的最近会话列表 + 当前会话 `会话操作` 菜单（在终端中打开、重命名…、置顶、未读、外观、复制 ID、分支、导出、移动到工作区、归档、删除），重命名/删除弹窗与后端 API 不变。
-- 测试：更新 `tests/test_r19_chat_menu.py` UI 断言并新增 `tests/test_r20_remove_chat_sidebar.py`（2）；全量 407 通过；桌面重建 + AX 实测无历史列表。
+- 保留 ChatView 内嵌的会话侧栏（r19 的搜索/筛选/分区/会话操作菜单全部保留）；回滚 r20 对该侧栏的移除。
+- 全局 `SidebarView`（对话/智能体/连接/技能与插件/资源库/例行任务/收件箱）移除下方的“对话”历史区块：`对话` 标题、新建对话 +、工作区选择器与最近会话列表（`visibleSessions`）；仅保留导航项、搜索、设置与后端状态底部。
+- 测试：新增 `tests/test_r21_remove_global_sidebar_history.py`（2）；全量 407 通过；桌面重建 + AX 实测。
 
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 

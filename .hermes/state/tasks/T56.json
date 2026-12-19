@@ -1,0 +1,25 @@
+{
+  "id": "T56",
+  "type": "code",
+  "objective": "回滚 r20（恢复 ChatView 会话侧栏与 r19 测试/文档）；移除全局 SidebarView 下“对话”历史分组（新建对话/工作区选择器/visibleSessions 列表）。",
+  "scope": "desktop/ShellViews.swift, desktop/SessionMenuViews.swift, tests/test_r19_chat_menu.py, tests/test_r21_remove_global_sidebar_history.py",
+  "files": [
+    "desktop/ShellViews.swift",
+    "desktop/SessionMenuViews.swift",
+    "tests/test_r19_chat_menu.py",
+    "tests/test_r21_remove_global_sidebar_history.py"
+  ],
+  "checks": [
+    "tests/test_r21_remove_global_sidebar_history.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T54"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r21",
+  "status": "complete"
+}

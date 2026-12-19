@@ -206,17 +206,20 @@ class SessionMenuUITests(unittest.TestCase):
     @_guarded
     def test_session_menu_copy_and_sidebar_controls(self):
         for text in [
-            "重命名…", "置顶", "取消置顶", "标记为未读", "标记为已读",
+            "会话操作", "重命名…", "置顶", "取消置顶", "标记为未读", "标记为已读",
             "外观", "无颜色", "红色", "蓝色", "复制 ID", "分支", "导出",
             "移动到工作区", "当前目录（无工作区）", "归档", "取消归档", "删除",
-            "在终端中打开", "无标题会话", "刚刚",
-            "SessionMenuContent", "SessionColorPalette",
+            "在终端中打开", "搜索会话…", "已置顶", "已归档会话", "暂无会话",
+            "没有会话符合这些筛选条件", "这里的全部已置顶。取消置顶某个对话即可在最近中显示。",
+            "筛选会话", "清除搜索", "新建对话", "无标题会话", "刚刚",
+            "SessionMenuContent", "ChatSessionSidebar", "SessionSidebarRow",
+            "SessionColorPalette", "contextMenu",
         ]:
             self.assertIn(text, self.menu, f"SessionMenuViews missing {text}")
         for text in [
-            "重命名会话", "留空则清除。",
+            "ChatSessionSidebar(state: sessionState)", "重命名会话", "留空则清除。",
             "删除会话？", "这将永久删除“", "且无法撤销。", "会话操作",
-            "SessionMenuContent(session: session, state: sessionState)",
+            "隐藏会话列表", "显示会话列表", "SessionMenuContent(session: session, state: sessionState)",
         ]:
             self.assertIn(text, self.shell, f"ShellViews missing {text}")
         self.assertIn('"$ROOT/desktop/SessionMenuViews.swift"', self.build)

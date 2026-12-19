@@ -376,3 +376,16 @@ Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal
 | ID | 可观察结果 |
 |---|---|
 | AC-75 | `ChatView` 不再渲染 `ChatSessionSidebar` 与左侧会话历史列表；移除 `显示/隐藏会话列表` 开关与 `sidebar.left` 按钮；保留顶部标题下拉（最近会话）与当前会话 `会话操作` 菜单（重命名/删除弹窗仍可用）；删除 `ChatSessionSidebar`/`SessionSidebarRow` 组件与 `showSidebar` 状态；r19 菜单其余功能与后端 API/索引不变；更新 r19 UI 测试并新增 tests/test_r20_remove_chat_sidebar.py（2）全过；全量 406 通过；桌面重建 + AX 实测对话页无历史列表；文档/证据/提交。 |
+
+---
+
+# Spec Revision r21 — 回滚 r20 + 移除全局左侧导航栏下的“对话”历史列表
+
+## Background
+用户澄清：r20 误解了需求。应保留 ChatView 左侧常驻会话历史（r19 复刻），回滚 r20 的移除；真正要移除的是**全局左侧导航栏（对话/智能体/连接等）下方**一直显示的“对话”分组：新建对话 +、“当前目录”工作区选择器与最近会话列表（SidebarView 中的 `visibleSessions` 区块）。
+
+## Acceptance Criteria (r21, material ≤3)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-76 | 回滚 r20：恢复 `ChatView` 内嵌的 `ChatSessionSidebar`、显示/隐藏会话列表开关与 `ChatSessionSidebar`/`SessionSidebarRow` 组件、r19 UI 测试与文档；全局 `SidebarView` 移除“对话”分组（Divider、`Text("对话")` 头、新建对话 +、`chatWorkspace` 工作区选择器、`ForEach(visibleSessions)` 会话列表）及 `visibleSessions` 辅助计算；保留全局导航项（对话/智能体/连接/…）、搜索、设置与后端状态底部；新增 tests/test_r21_remove_global_sidebar_history.py（2）全过；全量 407 通过；桌面重建 + AX 实测全局左侧栏仅导航/设置/状态，对话页保留会话侧栏；文档/证据/提交。 |

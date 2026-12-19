@@ -197,12 +197,6 @@ struct SidebarView: View {
         return primarySidebarSections.filter { sidebarTitle($0).lowercased().contains(needle) || $0.title.lowercased().contains(needle) }
     }
 
-    private var visibleSessions: [SessionRow] {
-        let needle = state.query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if needle.isEmpty { return Array(model.sessions.prefix(14)) }
-        return model.sessions.filter { ($0.title ?? "").lowercased().contains(needle) }
-    }
-
     var body: some View {
         VStack(spacing: 0) {
             // Brand header
@@ -252,62 +246,6 @@ struct SidebarView: View {
                                       count: count(for: section)) {
                             model.select(section)
                         }
-                    }
-                    Divider().padding(.vertical, 8)
-                    HStack {
-                        Text("对话").font(FishFont.ui).fontWeight(.semibold).foregroundStyle(.secondary)
-                        Spacer()
-                        Button {
-                            Task { await model.createNewSession() }
-                        } label: {
-                            Image(systemName: "plus").font(FishFont.ui)
-                        }
-                        .buttonStyle(.borderless)
-                        .help("新建对话")
-                    }
-                    .padding(.horizontal, 8)
-                    Menu {
-                        Button("当前目录") { model.chatWorkspace = "" }
-                        ForEach(model.workspaces) { ws in
-                            Button(ws.slug) { model.chatWorkspace = ws.slug }
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "folder").font(FishFont.meta)
-                            Text(model.chatWorkspace.isEmpty ? "当前目录" : model.chatWorkspace)
-                                .font(FishFont.ui).lineLimit(1)
-                            Spacer()
-                            Image(systemName: "chevron.up.chevron.down").font(FishFont.meta)
-                        }
-                        .foregroundStyle(.secondary)
-                    }
-                    .menuStyle(.borderlessButton)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    ForEach(visibleSessions) { session in
-                        Button {
-                            Task { await model.openSession(session.id) }
-                        } label: {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(session.title ?? "未命名对话")
-                                    .font(FishFont.ui)
-                                    .lineLimit(1)
-                                if let updated = session.updated_at, !updated.isEmpty {
-                                    Text(String(updated.replacingOccurrences(of: "T", with: " ").prefix(16)))
-                                        .font(FishFont.meta)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 5)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(model.currentSessionId == session.id && model.selected == .chat
-                                          ? Color.accentColor.opacity(0.16) : Color.clear)
-                            )
-                        }
-                        .buttonStyle(.plain)
                     }
                 }
                 .padding(.horizontal, 6)
@@ -616,6 +554,11 @@ struct ChatView: View {
             topBar
             Divider()
             HStack(spacing: 0) {
+                if sessionState.showSidebar {
+                    ChatSessionSidebar(state: sessionState)
+                        .frame(width: 256)
+                    Divider()
+                }
                 VStack(spacing: 0) {
                     messageList
                     composer
@@ -661,6 +604,15 @@ struct ChatView: View {
 
     private var topBar: some View {
         HStack(spacing: 10) {
+            Button {
+                sessionState.showSidebar.toggle()
+            } label: {
+                Image(systemName: "sidebar.left").font(FishFont.ui)
+            }
+            .buttonStyle(.borderless)
+            .help(sessionState.showSidebar ? "隐藏会话列表" : "显示会话列表")
+            .accessibilityLabel(sessionState.showSidebar ? "隐藏会话列表" : "显示会话列表")
+
             Menu {
                 Button("新建对话") { model.newChat() }
                 Divider()
