@@ -871,7 +871,7 @@ pre { background: var(--dsw-alias-interactive-bg-hover); border: 0.5px solid var
   min-height: 52px; margin: 0; padding: 10px 20px;
   border-bottom: 0.5px solid var(--dsw-alias-border-l3);
 }
-.chat-page .page-header h1 { font-size: 14px; line-height: 20px; font-weight: 600; letter-spacing: 0; margin: 0; }
+.chat-page .page-header h1 { font-family: var(--dsw-font-family); font-size: 24px; line-height: 32px; font-weight: 600; letter-spacing: -0.01em; margin: 0; color: var(--dsw-alias-label-primary); }
 .chat-page .page-header p { display: none; }
 .chat-page .page-header > div:last-child, .chat-page .page-header .row { display: flex; align-items: center; gap: 8px; }
 .chat-page .page-header button { height: 28px; padding: 0 10px; font-size: 12px; }
@@ -1054,6 +1054,7 @@ pre { background: var(--dsw-alias-interactive-bg-hover); border: 0.5px solid var
   .composer-wrap { padding: 0 8px 8px; }
   .composer-toolbar select { max-width: 130px; }
   .chat-page .page-header { padding: 8px 12px; }
+  .chat-page .page-header h1 { font-size: 22px; line-height: 28px; }
   .sidebar .workspace-browser { max-height: 42vh; }
 }
 @media (max-width: 639.98px) {
@@ -1066,6 +1067,7 @@ pre { background: var(--dsw-alias-interactive-bg-hover); border: 0.5px solid var
   .composer-toolbar select { max-width: 118px; font-size: 12px; }
   .bubble.user { max-width: 86%; }
   .page-header h1 { font-size: 20px; }
+  .chat-page .page-header h1 { font-size: 20px; line-height: 26px; }
 }
 
 

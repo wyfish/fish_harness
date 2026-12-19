@@ -1,0 +1,22 @@
+{
+  "id": "T132",
+  "type": "code",
+  "objective": "对齐对话页标题格式与其它主页面标题。",
+  "scope": "apps/desktop/src/styles.css, tests/",
+  "files": [
+    "apps/desktop/src/styles.css"
+  ],
+  "checks": [
+    "tests/test_r62_chat_title.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T130"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r62",
+  "status": "complete"
+}

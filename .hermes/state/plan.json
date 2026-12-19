@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r61",
+  "plan_revision": "r62",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r61",
+  "spec_revision": "r62",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -321,7 +321,8 @@
     "AC-184",
     "AC-185",
     "AC-186",
-    "AC-187"
+    "AC-187",
+    "AC-188"
   ],
   "tasks": [
     {
@@ -3690,6 +3691,26 @@
       "parallel_eligible": false,
       "depends_on": [
         "T128"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T132",
+      "type": "code",
+      "objective": "对齐对话页标题格式与其它主页面标题。",
+      "scope": "apps/desktop/src/styles.css, tests/",
+      "files": [
+        "apps/desktop/src/styles.css"
+      ],
+      "checks": [
+        "tests/test_r62_chat_title.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T130"
       ],
       "reviewer": "reviewer-1"
     }

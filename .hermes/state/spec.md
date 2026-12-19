@@ -885,3 +885,11 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-185 | 路由懒加载 + Suspense；Sessions/Agents/Market/Cron 骨架屏；Sessions 搜索 useDeferredValue；归档/置顶支持 Undo；后端离线横幅与重试；toast 支持 action。 |
 | AC-186 | Electron smoke 增加运行时 a11y 审计（无名按钮/无标签输入/tab aria-selected/dialog aria-modal 等）并输出 a11y 统计；补齐剩余 aria-label/htmlFor；index lang=zh-CN。 |
 | AC-187 | CSS 增加 token/color/skeleton/offline/toast-action/field-control 与 content-visibility 长列表优化；验证 test_r61 + 全量测试 + smoke + TDD valid。 |
+
+---
+
+# Spec Revision r62 — 对话页标题格式对齐
+
+| ID | 可观察结果 |
+|---|---|
+| AC-188 | Chat 页主区域标题“对话”的字体（字号 24px/行高 32px/字重 600/字距 -0.01em/主文本色）与其它菜单 PageHeader 完全一致；窄窗按其它页面同档缩放（22/28、20/26）；验证 test_r62 + 全量 + TDD valid。 |
