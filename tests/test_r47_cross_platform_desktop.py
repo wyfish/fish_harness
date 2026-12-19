@@ -57,7 +57,7 @@ class CrossPlatformDesktopTests(unittest.TestCase):
         self.assertIn('id="root"', html)
         self.assertIn("createRoot", main)
         for needle in ["对话", "会话", "插件", "连接器", "网关", "设置", "远程", "语音",
-                       "自动电脑操作", "OAuth", "CUA", "离线", "Electron"]:
+                       "自动电脑操作", "OAuth", "CUA", "本地后端", "Electron"]:
             self.assertIn(needle, app, f"App.tsx missing {needle}")
         for needle in ["X-Fish-Token", "/api/v1", "overview()", "chat(", "sessions(",
                        "plugins()", "cuaStatus()", "voiceConfig()", "gateway()",

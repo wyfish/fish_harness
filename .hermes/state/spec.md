@@ -851,3 +851,13 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-172 | Electron 采用 Hermes Desktop 设计语言：navy canvas、#0000f2 brand、ink 阶梯、hairline、扁平不套卡、3/4/6/9/15px 圆角、Oswald/Mona Sans/JetBrains Mono 打包字体、mono signal captions、Hermes 侧栏/状态条/输入区/右侧栏/浮层风格。 |
 | AC-173 | 左侧边栏工作区区块紧贴主导航下方（primary-nav 不 flex-grow）；工作区列表自身滚动增长；底部设置固定。 |
 | AC-174 | 新增 test_r58 + Electron smoke workspaceGap 断言；npm typecheck/test/smoke 通过；Python tests OK；TDD valid；重开 Electron 验证。 |
+
+---
+
+# Spec Revision r59 — Electron 完整采用 DeepSeek Harness 桌面端设计风格
+
+| ID | 可观察结果 |
+|---|---|
+| AC-175 | 采用 DeepSeek Harness design tokens（light 默认）：白色主画布、#f9fafb 侧栏+蓝紫 wash、DeepSeek 蓝 rgb(65,118,230)、ink/label 阶梯、border l1-l4、interactive hover、elevation soft/panel、radius 4/8/12/16/20/28、系统字体栈与 SF Mono。 |
+| AC-176 | 布局与组件按 DeepSeek Harness：280px 侧栏（品牌、全宽新建对话按钮、搜索、导航、工作区浏览器）、隐藏重复会话列、聊天列 748px 居中、28px 圆角输入卡（底部工具行 + 32px 圆形发送/添加按钮）、扁平消息流与右侧栏、16px 圆角卡片与 8px 控件。 |
+| AC-177 | 默认 light 主题、dark 主题按 DeepSeek dark tokens；移除 Hermes 字体与令牌；test_r58 更新 + test_r59；npm typecheck/test/smoke、Python 全量、TDD valid、截图复查。 |

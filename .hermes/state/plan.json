@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r58",
+  "plan_revision": "r59",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r58",
+  "spec_revision": "r59",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -308,7 +308,10 @@
     "AC-171",
     "AC-172",
     "AC-173",
-    "AC-174"
+    "AC-174",
+    "AC-175",
+    "AC-176",
+    "AC-177"
   ],
   "tasks": [
     {
@@ -3543,6 +3546,50 @@
       "parallel_eligible": false,
       "depends_on": [
         "T122"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T126",
+      "type": "code",
+      "objective": "Electron UI 完整采用 DeepSeek Harness 设计风格并验证。",
+      "scope": "apps/desktop/src, apps/desktop/electron/main.mjs, tests/",
+      "files": [
+        "apps/desktop/src/styles.css",
+        "apps/desktop/src/App.tsx",
+        "apps/desktop/src/Chat.tsx"
+      ],
+      "checks": [
+        "tests/test_r59_deepseek_style.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T124"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T127",
+      "type": "code",
+      "objective": "r59 文档/证据/提交。",
+      "scope": "apps/desktop/src, apps/desktop/electron/main.mjs, tests/",
+      "files": [
+        "apps/desktop/src/styles.css",
+        "apps/desktop/src/App.tsx",
+        "apps/desktop/src/Chat.tsx"
+      ],
+      "checks": [
+        "tests/test_r59_deepseek_style.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T124"
       ],
       "reviewer": "reviewer-1"
     }

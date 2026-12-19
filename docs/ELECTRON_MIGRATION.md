@@ -59,3 +59,7 @@
 - 微信二维码当前显示扫码链接（未内置二维码图像渲染）。
 - CUA / Seatbelt 仍为 macOS 专属；Linux/Windows 页面会如实显示不可用。
 - 真实 Linux/Windows 主机与 GitHub Actions 尚未实跑（本机无 remote）。
+
+## r59 DeepSeek Harness 视觉系统
+
+- 桌面端视觉完整切换为 DeepSeek Harness 设计语言：light 默认（白色舞台、#f9fafb 侧栏、DeepSeek 蓝 #4176e6）、dark 对应 DeepSeek dark tokens；280px 侧栏、748px 聊天列、28px 圆角输入卡、32px 圆形发送/添加按钮；右侧栏默认隐藏；左侧工作区紧贴主导航下方并自身滚动。

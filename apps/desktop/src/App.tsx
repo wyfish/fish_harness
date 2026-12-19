@@ -55,6 +55,7 @@ function NavIcon({ id, size = 16 }: { id: string; size?: number }) {
     case 'chevron_down': return <svg {...common}><path d="m6 9 6 6 6-6" /></svg>
     case 'chevron_right': return <svg {...common}><path d="m9 6 6 6-6 6" /></svg>
     case 'more': return <svg {...common}><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
+    case 'new_chat': return <svg {...common}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
     case 'brand': return <svg {...common}><path d="M3 12c3-4.5 8-5.5 12-3.5L20 5v14l-5-3.5C11 17.5 6 16.5 3 12Z" /><circle cx="8" cy="11.2" r=".8" fill="currentColor" stroke="none" /></svg>
     default: return <svg {...common}><circle cx="12" cy="12" r="7" /></svg>
   }
@@ -94,7 +95,7 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
   const [doctor, setDoctor] = useState<any>(null)
   const [sessions, setSessions] = useState<any[]>([])
   const [workspaces, setWorkspaces] = useState<any[]>([])
-  const [theme, setThemeState] = useState(() => localStorage.getItem('fish.theme') || 'dark')
+  const [theme, setThemeState] = useState(() => localStorage.getItem('fish.theme.v2') || 'light')
   const [fontScale, setFontScaleState] = useState(() => Number(localStorage.getItem('fish.fontScale') || 1))
   const [navQuery, setNavQuery] = useState('')
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
@@ -106,7 +107,7 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    localStorage.setItem('fish.theme', theme)
+    localStorage.setItem('fish.theme.v2', theme)
     document.documentElement.style.setProperty('--font-scale', String(fontScale))
     localStorage.setItem('fish.fontScale', String(fontScale))
   }, [theme, fontScale])
@@ -241,6 +242,9 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
           </div>
           <button className="brand-palette" onClick={() => { setPaletteOpen(true); setPaletteQuery('') }} title="命令面板 (⌘K)" aria-label="命令面板"><NavIcon id="search" size={15} /><span>⌘K</span></button>
         </div>
+        <button className="sidebar-new-chat" onClick={() => { navigate('chat'); setNewChatNonce((n) => n + 1) }} title="新建对话 (⌘N)">
+          <NavIcon id="new_chat" size={16} /><span>新建对话</span><kbd>⌘N</kbd>
+        </button>
         <input className="search" placeholder="搜索页面…" value={navQuery} onChange={(e) => setNavQuery(e.target.value)} />
         <nav className="primary-nav">
           {primaryVisible.map((item) => (
@@ -320,7 +324,7 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
           <button className="nav-item settings-entry" onClick={() => navigate('settings')}>
             <span className="nav-icon"><NavIcon id="settings" /></span><span>设置</span>
           </button>
-          <div className="backend-line"><span className="status-dot" /> 离线本地后端 127.0.0.1</div>
+          <div className="backend-line"><span className="status-dot" /> 本地后端 127.0.0.1</div>
         </div>
       </aside>
       <main className={`main ${page === 'chat' ? 'main-chat' : ''}`} data-page={page}>
@@ -348,7 +352,6 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
         <span className="status-wide">模型: {overview?.provider || '—'}:{overview?.model || '—'}</span>
         <span>v{config.version}</span>
         <span className="spacer" />
-        <button className="status-settings" onClick={() => navigate('settings')}>⚙ 设置</button>
       </footer>
       {paletteOpen && (
         <div className="palette-scrim" onClick={() => setPaletteOpen(false)}>

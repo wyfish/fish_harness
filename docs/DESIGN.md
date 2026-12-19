@@ -632,3 +632,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 引入 Hermes Desktop 设计令牌：--portal-raw-navy #0b0b24 / --portal-raw-blue #0000f2 / ink 阶梯 / hairline / 3-4-6-8-9-15px 圆角；打包 Oswald、Mona Sans、JetBrains Mono（OFL）。
 - 侧栏/主区按 Hermes workspace frame 重做：navy canvas、圆角 frame、扁平卡片、mono signal captions、状态条 chips、Hermes 风格 composer/右侧栏/菜单/徽章；App 使用 SVG NavIcon。
 - 修复工作区位置：primary-nav flex: 0 0 auto，workspace-browser flex: 1 1 auto 且列表自身滚动，设置固定在底部；smoke 断言 workspaceGap=8px。
+
+## v0.59 Electron 完整采用 DeepSeek Harness 设计风格（r59）
+
+- 设计令牌：--dsw-*（DeepSeek raw/alias/specific tokens）light 默认 + dark 覆盖；移除 Hermes 令牌与打包字体，改用系统字体栈 + SF Mono。
+- 布局：280px 侧栏（品牌 / 新建对话 / 搜索 / 主导航 / 工作区浏览器紧贴导航下方 / 设置与后端状态），隐藏重复 chat-sessions 列，748px 居中聊天列与 764px 28px 圆角 composer，底部单行工具行（+、模式、工作区、智能体、模型、推理、圆形发送），右侧栏默认隐藏、按需打开（blue underline tabs）。
+- 组件：16px 圆角卡片、8px 控件、DeepSeek 蓝状态/选中、elevation soft/panel、消息流与用户气泡、代码块与审批卡；浅色/深色均按 DeepSeek tokens。
+- 验证：npm typecheck / vitest 9 / smoke（默认 light、右侧栏可打开、窄窗）通过；Python 548 tests OK（94 skipped）；TDD valid。

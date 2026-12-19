@@ -105,7 +105,7 @@ export default function Chat(props: ChatProps) {
   const [liveTools, setLiveTools] = useState<any[]>([])
   const [sessionQuery, setSessionQuery] = useState('')
   const [error, setError] = useState('')
-  const [rightVisible, setRightVisible] = useState(true)
+  const [rightVisible, setRightVisible] = useState(false)
   const [rightTab, setRightTab] = useLocalState<RightTab>('fish.rightTab', 'overview')
   const [rightFullscreen, setRightFullscreen] = useState(false)
   const [rightWidth, setRightWidth] = useLocalState<number>('fish.rightWidth', 430)
@@ -439,7 +439,6 @@ export default function Chat(props: ChatProps) {
     <div className="chat-page page">
       <PageHeader title="对话" subtitle="流式输出、工具调用、审批与侧栏协作" actions={
         <>
-          <button onClick={newChat}>新建对话</button>
           <button className="secondary" onClick={() => void refreshAll()}>刷新</button>
           {sessionId && <button className="secondary" onClick={() => api.compactSession(sessionId).then((res) => { notify(`已压缩：${res.tokens_before ?? '?'} → ${res.tokens_after ?? '?'} tokens`); return reloadDetail(sessionId) }).catch((err: any) => setError(err.message))}>压缩上下文</button>}
           {runId && <button className="danger" onClick={stop}>停止</button>}
@@ -469,32 +468,6 @@ export default function Chat(props: ChatProps) {
           </div>
         </aside>
         <section className="chat-main">
-          <div className="chat-controls row gap wrap">
-            <select value={model} onChange={(e) => setModel(e.target.value)} title="模型">
-              <option value="">默认模型</option>
-              {modelOptions.map((opt: any) => <option key={opt.id || opt} value={opt.id || opt}>{opt.id || opt}</option>)}
-              {model && !modelOptions.some((opt: any) => (opt.id || opt) === model) && <option value={model}>{model}</option>}
-            </select>
-            <select value={provider} onChange={(e) => setProvider(e.target.value)} title="提供商">
-              <option value="">默认提供商</option>
-              {providerNames.map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
-            <select value={reasoningEffort} onChange={(e) => setReasoningEffort(e.target.value)} title="推理强度">
-              <option value="">推理 · 默认</option><option value="low">推理 · 低</option><option value="medium">推理 · 中</option><option value="high">推理 · 高</option>
-            </select>
-            <select value={agent} onChange={(e) => setAgent(e.target.value)} title="智能体">
-              <option value="">默认智能体</option>
-              {agents.map((item: any) => <option key={item.name} value={item.name}>{item.display_name || item.name}</option>)}
-            </select>
-            <select value={workspaceValue} onChange={(e) => setWorkspace(e.target.value)} title="工作区">
-              <option value="">当前目录</option>
-              {workspaces.map((item: any) => <option key={item.id} value={item.slug || item.id}>{item.name}</option>)}
-            </select>
-            <select value={mode} onChange={(e) => setMode(e.target.value)} title="模式">
-              <option value="standard">标准模式</option><option value="chat">对话模式</option><option value="ptc">PTC 模式</option><option value="minimal">极简模式</option><option value="creator">创造模式</option>
-            </select>
-            <span className="muted small">{sessionId ? `会话 ${sessionId.slice(0, 8)}` : '新对话'}</span>
-          </div>
           <div className="messages">
             {messages.map((message, index) => <MessageBubble key={index} message={message} showReasoning={showReasoning} />)}
             {(liveText || liveReasoning || liveTools.length > 0) && (
@@ -503,9 +476,9 @@ export default function Chat(props: ChatProps) {
             {busy && !liveText && !liveReasoning && <div className="muted">正在生成…</div>}
             {!messages.length && !busy && (
               <div className="chat-empty">
-                <div className="chat-empty-icon">✦</div>
-                <strong>开始新的对话</strong>
-                <span className="muted">发送消息或使用 + 添加文件、照片、链接和文件夹；/compact 压缩上下文，/side 打开侧栏对话。</span>
+                <div className="chat-empty-icon"><FishMark /></div>
+                <strong>Fish Harness</strong>
+                <span className="muted">开始新的对话，或从左侧选择工作区</span>
               </div>
             )}
           </div>
@@ -535,29 +508,64 @@ export default function Chat(props: ChatProps) {
               </div>
             )}
             <div className="composer">
-              <div className="plus-wrap">
-                <button className="secondary plus-button" onClick={() => setShowPlus(!showPlus)} aria-label="添加附件">＋</button>
-                {showPlus && (
-                  <div className="plus-menu">
-                    <button onClick={() => void pickFiles(false)}>文件和照片…</button>
-                    <button onClick={() => void pickFiles(true)}>照片…</button>
-                    <button onClick={attachLink}>链接…</button>
-                    <button onClick={() => void pickFolder()}>文件夹…</button>
-                  </div>
-                )}
-              </div>
               <textarea value={input} placeholder="给 Fish 发消息…（Enter 发送，Shift+Enter 换行，/compact 压缩）"
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send() }
                   if (e.key === 'ArrowUp' && !input && inputHistoryRef.current.length) { e.preventDefault(); setInput(inputHistoryRef.current[inputHistoryRef.current.length - 1]) }
                 }} />
-              {busy ? (
-                <>
-                  <button className="secondary" onClick={() => void steer()} disabled={!input.trim()}>排队</button>
-                  <button className="danger" onClick={stop}>停止</button>
-                </>
-              ) : <button onClick={send} disabled={!input.trim() && !attachments.length}>发送</button>}
+              <div className="composer-toolbar">
+                <div className="composer-left">
+                  <div className="plus-wrap">
+                    <button className="plus-button" onClick={() => setShowPlus(!showPlus)} aria-label="添加附件">＋</button>
+                    {showPlus && (
+                      <div className="plus-menu">
+                        <button onClick={() => void pickFiles(false)}>文件和照片…</button>
+                        <button onClick={() => void pickFiles(true)}>照片…</button>
+                        <button onClick={attachLink}>链接…</button>
+                        <button onClick={() => void pickFolder()}>文件夹…</button>
+                      </div>
+                    )}
+                  </div>
+                  <select value={mode} onChange={(e) => setMode(e.target.value)} title="模式">
+                    <option value="standard">标准模式</option><option value="chat">对话模式</option><option value="ptc">PTC 模式</option><option value="minimal">极简模式</option><option value="creator">创造模式</option>
+                  </select>
+                  {providerNames.length > 1 && (
+                    <select value={provider} onChange={(e) => setProvider(e.target.value)} title="提供商">
+                      <option value="">默认提供商</option>
+                      {providerNames.map((name) => <option key={name} value={name}>{name}</option>)}
+                    </select>
+                  )}
+                  <select value={workspaceValue} onChange={(e) => setWorkspace(e.target.value)} title="工作区">
+                    <option value="">当前目录</option>
+                    {workspaces.map((item: any) => <option key={item.id} value={item.slug || item.id}>{item.name}</option>)}
+                  </select>
+                </div>
+                <div className="composer-right">
+                  <select value={agent} onChange={(e) => setAgent(e.target.value)} title="智能体">
+                    <option value="">默认智能体</option>
+                    {agents.map((item: any) => <option key={item.name} value={item.name}>{item.display_name || item.name}</option>)}
+                  </select>
+                  <select value={model} onChange={(e) => setModel(e.target.value)} title="模型">
+                    <option value="">默认模型</option>
+                    {modelOptions.map((opt: any) => <option key={opt.id || opt} value={opt.id || opt}>{opt.id || opt}</option>)}
+                    {model && !modelOptions.some((opt: any) => (opt.id || opt) === model) && <option value={model}>{model}</option>}
+                  </select>
+                  <select value={reasoningEffort} onChange={(e) => setReasoningEffort(e.target.value)} title="推理强度">
+                    <option value="">推理 · 默认</option><option value="low">推理 · 低</option><option value="medium">推理 · 中</option><option value="high">推理 · 高</option>
+                  </select>
+                  {busy ? (
+                    <>
+                      <button className="secondary steer-button" onClick={() => void steer()} disabled={!input.trim()}>排队</button>
+                      <button className="danger stop-button" onClick={stop}>停止</button>
+                    </>
+                  ) : (
+                    <button className="send-button" onClick={send} disabled={!input.trim() && !attachments.length} aria-label="发送">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5" /><path d="m6 11 6-6 6 6" /></svg>
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -568,6 +576,15 @@ export default function Chat(props: ChatProps) {
         )}
       </div>
     </div>
+  )
+}
+
+function FishMark() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 12c3-4.5 8-5.5 12-3.5L20 5v14l-5-3.5C11 17.5 6 16.5 3 12Z" />
+      <circle cx="8" cy="11.2" r=".8" fill="currentColor" stroke="none" />
+    </svg>
   )
 }
 

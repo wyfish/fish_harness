@@ -1,0 +1,24 @@
+{
+  "id": "T126",
+  "type": "code",
+  "objective": "Electron UI 完整采用 DeepSeek Harness 设计风格并验证。",
+  "scope": "apps/desktop/src, apps/desktop/electron/main.mjs, tests/",
+  "files": [
+    "apps/desktop/src/styles.css",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/Chat.tsx"
+  ],
+  "checks": [
+    "tests/test_r59_deepseek_style.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T124"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r59",
+  "status": "complete"
+}

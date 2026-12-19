@@ -209,6 +209,15 @@ async function runSmoke() {
     }
     win.setSize(1400, 900)
     await new Promise((resolve) => setTimeout(resolve, 500))
+    if (process.env.FISH_ELECTRON_SCREENSHOT) {
+      const image = await win.webContents.capturePage()
+      fs.writeFileSync(process.env.FISH_ELECTRON_SCREENSHOT, image.toPNG())
+    }
+    await win.webContents.executeJavaScript(`(() => {
+      const button = Array.from(document.querySelectorAll('button')).find((node) => (node.textContent || '').includes('显示右侧栏'))
+      if (button) button.click()
+    })()`)
+    await new Promise((resolve) => setTimeout(resolve, 350))
     const parity = await win.webContents.executeJavaScript(`(() => {
       const texts = (selector) => Array.from(document.querySelectorAll(selector)).map((node) => (node.textContent || '').trim())
       const nav = texts('.primary-nav .nav-item')
@@ -243,10 +252,6 @@ async function runSmoke() {
         || requiredRight.some((label) => !parity.rightTabs.some((item) => item.includes(label)))
         || !(parity.workspaceTop >= parity.navBottom) || parity.workspaceGap > 24) {
       throw new Error('parity layout check failed: ' + JSON.stringify(parity))
-    }
-    if (process.env.FISH_ELECTRON_SCREENSHOT) {
-      const image = await win.webContents.capturePage()
-      fs.writeFileSync(process.env.FISH_ELECTRON_SCREENSHOT, image.toPNG())
     }
     const pageResults = []
     for (const page of ['overview', 'sessions', 'agents', 'connections', 'market', 'library', 'cron', 'workspaces', 'mcp', 'gateway', 'models', 'config', 'settings', 'chat']) {

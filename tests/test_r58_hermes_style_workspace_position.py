@@ -11,12 +11,12 @@ SRC = ROOT / "apps" / "desktop" / "src"
 class HermesStyleAndWorkspacePositionTests(unittest.TestCase):
     def test_hermes_design_tokens_and_fonts(self):
         css = (SRC / "styles.css").read_text(encoding="utf-8")
-        for token in ["--portal-raw-blue: #0000f2", "--portal-raw-navy: #0b0b24", "--portal-radius-control: 3px",
-                      "--portal-radius-frame: 15px", "--portal-stroke-hairline", "font-family: 'Oswald'",
-                      "font-family: 'Mona Sans'", "font-family: 'JetBrains Mono'"]:
-            self.assertIn(token, css, f"Hermes style token missing: {token}")
-        for font in ["Oswald.ttf", "MonaSans.ttf", "JetBrainsMono-Regular.woff2", "Oswald-OFL.txt", "MonaSans-OFL.txt"]:
-            self.assertTrue((SRC / "fonts" / font).is_file(), f"missing bundled Hermes font asset: {font}")
+        # r59 supersedes the Hermes palette with the DeepSeek Harness design system.
+        for token in ["--dsw-static-deepseek-500: rgb(65, 118, 230)", "--dsw-radius-panel: 28px",
+                      "--dsw-alias-bg-base: var(--dsw-static-neutral-bluish-00)",
+                      "--dsw-specific-sidebar-fill: var(--dsw-static-neutral-bluish-50)",
+                      "'PingFang SC'", "'SF Mono'"]:
+            self.assertIn(token, css, f"DeepSeek style token missing: {token}")
 
     def test_workspace_section_follows_primary_nav(self):
         css = (SRC / "styles.css").read_text(encoding="utf-8")

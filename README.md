@@ -112,7 +112,7 @@ agent.close()
   project + user discovery, reversible unload, `plugin-data/<name>/` state.
 - MCP: `fish mcp list|add|test|rm|enable|disable` — config-driven stdio and HTTP servers,
   `tools.include/exclude`, failure isolation, `mcp__<server>__<tool>` naming with 64-char cap.
-- **Hermes Desktop design language**：Electron 桌面采用 Hermes Desktop 设计令牌——navy canvas (#0b0b24)、品牌蓝 (#0000f2)、ink 文本阶梯、hairline 细线、扁平不套卡、3/4/6/8/9/15px 圆角、Oswald/Mona Sans/JetBrains Mono 打包字体、mono signal captions；左侧边栏工作区紧贴主导航下方并随工作区增长自身滚动，设置固定在底部。
+- **DeepSeek Harness design language**：Electron 桌面完整采用 DeepSeek Harness 设计系统（light 默认）——白色主画布、#f9fafb 侧栏 + 蓝紫 wash、DeepSeek 蓝 rgb(65,118,230)、系统字体栈与 SF Mono、4/8/12/16/20/28px 圆角、elevation soft/panel；280px 侧栏（品牌、全宽「新建对话」、导航、工作区浏览器紧贴导航下方）、748px 居中聊天列、28px 圆角输入卡、底部工具行与 32px 圆形发送/添加按钮、扁平消息流与右侧栏；dark 主题使用 DeepSeek dark tokens。只写接口/路径，不落明文密钥。
 - **Electron Desktop App** (`apps/desktop`): Electron + React/TypeScript renderer + local Python
   HTTP backend, the only long-term desktop implementation across macOS/Linux/Windows. Sidebar:
   对话 / 智能体 / 连接 / 技能与插件 / 资源库 / 例行任务 + 工作区浏览器 + 固定设置入口；二级页面

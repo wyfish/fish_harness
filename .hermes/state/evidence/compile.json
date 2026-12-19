@@ -1,5 +1,5 @@
 {
-  "candidate_fingerprint": "526aab683fa72d8373380438bf2f265e9b5c0ebcbaadfdc719653d362732c822",
+  "candidate_fingerprint": "8fc7b2a1add3461b7fc5156bfa10afc8ae86a7685f503f38201f9fd0f257ca46",
   "exit_code": 0,
   "command": [
     "python3.11",
@@ -9,5 +9,5 @@
     "tests"
   ],
   "output_ref": "evidence/compile.raw",
-  "output_sha256": "7d68ffcd8a9709402f87f16a4983e045afa8938b381f2f18759e02f77b907008"
+  "output_sha256": "735354ef6dab8c2ccec58bde000bab1f8619700b71bfd30d549b52d48ae297e9"
 }

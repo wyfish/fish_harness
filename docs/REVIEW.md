@@ -407,3 +407,8 @@
 
 - Hermes tokens/fonts + 扁平 frame + SVG nav icons；工作区紧贴主导航下方（smoke: navBottom=331, workspaceTop=339, workspaceGap=8）。
 - npm typecheck/vitest 9/smoke 通过；Python 545 tests OK（skipped 94）；TDD valid。
+
+## r59 — 完整采用 DeepSeek Harness 桌面端设计风格
+
+- 替换 r58 Hermes 皮肤为 DeepSeek Harness：--dsw-* tokens（light 默认 + dark）、#f9fafb 侧栏 wash、rgb(65,118,230) 品牌蓝、系统字体、28px composer、748px 聊天列、隐藏重复会话列、右侧栏默认隐藏、侧栏新建对话按钮。
+- 验证：npm typecheck/vitest 9/smoke 通过（light 默认、右侧栏打开 parity、窄窗 400×620、14 页面）；Python 548 tests OK（skipped 94）；TDD valid；截图 /tmp/r59_light2.png。
