@@ -412,3 +412,10 @@
 
 - 替换 r58 Hermes 皮肤为 DeepSeek Harness：--dsw-* tokens（light 默认 + dark）、#f9fafb 侧栏 wash、rgb(65,118,230) 品牌蓝、系统字体、28px composer、748px 聊天列、隐藏重复会话列、右侧栏默认隐藏、侧栏新建对话按钮。
 - 验证：npm typecheck/vitest 9/smoke 通过（light 默认、右侧栏打开 parity、窄窗 400×620、14 页面）；Python 548 tests OK（skipped 94）；TDD valid；截图 /tmp/r59_light2.png。
+
+## r60 — Apple HIG UX 整改实施（P0 + P1 核心）
+
+- 清除 window.prompt/浏览器 confirm；可访问 PromptDialog + 原生 showMessageBox 确认；25 处 confirm 异步化。
+- 对比度 ≥4.5:1；状态栏/后端状态 12px；主题跟随系统。
+- 可访问性语义与 live region、ErrorBoundary、tablist/tab、dialog 焦点陷阱；hiddenInset 窗口 + bounds 持久化 + 原生菜单/About + 菜单事件；设置/Agents/Market/Cron/侧栏空态与 CTA、状态术语本地化。
+- 验证：test_r60 + r58/r59；npm typecheck/vitest 9/smoke；Python 553 tests OK（skipped 94）；TDD valid。

@@ -127,7 +127,7 @@ export default function ModelsPage({ api, notify, onChanged }: { api: FishAPI; n
                 <button className="small secondary" onClick={() => setEditProvider({ name, ...entry, models: entry.models || [] })}>编辑</button>
                 <button className="small secondary" onClick={async () => { try { const res = await api.syncProviderModels(name); notify(`已同步 ${res.remote_count ?? 0} 个模型`); await load() } catch (err: any) { notify(err.message) } }}>同步模型</button>
                 <button className="small danger" onClick={async () => {
-                  if (!confirmDanger(`删除提供商 ${name}？`)) return
+                  if (!(await confirmDanger(`删除提供商 ${name}？`, '删除提供商'))) return
                   try { await api.removeProvider(name, true); await load() } catch (err: any) { notify(err.message) }
                 }}>删除</button>
               </div>

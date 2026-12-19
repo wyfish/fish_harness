@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r59",
+  "plan_revision": "r60",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r59",
+  "spec_revision": "r60",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -311,7 +311,13 @@
     "AC-174",
     "AC-175",
     "AC-176",
-    "AC-177"
+    "AC-177",
+    "AC-178",
+    "AC-179",
+    "AC-180",
+    "AC-181",
+    "AC-182",
+    "AC-183"
   ],
   "tasks": [
     {
@@ -3590,6 +3596,52 @@
       "parallel_eligible": false,
       "depends_on": [
         "T124"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T128",
+      "type": "code",
+      "objective": "实施 Apple HIG UX 整改（P0+P1 核心）并验证。",
+      "scope": "apps/desktop/src, apps/desktop/electron, tests/",
+      "files": [
+        "apps/desktop/src/ui.tsx",
+        "apps/desktop/src/App.tsx",
+        "apps/desktop/src/styles.css",
+        "apps/desktop/electron/main.mjs"
+      ],
+      "checks": [
+        "tests/test_r60_apple_ux_remediation.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T126"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T129",
+      "type": "code",
+      "objective": "r60 文档/证据/提交。",
+      "scope": "apps/desktop/src, apps/desktop/electron, tests/",
+      "files": [
+        "apps/desktop/src/ui.tsx",
+        "apps/desktop/src/App.tsx",
+        "apps/desktop/src/styles.css",
+        "apps/desktop/electron/main.mjs"
+      ],
+      "checks": [
+        "tests/test_r60_apple_ux_remediation.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T126"
       ],
       "reviewer": "reviewer-1"
     }

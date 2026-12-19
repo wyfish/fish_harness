@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "redesign Electron UI to DeepSeek Harness desktop style",
-  "task_hash": "9beda1d2dd36",
+  "task": "implement Apple HIG UX remediation for Electron desktop",
+  "task_hash": "721ef580488f",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T13:03:21.696230+00:00",
+  "recorded_at": "2026-12-19T13:21:44.055204+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "46a34f9a5e202a26",
-  "sig": "491349c66221e46b04d66aba82381f26101ebca88997722a0abcbcb9d58f3f88"
+  "router_engagement": "56744489d8af3395",
+  "sig": "6b989afd28edfdfc99440a252edf340b73ee1e8a6e53acf80c07896dfa6cd673"
 }

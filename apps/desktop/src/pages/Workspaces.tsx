@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FishAPI } from '../api'
-import { Badge, Card, Empty, PageHeader, confirmDanger, type Notify } from '../ui'
+import { Badge, Card, Empty, PageHeader, confirmDanger, promptText, type Notify } from '../ui'
 
 export default function WorkspacesPage({ api, notify, onChanged }: { api: FishAPI; notify: Notify; onChanged?: () => Promise<void> | void }) {
   const [workspaces, setWorkspaces] = useState<any[]>([])
@@ -61,11 +61,11 @@ export default function WorkspacesPage({ api, notify, onChanged }: { api: FishAP
             <>
               <button className="small secondary" onClick={async () => { try { await api.useWorkspace(ws.slug || ws.id); notify(`当前工作区：${ws.name}`); await load(); await onChanged?.() } catch (err: any) { notify(err.message) } }}>设为当前</button>
               <button className="small secondary" onClick={async () => {
-                const next = window.prompt('重命名工作区', ws.name)
+                const next = await promptText({ title: '重命名工作区', label: '工作区名称', defaultValue: ws.name, required: true, confirmLabel: '重命名' })
                 if (next?.trim()) { try { await api.renameWorkspace(ws.slug || ws.id, next.trim()); await load(); await onChanged?.() } catch (err: any) { notify(err.message) } }
               }}>重命名</button>
               <button className="small danger" onClick={async () => {
-                if (!confirmDanger(`删除工作区 ${ws.name}？`)) return
+                if (!(await confirmDanger(`删除工作区 ${ws.name}？`, '删除工作区'))) return
                 try { await api.deleteWorkspace(ws.slug || ws.id); await load(); await onChanged?.() } catch (err: any) { notify(err.message) }
               }}>删除</button>
             </>
@@ -86,7 +86,7 @@ export default function WorkspacesPage({ api, notify, onChanged }: { api: FishAP
               <button className="small secondary" onClick={async () => {
                 let folder = ''
                 if (window.fishDesktop?.selectDirectory) folder = await window.fishDesktop.selectDirectory({ title: '选择附加文件夹' }) || ''
-                else folder = window.prompt('文件夹路径') || ''
+                else folder = await promptText({ title: '添加文件夹', label: '文件夹路径', required: true, confirmLabel: '添加' }) || ''
                 if (!folder) return
                 try { await api.addWorkspaceFolder(ws.slug || ws.id, folder); notify('已添加文件夹'); await load() } catch (err: any) { notify(err.message) }
               }}>添加文件夹…</button>

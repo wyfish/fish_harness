@@ -9,9 +9,9 @@ export default function MarketPage({ api, notify, onChanged }: Props) {
   return (
     <div className="page">
       <PageHeader title="技能与插件" subtitle="管理已安装的技能与插件：支持从 Git、URL、文件夹或 zip 安装，编辑、审计、启用与卸载。" />
-      <div className="tabs">
-        <button className={tab === 'skills' ? 'active' : ''} onClick={() => setTab('skills')}>技能</button>
-        <button className={tab === 'plugins' ? 'active' : ''} onClick={() => setTab('plugins')}>插件</button>
+      <div className="tabs" role="tablist" aria-label="技能与插件">
+        <button role="tab" aria-selected={tab === 'skills'} className={tab === 'skills' ? 'active' : ''} onClick={() => setTab('skills')}>技能</button>
+        <button role="tab" aria-selected={tab === 'plugins'} className={tab === 'plugins' ? 'active' : ''} onClick={() => setTab('plugins')}>插件</button>
       </div>
       {tab === 'skills' ? <SkillsPane api={api} notify={notify} onChanged={onChanged} /> : <PluginsPane api={api} notify={notify} onChanged={onChanged} />}
     </div>
@@ -71,23 +71,23 @@ function SkillsPane({ api, notify, onChanged }: Props) {
   return (
     <div className="pane-col">
       <div className="row gap wrap">
-        <input placeholder="搜索技能…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input aria-label="搜索已安装技能" placeholder="筛选已安装技能…" value={query} onChange={(e) => setQuery(e.target.value)} />
         <button className="secondary" onClick={() => void load()}>刷新</button>
-        <button onClick={() => setCreating(!creating)}>新建技能</button>
-        <button className="secondary" onClick={async () => {
+        <button className="secondary" onClick={() => setCreating(!creating)}>新建技能</button>
+        <button className="secondary" disabled={!skills.length} onClick={async () => {
           try { await api.updateSkill(); notify('已更新技能'); await load(); if (detail) await openDetail(detail.name) } catch (err: any) { notify(err.message) }
         }}>更新全部</button>
-        <button className="secondary" onClick={async () => {
+        <button className="secondary" disabled={!skills.length} onClick={async () => {
           try { const report = await api.auditSkills(); setAudit(report); notify(report.ok ? '技能审计通过' : '技能审计发现问题') } catch (err: any) { notify(err.message) }
         }}>审计</button>
       </div>
       <Card title="安装技能">
         <div className="row gap wrap">
-          <input className="grow" placeholder="Git 仓库地址 / URL SKILL.md / 本地目录 / zip 路径" value={source} onChange={(e) => setSource(e.target.value)} />
+          <input id="skill-source" className="grow" aria-label="技能来源地址或本地路径" placeholder="Git URL、SKILL.md URL、本地目录或 zip 路径" value={source} onChange={(e) => setSource(e.target.value)} />
           <button className="secondary" onClick={() => void pickSource()}>选择本地…</button>
-          <button onClick={() => void install()}>从 Git / URL 安装</button>
+          <button onClick={() => void install()} disabled={!source.trim()}>安装技能</button>
         </div>
-        <div className="muted small">支持 git URL、zip、本地目录、SKILL.md URL；安装时进行路径/大小/私钥安全检查。</div>
+        <div className="muted small">支持 Git URL、zip、本地目录和 SKILL.md URL；安装时检查路径、大小与私钥安全。</div>
       </Card>
       {audit && (
         <Card title="审计报告">
@@ -118,7 +118,7 @@ function SkillsPane({ api, notify, onChanged }: Props) {
               try { await api.updateSkillContent(detail.name, description, content); notify('已保存技能'); await openDetail(detail.name); await load() } catch (err: any) { notify(err.message) }
             }}>保存修改</button>
             <button className="small danger" onClick={async () => {
-              if (!confirmDanger(`卸载技能 ${detail.name}？`)) return
+              if (!(await confirmDanger(`卸载技能 ${detail.name}？`, '卸载技能'))) return
               try { await api.uninstallSkill(detail.name); notify('已卸载技能'); setDetail(null); await load() } catch (err: any) { notify(err.message) }
             }}>卸载</button>
           </>
@@ -148,19 +148,25 @@ function SkillsPane({ api, notify, onChanged }: Props) {
               <div className="row gap wrap"><Badge>{skill.source || 'installed'}</Badge>{skill.version && <Badge>v{skill.version}</Badge>}</div>
             </Card>
           ))}
-          {!skills.length && <Empty>暂无技能</Empty>}
+          {!skills.length && (
+            <div className="empty-state">
+              <strong>还没有安装技能</strong>
+              <span className="muted small">从 Git、URL、本地目录或 zip 安装技能，安装后会显示在这里。</span>
+              <button onClick={() => document.getElementById('skill-source')?.focus()}>安装第一个技能</button>
+            </div>
+          )}
         </div>
       )}
-      <Card title="技能 Tap / 索引" actions={
+      <Card title="技能索引源（Tap）">
+        <div className="muted small">Tap 是可订阅的技能索引源；添加后可按名称安装其中的技能。</div>
         <div className="row gap wrap">
-          <input placeholder="Tap 名称" value={tapName} onChange={(e) => setTapName(e.target.value)} />
-          <input placeholder="Tap 地址（本地目录或 https URL）" value={tapLocation} onChange={(e) => setTapLocation(e.target.value)} />
+          <label className="stack-label" htmlFor="tap-name">Tap 名称<input id="tap-name" placeholder="例如 official" value={tapName} onChange={(e) => setTapName(e.target.value)} /></label>
+          <label className="stack-label grow" htmlFor="tap-location">Tap 地址<input id="tap-location" className="grow" placeholder="本地目录或 https URL" value={tapLocation} onChange={(e) => setTapLocation(e.target.value)} /></label>
           <button className="small" onClick={async () => {
             if (!tapName.trim() || !tapLocation.trim()) return
             try { await api.addTap(tapName.trim(), tapLocation.trim()); setTapName(''); setTapLocation(''); notify('已添加 Tap'); await loadTaps() } catch (err: any) { notify(err.message) }
           }}>添加 Tap</button>
         </div>
-      }>
         <div className="list">
           {Object.entries(taps).map(([name, info]: any) => (
             <div className="list-row" key={name}>
@@ -225,9 +231,9 @@ function PluginsPane({ api, notify, onChanged }: Props) {
   return (
     <div className="pane-col">
       {error && <div className="error">{error}</div>}
-      <div className="tabs">
+      <div className="tabs" role="tablist" aria-label="插件分类">
         {[['builtin', '内置配置'], ['cua', '自动电脑操作 / CUA'], ['voice', '语音'], ['discover', '发现'], ['creator', '创造模式'], ['installed', '已安装']].map(([id, label]) => (
-          <button key={id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label}</button>
+          <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => setTab(id)}>{label}</button>
         ))}
         <span className="spacer" />
         <button className="small secondary" onClick={() => void load()}>刷新</button>
@@ -339,7 +345,7 @@ function PluginsPane({ api, notify, onChanged }: Props) {
               <div className="list-row" key={plugin.name}><div><strong>{plugin.name}</strong><div className="muted">{plugin.path} · {plugin.enabled ? '已启用' : '已停用'}</div></div>
                 <div className="row gap">
                   <button className="small secondary" onClick={() => safe(() => api.togglePlugin(plugin.name, plugin.enabled ? 'disable' : 'enable'), '已切换')}>{plugin.enabled ? '停用' : '启用'}</button>
-                  <button className="small danger" onClick={() => { if (confirmDanger(`删除插件 ${plugin.name}？`)) void safe(() => api.removePlugin(plugin.name), '已删除') }}>删除</button>
+                  <button className="small danger" onClick={async () => { if (await confirmDanger(`删除插件 ${plugin.name}？`, '删除插件')) void safe(() => api.removePlugin(plugin.name), '已删除') }}>删除</button>
                 </div></div>
             ))}
             {!plugins.length && <Empty>暂无插件</Empty>}</div>

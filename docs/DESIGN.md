@@ -639,3 +639,13 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 布局：280px 侧栏（品牌 / 新建对话 / 搜索 / 主导航 / 工作区浏览器紧贴导航下方 / 设置与后端状态），隐藏重复 chat-sessions 列，748px 居中聊天列与 764px 28px 圆角 composer，底部单行工具行（+、模式、工作区、智能体、模型、推理、圆形发送），右侧栏默认隐藏、按需打开（blue underline tabs）。
 - 组件：16px 圆角卡片、8px 控件、DeepSeek 蓝状态/选中、elevation soft/panel、消息流与用户气泡、代码块与审批卡；浅色/深色均按 DeepSeek tokens。
 - 验证：npm typecheck / vitest 9 / smoke（默认 light、右侧栏可打开、窄窗）通过；Python 548 tests OK（94 skipped）；TDD valid。
+
+## v0.60 Apple HIG UX 整改（r60）
+
+- P0：全量替换 Electron 不支持的 `window.prompt`（13 处）为可访问 `PromptDialog`（role=dialog / aria-modal / aria-labelledby / aria-describedby / 焦点陷阱 / Esc / Enter / label htmlFor / 字段校验）；`confirmDanger` 改为异步经 preload + IPC 调用原生 `dialog.showMessageBox`（取消默认按钮、destructive 标签）；25 处调用全部 await。
+- 对比度：light tertiary/caption/business-text 调整为 ≥4.5:1；状态栏与侧栏后端状态 12px；增加 `--dsw-alias-state-business-text`；`prefers-contrast: more`。
+- 可访问性：导航 `aria-current`/`aria-label`，消息 `role=log` + `aria-live`，审批 `role=alert`，toast/status live region；右侧栏/设置/技能与插件/例行任务/终端 tablist+tab+aria-selected；palette dialog；图标按钮与核心输入 aria-label；ErrorBoundary。
+- macOS 原生壳：hiddenInset 标题栏 + trafficLightPosition + 拖拽区；backgroundColor 跟随 nativeTheme；窗口 bounds 持久化 `window-state.json`；自定义菜单（关于/设置…⌘,/新建对话⌘N/新建窗口/显示隐藏侧栏⌘B/帮助）；`app.setAboutPanelOptions`；菜单事件经 `fish:menu` 接到渲染层；⌘B 支持宽屏侧栏折叠。
+- 信息架构：设置“设置首页”→概览并移除开发诊断/架构说明（运行环境进诊断）；Agents 去除重复顶部新建按钮、0 智能体禁用“清除当前”、表单吸底操作栏；Market 首次空态 CTA、批量操作空数据禁用、索引源表单移入卡片体并加标签；Cron 新建任务主按钮、空态 CTA、下次运行预览、调度 aria-describedby；侧栏工作区空态 CTA；0 计数隐藏；状态栏术语本地化（按需审批/工作区可写）。
+- 主题：外观支持 跟随系统 / 浅色 / 深色。
+- 记录：`docs/UX_REMEDIATION_R60.md`。仍属后续：完整 i18n、所有页面表单 Token/ColorWell、路由懒加载、axe-core/VoiceOver 自动化与人工验收。

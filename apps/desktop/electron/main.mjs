@@ -1,9 +1,11 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, shell } from 'electron'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { resolvePython, startBackend as spawnBackend } from './backend.mjs'
+
+app.setName('Fish Harness')
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -56,6 +58,37 @@ function registerConfigHandler(info) {
   }))
 }
 
+function windowStatePath() {
+  return path.join(app.getPath('userData'), 'window-state.json')
+}
+
+function loadWindowState() {
+  if (IS_SMOKE) return {}
+  try {
+    const raw = JSON.parse(fs.readFileSync(windowStatePath(), 'utf8'))
+    const state = {}
+    if (Number.isFinite(raw.width) && raw.width >= WINDOW_MIN_WIDTH) state.width = Math.round(raw.width)
+    if (Number.isFinite(raw.height) && raw.height >= WINDOW_MIN_HEIGHT) state.height = Math.round(raw.height)
+    if (Number.isFinite(raw.x)) state.x = Math.round(raw.x)
+    if (Number.isFinite(raw.y)) state.y = Math.round(raw.y)
+    if (raw.maximized === true) state.maximized = true
+    return state
+  } catch {
+    return {}
+  }
+}
+
+function saveWindowState() {
+  if (IS_SMOKE || !mainWindow || mainWindow.isDestroyed()) return
+  try {
+    const bounds = mainWindow.getBounds()
+    fs.mkdirSync(path.dirname(windowStatePath()), { recursive: true })
+    fs.writeFileSync(windowStatePath(), JSON.stringify({ ...bounds, maximized: mainWindow.isMaximized() }))
+  } catch {
+    // Window geometry persistence is best-effort.
+  }
+}
+
 function registerDialogHandlers() {
   ipcMain.removeHandler('fish:select-directory')
   ipcMain.handle('fish:select-directory', async (_event, options = {}) => {
@@ -75,6 +108,21 @@ function registerDialogHandlers() {
     })
     return result.canceled ? [] : result.filePaths
   })
+  ipcMain.removeHandler('fish:confirm')
+  ipcMain.handle('fish:confirm', async (_event, message, options = {}) => {
+    const confirmLabel = typeof options?.confirmLabel === 'string' && options.confirmLabel.trim() ? options.confirmLabel.trim() : '确定'
+    const detail = typeof options?.detail === 'string' ? options.detail : undefined
+    const result = await dialog.showMessageBox(mainWindow || undefined, {
+      type: 'warning',
+      buttons: ['取消', confirmLabel],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+      message: String(message || ''),
+      detail,
+    })
+    return result.response === 1
+  })
   ipcMain.removeHandler('fish:open-external')
   ipcMain.handle('fish:open-external', async (_event, url) => {
     if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return false
@@ -83,14 +131,44 @@ function registerDialogHandlers() {
   })
 }
 
+function sendMenu(action) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('fish:menu', action)
+}
+
 function buildMenu() {
+  const isMac = process.platform === 'darwin'
   const template = [
-    ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
-    { role: 'fileMenu' },
+    ...(isMac ? [{
+      label: app.name,
+      submenu: [
+        { role: 'about' },
+        { type: 'separator' },
+        { label: '设置…', accelerator: 'CmdOrCtrl+,', click: () => sendMenu('settings') },
+        { type: 'separator' },
+        { role: 'services' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    }] : []),
+    {
+      label: '文件',
+      submenu: [
+        { label: '新建对话', accelerator: 'CmdOrCtrl+N', click: () => sendMenu('new-chat') },
+        { label: '新建窗口', accelerator: 'CmdOrCtrl+Shift+N', click: () => createWindow() },
+        { type: 'separator' },
+        isMac ? { role: 'close' } : { role: 'quit' },
+      ],
+    },
     { role: 'editMenu' },
     {
       label: '视图',
       submenu: [
+        { label: '显示/隐藏侧栏', accelerator: 'CmdOrCtrl+B', click: () => sendMenu('toggle-sidebar') },
+        { type: 'separator' },
         { role: 'reload' },
         { role: 'forceReload' },
         { role: 'toggleDevTools' },
@@ -103,19 +181,30 @@ function buildMenu() {
       ],
     },
     { role: 'windowMenu' },
+    {
+      role: 'help',
+      submenu: [
+        { label: '关于 Fish Harness', click: () => app.showAboutPanel() },
+        { label: '诊断与设置…', click: () => sendMenu('settings') },
+      ],
+    },
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
 function createWindow(initialPage = '') {
+  const state = loadWindowState()
   mainWindow = new BrowserWindow({
-    width: 1400,
-    height: 900,
+    width: state.width || 1400,
+    height: state.height || 900,
+    ...(Number.isFinite(state.x) ? { x: state.x } : {}),
+    ...(Number.isFinite(state.y) ? { y: state.y } : {}),
     minWidth: WINDOW_MIN_WIDTH,
     minHeight: WINDOW_MIN_HEIGHT,
     title: 'Fish Harness',
-    backgroundColor: '#0f172a',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#151517' : '#f9fafb',
     show: !IS_SMOKE,
+    ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 16 } } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.mjs'),
       contextIsolation: true,
@@ -124,6 +213,10 @@ function createWindow(initialPage = '') {
       webSecurity: true,
     },
   })
+  if (state.maximized) mainWindow.maximize()
+  mainWindow.on('resize', saveWindowState)
+  mainWindow.on('move', saveWindowState)
+  mainWindow.on('close', saveWindowState)
   const devServer = process.env.FISH_DESKTOP_DEV_SERVER
   if (devServer) {
     mainWindow.loadURL(devServer)
@@ -328,6 +421,12 @@ if (!gotLock) {
       const info = await startBackend()
       registerConfigHandler(info)
       registerDialogHandlers()
+      app.setAboutPanelOptions({
+        applicationName: 'Fish Harness',
+        applicationVersion: app.getVersion(),
+        version: app.getVersion(),
+        copyright: 'Fish Harness',
+      })
       buildMenu()
       createWindow()
     } catch (error) {

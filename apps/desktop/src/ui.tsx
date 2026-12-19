@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 
 export type Notify = (message: string) => void
 
@@ -85,6 +85,139 @@ export function useLocalState<T>(key: string, initial: T): [T, (value: T) => voi
   return [value, update]
 }
 
-export function confirmDanger(message: string) {
+export type PromptOptions = {
+  title: string
+  label?: string
+  description?: string
+  defaultValue?: string
+  placeholder?: string
+  confirmLabel?: string
+  required?: boolean
+}
+type PromptRequest = PromptOptions & { resolve: (value: string | null) => void }
+
+let pendingPrompt: PromptRequest | null = null
+const promptListeners = new Set<(request: PromptRequest | null) => void>()
+
+export function promptText(options: PromptOptions): Promise<string | null> {
+  return new Promise((resolve) => {
+    if (pendingPrompt) {
+      pendingPrompt.resolve(null)
+      pendingPrompt = null
+    }
+    pendingPrompt = { ...options, resolve }
+    promptListeners.forEach((listener) => listener(pendingPrompt))
+  })
+}
+
+export function DialogHost() {
+  const [request, setRequest] = useState<PromptRequest | null>(null)
+  const [value, setValue] = useState('')
+  const [error, setError] = useState('')
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const previousFocus = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    const listener = (next: PromptRequest | null) => {
+      if (next) {
+        previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+        setRequest(next)
+        setValue(next.defaultValue || '')
+        setError('')
+        window.setTimeout(() => {
+          inputRef.current?.focus()
+          inputRef.current?.select()
+        }, 0)
+      } else {
+        setRequest(null)
+      }
+    }
+    promptListeners.add(listener)
+    return () => { promptListeners.delete(listener) }
+  }, [])
+
+  const close = (result: string | null) => {
+    if (!request) return
+    const current = request
+    pendingPrompt = null
+    promptListeners.forEach((listener) => listener(null))
+    setRequest(null)
+    current.resolve(result)
+    window.setTimeout(() => previousFocus.current?.focus(), 0)
+  }
+
+  if (!request) return null
+  const titleId = 'fish-prompt-title'
+  const descId = request.description ? 'fish-prompt-description' : undefined
+  const inputId = 'fish-prompt-input'
+  const errorId = error ? 'fish-prompt-error' : undefined
+
+  const submit = () => {
+    const trimmed = value.trim()
+    if (request.required && !trimmed) {
+      setError('此项为必填项')
+      inputRef.current?.focus()
+      return
+    }
+    close(trimmed)
+  }
+
+  // Esc / Tab keydown focus trap for the modal dialog.
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      close(null)
+      return
+    }
+    if (event.key !== 'Tab') return
+    const root = dialogRef.current
+    if (!root) return
+    const nodes = Array.from(root.querySelectorAll<HTMLElement>(
+      'button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])',
+    )).filter((node) => !node.hasAttribute('disabled'))
+    if (!nodes.length) return
+    const first = nodes[0]
+    const last = nodes[nodes.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+
+  return (
+    <div className="dialog-scrim" onMouseDown={(event) => { if (event.target === event.currentTarget) close(null) }}>
+      <div className="dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={descId} tabIndex={-1} ref={dialogRef} onKeyDown={onKeyDown}>
+        <h2 id={titleId}>{request.title}</h2>
+        {request.description && <p id={descId} className="muted small">{request.description}</p>}
+        <label htmlFor={inputId} className="stack-label">{request.label || request.title}</label>
+        <input
+          id={inputId}
+          ref={inputRef}
+          value={value}
+          placeholder={request.placeholder}
+          aria-invalid={error ? 'true' : undefined}
+          aria-describedby={errorId || descId}
+          onChange={(event) => { setValue(event.target.value); if (error) setError('') }}
+          onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); submit() } }}
+        />
+        {error && <div id={errorId} className="field-error" role="alert">{error}</div>}
+        <div className="dialog-actions">
+          <button className="secondary" type="button" onClick={() => close(null)}>取消</button>
+          <button type="button" onClick={submit}>{request.confirmLabel || '确定'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export async function confirmDanger(message: string, confirmLabel = '删除') {
+  if (window.fishDesktop?.confirm) {
+    const ok = await window.fishDesktop.confirm(message, { confirmLabel })
+    return Boolean(ok)
+  }
   return window.confirm(message)
 }

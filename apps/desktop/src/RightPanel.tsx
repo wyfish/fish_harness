@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FishAPI, DesktopConfig } from './api'
-import { Badge, Card, Empty, Pre, short, type Notify } from './ui'
+import { Badge, Card, Empty, Pre, promptText, short, type Notify } from './ui'
 
 export type RightTab = 'overview' | 'files' | 'changes' | 'terminal' | 'browser' | 'side'
 export type RightPanelProps = {
@@ -58,16 +58,16 @@ export default function RightPanel(props: RightPanelProps) {
   }
 
   return (
-    <aside className={`right-panel ${fullscreen ? 'fullscreen' : ''}`} style={{ width: fullscreen ? '100%' : width }}>
-      <div className="right-resizer" onMouseDown={startResize} title="拖动调整右侧栏宽度" />
-      <div className="right-tabs">
+    <aside className={`right-panel ${fullscreen ? 'fullscreen' : ''}`} style={{ width: fullscreen ? '100%' : width }} aria-label="右侧栏">
+      <div className="right-resizer" onMouseDown={startResize} title="拖动调整右侧栏宽度" role="separator" aria-orientation="vertical" aria-label="调整右侧栏宽度" />
+      <div className="right-tabs" role="tablist" aria-label="右侧栏视图">
         {TABS.map((item) => (
-          <button key={item.id} className={`tab ${tab === item.id ? 'active' : ''}`} onClick={() => setTab(item.id)}>{item.label}</button>
+          <button key={item.id} role="tab" id={`right-tab-${item.id}`} aria-selected={tab === item.id} aria-controls="right-tabpanel" className={`tab ${tab === item.id ? 'active' : ''}`} onClick={() => setTab(item.id)}>{item.label}</button>
         ))}
         <span className="spacer" />
-        <button className="small secondary" onClick={() => setFullscreen(!fullscreen)}>{fullscreen ? '恢复' : '全屏'}</button>
+        <button className="small secondary" aria-label={fullscreen ? '退出全屏' : '全屏'} onClick={() => setFullscreen(!fullscreen)}>{fullscreen ? '恢复' : '全屏'}</button>
       </div>
-      <div className="right-body">
+      <div className="right-body" id="right-tabpanel" role="tabpanel" aria-labelledby={`right-tab-${tab}`}>
         {tab === 'overview' && <OverviewPane overview={overview} doctor={doctor} onOpenPage={onOpenPage} />}
         {tab === 'files' && <FilesPane api={api} />}
         {tab === 'changes' && <ChangesPane api={api} />}
@@ -75,7 +75,7 @@ export default function RightPanel(props: RightPanelProps) {
         {tab === 'browser' && (
           <div className="pane-col">
             <div className="row gap">
-              <input value={browserUrl} onChange={(e) => setBrowserUrl(e.target.value)} placeholder="输入网址…" />
+              <input aria-label="浏览器网址" value={browserUrl} onChange={(e) => setBrowserUrl(e.target.value)} placeholder="输入网址…" />
               <button onClick={() => setLoadedUrl(browserUrl.startsWith('http') ? browserUrl : `https://${browserUrl}`)}>打开</button>
             </div>
             {loadedUrl ? <iframe className="browser-frame" src={loadedUrl} title="浏览器" sandbox="allow-scripts allow-same-origin allow-forms" /> : <Empty>输入网址后在右侧内嵌浏览器打开。</Empty>}
@@ -266,9 +266,9 @@ function TerminalPane({ api, notify }: { api: FishAPI; notify: Notify }) {
       return next
     })
   }
-  const renameTab = (id: string) => {
+  const renameTab = async (id: string) => {
     const current = tabs.find((item) => item.id === id)
-    const title = window.prompt('终端标签名称', current?.title || '终端')
+    const title = await promptText({ title: '重命名终端标签', label: '终端标签名称', defaultValue: current?.title || '终端', confirmLabel: '重命名' })
     if (title !== null && title.trim()) setTabs((prev) => prev.map((item) => item.id === id ? { ...item, title: title.trim() } : item))
   }
   const active = tabs.find((item) => item.id === activeId) || tabs[0]
@@ -282,7 +282,7 @@ function TerminalPane({ api, notify }: { api: FishAPI; notify: Notify }) {
       <pre className="terminal-output" onClick={() => document.getElementById(`terminal-input-${tab.id}`)?.focus()}>{tab.output || '（等待输出）'}</pre>
       {!tab.alive && <button className="small secondary" onClick={() => void createTab(tab.cwd)}>新建终端</button>}
       <div className="terminal-input-row">
-        <input id={`terminal-input-${tab.id}`} value={inputs[tab.id] || ''} placeholder="在终端中输入命令，Enter 发送"
+        <input id={`terminal-input-${tab.id}`} aria-label="终端命令输入" value={inputs[tab.id] || ''} placeholder="在终端中输入命令，Enter 发送"
           onChange={(e) => setInputs((prev) => ({ ...prev, [tab.id]: e.target.value }))}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void send(tab.id) } }} />
         <button className="small" onClick={() => void send(tab.id)}>发送</button>
@@ -292,10 +292,10 @@ function TerminalPane({ api, notify }: { api: FishAPI; notify: Notify }) {
   return (
     <div className="pane-col terminal-wrap">
       <div className="row gap wrap">
-        <div className="tabs">
+        <div className="tabs" role="tablist" aria-label="终端标签">
           {tabs.map((tab) => (
-            <button key={tab.id} className={`tab ${active?.id === tab.id ? 'active' : ''}`}
-              onClick={() => setActiveId(tab.id)} onDoubleClick={() => renameTab(tab.id)} title="双击重命名">{tab.title}</button>
+            <button key={tab.id} role="tab" aria-selected={active?.id === tab.id} className={`tab ${active?.id === tab.id ? 'active' : ''}`}
+              onClick={() => setActiveId(tab.id)} onDoubleClick={() => void renameTab(tab.id)} title="双击重命名">{tab.title}</button>
           ))}
         </div>
         <span className="spacer" />

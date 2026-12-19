@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FishAPI } from '../api'
-import { Badge, Card, Empty, PageHeader, Pre, confirmDanger, type Notify } from '../ui'
+import { Badge, Card, Empty, PageHeader, Pre, confirmDanger, promptText, type Notify } from '../ui'
 
 export default function ConnectionsPage({ api, notify }: { api: FishAPI; notify: Notify }) {
   const [tab, setTab] = useState<'apps' | 'messaging' | 'connectors'>('apps')
@@ -64,11 +64,11 @@ function AppsPane({ api, notify }: { api: FishAPI; notify: Notify }) {
                   <div><strong>{acc.alias || acc.name}</strong><div className="muted small">{acc.configured ? '凭据已配置' : '未配置凭据'} · {acc.connected_at || ''}</div></div>
                   <div className="row gap">
                     <button className="small secondary" onClick={async () => {
-                      const next = window.prompt('账号别名', acc.alias || acc.name)
+                      const next = await promptText({ title: '重命名账号', label: '账号别名', defaultValue: acc.alias || acc.name, required: true, confirmLabel: '重命名' })
                       if (next?.trim()) { try { await api.renameAppAccount(app.slug, acc.id, next.trim()); await load() } catch (err: any) { notify(err.message) } }
                     }}>重命名</button>
                     <button className="small danger" onClick={async () => {
-                      if (!confirmDanger(`断开 ${acc.alias || acc.name}？`)) return
+                      if (!(await confirmDanger(`断开 ${acc.alias || acc.name}？`, '断开连接'))) return
                       try { await api.disconnectApp(app.slug, acc.id); await load() } catch (err: any) { notify(err.message) }
                     }}>断开</button>
                   </div>

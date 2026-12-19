@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { FishAPI } from '../api'
-import { Badge, Card, Empty, PageHeader, confirmDanger, type Notify } from '../ui'
+import { Badge, Card, Empty, PageHeader, confirmDanger, promptText, type Notify } from '../ui'
 
 const TOOLSETS = [
   ['file', '文件'], ['shell', '终端'], ['skills', '技能'], ['memory', '记忆'], ['agent', '委派'],
@@ -81,7 +81,6 @@ export default function AgentsPage({ api, notify, onChanged }: { api: FishAPI; n
     <div className="page">
       <PageHeader title="智能体" subtitle="定义人格、模型、工具集、技能、工作区和分区；可切换当前智能体。" actions={
         <>
-          <button onClick={() => { reset(); }}>新建智能体</button>
           <button className="secondary" onClick={() => void load()}>刷新</button>
         </>
       } />
@@ -90,7 +89,7 @@ export default function AgentsPage({ api, notify, onChanged }: { api: FishAPI; n
         <div className="pane-col">
           <Card title="智能体分区" actions={
             <div className="row gap">
-              <input placeholder="新分区名称" value={newSection} onChange={(e) => setNewSection(e.target.value)} />
+              <input aria-label="新分区名称" placeholder="新分区名称" value={newSection} onChange={(e) => setNewSection(e.target.value)} />
               <button className="small" onClick={async () => {
                 if (!newSection.trim()) return
                 try { await api.createAgentSection(newSection.trim()); setNewSection(''); await load() } catch (err: any) { notify(err.message) }
@@ -104,11 +103,11 @@ export default function AgentsPage({ api, notify, onChanged }: { api: FishAPI; n
                   <button className="small secondary" onClick={async () => { try { await api.moveAgentSection(section.id, -1); await load() } catch (err: any) { notify(err.message) } }}>↑</button>
                   <button className="small secondary" onClick={async () => { try { await api.moveAgentSection(section.id, 1); await load() } catch (err: any) { notify(err.message) } }}>↓</button>
                   <button className="small secondary" onClick={async () => {
-                    const name = window.prompt('重命名分区', section.name)
+                    const name = await promptText({ title: '重命名分区', label: '分区名称', defaultValue: section.name, required: true, confirmLabel: '重命名' })
                     if (name?.trim()) { try { await api.renameAgentSection(section.id, name.trim()); await load() } catch (err: any) { notify(err.message) } }
                   }}>重命名</button>
                   <button className="small danger" onClick={async () => {
-                    if (!confirmDanger('删除分区？其中智能体会移到未分区。')) return
+                    if (!(await confirmDanger('删除分区？其中智能体会移到未分区。', '删除分区'))) return
                     try { await api.deleteAgentSection(section.id); await load() } catch (err: any) { notify(err.message) }
                   }}>删除</button>
                 </div>
@@ -116,7 +115,7 @@ export default function AgentsPage({ api, notify, onChanged }: { api: FishAPI; n
             ))}
             {!sections.length && <Empty>暂无分区</Empty>}
           </Card>
-          <Card title={`智能体（${agents.length}）`} actions={<button className="small secondary" onClick={() => api.clearActiveAgent().then(() => { notify('已清除当前智能体'); return load() })}>清除当前</button>}>
+          <Card title={`智能体（${agents.length}）`} actions={<button className="small secondary" disabled={!agents.length} onClick={() => api.clearActiveAgent().then(() => { notify('已清除当前智能体'); return load() })}>清除当前</button>}>
             {agents.map((agent: any) => (
               <div className={`agent-row ${editing === agent.name ? 'active' : ''}`} key={agent.name}>
                 <button className="agent-main" onClick={() => edit(agent)}>
@@ -129,7 +128,7 @@ export default function AgentsPage({ api, notify, onChanged }: { api: FishAPI; n
                 <div className="row gap">
                   <button className="small secondary" onClick={async () => { try { await api.useAgent(agent.name); notify(`已切换智能体：${agent.display_name || agent.name}`); await load(); await onChanged?.() } catch (err: any) { notify(err.message) } }}>使用</button>
                   <button className="small danger" onClick={async () => {
-                    if (!confirmDanger(`删除智能体 ${agent.name}？`)) return
+                    if (!(await confirmDanger(`删除智能体 ${agent.name}？`, '删除智能体'))) return
                     try { await api.deleteAgent(agent.name); await load(); await onChanged?.(); if (editing === agent.name) reset() } catch (err: any) { notify(err.message) }
                   }}>删除</button>
                 </div>
@@ -171,8 +170,9 @@ export default function AgentsPage({ api, notify, onChanged }: { api: FishAPI; n
             </div>
           </div>
           <label className="stack-label">人格 / SOUL.md<textarea rows={8} value={draft.persona || ''} onChange={(e) => setDraft({ ...draft, persona: e.target.value })} placeholder="描述该智能体的角色、边界与输出风格…" /></label>
-          <div className="row gap wrap">
+          <div className="row gap wrap form-actions">
             <button onClick={() => void save()}>{editing ? '保存修改' : '创建智能体'}</button>
+            {editing && <button className="secondary" onClick={reset}>取消</button>}
             {editing && <Badge>正在编辑 {editing}</Badge>}
           </div>
         </Card>

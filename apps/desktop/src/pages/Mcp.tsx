@@ -118,7 +118,7 @@ export default function McpPage({ api, notify }: { api: FishAPI; notify: Notify 
                 try { await api.mcpAction(server.name, server.enabled === false ? 'enable' : 'disable'); await load() } catch (err: any) { notify(err.message) }
               }}>{server.enabled === false ? '启用' : '停用'}</button>
               <button className="small danger" onClick={async () => {
-                if (!confirmDanger(`删除 MCP 服务器 ${server.name}？`)) return
+                if (!(await confirmDanger(`删除 MCP 服务器 ${server.name}？`, '删除服务器'))) return
                 try { await api.removeMcp(server.name); await load() } catch (err: any) { notify(err.message) }
               }}>删除</button>
             </>

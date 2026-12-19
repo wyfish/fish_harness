@@ -861,3 +861,16 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-175 | 采用 DeepSeek Harness design tokens（light 默认）：白色主画布、#f9fafb 侧栏+蓝紫 wash、DeepSeek 蓝 rgb(65,118,230)、ink/label 阶梯、border l1-l4、interactive hover、elevation soft/panel、radius 4/8/12/16/20/28、系统字体栈与 SF Mono。 |
 | AC-176 | 布局与组件按 DeepSeek Harness：280px 侧栏（品牌、全宽新建对话按钮、搜索、导航、工作区浏览器）、隐藏重复会话列、聊天列 748px 居中、28px 圆角输入卡（底部工具行 + 32px 圆形发送/添加按钮）、扁平消息流与右侧栏、16px 圆角卡片与 8px 控件。 |
 | AC-177 | 默认 light 主题、dark 主题按 DeepSeek dark tokens；移除 Hermes 字体与令牌；test_r58 更新 + test_r59；npm typecheck/test/smoke、Python 全量、TDD valid、截图复查。 |
+
+---
+
+# Spec Revision r60 — Apple HIG UX 整改实施
+
+| ID | 可观察结果 |
+|---|---|
+| AC-178 | 清除 Electron 不支持的 window.prompt（13 处）与非 HIG window.confirm（25 处）；可访问 PromptDialog（role=dialog/aria-modal/焦点陷阱/Esc/Enter/label htmlFor）与原生 dialog.showMessageBox 确认。 |
+| AC-179 | 对比度与小字号修复：light tertiary/caption/ business-text ≥4.5:1；状态栏/侧栏状态 12px；增加强化对比 token；主题支持跟随系统。 |
+| AC-180 | 可访问性基线：aria-label/live/tablist/tab/aria-selected/aria-current/dialog；ErrorBoundary；toast/stream 状态播报；键盘/Esc/焦点归还。 |
+| AC-181 | macOS 原生壳：hiddenInset 标题栏与拖拽区、主题匹配 backgroundColor、窗口 bounds 持久化、原生确认对话框、完整应用菜单（设置…⌘,/新建对话⌘N/显示隐藏侧栏⌘B/关于）、菜单事件接线。 |
+| AC-182 | 信息架构：设置首页→概览并移除开发诊断/架构说明（运行环境进诊断）；Agents 去除重复新建入口、空数据禁用清除；Market 首次空态 CTA、批量操作禁用；Cron 新建任务/下次运行预览；侧栏工作区空态 CTA；状态栏术语本地化；0 计数隐藏。 |
+| AC-183 | 验证：test_r60 + r58/r59 更新；npm typecheck/vitest/smoke；Python 全量；TDD valid；重开 Electron 截图检查。 |

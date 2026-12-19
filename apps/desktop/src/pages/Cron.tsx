@@ -79,20 +79,21 @@ export default function CronPage({ api, notify, onChanged }: { api: FishAPI; not
     <div className="page">
       <PageHeader title="例行任务" subtitle="让智能体在你选定的时间自动完成工作，并把结果发给你。" actions={
         <>
-          <input placeholder="搜索自动化任务" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input aria-label="搜索例行任务" placeholder="搜索例行任务" value={query} onChange={(e) => setQuery(e.target.value)} />
           <button className="secondary" onClick={() => void load()}>刷新</button>
+          <button onClick={() => { setPane('jobs'); window.setTimeout(() => document.getElementById('cron-job-name')?.focus(), 0) }}>新建任务</button>
         </>
       } />
       {error && <div className="error">{error}</div>}
       <div className="row gap wrap">
-        <div className="tabs">
-          <button className={pane === 'jobs' ? 'active' : ''} onClick={() => setPane('jobs')}>任务</button>
-          <button className={pane === 'inbox' ? 'active' : ''} onClick={() => setPane('inbox')}>运行结果{inbox.unread ? ` (${inbox.unread})` : ''}</button>
+        <div className="tabs" role="tablist" aria-label="例行任务视图">
+          <button role="tab" aria-selected={pane === 'jobs'} className={pane === 'jobs' ? 'active' : ''} onClick={() => setPane('jobs')}>任务</button>
+          <button role="tab" aria-selected={pane === 'inbox'} className={pane === 'inbox' ? 'active' : ''} onClick={() => setPane('inbox')}>运行结果{inbox.unread ? ` (${inbox.unread})` : ''}</button>
         </div>
         {pane === 'jobs' && (
-          <div className="row gap wrap">
+          <div className="row gap wrap" role="group" aria-label="状态筛选">
             {[['all', '全部'], ['enabled', '已开启'], ['paused', '已暂停'], ['finished', '已结束']].map(([id, label]) => (
-              <button key={id} className={`small ${statusFilter === id ? 'active' : 'secondary'}`} onClick={() => setStatusFilter(id)}>{label}</button>
+              <button key={id} aria-pressed={statusFilter === id} className={`small ${statusFilter === id ? 'active' : 'secondary'}`} onClick={() => setStatusFilter(id)}>{label}</button>
             ))}
           </div>
         )}
@@ -128,7 +129,14 @@ export default function CronPage({ api, notify, onChanged }: { api: FishAPI; not
       ) : (
         <div className="cron-layout">
           <aside className="cron-side">
-            {grouped.map(([label, rows]: any) => (
+            {!jobs.length && (
+              <div className="empty-state">
+                <strong>暂无例行任务</strong>
+                <span className="muted small">设置时间后让智能体自动完成工作，结果会发送到运行结果。</span>
+                <button onClick={() => document.getElementById('cron-job-name')?.focus()}>新建第一个任务</button>
+              </div>
+            )}
+            {jobs.length > 0 && grouped.map(([label, rows]: any) => (
               <div key={label} className="session-group">
                 <div className="session-group-title"><span>{label}</span><span>{rows.length}</span></div>
                 {rows.map((job: any) => (
@@ -140,7 +148,6 @@ export default function CronPage({ api, notify, onChanged }: { api: FishAPI; not
                 {!rows.length && <div className="muted small indent">暂无</div>}
               </div>
             ))}
-            {!jobs.length && <Empty>暂无例行任务</Empty>}
           </aside>
           <section className="cron-main">
             {selectedJob ? (
@@ -157,7 +164,7 @@ export default function CronPage({ api, notify, onChanged }: { api: FishAPI; not
                   <button className="secondary" onClick={() => void runAction(selectedJob.id, 'pause', '已暂停')}>暂停</button>
                   <button className="secondary" onClick={() => void runAction(selectedJob.id, 'resume', '已恢复')}>恢复</button>
                   <button className="danger" onClick={async () => {
-                    if (!confirmDanger('删除该例行任务？')) return
+                    if (!(await confirmDanger('删除该例行任务？', '删除任务'))) return
                     try { await api.deleteCron(selectedJob.id); setSelected(''); await load(); await onChanged?.() } catch (err: any) { notify(err.message) }
                   }}>删除</button>
                 </div>
@@ -206,8 +213,8 @@ export default function CronPage({ api, notify, onChanged }: { api: FishAPI; not
             )}
             <Card title="新建例行任务">
               <div className="form-grid">
-                <label>名称<input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
-                <label>调度表达式<input value={draft.schedule} onChange={(e) => setDraft({ ...draft, schedule: e.target.value })} placeholder="every 30m / in 2h / */5 * * * *" /></label>
+                <label>名称<input id="cron-job-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
+                <label>调度表达式<input aria-describedby="cron-next-run" value={draft.schedule} onChange={(e) => setDraft({ ...draft, schedule: e.target.value })} placeholder="every 30m / in 2h / */5 * * * *" /></label>
                 <label>模式<select value={draft.mode} onChange={(e) => setDraft({ ...draft, mode: e.target.value })}><option value="prompt">智能体提示词</option><option value="script">Shell 脚本</option></select></label>
               </div>
               <div className="row gap wrap">
@@ -218,7 +225,8 @@ export default function CronPage({ api, notify, onChanged }: { api: FishAPI; not
               {draft.mode === 'prompt'
                 ? <label className="stack-label">提示词<textarea value={draft.prompt} onChange={(e) => setDraft({ ...draft, prompt: e.target.value })} /></label>
                 : <label className="stack-label">脚本（sh -c）<textarea value={draft.script} onChange={(e) => setDraft({ ...draft, script: e.target.value })} /></label>}
-              <div className="row gap"><button onClick={() => void create()}>创建任务</button><span className="muted small">{short(selectedJob?.repeat || {}, 120)}</span></div>
+              <div className="muted small" id="cron-next-run">下次运行：{selectedJob?.next_run_at || '创建任务后按调度计算并显示在任务详情中'}</div>
+              <div className="row gap"><button onClick={() => void create()} disabled={!draft.name.trim()}>创建任务</button><span className="muted small">{short(selectedJob?.repeat || {}, 120)}</span></div>
             </Card>
           </section>
         </div>

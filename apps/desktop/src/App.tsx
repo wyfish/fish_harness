@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Component, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
 import { FishAPI, getDesktopConfig, type DesktopConfig } from './api'
 import Chat from './Chat'
 import AgentsPage from './pages/Agents'
@@ -12,7 +12,7 @@ import ModelsPage from './pages/Models'
 import ConfigPage from './pages/Config'
 import LibraryPage from './pages/Library'
 import SettingsPage from './pages/Settings'
-import { Badge, Card, Empty, PageHeader, Pre, Stat, confirmDanger, type Notify } from './ui'
+import { Badge, Card, DialogHost, Empty, PageHeader, Pre, Stat, confirmDanger, promptText, type Notify } from './ui'
 
 type PageId = 'chat' | 'overview' | 'sessions' | 'agents' | 'connections' | 'market' | 'library'
   | 'cron' | 'workspaces' | 'mcp' | 'gateway' | 'models' | 'config' | 'settings'
@@ -62,6 +62,26 @@ function NavIcon({ id, size = 16 }: { id: string; size?: number }) {
 }
 
 
+class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null }
+  static getDerivedStateFromError(error: Error) { return { error } }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error('Fish Harness render error', error, info) }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="boot-error" role="alert">
+          <div>
+            <h1>界面出现错误</h1>
+            <p className="muted small">{this.state.error.message}</p>
+            <button onClick={() => window.location.reload()}>重新加载</button>
+          </div>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
+
 export default function App() {
   const [config, setConfig] = useState<DesktopConfig | null>(null)
   const [bootError, setBootError] = useState('')
@@ -69,6 +89,9 @@ export default function App() {
   useEffect(() => {
     getDesktopConfig().then(setConfig).catch((err: any) => setBootError(String(err?.message || err)))
   }, [])
+  useEffect(() => {
+    if (config) document.documentElement.dataset.platform = config.platform
+  }, [config])
   const notify: Notify = (message) => {
     setToast(message)
     window.setTimeout(() => setToast(''), 3200)
@@ -77,10 +100,11 @@ export default function App() {
   if (!config) return <div className="boot">Fish Harness 正在启动…</div>
   const api = new FishAPI(config.baseUrl, config.token)
   return (
-    <>
+    <ErrorBoundary>
       <Shell api={api} config={config} notify={notify} />
-      {toast && <div className="toast">{toast}</div>}
-    </>
+      {toast && <div className="toast" role="status" aria-live="polite" aria-atomic="true">{toast}</div>}
+      <DialogHost />
+    </ErrorBoundary>
   )
 }
 
@@ -91,6 +115,7 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
     return (localStorage.getItem('fish.page') as PageId) || 'chat'
   })
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [overview, setOverview] = useState<any>(null)
   const [doctor, setDoctor] = useState<any>(null)
   const [sessions, setSessions] = useState<any[]>([])
@@ -106,15 +131,39 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
   const paletteInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)')
+    const apply = () => {
+      const resolved = theme === 'system' ? (media?.matches ? 'dark' : 'light') : theme
+      document.documentElement.dataset.theme = resolved
+    }
+    apply()
     localStorage.setItem('fish.theme.v2', theme)
+    media?.addEventListener?.('change', apply)
+    return () => media?.removeEventListener?.('change', apply)
+  }, [theme])
+  useEffect(() => {
     document.documentElement.style.setProperty('--font-scale', String(fontScale))
     localStorage.setItem('fish.fontScale', String(fontScale))
-  }, [theme, fontScale])
+  }, [fontScale])
+  useEffect(() => {
+    const handler = (action: string) => {
+      if (action === 'settings') navigate('settings')
+      else if (action === 'new-chat') { setPage('chat'); setNewChatNonce((n) => n + 1) }
+      else if (action === 'toggle-sidebar') {
+        if (window.innerWidth >= 1024) setSidebarCollapsed((value) => !value)
+        else setSidebarOpen((value) => !value)
+      }
+    }
+    window.fishDesktop?.onMenu?.(handler)
+    return () => { window.fishDesktop?.offMenu?.() }
+  }, [])
 
   useEffect(() => {
     localStorage.setItem('fish.page', page)
   }, [page])
+  useEffect(() => {
+    document.documentElement.dataset.sidebarCollapsed = sidebarCollapsed ? 'true' : 'false'
+  }, [sidebarCollapsed])
 
   useEffect(() => {
     const onResize = () => { if (window.innerWidth >= 1024) setSidebarOpen(false) }
@@ -161,11 +210,11 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
     if (window.fishDesktop?.selectDirectory) {
       directory = await window.fishDesktop.selectDirectory({ title: '选择工作区目录' }) || ''
     } else {
-      directory = window.prompt('工作区目录绝对路径') || ''
+      directory = await promptText({ title: '添加工作区', label: '工作区目录绝对路径', placeholder: '/Users/…', required: true }) || ''
     }
     if (!directory) return
     const defaultName = directory.split(/[\\/]/).filter(Boolean).pop() || '工作区'
-    const name = window.prompt('工作区名称', defaultName)
+    const name = await promptText({ title: '工作区名称', label: '名称', defaultValue: defaultName, required: true, confirmLabel: '添加' })
     if (!name?.trim()) return
     try {
       await api.createWorkspace(name.trim(), directory)
@@ -216,13 +265,13 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
     if (action === 'new') { await newSessionInWorkspace(workspace); return }
     if (action === 'manage') { navigate('workspaces'); return }
     if (action === 'rename') {
-      const name = window.prompt('重命名工作区', workspace.name)
+      const name = await promptText({ title: '重命名工作区', label: '工作区名称', defaultValue: workspace.name, required: true, confirmLabel: '重命名' })
       if (!name?.trim()) return
       try { await api.renameWorkspace(workspace.slug || workspace.id, name.trim()); notify('已重命名工作区'); await refreshAll() } catch (err: any) { notify(err.message) }
       return
     }
     if (action === 'delete') {
-      if (!confirmDanger(`删除工作区 ${workspace.name}？会话不会删除，只会变为未分组。`)) return
+      if (!(await confirmDanger(`删除工作区 ${workspace.name}？会话不会删除，只会变为未分组。`, '删除工作区'))) return
       try { await api.deleteWorkspace(workspace.slug || workspace.id); notify('已删除工作区'); await refreshAll() } catch (err: any) { notify(err.message) }
     }
   }
@@ -231,7 +280,7 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
 
   return (
     <div className={`shell ${sidebarOpen ? 'sidebar-open' : ''}`}>
-      <button className="sidebar-reveal" aria-label="打开导航" onClick={() => setSidebarOpen(true)}>☰</button>
+      <button className="sidebar-reveal" aria-label={sidebarCollapsed ? '显示侧栏' : '打开导航'} onClick={() => { setSidebarOpen(true); setSidebarCollapsed(false) }}>☰</button>
       <div className="sidebar-scrim" onClick={() => setSidebarOpen(false)} />
       <aside className="sidebar">
         <div className="brand">
@@ -245,14 +294,14 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
         <button className="sidebar-new-chat" onClick={() => { navigate('chat'); setNewChatNonce((n) => n + 1) }} title="新建对话 (⌘N)">
           <NavIcon id="new_chat" size={16} /><span>新建对话</span><kbd>⌘N</kbd>
         </button>
-        <input className="search" placeholder="搜索页面…" value={navQuery} onChange={(e) => setNavQuery(e.target.value)} />
-        <nav className="primary-nav">
+        <input className="search" aria-label="搜索页面" placeholder="搜索页面…" value={navQuery} onChange={(e) => setNavQuery(e.target.value)} />
+        <nav className="primary-nav" aria-label="主导航">
           {primaryVisible.map((item) => (
-            <button key={item.id} className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => navigate(item.id)} title={item.hint}>
+            <button key={item.id} className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => navigate(item.id)} title={item.hint} aria-current={page === item.id ? 'page' : undefined} aria-label={item.label}>
               <span className="nav-icon"><NavIcon id={item.id} /></span>
               <span className="grow">{item.label}</span>
-              {item.id === 'cron' && <span className="nav-count">{overview?.cron_jobs ?? 0}</span>}
-              {item.id === 'library' && overview?.library_items !== undefined && <span className="nav-count">{overview.library_items}</span>}
+              {item.id === 'cron' && (overview?.cron_jobs ?? 0) > 0 && <span className="nav-count">{overview.cron_jobs}</span>}
+              {item.id === 'library' && (overview?.library_items ?? 0) > 0 && <span className="nav-count">{overview.library_items}</span>}
             </button>
           ))}
         </nav>
@@ -262,7 +311,12 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
             <button className="workspace-add" onClick={() => void addWorkspace()} title="添加工作区" aria-label="添加工作区"><NavIcon id="plus" size={14} /></button>
           </div>
           <div className="workspace-list">
-            {!workspaces.length && <div className="muted small workspace-empty">还没有工作区</div>}
+            {!workspaces.length && (
+              <div className="workspace-empty">
+                <div className="muted small">还没有工作区</div>
+                <button className="small secondary workspace-empty-cta" onClick={() => void addWorkspace()}>新建工作区…</button>
+              </div>
+            )}
             {workspaces.map((workspace: any) => {
               const isOpen = expanded[workspace.id] !== false
               const rows = sessionsByWorkspace.get(workspace.id) || []
@@ -273,9 +327,9 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
                     <span className="workspace-icon"><NavIcon id="workspace" size={14} /></span>
                     <button className="workspace-name" onClick={() => void api.useWorkspace(workspace.slug || workspace.id).then(() => { notify(`当前工作区：${workspace.name}`); return refreshAll() }).catch((err: any) => notify(err.message))} title={workspace.primary_path}>{workspace.name}</button>
                     <span className="workspace-count">{rows.length}</span>
-                    <button className="workspace-action" title="在工作区新建对话" onClick={() => void workspaceMenu(workspace, 'new')}><NavIcon id="plus" size={13} /></button>
+                    <button className="workspace-action" title="在工作区新建对话" aria-label={`在工作区 ${workspace.name} 新建对话`} onClick={() => void workspaceMenu(workspace, 'new')}><NavIcon id="plus" size={13} /></button>
                     <details className="workspace-menu">
-                      <summary title="工作区菜单"><NavIcon id="more" size={14} /></summary>
+                      <summary title="工作区菜单" aria-label={`工作区 ${workspace.name} 菜单`}><NavIcon id="more" size={14} /></summary>
                       <div className="menu-pop">
                         <button onClick={() => void workspaceMenu(workspace, 'new')}>新建对话</button>
                         <button onClick={() => void workspaceMenu(workspace, 'rename')}>重命名工作区</button>
@@ -321,7 +375,7 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
           </div>
         </div>
         <div className="sidebar-foot">
-          <button className="nav-item settings-entry" onClick={() => navigate('settings')}>
+          <button className="nav-item settings-entry" onClick={() => navigate('settings')} aria-current={page === 'settings' ? 'page' : undefined}>
             <span className="nav-icon"><NavIcon id="settings" /></span><span>设置</span>
           </button>
           <div className="backend-line"><span className="status-dot" /> 本地后端 127.0.0.1</div>
@@ -345,18 +399,18 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
         {page === 'settings' && <SettingsPage api={api} config={config} notify={notify} theme={theme} setTheme={setThemeState}
           fontScale={fontScale} setFontScale={(value) => setFontScaleState(value)} onOpenPage={navigate} onChanged={refreshAll} />}
       </main>
-      <footer className="status-bar">
+      <footer className="status-bar" aria-live="polite">
         <span title="当前工作目录">📁 {overview?.cwd || '—'}</span>
-        <span className="status-wide">审批: {doctor?.approval_policy || '—'}</span>
-        <span className="status-wide">{doctor?.permission_mode || '—'}</span>
+        <span className="status-wide">审批: {{ 'on-request': '按需审批', 'never': '从不审批', 'auto': '自动审批' }[String(doctor?.approval_policy || '')] || doctor?.approval_policy || '—'}</span>
+        <span className="status-wide">{{ 'workspace-write': '工作区可写', 'read-only': '只读', 'danger-full-access': '完全访问' }[String(doctor?.permission_mode || '')] || doctor?.permission_mode || '—'}</span>
         <span className="status-wide">模型: {overview?.provider || '—'}:{overview?.model || '—'}</span>
         <span>v{config.version}</span>
         <span className="spacer" />
       </footer>
       {paletteOpen && (
         <div className="palette-scrim" onClick={() => setPaletteOpen(false)}>
-          <div className="palette" onClick={(e) => e.stopPropagation()}>
-            <input ref={paletteInputRef} placeholder="搜索页面或动作…（Esc 关闭）" value={paletteQuery} onChange={(e) => setPaletteQuery(e.target.value)}
+          <div className="palette" role="dialog" aria-modal="true" aria-label="命令面板" onClick={(e) => e.stopPropagation()}>
+            <input ref={paletteInputRef} aria-label="搜索页面或动作" placeholder="搜索页面或动作…（Esc 关闭）" value={paletteQuery} onChange={(e) => setPaletteQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && paletteItems[0]) paletteItems[0].run() }} />
             <div className="palette-list">
               {paletteItems.map((item, index) => (
@@ -420,7 +474,7 @@ function SessionsPage({ api, sessions, refreshAll, notify, onOpenSession }: { ap
         <>
           <button onClick={() => void act(async () => { const row = await api.createSession({ title: '新会话' }); onOpenSession(row.id) }, '已创建会话')}>新建会话</button>
           <button className="secondary" onClick={() => void (async () => { await refreshAll(); setRows(await api.sessions(all)) })()}>刷新</button>
-          <button className="secondary" onClick={() => { if (confirmDanger('归档全部会话？')) void act(() => api.archiveAllSessions(), '已归档全部会话') }}>全部归档</button>
+          <button className="secondary" onClick={async () => { if (await confirmDanger('归档全部会话？', '全部归档')) void act(() => api.archiveAllSessions(), '已归档全部会话') }}>全部归档</button>
         </>
       } />
       <div className="row gap wrap">
@@ -436,7 +490,7 @@ function SessionsPage({ api, sessions, refreshAll, notify, onOpenSession }: { ap
             </div>
             <div className="row gap wrap">
               <button className="small" onClick={() => onOpenSession(row.id)}>打开</button>
-              <button className="small secondary" onClick={() => { const title = window.prompt('重命名会话', row.title || ''); if (title?.trim()) void act(() => api.renameSession(row.id, title.trim()), '已重命名') }}>重命名</button>
+              <button className="small secondary" onClick={async () => { const title = await promptText({ title: '重命名会话', label: '会话标题', defaultValue: row.title || '', required: true, confirmLabel: '重命名' }); if (title?.trim()) void act(() => api.renameSession(row.id, title.trim()), '已重命名') }}>重命名</button>
               <button className="small secondary" onClick={() => void act(async () => { const fork = await api.forkSession(row.id); onOpenSession(fork.id) }, '已分叉')}>分叉</button>
               <button className="small secondary" onClick={() => void act(() => api.pinSession(row.id, !row.pinned), row.pinned ? '已取消置顶' : '已置顶')}>{row.pinned ? '取消置顶' : '置顶'}</button>
               <button className="small secondary" onClick={() => void act(() => api.archiveSession(row.id, !row.archived), row.archived ? '已取消归档' : '已归档')}>{row.archived ? '取消归档' : '归档'}</button>
@@ -447,7 +501,7 @@ function SessionsPage({ api, sessions, refreshAll, notify, onOpenSession }: { ap
                 link.href = URL.createObjectURL(blob); link.download = payload.filename || `${row.id}.md`; link.click()
                 URL.revokeObjectURL(link.href)
               }, '已导出会话')}>导出</button>
-              <button className="small danger" onClick={() => { if (confirmDanger('删除该会话？')) void act(() => api.deleteSession(row.id), '已删除') }}>删除</button>
+              <button className="small danger" onClick={async () => { if (await confirmDanger('删除该会话？', '删除会话')) void act(() => api.deleteSession(row.id), '已删除') }}>删除</button>
             </div>
           </div>
         ))}

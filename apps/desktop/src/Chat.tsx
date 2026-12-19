@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DesktopConfig, FishAPI } from './api'
 import RightPanel, { type RightTab } from './RightPanel'
-import { Badge, Empty, PageHeader, Pre, confirmDanger, short, useLocalState, type Notify } from './ui'
+import { Badge, Empty, PageHeader, Pre, confirmDanger, promptText, short, useLocalState, type Notify } from './ui'
 
 type Message = {
   role: 'user' | 'assistant' | 'tool' | 'system'
@@ -408,20 +408,22 @@ export default function Chat(props: ChatProps) {
       }
       return
     }
-    const value = window.prompt(imagesOnly ? '照片路径' : '文件路径（可用逗号分隔多个）')
+    const value = await promptText({ title: imagesOnly ? '添加照片' : '添加文件', label: imagesOnly ? '照片路径' : '文件路径（可用逗号分隔多个）', required: true, confirmLabel: '添加' })
     if (!value?.trim()) return
     setAttachments((prev) => [...prev, ...value.split(',').map((item) => item.trim()).filter(Boolean).map((item) => ({ kind: (imagesOnly ? 'image' : 'file') as Attachment['kind'], label: item.split('/').pop() || item, value: item }))])
   }
 
   const pickFolder = async () => {
     setShowPlus(false)
-    const path = window.fishDesktop?.selectDirectory ? await window.fishDesktop.selectDirectory({ title: '选择文件夹' }) : window.prompt('文件夹路径')
+    const path = window.fishDesktop?.selectDirectory
+      ? await window.fishDesktop.selectDirectory({ title: '选择文件夹' })
+      : await promptText({ title: '添加文件夹', label: '文件夹路径', required: true, confirmLabel: '添加' })
     if (path) setAttachments((prev) => [...prev, { kind: 'folder', label: path.split('/').pop() || path, value: path }])
   }
 
-  const attachLink = () => {
+  const attachLink = async () => {
     setShowPlus(false)
-    const url = window.prompt('链接地址（http/https）')
+    const url = await promptText({ title: '添加链接', label: '链接地址（http/https）', placeholder: 'https://…', required: true, confirmLabel: '添加' })
     if (!url) return
     if (!/^https?:\/\//i.test(url.trim())) { notify('链接必须以 http:// 或 https:// 开头'); return }
     setAttachments((prev) => [...prev, { kind: 'link', label: url.trim(), value: url.trim() }])
@@ -468,12 +470,12 @@ export default function Chat(props: ChatProps) {
           </div>
         </aside>
         <section className="chat-main">
-          <div className="messages">
+          <div className="messages" role="log" aria-live="polite" aria-relevant="additions text" aria-label="对话消息">
             {messages.map((message, index) => <MessageBubble key={index} message={message} showReasoning={showReasoning} />)}
             {(liveText || liveReasoning || liveTools.length > 0) && (
               <MessageBubble message={{ role: 'assistant', text: liveText, reasoning: liveReasoning, toolCalls: liveTools }} showReasoning={showReasoning} />
             )}
-            {busy && !liveText && !liveReasoning && <div className="muted">正在生成…</div>}
+            {busy && !liveText && !liveReasoning && <div className="muted" role="status" aria-live="polite">正在生成…</div>}
             {!messages.length && !busy && (
               <div className="chat-empty">
                 <div className="chat-empty-icon"><FishMark /></div>
@@ -483,7 +485,7 @@ export default function Chat(props: ChatProps) {
             )}
           </div>
           {pending.length > 0 && (
-            <div className="approval-box">
+            <div className="approval-box" role="alert" aria-live="assertive" aria-label="审批请求">
               <strong>需要审批</strong>
               {pending.map((item: any) => (
                 <div className="approval-row" key={item.request_id}>
@@ -508,7 +510,7 @@ export default function Chat(props: ChatProps) {
               </div>
             )}
             <div className="composer">
-              <textarea value={input} placeholder="给 Fish 发消息…（Enter 发送，Shift+Enter 换行，/compact 压缩）"
+              <textarea aria-label="消息输入" value={input} placeholder="给 Fish 发消息…（Enter 发送，Shift+Enter 换行，/compact 压缩）"
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send() }
@@ -517,41 +519,41 @@ export default function Chat(props: ChatProps) {
               <div className="composer-toolbar">
                 <div className="composer-left">
                   <div className="plus-wrap">
-                    <button className="plus-button" onClick={() => setShowPlus(!showPlus)} aria-label="添加附件">＋</button>
+                    <button className="plus-button" onClick={() => setShowPlus(!showPlus)} aria-label="添加附件" aria-expanded={showPlus} aria-haspopup="menu">＋</button>
                     {showPlus && (
                       <div className="plus-menu">
                         <button onClick={() => void pickFiles(false)}>文件和照片…</button>
                         <button onClick={() => void pickFiles(true)}>照片…</button>
-                        <button onClick={attachLink}>链接…</button>
+                        <button onClick={() => void attachLink()}>链接…</button>
                         <button onClick={() => void pickFolder()}>文件夹…</button>
                       </div>
                     )}
                   </div>
-                  <select value={mode} onChange={(e) => setMode(e.target.value)} title="模式">
+                  <select aria-label="模式" value={mode} onChange={(e) => setMode(e.target.value)} title="模式">
                     <option value="standard">标准模式</option><option value="chat">对话模式</option><option value="ptc">PTC 模式</option><option value="minimal">极简模式</option><option value="creator">创造模式</option>
                   </select>
                   {providerNames.length > 1 && (
-                    <select value={provider} onChange={(e) => setProvider(e.target.value)} title="提供商">
+                    <select aria-label="提供商" value={provider} onChange={(e) => setProvider(e.target.value)} title="提供商">
                       <option value="">默认提供商</option>
                       {providerNames.map((name) => <option key={name} value={name}>{name}</option>)}
                     </select>
                   )}
-                  <select value={workspaceValue} onChange={(e) => setWorkspace(e.target.value)} title="工作区">
+                  <select aria-label="工作区" value={workspaceValue} onChange={(e) => setWorkspace(e.target.value)} title="工作区">
                     <option value="">当前目录</option>
                     {workspaces.map((item: any) => <option key={item.id} value={item.slug || item.id}>{item.name}</option>)}
                   </select>
                 </div>
                 <div className="composer-right">
-                  <select value={agent} onChange={(e) => setAgent(e.target.value)} title="智能体">
+                  <select aria-label="智能体" value={agent} onChange={(e) => setAgent(e.target.value)} title="智能体">
                     <option value="">默认智能体</option>
                     {agents.map((item: any) => <option key={item.name} value={item.name}>{item.display_name || item.name}</option>)}
                   </select>
-                  <select value={model} onChange={(e) => setModel(e.target.value)} title="模型">
+                  <select aria-label="模型" value={model} onChange={(e) => setModel(e.target.value)} title="模型">
                     <option value="">默认模型</option>
                     {modelOptions.map((opt: any) => <option key={opt.id || opt} value={opt.id || opt}>{opt.id || opt}</option>)}
                     {model && !modelOptions.some((opt: any) => (opt.id || opt) === model) && <option value={model}>{model}</option>}
                   </select>
-                  <select value={reasoningEffort} onChange={(e) => setReasoningEffort(e.target.value)} title="推理强度">
+                  <select aria-label="推理强度" value={reasoningEffort} onChange={(e) => setReasoningEffort(e.target.value)} title="推理强度">
                     <option value="">推理 · 默认</option><option value="low">推理 · 低</option><option value="medium">推理 · 中</option><option value="high">推理 · 高</option>
                   </select>
                   {busy ? (
@@ -602,7 +604,7 @@ function SessionRow({ row, active, workspaces, api, onSelect, onAction }: {
       <button className="session-more" onClick={() => setMenu(!menu)} aria-label="会话菜单">…</button>
       {menu && (
         <div className="session-menu" onMouseLeave={() => setMenu(false)}>
-          <button onClick={() => { setMenu(false); const title = window.prompt('重命名会话', row.title || ''); if (title?.trim()) void onAction(() => api.renameSession(row.id, title.trim()), '已重命名') }}>重命名</button>
+          <button onClick={async () => { setMenu(false); const title = await promptText({ title: '重命名会话', label: '会话标题', defaultValue: row.title || '', required: true, confirmLabel: '重命名' }); if (title?.trim()) void onAction(() => api.renameSession(row.id, title.trim()), '已重命名') }}>重命名</button>
           <button onClick={() => { setMenu(false); void onAction(() => api.forkSession(row.id), '已分叉会话') }}>分叉会话</button>
           <button onClick={() => { setMenu(false); void onAction(() => api.pinSession(row.id, !row.pinned), row.pinned ? '已取消置顶' : '已置顶') }}>{row.pinned ? '取消置顶' : '置顶'}</button>
           <button onClick={() => { setMenu(false); void onAction(() => api.setSessionUnread(row.id, !row.unread), row.unread ? '已标为已读' : '已标为未读') }}>{row.unread ? '标为已读' : '标为未读'}</button>
@@ -617,7 +619,7 @@ function SessionRow({ row, active, workspaces, api, onSelect, onAction }: {
             <option value="">未分组</option>
             {workspaces.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-          <button className="danger" onClick={() => { setMenu(false); if (confirmDanger('删除该会话？')) void onAction(() => api.deleteSession(row.id), '已删除会话') }}>删除会话</button>
+          <button className="danger" onClick={async () => { setMenu(false); if (await confirmDanger('删除该会话？', '删除会话')) void onAction(() => api.deleteSession(row.id), '已删除会话') }}>删除会话</button>
         </div>
       )}
     </div>

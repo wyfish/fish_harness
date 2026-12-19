@@ -1,0 +1,25 @@
+{
+  "id": "T128",
+  "type": "code",
+  "objective": "实施 Apple HIG UX 整改（P0+P1 核心）并验证。",
+  "scope": "apps/desktop/src, apps/desktop/electron, tests/",
+  "files": [
+    "apps/desktop/src/ui.tsx",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/styles.css",
+    "apps/desktop/electron/main.mjs"
+  ],
+  "checks": [
+    "tests/test_r60_apple_ux_remediation.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T126"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r60",
+  "status": "complete"
+}

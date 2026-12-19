@@ -16,6 +16,9 @@ declare global {
       selectDirectory?: (options?: { title?: string; defaultPath?: string }) => Promise<string | null>
       selectFiles?: (options?: { title?: string; multiple?: boolean; filters?: { name: string; extensions: string[] }[] }) => Promise<string[]>
       openExternal?: (url: string) => Promise<boolean>
+      confirm?: (message: string, options?: { confirmLabel?: string; detail?: string }) => Promise<boolean>
+      onMenu?: (callback: (action: string) => void) => void
+      offMenu?: () => void
     }
     __FISH_READY__?: boolean
   }
