@@ -1,0 +1,22 @@
+{
+  "id": "T135",
+  "type": "code",
+  "objective": "在前端对话窗口推理强度中显示后端全部 7 个级别（中文标签）。",
+  "scope": "apps/desktop/src/Chat.tsx, tests/",
+  "files": [
+    "apps/desktop/src/Chat.tsx"
+  ],
+  "checks": [
+    "tests/test_r65_reasoning_levels.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T134"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r65",
+  "status": "complete"
+}

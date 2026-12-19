@@ -1,5 +1,5 @@
 {
-  "candidate_fingerprint": "5d0f48d7ac4b34208866075e196b877133ebdc6c816315b7fc94513ade18f853",
+  "candidate_fingerprint": "25bcc7bc00750032661a3e2501cd1dc876b9235ce6728bbc95c56e0c924c4a4d",
   "exit_code": 0,
   "command": [
     "python3.11",
@@ -11,6 +11,6 @@
     "-v"
   ],
   "output_ref": "evidence/automated-checks.raw",
-  "output_sha256": "ce59579542048c2dd5b6652adc09f1e611e928c534544c05fd0562f3b9978e4a",
-  "tests_line": "Ran 572 tests in 55.237s"
+  "output_sha256": "2350dfc731b0cbef0b8dc26d7980e1f6dc8b82995d8740d1925f318785f5c69c",
+  "tests_line": "Ran 574 tests in 49.223s"
 }

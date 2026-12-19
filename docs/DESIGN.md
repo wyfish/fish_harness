@@ -697,3 +697,7 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
   - checkWorkspaceMenu：hover 信息卡出现；会话菜单包含“删除会话”；Escape 关闭 popover。
   - checkLibraryLayout：卡片存在、缩略图加载、缩略图/文件名/目录大小几何无重叠、卡片之间无重叠。
   - 全页面 a11y issueCount=0。
+
+## v0.65 对话推理强度完整 7 档（r65）
+
+- Chat 输入区“推理强度”下拉展示后端 `REASONING_EFFORTS` 全部 7 个取值的中文标签：默认（""）、关闭（none）、最低（minimal）、低（low）、中（medium）、高（high）、最高（xhigh）；会话持久化与 provider payload 仍透传原始 token。

@@ -577,7 +577,7 @@ export default function Chat(props: ChatProps) {
                     {model && !modelOptions.some((opt: any) => (opt.id || opt) === model) && <option value={model}>{model}</option>}
                   </select>
                   <select aria-label="推理强度" value={reasoningEffort} onChange={(e) => setReasoningEffort(e.target.value)} title="推理强度">
-                    <option value="">推理 · 默认</option><option value="low">推理 · 低</option><option value="medium">推理 · 中</option><option value="high">推理 · 高</option>
+                    <option value="">推理 · 默认</option><option value="none">推理 · 关闭</option><option value="minimal">推理 · 最低</option><option value="low">推理 · 低</option><option value="medium">推理 · 中</option><option value="high">推理 · 高</option><option value="xhigh">推理 · 最高</option>
                   </select>
                   {busy ? (
                     <>

@@ -437,3 +437,8 @@
 - 全局按钮高度 auto 修复 Settings/Library/卡片按钮重叠；Agents 顶部常驻 CTA；Cron 空详情与吸底操作栏。
 - 运行时 smoke：sidebar footer 无重叠、会话菜单含删除、hover 信息卡、library 卡片无重叠且缩略图加载、a11y=0。
 - 验证：test_r64；npm typecheck/vitest 15/smoke；Python 572 tests OK（skipped 94）；TDD valid。
+
+## r65 — 对话推理强度暴露后端全部 7 档（中文标签）
+
+- `Chat.tsx` 推理强度 select 由 4 项扩展为 7 项：默认/关闭/最低/低/中/高/最高，values 与后端 `REASONING_EFFORTS` 顺序一致。
+- 新增 tests/test_r65_reasoning_levels.py（UI 选项 + 后端顺序对齐）；typecheck、vitest 15、Electron smoke OK。
