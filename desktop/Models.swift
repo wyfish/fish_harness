@@ -420,6 +420,16 @@ struct TerminalListResponse: Codable {
     var terminals: [TerminalSnapshot]
 }
 
+struct TerminalTab: Identifiable, Hashable {
+    var id: String
+    var title: String
+    var output: String = ""
+    var cursor: Int = 0
+    var alive: Bool = true
+    var shell: String?
+    var cwd: String?
+}
+
 struct WorkspaceRow: Codable, Identifiable, Hashable {
     var id: String
     var slug: String

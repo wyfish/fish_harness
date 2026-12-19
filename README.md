@@ -609,6 +609,17 @@ the fish Desktop shell was restructured to follow the same information architect
   - 已安装技能行新增 `详情` 按钮；`SkillDetailSheet` 展示版本、来源、安装状态、安装时间、路径、文件清单（大小 + `查看`），正文显示 SKILL.md，支持查看关联文件并 `返回 SKILL.md`，超限显示截断提示。
 - **测试**：`tests/test_r27_skills_detail.py`（2，含 API 安装本地技能、列表元数据、详情/文件预览、项目技能、路径/绝对路径/穿越/缺失守卫、200 KB 截断）；全量 434 通过；桌面重建。
 
+### 多终端分页（r28）
+
+- **多标签持久终端**：
+  - `TerminalTab` 状态模型（id、标题、输出、cursor、alive、shell、cwd）；AppModel 以 `terminalTabs` + `activeTerminalId` 为真源，保留 `terminalId/terminalOutput/terminalCursor/terminalAlive` 兼容计算属性。
+  - `addTerminal` / `startTerminal` 追加 `终端 N` 标签并激活；`selectTerminalTab` 切换；`closeTerminalTab` 只关闭目标会话并选中相邻标签；`restartTerminal` 原位替换当前标签会话并保留标题。
+  - `pollTerminalTabsOnce` 统一轮询全部标签的增量输出、cursor、alive、shell/cwd；`terminalPollKey` 驱动 `.task(id:)` 在所有标签变化时重启轮询循环（250ms）。
+- **面板 UI**：
+  - 顶部横向标签条：存活圆点、选中高亮、`切换到 终端 N`、右键 `关闭 终端 N`、`新建终端` + 按钮。
+  - 空态提示可同时打开多个标签；顶部状态显示当前标签标题；保留中断（Ctrl-C）/重启/清空/关闭/输入框。
+- **测试**：`tests/test_r28_terminal_tabs.py`（3：两终端独立输入/增量输出/独立 resize/单关闭、状态模型接线、面板标签条 UI）；全量 437 通过；桌面重建；AX 实测创建多个标签（终端 1/2/3）并可切换。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -671,7 +682,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (434 tests, offline)
+tests/                    unittest suite (437 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

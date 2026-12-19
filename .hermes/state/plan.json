@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r27",
+  "plan_revision": "r28",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r27",
+  "spec_revision": "r28",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -232,7 +232,10 @@
     "AC-95",
     "AC-96",
     "AC-97",
-    "AC-98"
+    "AC-98",
+    "AC-99",
+    "AC-100",
+    "AC-101"
   ],
   "tasks": [
     {
@@ -2059,6 +2062,52 @@
         "T70"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T72",
+      "type": "code",
+      "objective": "实现多终端标签状态/轮询/关闭逻辑与终端面板标签条；新增 r28 测试。",
+      "scope": "desktop/Models.swift, desktop/FishHarnessApp.swift, desktop/WorkspacePanelViews.swift, tests/test_r28_terminal_tabs.py",
+      "files": [
+        "desktop/Models.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/WorkspacePanelViews.swift",
+        "tests/test_r28_terminal_tabs.py"
+      ],
+      "checks": [
+        "tests/test_r28_terminal_tabs.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T70"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T73",
+      "type": "code",
+      "objective": "r28 文档、TDD/证据/提交与桌面多终端 AX 实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r28_terminal_tabs.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T72"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2094,7 +2143,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r27 complete; candidate frozen after evidence",
+  "next": "r28 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

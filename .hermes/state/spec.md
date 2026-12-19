@@ -495,3 +495,18 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-96 | 技能详情后端：`SkillHub.skill_detail(name)` 返回 {name, description, path, root, meta, skill_md(≤200k，truncated), files[{path,size}(≤200、忽略 . 开头与 symlink), source, version, installed_at, content_hash, installed}；非法名字 400，未知技能 404；`SkillHub.skill_file(name, relpath)` 读取关联文件（`SkillLibrary.read_file` 越界/绝对路径 400，缺失 404，>200k 截断）；API `GET /api/v1/skills/{name}`、`GET /api/v1/skills/{name}/file?path=`；`GET /api/v1/skills` 合并 installed lock 的 source=installed/version/install_source。 |
 | AC-97 | 技能页桌面端：工具栏新增 `Git URL 或本地路径` 输入 + `安装` 按钮（onSubmit/点击调用 POST /skills/install，帮助文本 `从 Git/URL/路径安装技能`）；已安装技能行新增 `详情` 按钮（help 查看技能详情 name）；`SkillDetailSheet` 显示版本/来源/安装状态/安装时间/路径/文件清单（大小+`查看` 按钮）、SKILL.md 全文、`返回 SKILL.md`、文件截断提示。 |
 | AC-98 | Models SkillDetail/SkillFileEntry/SkillFilePreview 与 SkillEntry.install_source；APIClient skillDetail/skillFile（/skills/{name}、/skills/{name}/file?path=）；tests/test_r27_skills_detail.py（2，含本地目录 API 安装、列表元数据、项目技能、file 路径/绝对路径/穿越/缺失守卫、200k 截断）全过；全量 434 通过；桌面重建；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r28 — 多终端分页（多标签持久终端）
+
+## Background
+终端面板从单会话改为多标签分页：每个标签独立 PTY 会话与增量 cursor/输出/尺寸，可新建、切换、关闭（面板关闭当前、标签右键关闭指定）、重启当前；所有标签由后台轮询统一刷新，状态点显示存活。
+
+## Acceptance Criteria (r28, material ≤3)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-99 | 后端多会话独立性：`POST /terminals` 可创建多个会话；各会话输入/输出/cursor/尺寸互不影响；`GET /terminals` 列出全部；`DELETE /terminal/{id}` 或 `POST .../close` 仅关闭目标会话且其他会话继续可交互；已关闭会话返回 404。 |
+| AC-100 | 桌面状态模型：Models 新增 `TerminalTab{id,title,output,cursor,alive,shell,cwd}`；AppModel 以 `terminalTabs`+`activeTerminalId` 为真源，保留 `terminalId/terminalOutput/terminalCursor/terminalAlive` 兼容计算属性；`terminalSequence` 生成 `终端 N`；新增 `addTerminal`/`selectTerminalTab`/`closeTerminalTab`/`pollTerminalTabsOnce`/`terminalPollKey`/`activeTerminalTitle/Shell/Cwd`；`startTerminal` 追加标签并激活；`restartTerminal` 原位替换标签 id 并保留标题；关闭标签后选择相邻标签或清空 active。 |
+| AC-101 | 终端面板 UI：标签条（横向滚动）显示每个 `终端 N`、存活圆点、选中高亮、`切换到 终端 N` help、右键 `关闭 终端 N`；`新建终端` + 按钮；空态提示可同时打开多个标签；`.task(id: model.terminalPollKey)` 驱动全部标签轮询；顶部状态显示当前标题；保留中断/重启/清空/关闭按钮与输入框；tests/test_r28_terminal_tabs.py（3）全过；全量 437 通过；桌面重建 + AX 实测创建多个标签；文档/TDD/证据/提交。 |

@@ -1,0 +1,25 @@
+{
+  "id": "T72",
+  "type": "code",
+  "objective": "实现多终端标签状态/轮询/关闭逻辑与终端面板标签条；新增 r28 测试。",
+  "scope": "desktop/Models.swift, desktop/FishHarnessApp.swift, desktop/WorkspacePanelViews.swift, tests/test_r28_terminal_tabs.py",
+  "files": [
+    "desktop/Models.swift",
+    "desktop/FishHarnessApp.swift",
+    "desktop/WorkspacePanelViews.swift",
+    "tests/test_r28_terminal_tabs.py"
+  ],
+  "checks": [
+    "tests/test_r28_terminal_tabs.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T70"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r28",
+  "status": "complete"
+}

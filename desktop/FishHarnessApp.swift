@@ -90,13 +90,41 @@ final class AppModel: ObservableObject {
     @Published var chatAttachments: [ComposerAttachment] = []
     @Published var activeRunId: String?
     @Published var runApprovals: [RunApproval] = []
-    @Published var terminalId: String?
-    @Published var terminalOutput = ""
-    @Published var terminalCursor = 0
-    @Published var terminalAlive = false
-    @Published var terminalInfo: TerminalSnapshot?
+    @Published var terminalTabs: [TerminalTab] = []
+    @Published var activeTerminalId: String?
     @Published var terminalInput = ""
     @Published var terminalError: String?
+    private var terminalSequence = 0
+
+    var terminalPollKey: String { terminalTabs.map { $0.id }.joined(separator: ",") }
+    var terminalId: String? {
+        get { activeTerminalId }
+        set { activeTerminalId = newValue }
+    }
+    private var activeTerminalIndex: Int? {
+        terminalTabs.firstIndex { $0.id == activeTerminalId }
+    }
+    var terminalOutput: String {
+        get { activeTerminalIndex.map { terminalTabs[$0].output } ?? "" }
+        set { if let index = activeTerminalIndex { terminalTabs[index].output = newValue } }
+    }
+    var terminalCursor: Int {
+        get { activeTerminalIndex.map { terminalTabs[$0].cursor } ?? 0 }
+        set { if let index = activeTerminalIndex { terminalTabs[index].cursor = newValue } }
+    }
+    var terminalAlive: Bool {
+        get { activeTerminalIndex.map { terminalTabs[$0].alive } ?? false }
+        set { if let index = activeTerminalIndex { terminalTabs[index].alive = newValue } }
+    }
+    var activeTerminalTitle: String {
+        activeTerminalIndex.map { terminalTabs[$0].title } ?? "终端"
+    }
+    var activeTerminalShell: String? {
+        activeTerminalIndex.flatMap { terminalTabs[$0].shell }
+    }
+    var activeTerminalCwd: String? {
+        activeTerminalIndex.flatMap { terminalTabs[$0].cwd }
+    }
     let appearance = AppearanceStore.shared
 
     @Published var agents: [AgentSpec] = []
@@ -498,74 +526,124 @@ final class AppModel: ObservableObject {
     func startTerminal() async {
         do {
             let snapshot = try await client.createTerminal()
-            terminalInfo = snapshot
-            terminalId = snapshot.id
-            terminalOutput = snapshot.output ?? ""
-            terminalCursor = snapshot.cursor ?? 0
-            terminalAlive = snapshot.alive ?? true
+            terminalSequence += 1
+            let tab = TerminalTab(id: snapshot.id, title: "终端 \(terminalSequence)",
+                                  output: snapshot.output ?? "", cursor: snapshot.cursor ?? 0,
+                                  alive: snapshot.alive ?? true, shell: snapshot.shell,
+                                  cwd: snapshot.cwd)
+            terminalTabs.append(tab)
+            activeTerminalId = snapshot.id
             terminalError = nil
         } catch { terminalError = error.localizedDescription }
+    }
+
+    func addTerminal() async {
+        await startTerminal()
+    }
+
+    func selectTerminalTab(_ id: String) {
+        guard terminalTabs.contains(where: { $0.id == id }) else { return }
+        activeTerminalId = id
+        terminalError = nil
     }
 
     func pollTerminalOnce() async {
-        guard let id = terminalId else { return }
-        do {
-            let snapshot = try await client.terminalSnapshot(id, since: terminalCursor)
-            if let output = snapshot.output, !output.isEmpty {
-                terminalOutput += output
-                if terminalOutput.count > 200_000 {
-                    terminalOutput = String(terminalOutput.suffix(200_000))
+        await pollTerminalTabsOnce()
+    }
+
+    func pollTerminalTabsOnce() async {
+        for id in terminalTabs.map({ $0.id }) {
+            guard let startIndex = terminalTabs.firstIndex(where: { $0.id == id }) else { continue }
+            let since = terminalTabs[startIndex].cursor
+            do {
+                let snapshot = try await client.terminalSnapshot(id, since: since)
+                guard let index = terminalTabs.firstIndex(where: { $0.id == id }) else { continue }
+                if let output = snapshot.output, !output.isEmpty {
+                    terminalTabs[index].output += output
+                    if terminalTabs[index].output.count > 200_000 {
+                        terminalTabs[index].output = String(terminalTabs[index].output.suffix(200_000))
+                    }
                 }
+                terminalTabs[index].cursor = snapshot.cursor ?? terminalTabs[index].cursor
+                terminalTabs[index].alive = snapshot.alive ?? false
+                terminalTabs[index].shell = snapshot.shell ?? terminalTabs[index].shell
+                terminalTabs[index].cwd = snapshot.cwd ?? terminalTabs[index].cwd
+                if activeTerminalId == id { terminalError = nil }
+            } catch {
+                if let index = terminalTabs.firstIndex(where: { $0.id == id }) {
+                    terminalTabs[index].alive = false
+                }
+                if activeTerminalId == id { terminalError = error.localizedDescription }
             }
-            terminalCursor = snapshot.cursor ?? terminalCursor
-            terminalAlive = snapshot.alive ?? false
-            terminalInfo = snapshot
-            terminalError = nil
-        } catch { terminalError = error.localizedDescription }
+        }
     }
 
     func pollTerminalLoop() async {
-        guard terminalId != nil else { return }
-        while !Task.isCancelled {
-            await pollTerminalOnce()
+        while !Task.isCancelled && !terminalTabs.isEmpty {
+            await pollTerminalTabsOnce()
             try? await Task.sleep(nanoseconds: 250_000_000)
         }
     }
 
     func sendTerminalInput() async {
-        guard let id = terminalId, terminalAlive else { return }
+        guard let index = activeTerminalIndex, terminalTabs[index].alive else { return }
+        let id = terminalTabs[index].id
         let text = terminalInput
         guard !text.isEmpty else { return }
         do {
             try await client.terminalInput(id, text: text + "\n")
             terminalInput = ""
-            await pollTerminalOnce()
+            await pollTerminalTabsOnce()
         } catch { terminalError = error.localizedDescription }
     }
 
     func interruptTerminal() async {
-        guard let id = terminalId, terminalAlive else { return }
+        guard let index = activeTerminalIndex, terminalTabs[index].alive else { return }
+        let id = terminalTabs[index].id
         do {
             try await client.terminalInput(id, text: "\u{3}")
-            await pollTerminalOnce()
+            await pollTerminalTabsOnce()
         } catch { terminalError = error.localizedDescription }
     }
 
     func clearTerminalOutput() {
-        terminalOutput = ""
+        if let index = activeTerminalIndex { terminalTabs[index].output = "" }
     }
 
     func restartTerminal() async {
-        await closeTerminal()
-        await startTerminal()
+        guard let id = activeTerminalId, let index = terminalTabs.firstIndex(where: { $0.id == id }) else {
+            await startTerminal()
+            return
+        }
+        let title = terminalTabs[index].title
+        _ = try? await client.closeTerminal(id)
+        do {
+            let snapshot = try await client.createTerminal()
+            terminalTabs[index] = TerminalTab(id: snapshot.id, title: title,
+                                              output: snapshot.output ?? "", cursor: snapshot.cursor ?? 0,
+                                              alive: snapshot.alive ?? true, shell: snapshot.shell,
+                                              cwd: snapshot.cwd)
+            activeTerminalId = snapshot.id
+            terminalError = nil
+        } catch { terminalError = error.localizedDescription }
     }
 
     func closeTerminal() async {
-        guard let id = terminalId else { return }
+        guard let id = activeTerminalId else { return }
+        await closeTerminalTab(id)
+    }
+
+    func closeTerminalTab(_ id: String) async {
         _ = try? await client.closeTerminal(id)
-        terminalId = nil
-        terminalAlive = false
-        terminalInfo = nil
+        guard let index = terminalTabs.firstIndex(where: { $0.id == id }) else { return }
+        terminalTabs.remove(at: index)
+        if activeTerminalId == id {
+            if terminalTabs.isEmpty {
+                activeTerminalId = nil
+            } else {
+                activeTerminalId = terminalTabs[min(index, terminalTabs.count - 1)].id
+            }
+        }
         terminalError = nil
     }
 

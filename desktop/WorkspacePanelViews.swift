@@ -225,13 +225,64 @@ struct RightOverviewPanel: View {
 
     private var terminalPane: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if !model.terminalTabs.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(model.terminalTabs) { tab in
+                            let active = model.activeTerminalId == tab.id
+                            Button {
+                                model.selectTerminalTab(tab.id)
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Circle()
+                                        .fill(tab.alive ? Color.green : Color.secondary.opacity(0.5))
+                                        .frame(width: 6, height: 6)
+                                    Text(tab.title)
+                                        .font(FishFont.meta)
+                                        .fontWeight(active ? .semibold : .regular)
+                                        .lineLimit(1)
+                                }
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 4)
+                                .background(RoundedRectangle(cornerRadius: 6)
+                                    .fill(active ? Color.accentColor.opacity(0.16) : Color.clear))
+                            }
+                            .buttonStyle(.plain)
+                            .help("切换到 \(tab.title)")
+                            .accessibilityLabel("切换到 \(tab.title)")
+                            .contextMenu {
+                                Button("关闭 \(tab.title)", role: .destructive) {
+                                    Task { await model.closeTerminalTab(tab.id) }
+                                }
+                            }
+                        }
+                        Button {
+                            Task { await model.addTerminal() }
+                        } label: {
+                            Image(systemName: "plus").font(FishFont.meta)
+                        }
+                        .buttonStyle(.borderless)
+                        .help("新建终端")
+                        .accessibilityLabel("新建终端")
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                }
+                Divider()
+            }
             HStack(spacing: 6) {
                 Circle()
                     .fill(model.terminalAlive ? Color.green : Color.secondary.opacity(0.5))
                     .frame(width: 7, height: 7)
-                Text(model.terminalAlive ? "终端运行中" : (model.terminalId == nil ? "未启动" : "终端已退出"))
+                Text(model.terminalAlive ? "终端运行中" : (model.terminalTabs.isEmpty ? "未启动" : "终端已退出"))
                     .font(FishFont.meta)
                     .foregroundStyle(.secondary)
+                if !model.terminalTabs.isEmpty {
+                    Text(model.activeTerminalTitle)
+                        .font(FishFont.meta)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
                 Spacer()
                 Button {
                     Task { await model.interruptTerminal() }
@@ -279,9 +330,11 @@ struct RightOverviewPanel: View {
                     .padding(.horizontal, 10).padding(.vertical, 5)
                 Divider()
             }
-            if model.terminalId == nil {
+            if model.terminalTabs.isEmpty {
                 VStack(spacing: 8) {
                     Text("尚未启动终端").font(FishFont.ui).foregroundStyle(.secondary)
+                    Text("可同时打开多个终端标签，每个标签拥有独立的持久 shell。")
+                        .font(FishFont.meta).foregroundStyle(.tertiary)
                     Button("启动终端") { Task { await model.startTerminal() } }
                         .font(FishFont.ui)
                         .help("启动终端")
@@ -317,7 +370,7 @@ struct RightOverviewPanel: View {
                 .padding(8)
             }
         }
-        .task(id: model.terminalId ?? "none") {
+        .task(id: model.terminalPollKey) {
             await model.pollTerminalLoop()
         }
     }

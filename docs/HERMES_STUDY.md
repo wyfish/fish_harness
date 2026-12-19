@@ -199,3 +199,8 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 - 参考 Hermes 技能 progressive disclosure（SKILL.md → linked references/scripts）：Fish 技能页新增详情 sheet，展示元数据、SKILL.md 与文件清单，并可查看关联文件（200 KB 截断、路径越界保护）。
 - 工具栏补齐 Git URL/本地路径直接安装入口（后端原本支持 Git/URL/zip/目录，UI 之前只有文件夹/zip 选择）。
 - 尚未实现：技能在线搜索 Tap 深度过滤、技能编辑/新建、插件市场、技能文件全文搜索、多终端 tabs、完整键位自定义。
+
+## 25. r28 多终端分页
+
+- 参考 Hermes 多终端标签：Fish 终端面板新增横向标签条、每标签独立 PTY 会话与增量输出、新建/切换/关闭（右键或顶部关闭当前）、重启保留标题；所有标签并行轮询，后台仍由 TerminalManager 管理多会话。
+- 尚未实现：标签拖拽排序/重命名、分屏、终端搜索、终端历史持久化跨重启、最大 8 会话的 UI 提示。

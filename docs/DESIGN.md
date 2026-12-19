@@ -466,3 +466,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - desktop_api：GET /skills/{name}、/skills/{name}/file?path=；GET /skills 合并 installed 元数据。
 - desktop：Models SkillDetail/SkillFileEntry/SkillFilePreview/SkillEntry.install_source；APIClient skillDetail/skillFile；SkillsView Git/URL/路径安装 + 详情按钮 + SkillDetailSheet（文件清单/查看/返回/截断）。
 - 测试：tests/test_r27_skills_detail.py 2 项；全量 434；TDD valid。
+
+## v0.28 多终端分页（r28）
+
+- Models TerminalTab；AppModel terminalTabs/activeTerminalId/terminalPollKey/addTerminal/selectTerminalTab/closeTerminalTab/pollTerminalTabsOnce；兼容 terminalId/Output/Cursor/Alive 计算属性。
+- WorkspacePanelViews 终端标签条（新建/切换/右键关闭/存活点）+ 全标签轮询 .task(id: terminalPollKey)；空态提示。
+- 测试：tests/test_r28_terminal_tabs.py 3 项；全量 437；TDD valid；AX 实测多标签。

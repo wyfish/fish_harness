@@ -247,3 +247,8 @@
 - 后端：skillhub.skill_detail/skill_file、desktop_api /skills/{name} 与 /skills/{name}/file、列表合并安装元数据。
 - 桌面：SkillsView Git/URL/路径安装输入 + 详情按钮 + SkillDetailSheet；Models/APIClient 接线。
 - 测试：test_r27_skills_detail.py 2 项；RED 2 失败 0 错误 → GREEN 434/434；TDD valid；桌面重建。
+
+## r28 — 多终端分页（T72–T73）
+
+- 桌面：TerminalTab + AppModel 多标签状态/全标签轮询/关闭相邻/重启原位；WorkspacePanelViews 标签条（新建/切换/右键关闭/存活点/空态提示）。
+- 测试：test_r28_terminal_tabs.py 3 项（后端两终端独立性与关闭；状态接线；面板 UI）；RED 2 失败 0 错误 → GREEN 437/437；TDD valid；桌面重建 + AX 实测终端 1/2/3。
