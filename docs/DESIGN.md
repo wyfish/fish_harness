@@ -459,3 +459,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - desktop_api /mcp/{name}/tools GET/POST、/mcp/logs、POST /mcp tools_include/exclude；agent.py 注入 McpLogStore。
 - desktop：Models McpToolFilter/McpToolInfo/McpServerTools/McpLogEntry；APIClient mcpLogs/mcpTools/updateMcpTools；AppModel mcpLogs；MCPView 工具集/过滤编辑/最近活动。
 - 测试：tests/test_r26_mcp_tools_logs.py 3 项；全量 432；TDD valid。
+
+## v0.27 技能详情与 Git/URL 安装（r27）
+
+- skillhub.py：skill_detail（SKILL.md/文件/安装元数据）、skill_file。
+- desktop_api：GET /skills/{name}、/skills/{name}/file?path=；GET /skills 合并 installed 元数据。
+- desktop：Models SkillDetail/SkillFileEntry/SkillFilePreview/SkillEntry.install_source；APIClient skillDetail/skillFile；SkillsView Git/URL/路径安装 + 详情按钮 + SkillDetailSheet（文件清单/查看/返回/截断）。
+- 测试：tests/test_r27_skills_detail.py 2 项；全量 434；TDD valid。

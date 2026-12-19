@@ -389,6 +389,12 @@ final class APIClient {
         try await send("POST", "/skills/install", body: ["source": source, "force": force],
                        as: OkResponse.self)
     }
+    func skillDetail(_ name: String) async throws -> SkillDetail {
+        try await get("/skills/\(APIClient.enc(name))")
+    }
+    func skillFile(name: String, path: String) async throws -> SkillFilePreview {
+        try await get("/skills/\(APIClient.enc(name))/file?path=" + APIClient.enc(path))
+    }
     func updateSkill(_ name: String?) async throws {
         var body: [String: Any] = [:]
         if let name = name, !name.isEmpty { body["name"] = name }

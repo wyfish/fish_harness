@@ -480,3 +480,18 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-93 | 工具集与过滤：`McpManager` 接受 `log_store`；`list_servers` 返回 `tool_filter{include,exclude}`；`server_tools(name)` 返回 `{name,ok,error,tools:[{name,description,allowed,input_schema}],count,allowed,filter}`（禁用/deny/缺失命令返回 ok:false；未知服务器 API 404）；API `GET /api/v1/mcp/{name}/tools`、`POST /api/v1/mcp/{name}/tools` 保存 include(null/数组)/exclude(数组)（非法 400）；`POST /api/v1/mcp` 支持 tools_include/tools_exclude。 |
 | AC-94 | MCP 活动日志：`mcp_logs.McpLogStore`（JSONL、最多 4000 条、append/recent、limit/server 过滤、Bearer 与 api_key/token/secret/password 值脱敏）；`FishRuntime` 把 log_store 交给 McpManager，工具调用成功/失败/审批拒绝记录 `tool_call`（tool/ok/duration_ms/detail/error）；`_mcp` 记录 server_added/removed/enabled/disabled/test/tools_listed/tool_filter_updated；新增 `GET /api/v1/mcp/logs?limit=&server=` 返回 `{logs,count}`。 |
 | AC-95 | 桌面端：Models McpToolFilter/McpToolInfo/McpServerTools/McpLogEntry/McpLogsResponse；APIClient mcpLogs/mcpTools/updateMcpTools；AppModel mcpLogs/loadMcpLogs 并在 refreshAll 加载；MCPView 选择服务器、显示工具集列表（允许/已过滤、共 N 个允许 M 个）、include/exclude 编辑与 保存工具过滤、刷新工具集；最近活动列表（成功/失败、中文活动标签、耗时、详情、错误）与 刷新日志；tests/test_r26_mcp_tools_logs.py（3）全过；全量 432 通过；桌面重建；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r27 — 技能详情（SKILL.md/文件预览）与 Git/URL 安装入口
+
+## Background
+技能页补齐 Hermes 的 progressive disclosure：可查看已安装/项目技能的元数据、SKILL.md 全文与文件清单，点击查看关联文件（路径越界保护），并支持在 UI 直接输入 Git URL/本地路径安装技能；已安装技能列表合并版本与安装来源。
+
+## Acceptance Criteria (r27, material ≤4)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-96 | 技能详情后端：`SkillHub.skill_detail(name)` 返回 {name, description, path, root, meta, skill_md(≤200k，truncated), files[{path,size}(≤200、忽略 . 开头与 symlink), source, version, installed_at, content_hash, installed}；非法名字 400，未知技能 404；`SkillHub.skill_file(name, relpath)` 读取关联文件（`SkillLibrary.read_file` 越界/绝对路径 400，缺失 404，>200k 截断）；API `GET /api/v1/skills/{name}`、`GET /api/v1/skills/{name}/file?path=`；`GET /api/v1/skills` 合并 installed lock 的 source=installed/version/install_source。 |
+| AC-97 | 技能页桌面端：工具栏新增 `Git URL 或本地路径` 输入 + `安装` 按钮（onSubmit/点击调用 POST /skills/install，帮助文本 `从 Git/URL/路径安装技能`）；已安装技能行新增 `详情` 按钮（help 查看技能详情 name）；`SkillDetailSheet` 显示版本/来源/安装状态/安装时间/路径/文件清单（大小+`查看` 按钮）、SKILL.md 全文、`返回 SKILL.md`、文件截断提示。 |
+| AC-98 | Models SkillDetail/SkillFileEntry/SkillFilePreview 与 SkillEntry.install_source；APIClient skillDetail/skillFile（/skills/{name}、/skills/{name}/file?path=）；tests/test_r27_skills_detail.py（2，含本地目录 API 安装、列表元数据、项目技能、file 路径/绝对路径/穿越/缺失守卫、200k 截断）全过；全量 434 通过；桌面重建；文档/TDD/证据/提交。 |

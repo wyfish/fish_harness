@@ -193,3 +193,9 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 - 参考 Hermes MCP 管理的工具集/日志视图：Fish MCP 页面现在可按服务器发现全部工具、显示过滤结果（允许/已过滤），可编辑 include/exclude 并保存，底部展示最近 MCP 活动（添加/测试/工具发现/工具调用/过滤更新）。
 - 日志做密钥脱敏；运行时工具调用由 FishRuntime 注入 McpLogStore 记录。
 - 尚未实现：MCP 日志分页/导出、OAuth 认证流程、远程 HTTP MCP 真实 E2E、服务器编辑（仅添加/删除/启停/过滤）。
+
+## 24. r27 技能详情与 Git 安装入口
+
+- 参考 Hermes 技能 progressive disclosure（SKILL.md → linked references/scripts）：Fish 技能页新增详情 sheet，展示元数据、SKILL.md 与文件清单，并可查看关联文件（200 KB 截断、路径越界保护）。
+- 工具栏补齐 Git URL/本地路径直接安装入口（后端原本支持 Git/URL/zip/目录，UI 之前只有文件夹/zip 选择）。
+- 尚未实现：技能在线搜索 Tap 深度过滤、技能编辑/新建、插件市场、技能文件全文搜索、多终端 tabs、完整键位自定义。

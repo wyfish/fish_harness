@@ -597,6 +597,18 @@ the fish Desktop shell was restructured to follow the same information architect
   - `最近活动`：成功/失败徽标、中文活动类型（工具调用/连接测试/工具发现/工具过滤等）、目标、耗时、详情、错误；`刷新日志`。
 - **测试**：`tests/test_r26_mcp_tools_logs.py`（3，含真实 fake MCP stdio 服务器工具发现/过滤、运行时工具调用日志、密钥脱敏）；全量 432 通过；桌面重建。
 
+### 技能详情与 Git/URL 安装入口（r27）
+
+- **技能详情（progressive disclosure）**：
+  - `SkillHub.skill_detail(name)` 返回名称/描述/路径/root/meta/SKILL.md（截断 200 KB）/文件清单（≤200，忽略隐藏文件与 symlink）/安装来源/版本/安装时间/content_hash/installed。
+  - `SkillHub.skill_file(name, relpath)` 读取关联文件，复用 `SkillLibrary.read_file` 做路径越界与绝对路径保护，>200 KB 截断。
+  - API：`GET /api/v1/skills/{name}`（非法名字 400、未知 404）、`GET /api/v1/skills/{name}/file?path=`（缺失 path 400、穿越/绝对路径 400、缺失文件 404）。
+  - `GET /api/v1/skills` 合并安装锁元数据：`source=installed`、`version`、`install_source`；项目技能仍显示为未安装状态。
+- **桌面技能页**：
+  - 工具栏新增 `Git URL 或本地路径` 输入框 + `安装` 按钮（回车或点击调用 `POST /skills/install`，支持 Git/URL/本地目录/zip，帮助文本 `从 Git/URL/路径安装技能`）。
+  - 已安装技能行新增 `详情` 按钮；`SkillDetailSheet` 展示版本、来源、安装状态、安装时间、路径、文件清单（大小 + `查看`），正文显示 SKILL.md，支持查看关联文件并 `返回 SKILL.md`，超限显示截断提示。
+- **测试**：`tests/test_r27_skills_detail.py`（2，含 API 安装本地技能、列表元数据、详情/文件预览、项目技能、路径/绝对路径/穿越/缺失守卫、200 KB 截断）；全量 434 通过；桌面重建。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -659,7 +671,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (432 tests, offline)
+tests/                    unittest suite (434 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

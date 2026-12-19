@@ -519,7 +519,15 @@ def _skills(console, home, query, method, segs, body):
         q = _first(query, "query")
         if q:
             return 200, hub.search(q)
-        return 200, hub.library().list()
+        rows = hub.library().list()
+        installed = hub._lock().get("installed", {})
+        for row in rows:
+            record = installed.get(row.get("name"))
+            if isinstance(record, dict):
+                row["source"] = "installed"
+                row["version"] = record.get("version") or ""
+                row["install_source"] = record.get("source")
+        return 200, rows
     if len(segs) >= 2 and segs[1] == "audit" and method == "GET":
         return 200, hub.audit()
     if len(segs) >= 2 and segs[1] == "taps":
@@ -539,6 +547,19 @@ def _skills(console, home, query, method, segs, body):
                 return 400, {"error": "skill is required"}
             return 200, hub.install_from_tap(segs[2], str(body["skill"]),
                                              force=_bool(body.get("force"), False))
+    if method == "GET" and len(segs) == 2:
+        detail = hub.skill_detail(segs[1])
+        if detail is None:
+            raise KeyError(f"unknown skill: {segs[1]}")
+        return 200, detail
+    if method == "GET" and len(segs) == 3 and segs[2] == "file":
+        rel = str(_first(query, "path", "") or "")
+        if not rel:
+            return 400, {"error": "path is required"}
+        try:
+            return 200, hub.skill_file(segs[1], rel)
+        except FileNotFoundError:
+            raise KeyError(f"unknown skill file: {rel}")
     if segs[1] == "install" and method == "POST":
         source = body.get("source")
         if not source:

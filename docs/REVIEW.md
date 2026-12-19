@@ -241,3 +241,9 @@
 - 后端：mcp_logs.py 脱敏日志；mcp.py log_store/tool_call 日志/server_tools；desktop_api /mcp/{name}/tools、/mcp/logs、tools_include/exclude；agent 注入日志。
 - 桌面：MCPView 工具集选择/列表/过滤编辑/最近活动；Models/APIClient/AppModel 接线。
 - 测试：test_r26_mcp_tools_logs.py 3 项；RED 3 失败 0 错误 → GREEN 432/432；TDD valid；桌面重建。
+
+## r27 — 技能详情与 Git/URL 安装入口（T70–T71）
+
+- 后端：skillhub.skill_detail/skill_file、desktop_api /skills/{name} 与 /skills/{name}/file、列表合并安装元数据。
+- 桌面：SkillsView Git/URL/路径安装输入 + 详情按钮 + SkillDetailSheet；Models/APIClient 接线。
+- 测试：test_r27_skills_detail.py 2 项；RED 2 失败 0 错误 → GREEN 434/434；TDD valid；桌面重建。

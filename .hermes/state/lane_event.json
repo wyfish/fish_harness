@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r25 closeout: routines templates, library search/preview, docs, evidence",
-  "task_hash": "a764dfb14338",
+  "task": "fish_harness r27 closeout: skill detail, file preview, Git install UI, docs, evidence",
+  "task_hash": "c0c30d9be53b",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T01:57:32.216212+00:00",
+  "recorded_at": "2026-12-19T02:12:52.566162+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "bf6dea3a0601a63a",
-  "sig": "de45225347b7b64c071365b924ffea3a917655c86a9468f3211df8dd21cee1df"
+  "router_engagement": "016e5309b0f34b9f",
+  "sig": "060f40db025f2f88ba4e437021d693075eb15ba7a2c4a9d121f9f95c054aa01e"
 }

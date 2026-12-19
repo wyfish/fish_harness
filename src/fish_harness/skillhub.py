@@ -157,6 +157,66 @@ class SkillHub:
             out.append({"name": name, **installed[name]})
         return out
 
+    def skill_detail(self, name: str) -> dict | None:
+        """Full progressive-disclosure detail for one skill (SKILL.md + files)."""
+        if not isinstance(name, str) or not _NAME_RE.match(name):
+            raise ValueError(f"invalid skill name: {name!r}")
+        skill = self.library().get(name)
+        if skill is None:
+            return None
+        root = skill.path.parent.resolve()
+        files: list[dict] = []
+        try:
+            for path in sorted(root.rglob("*")):
+                if path.is_symlink() or not path.is_file():
+                    continue
+                rel = path.relative_to(root).as_posix()
+                if rel.startswith("."):
+                    continue
+                try:
+                    size = path.stat().st_size
+                except OSError:
+                    continue
+                files.append({"path": rel, "size": size})
+                if len(files) >= 200:
+                    break
+        except OSError:
+            files = []
+        try:
+            raw = skill.path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            raw = ""
+        record = self._lock()["installed"].get(name, {})
+        return {
+            "name": skill.name,
+            "description": skill.description,
+            "path": str(skill.path),
+            "root": str(root),
+            "meta": skill.meta,
+            "skill_md": raw[:200_000],
+            "truncated": len(raw) > 200_000,
+            "files": files,
+            "source": record.get("source"),
+            "version": record.get("version") or skill.meta.get("version") or "",
+            "installed_at": record.get("installed_at"),
+            "content_hash": record.get("content_hash"),
+            "installed": bool(record),
+        }
+
+    def skill_file(self, name: str, relpath: str) -> dict:
+        """Read one linked skill file (level 2) with path traversal protection."""
+        if not isinstance(name, str) or not _NAME_RE.match(name):
+            raise ValueError(f"invalid skill name: {name!r}")
+        library = self.library()
+        text = library.read_file(name, relpath)
+        return {
+            "name": name,
+            "path": str(pathlib.Path(relpath).as_posix()),
+            "content": text[:200_000],
+            "truncated": len(text) > 200_000,
+            "size": len(text.encode("utf-8")),
+        }
+
     # -- source fetching --------------------------------------------------
     def _safe_zip_extract(self, zip_path: pathlib.Path, dest: pathlib.Path) -> None:
         safe_zip_extract(zip_path, dest)

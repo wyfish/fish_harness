@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r26",
+  "plan_revision": "r27",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r26",
+  "spec_revision": "r27",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -229,7 +229,10 @@
     "AC-92",
     "AC-93",
     "AC-94",
-    "AC-95"
+    "AC-95",
+    "AC-96",
+    "AC-97",
+    "AC-98"
   ],
   "tasks": [
     {
@@ -2008,6 +2011,54 @@
         "T68"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T70",
+      "type": "code",
+      "objective": "实现技能详情/文件预览后端与桌面技能详情/安装入口；新增 r27 测试。",
+      "scope": "src/fish_harness/skillhub.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/Views2.swift, tests/test_r27_skills_detail.py",
+      "files": [
+        "src/fish_harness/skillhub.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/Views2.swift",
+        "tests/test_r27_skills_detail.py"
+      ],
+      "checks": [
+        "tests/test_r27_skills_detail.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T68"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T71",
+      "type": "code",
+      "objective": "r27 文档、TDD/证据/提交与桌面技能详情实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r27_skills_detail.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T70"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -2043,7 +2094,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r26 complete; candidate frozen after evidence",
+  "next": "r27 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

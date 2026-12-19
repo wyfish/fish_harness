@@ -512,6 +512,8 @@ final class SkillsViewState: ObservableObject {
     @Published var tapLocation: String = ""
     @Published var tapInstallTarget: String = ""
     @Published var audited: AuditReport?
+    @Published var installSource: String = ""
+    @Published var detail: SkillDetail?
 }
 struct SkillsView: View {
 @StateObject private var state = SkillsViewState()
@@ -565,6 +567,13 @@ struct SkillsView: View {
                     Button("从 zip 安装…") {
                         if let path = choosePath(title: "Skill zip", directories: false, extensions: ["zip"]) { install(path) }
                     }
+                    TextField("Git URL 或本地路径", text: $state.installSource)
+                        .textFieldStyle(.roundedBorder).frame(width: 240)
+                        .onSubmit { install(state.installSource) }
+                    Button("安装") { install(state.installSource) }
+                        .disabled(state.installSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .help("从 Git/URL/路径安装技能")
+                        .accessibilityLabel("从 Git/URL/路径安装技能")
                     Spacer()
                     Button("全部更新") {
                         Task {
@@ -593,6 +602,9 @@ struct SkillsView: View {
                             }
                             Spacer()
                             if let version = skill.version, !version.isEmpty { Badge(text: "v\(version)") }
+                            Button("详情") { loadDetail(skill.name) }
+                                .help("查看技能详情 \(skill.name)")
+                                .accessibilityLabel("查看技能详情 \(skill.name)")
                             Button("更新") {
                                 Task {
                                     do { try await model.client.updateSkill(skill.name); await model.refreshAll() }
@@ -678,6 +690,10 @@ struct SkillsView: View {
                 .padding(16)
             }
         }
+        .sheet(item: $state.detail) { detail in
+            SkillDetailSheet(detail: detail)
+                .environmentObject(model)
+        }
         .alert("技能审计", isPresented: Binding(get: { audited != nil }, set: { if !$0 { audited = nil } })) {
             Button("确定") { audited = nil }
         } message: {
@@ -688,13 +704,137 @@ struct SkillsView: View {
     }
 
     private func install(_ path: String) {
+        let source = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !source.isEmpty else { return }
         Task {
             do {
-                try await model.client.installSkill(source: path)
+                try await model.client.installSkill(source: source)
                 await model.refreshAll()
-                model.flash("已从 \(path) 安装技能")
+                state.installSource = ""
+                model.flash("已从 \(source) 安装技能")
             } catch { model.fail(error) }
         }
+    }
+
+    private func loadDetail(_ name: String) {
+        Task {
+            do { state.detail = try await model.client.skillDetail(name) }
+            catch { model.fail(error) }
+        }
+    }
+}
+
+// MARK: - Skill detail sheet
+
+final class SkillDetailSheetState: ObservableObject {
+    @Published var file: SkillFilePreview?
+    @Published var loadingFile = false
+}
+
+struct SkillDetailSheet: View {
+    let detail: SkillDetail
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var state = SkillDetailSheetState()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(detail.name).font(FishFont.section)
+                    if let desc = detail.description, !desc.isEmpty {
+                        Text(desc).font(FishFont.meta).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Button("关闭") { dismiss() }.font(FishFont.ui)
+            }
+            .padding(16)
+            Divider()
+            HSplitView {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        KeyValueRow(key: "版本", value: (detail.version?.isEmpty == false) ? "v\(detail.version ?? "")" : "—")
+                        KeyValueRow(key: "来源", value: (detail.source?.isEmpty == false) ? (detail.source ?? "—") : "本地/项目技能")
+                        KeyValueRow(key: "安装状态", value: detail.installed == true ? "已安装" : "项目/本地")
+                        if let installedAt = detail.installed_at { KeyValueRow(key: "安装时间", value: installedAt) }
+                        KeyValueRow(key: "路径", value: detail.path ?? "—")
+                        Divider()
+                        Text("文件").font(FishFont.section)
+                        let files = detail.files ?? []
+                        if files.isEmpty {
+                            Text("没有其他文件。").font(FishFont.ui).foregroundStyle(.secondary)
+                        }
+                        ForEach(files) { file in
+                            HStack(spacing: 6) {
+                                Image(systemName: "doc").font(FishFont.meta).foregroundStyle(.secondary)
+                                Text(file.path).font(FishFont.mono).lineLimit(1)
+                                Spacer()
+                                Text(byteLabel(file.size ?? 0)).font(FishFont.meta).foregroundStyle(.secondary)
+                                Button("查看") {
+                                    Task { await loadFile(file.path) }
+                                }
+                                .font(FishFont.meta)
+                                .help("查看技能文件 \(file.path)")
+                                .accessibilityLabel("查看技能文件 \(file.path)")
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                    .padding(14)
+                }
+                .frame(minWidth: 280, idealWidth: 320)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(state.file?.path ?? "SKILL.md").font(FishFont.ui).fontWeight(.medium)
+                            Spacer()
+                            if state.file != nil {
+                                Button("返回 SKILL.md") { state.file = nil }
+                                    .font(FishFont.meta)
+                                    .help("返回 SKILL.md")
+                                    .accessibilityLabel("返回 SKILL.md")
+                            }
+                        }
+                        if state.loadingFile {
+                            HStack(spacing: 6) {
+                                ProgressView().controlSize(.small)
+                                Text("正在读取文件…").font(FishFont.meta).foregroundStyle(.secondary)
+                            }
+                        }
+                        Text(state.file?.content ?? detail.skill_md ?? "")
+                            .font(FishFont.mono)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if state.file?.truncated == true || (state.file == nil && detail.truncated == true) {
+                            Text("内容已截断，仅显示前 200 KB。").font(FishFont.meta).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(14)
+                }
+            }
+        }
+        .frame(minWidth: 780, minHeight: 520)
+    }
+
+    private func loadFile(_ path: String) async {
+        await MainActor.run { state.loadingFile = true }
+        do {
+            let file = try await model.client.skillFile(name: detail.name, path: path)
+            await MainActor.run {
+                state.file = file
+                state.loadingFile = false
+            }
+        } catch {
+            await MainActor.run { state.loadingFile = false }
+            model.fail(error)
+        }
+    }
+
+    private func byteLabel(_ size: Int) -> String {
+        if size >= 1_048_576 { return String(format: "%.1f MB", Double(size) / 1_048_576.0) }
+        if size >= 1024 { return String(format: "%.1f KB", Double(size) / 1024.0) }
+        return "\(size) B"
     }
 }
 

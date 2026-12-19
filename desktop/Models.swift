@@ -502,7 +502,37 @@ struct SkillEntry: Codable, Identifiable, Hashable {
     var path: String?
     var source: String?
     var version: String?
-    var id: String { name + "|" + (source ?? "") }
+    var install_source: String?
+    var id: String { name }
+}
+
+struct SkillFileEntry: Codable, Identifiable, Hashable {
+    var path: String
+    var size: Int?
+    var id: String { path }
+}
+
+struct SkillDetail: Codable, Identifiable {
+    var name: String
+    var description: String?
+    var path: String?
+    var root: String?
+    var skill_md: String?
+    var truncated: Bool?
+    var files: [SkillFileEntry]?
+    var source: String?
+    var version: String?
+    var installed_at: String?
+    var installed: Bool?
+    var id: String { name }
+}
+
+struct SkillFilePreview: Codable {
+    var name: String?
+    var path: String?
+    var content: String?
+    var truncated: Bool?
+    var size: Int?
 }
 
 struct AuditReport: Codable {

@@ -1,1 +1,1 @@
-{"nonce": "bf6dea3a0601a63ae9d2af032685edb9", "route": "full", "task": "fish_harness r25 closeout: routines templates, library search/preview, docs, evidence", "created_at": "1797645451", "consumed": true, "sig": "990ad6c4b23d6e623a19b33a082cb48c", "consumed_at": "1797645452"}
+{"nonce": "016e5309b0f34b9f3529a56ca25a361b", "route": "full", "task": "fish_harness r27 closeout: skill detail, file preview, Git install UI, docs, evidence", "created_at": "1797646371", "consumed": true, "sig": "6a1111632cb31bdd6b8d562cbb819c43", "consumed_at": "1797646372"}
