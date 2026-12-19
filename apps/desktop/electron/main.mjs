@@ -294,6 +294,123 @@ async function a11yAudit(win) {
   })()`)
 }
 
+
+async function seedSmokeData(info, headers, smokeWork) {
+  const post = async (route, body) => {
+    const response = await fetch(`${info.baseUrl}${route}`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    if (!response.ok) throw new Error(`seed ${route} HTTP ${response.status}`)
+    return response.json()
+  }
+  const workspace = await post('/workspaces', { name: 'Smoke Workspace', path: smokeWork, description: 'smoke fixture' })
+  await post('/sessions', { title: 'Smoke Session One', workspace_id: workspace.id })
+  await post('/sessions', { title: 'Smoke Session Two', workspace_id: workspace.id })
+  const icon = path.join(APP_ROOT, 'build', 'icon.png')
+  if (fs.existsSync(icon)) fs.copyFileSync(icon, path.join(smokeWork, 'smoke.png'))
+  return workspace
+}
+
+async function checkSidebarLayout(win) {
+  const layout = await win.webContents.executeJavaScript(`(() => {
+    const rect = (selector) => {
+      const node = document.querySelector(selector)
+      if (!node) return null
+      const r = node.getBoundingClientRect()
+      const st = getComputedStyle(node)
+      return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height,
+        visible: st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0 }
+    }
+    const foot = rect('.sidebar-foot')
+    const list = rect('.workspace-list')
+    const browser = rect('.workspace-browser')
+    const footerOverlap = Boolean(foot && list && list.bottom > foot.top + 1)
+    const footerVisible = Boolean(foot && foot.visible && foot.bottom <= window.innerHeight + 1)
+    return { foot, list, browser, footerOverlap, footerVisible }
+  })()`)
+  if (!layout.footerVisible || layout.footerOverlap) {
+    throw new Error('sidebar footer overlap: ' + JSON.stringify(layout))
+  }
+  return layout
+}
+
+async function checkWorkspaceMenu(win) {
+  await win.webContents.executeJavaScript(`(() => {
+    const row = document.querySelector('.workspace-row')
+    if (row) {
+      row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      row.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }))
+    }
+  })()`)
+  await new Promise((resolve) => setTimeout(resolve, 750))
+  const hoverText = await win.webContents.executeJavaScript(`(() => {
+    const card = document.querySelector('.sidebar-hovercard')
+    return card ? (card.textContent || '').trim() : ''
+  })()`)
+  await win.webContents.executeJavaScript(`(() => {
+    const row = document.querySelector('.workspace-row')
+    if (row) row.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))
+  })()`)
+  if (!hoverText) throw new Error('workspace hover card missing')
+  await win.webContents.executeJavaScript(`(() => {
+    const button = document.querySelector('.workspace-session-menu')
+    if (button) button.click()
+  })()`)
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  const items = await win.webContents.executeJavaScript(`(() => {
+    const pop = document.querySelector('.sidebar-popover')
+    return pop ? Array.from(pop.querySelectorAll('[role="menuitem"]')).map((node) => (node.textContent || '').trim()) : []
+  })()`)
+  await win.webContents.executeJavaScript(`(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })()`)
+  await new Promise((resolve) => setTimeout(resolve, 120))
+  const popoverClosed = await win.webContents.executeJavaScript(`!document.querySelector('.sidebar-popover')`)
+  if (!items.includes('删除会话')) throw new Error('sidebar session menu missing delete: ' + JSON.stringify(items))
+  if (!popoverClosed) throw new Error('sidebar popover did not close on Escape')
+  return { items, popoverClosed, hoverText }
+}
+
+async function checkLibraryLayout(win) {
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const loaded = await win.webContents.executeJavaScript(`document.querySelectorAll('.library-item.image-card .library-thumb img').length`)
+    if (loaded > 0) break
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  }
+  const result = await win.webContents.executeJavaScript(`(() => {
+    const cards = Array.from(document.querySelectorAll('.library-item.image-card'))
+    const issues = []
+    const rects = []
+    for (const card of cards) {
+      const cr = card.getBoundingClientRect()
+      rects.push(cr)
+      const thumb = card.querySelector('.library-thumb')
+      const name = card.querySelector('.library-name')
+      const meta = card.querySelector('.library-meta')
+      if (!thumb || !name || !meta) { issues.push('missing card parts'); continue }
+      const tr = thumb.getBoundingClientRect()
+      const nr = name.getBoundingClientRect()
+      const mr = meta.getBoundingClientRect()
+      if (tr.bottom > nr.top + 0.5) issues.push('thumbnail overlaps name: ' + name.textContent)
+      if (nr.bottom > mr.top + 0.5) issues.push('name overlaps meta: ' + name.textContent)
+      if (mr.bottom > cr.bottom + 0.5 || mr.right > cr.right + 0.5) issues.push('meta outside card: ' + name.textContent)
+      if (cr.height < tr.height + 4) issues.push('card collapsed: ' + name.textContent)
+    }
+    for (let i = 0; i < rects.length; i += 1) {
+      for (let j = i + 1; j < rects.length; j += 1) {
+        const a = rects[i]
+        const b = rects[j]
+        if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) issues.push('cards overlap')
+      }
+    }
+    const thumbsLoaded = cards.filter((card) => card.querySelector('.library-thumb img')).length
+    return { cards: cards.length, thumbsLoaded, issues }
+  })()`)
+  if (!result.cards) throw new Error('library card overlap: no cards rendered')
+  if (result.issues.length) throw new Error('library card overlap: ' + JSON.stringify(result))
+  return result
+}
+
 async function runSmoke() {
   let code = 1
   try {
@@ -314,6 +431,7 @@ async function runSmoke() {
     const overviewResp = await fetch(`${info.baseUrl}/overview`, { headers })
     if (!overviewResp.ok) throw new Error(`overview HTTP ${overviewResp.status}`)
     const overview = await overviewResp.json()
+    await seedSmokeData(info, headers, smokeWork)
     const win = createWindow('chat')
     const loaded = await waitForRenderer(win)
     win.setSize(400, 620)
@@ -388,10 +506,13 @@ async function runSmoke() {
         || !(parity.workspaceTop >= parity.navBottom) || parity.workspaceGap > 24) {
       throw new Error('parity layout check failed: ' + JSON.stringify(parity))
     }
+    const sidebarLayout = await checkSidebarLayout(win)
+    const sidebarMenu = await checkWorkspaceMenu(win)
     const a11y = await a11yAudit(win)
     if (a11y.issueCount > 0) throw new Error('a11y issues: ' + JSON.stringify(a11y))
     const pageResults = []
     let pageA11yIssues = 0
+    let libraryAudit = null
     for (const page of ['overview', 'sessions', 'agents', 'connections', 'market', 'library', 'cron', 'workspaces', 'mcp', 'gateway', 'models', 'config', 'settings', 'chat']) {
       const target = pathToFileURL(path.join(APP_ROOT, 'dist', 'index.html')).href + `?page=${page}`
       await win.loadURL(target)
@@ -406,6 +527,10 @@ async function runSmoke() {
       const pageAudit = await a11yAudit(win)
       pageA11yIssues += pageAudit.issueCount
       if (pageAudit.issueCount > 0) throw new Error('a11y issues on ' + page + ': ' + JSON.stringify(pageAudit))
+      if (page === 'library') {
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        libraryAudit = await checkLibraryLayout(win)
+      }
     }
     const schemaResp = await fetch(`${info.baseUrl}/config/schema`, { headers })
     const schema = await schemaResp.json()
@@ -430,6 +555,9 @@ async function runSmoke() {
       baseUrl: info.baseUrl,
       narrow,
       parity,
+      sidebar_layout: sidebarLayout,
+      sidebar_menu: sidebarMenu,
+      library: libraryAudit,
       a11y,
       a11y_issues: a11y.issueCount + pageA11yIssues,
       pages_checked: pageResults.length,

@@ -901,3 +901,14 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | ID | 可观察结果 |
 |---|---|
 | AC-189 | 对话消息（assistant，含流式 live 与侧栏对话）按 Markdown 渲染：标题、段落、粗体/斜体/删除线、行内代码、围栏代码块（语言标签+复制按钮）、有序/无序/任务列表、引用、表格、分割线、链接/图片；原始 HTML 仅作为文本显示，不执行；链接仅允许 http/https/mailto，外部打开走 openExternal；不引入第三方依赖；CSP img-src 允许 https 图片；验证 test_r63 + vitest + 全量 + smoke + TDD valid。 |
+
+---
+
+# Spec Revision r64 — DeepSeek 工作区侧栏复刻 + 资源库/逐页前端修复
+
+| ID | 可观察结果 |
+|---|---|
+| AC-190 | 左侧工作区按 DeepSeek Harness 复刻：视图选项（分组方式 按工作区/单列表、排序 最近更新/按名称、归档筛选 隐藏/全部/仅已归档）、会话搜索（含清除/结果/已归档标记）、工作区行展开/折叠+文件夹图标+定宽操作区不遮挡、会话行 role=treeitem+状态点+标题省略+相对时间+悬停快捷置顶/归档/菜单、会话菜单（重命名/置顶/取消置顶/已读未读/分叉/复制 Session ID/移动工作区/归档/取消归档/删除会话）、工作区菜单（新建对话/重命名/管理/归档所有会话/删除工作区）、hover 信息卡（fixed 弹出不被遮挡）、菜单 fixed 弹出不被容器裁切；切换工作区/会话状态；活动会话高亮；会话删除后同步清理当前会话。 |
+| AC-191 | 资源库修复：图片卡片高度自适应（不再与文件名/元数据重叠），真实缩略图懒加载（IntersectionObserver + libraryPreview），文件名 2 行截断、目录+大小独立一行，文件列表行高度自适应；tablist/tab 语义、骨架屏、空态引导、根目录路径省略/tooltip；后端库扫描跳过 build/resources/release/coverage/target/__MACOSX。 |
+| AC-192 | 逐页修复：全局按钮高度 auto+min-height（解决 Settings 常用设置列表、Library 卡片、卡片内按钮被全局 32px 固定高度挤压/重叠）；Settings 链接行高、侧栏设置选中态、主区底部安全留白；Agents 顶部常驻创建/保存按钮、分区添加禁用、上下移 aria-label；Cron 空详情文案、表单吸底；Chat 失效 session 清理且删除当前会话后回到空态。 |
+| AC-193 | Electron smoke 扩展真实数据审计：seed 工作区/会话/图片后检查侧栏 footer 与工作区列表不重叠、hover 信息卡弹出、会话菜单含删除会话、资源库卡片缩略图/文件名/元数据无重叠；a11y 审计在 populated 侧栏通过；验证 test_r64 + 全量 + smoke + TDD valid。 |

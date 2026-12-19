@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r63",
+  "plan_revision": "r64",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r63",
+  "spec_revision": "r64",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -323,7 +323,11 @@
     "AC-186",
     "AC-187",
     "AC-188",
-    "AC-189"
+    "AC-189",
+    "AC-190",
+    "AC-191",
+    "AC-192",
+    "AC-193"
   ],
   "tasks": [
     {
@@ -3733,6 +3737,29 @@
       "parallel_eligible": false,
       "depends_on": [
         "T132"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T134",
+      "type": "code",
+      "objective": "复刻 DeepSeek 工作区侧栏，修复资源库与逐页前端问题并完成运行时审计。",
+      "scope": "apps/desktop, src/fish_harness/desktop_api.py, tests/",
+      "files": [
+        "apps/desktop/src/WorkspaceBrowser.tsx",
+        "apps/desktop/src/pages/Library.tsx",
+        "apps/desktop/src/styles.css",
+        "apps/desktop/electron/main.mjs"
+      ],
+      "checks": [
+        "tests/test_r64_workspace_library_audit.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T133"
       ],
       "reviewer": "reviewer-1"
     }

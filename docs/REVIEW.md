@@ -429,3 +429,11 @@
 
 - 安全 AST 解析 + React 渲染；Chat 与侧栏对话 assistant 消息支持 Markdown；代码块复制、表格、列表、引用、链接/图片安全白名单；CSP 允许 https 图片。
 - 验证：test_r63；vitest 15；Electron smoke（含 a11y_issues=0）；Python 564 tests OK（skipped 94）；TDD valid。
+
+## r64 — DeepSeek 工作区侧栏复刻 + 资源库/逐页前端问题修复
+
+- WorkspaceBrowser 新组件：视图选项/搜索/归档筛选/hover 信息卡/固定 popover/完整会话菜单（含删除）/工作区菜单/活动会话同步；Chat 失效 session 清理。
+- Library 卡片重写（真实缩略图、无重叠、tab 语义、空态、骨架屏）；后端跳过构建/SDK 目录。
+- 全局按钮高度 auto 修复 Settings/Library/卡片按钮重叠；Agents 顶部常驻 CTA；Cron 空详情与吸底操作栏。
+- 运行时 smoke：sidebar footer 无重叠、会话菜单含删除、hover 信息卡、library 卡片无重叠且缩略图加载、a11y=0。
+- 验证：test_r64；npm typecheck/vitest 15/smoke；Python 572 tests OK（skipped 94）；TDD valid。

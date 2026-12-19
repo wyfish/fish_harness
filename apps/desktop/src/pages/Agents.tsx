@@ -93,7 +93,7 @@ export default function AgentsPage({ api, notify, onChanged }: { api: FishAPI; n
           <Card title="智能体分区" actions={
             <div className="row gap">
               <input aria-label="新分区名称" placeholder="新分区名称" value={newSection} onChange={(e) => setNewSection(e.target.value)} />
-              <button className="small" onClick={async () => {
+              <button className="small" disabled={!newSection.trim()} onClick={async () => {
                 if (!newSection.trim()) return
                 try { await api.createAgentSection(newSection.trim()); setNewSection(''); await load() } catch (err: any) { notify(err.message) }
               }}>添加</button>
@@ -104,8 +104,8 @@ export default function AgentsPage({ api, notify, onChanged }: { api: FishAPI; n
               <div className="list-row" key={section.id}>
                 <span>{section.name}</span>
                 <div className="row gap">
-                  <button className="small secondary" onClick={async () => { try { await api.moveAgentSection(section.id, -1); await load() } catch (err: any) { notify(err.message) } }}>↑</button>
-                  <button className="small secondary" onClick={async () => { try { await api.moveAgentSection(section.id, 1); await load() } catch (err: any) { notify(err.message) } }}>↓</button>
+                  <button className="small secondary" aria-label="上移分区" title="上移分区" onClick={async () => { try { await api.moveAgentSection(section.id, -1); await load() } catch (err: any) { notify(err.message) } }}>↑</button>
+                  <button className="small secondary" aria-label="下移分区" title="下移分区" onClick={async () => { try { await api.moveAgentSection(section.id, 1); await load() } catch (err: any) { notify(err.message) } }}>↓</button>
                   <button className="small secondary" onClick={async () => {
                     const name = await promptText({ title: '重命名分区', label: '分区名称', defaultValue: section.name, required: true, confirmLabel: '重命名' })
                     if (name?.trim()) { try { await api.renameAgentSection(section.id, name.trim()); await load() } catch (err: any) { notify(err.message) } }
@@ -142,7 +142,12 @@ export default function AgentsPage({ api, notify, onChanged }: { api: FishAPI; n
             {!agents.length && <Empty>暂无智能体</Empty>}
           </Card>
         </div>
-        <Card title={editing ? `编辑智能体：${editing}` : '新建智能体'} actions={editing ? <button className="small secondary" onClick={reset}>取消编辑</button> : null}>
+        <Card title={editing ? `编辑智能体：${editing}` : '新建智能体'} actions={
+          <div className="row gap">
+            <button className="small" disabled={!draft.name.trim()} onClick={() => void save()}>{editing ? '保存修改' : '创建智能体'}</button>
+            {editing && <button className="small secondary" onClick={reset}>取消编辑</button>}
+          </div>
+        }>
           <div className="form-grid">
             <label>名称（ID）<input value={draft.name} disabled={Boolean(editing)} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="例如 reviewer" /></label>
             <label>显示名称<input value={draft.display_name || ''} onChange={(e) => setDraft({ ...draft, display_name: e.target.value })} /></label>

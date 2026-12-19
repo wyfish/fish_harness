@@ -194,7 +194,7 @@ export default function CronPage({ api, notify, onChanged }: { api: FishAPI; not
                 })}
               </Card>
             ) : (
-              <Card title="任务详情"><Empty>选择一个任务，或在下方新建。</Empty></Card>
+              <Card title="任务详情"><Empty>{jobs.length ? '选择一个任务查看详情。' : '创建任务后在此查看详情。'}</Empty></Card>
             )}
             {templates.length > 0 && (
               <Card title="推荐模板">
@@ -230,7 +230,7 @@ export default function CronPage({ api, notify, onChanged }: { api: FishAPI; not
                 ? <label className="stack-label">提示词<textarea value={draft.prompt} onChange={(e) => setDraft({ ...draft, prompt: e.target.value })} /></label>
                 : <label className="stack-label">脚本（sh -c）<textarea value={draft.script} onChange={(e) => setDraft({ ...draft, script: e.target.value })} /></label>}
               <div className="muted small" id="cron-next-run">下次运行：{selectedJob?.next_run_at || '创建任务后按调度计算并显示在任务详情中'}</div>
-              <div className="row gap"><button onClick={() => void create()} disabled={!draft.name.trim()}>创建任务</button><span className="muted small">{short(selectedJob?.repeat || {}, 120)}</span></div>
+              <div className="row gap wrap form-actions"><button onClick={() => void create()} disabled={!draft.name.trim()}>创建任务</button><span className="muted small">{short(selectedJob?.repeat || {}, 120)}</span></div>
             </Card>
           </section>
         </div>

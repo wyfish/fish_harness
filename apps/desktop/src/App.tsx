@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
 import { FishAPI, getDesktopConfig, type DesktopConfig } from './api'
 import Chat from './Chat'
+import WorkspaceBrowser from './WorkspaceBrowser'
 import { Badge, Card, DialogHost, Empty, PageHeader, Pre, Skeleton, Stat, confirmDanger, promptText, type Notify } from './ui'
 
 const AgentsPage = lazy(() => import('./pages/Agents'))
@@ -129,11 +130,11 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
   const [theme, setThemeState] = useState(() => localStorage.getItem('fish.theme.v2') || 'light')
   const [fontScale, setFontScaleState] = useState(() => Number(localStorage.getItem('fish.fontScale') || 1))
   const [navQuery, setNavQuery] = useState('')
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteQuery, setPaletteQuery] = useState('')
   const [openSessionRequest, setOpenSessionRequest] = useState<{ id: string; nonce: number } | null>(null)
   const [newChatNonce, setNewChatNonce] = useState(0)
+  const [activeSessionId, setActiveSessionId] = useState(() => localStorage.getItem('fish.currentSession') || '')
   const [backendOffline, setBackendOffline] = useState(false)
   const paletteInputRef = useRef<HTMLInputElement | null>(null)
 
@@ -245,19 +246,8 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
     return [...pages, ...actions]
   }, [paletteQuery, theme])
 
-  const sessionsByWorkspace = useMemo(() => {
-    const active = sessions.filter((row) => !row.archived)
-    const map = new Map<string, any[]>()
-    for (const row of active) {
-      const key = row.workspace_id && workspaces.some((ws) => ws.id === row.workspace_id) ? row.workspace_id : 'ungrouped'
-      if (!map.has(key)) map.set(key, [])
-      map.get(key)!.push(row)
-    }
-    for (const rows of map.values()) rows.sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
-    return map
-  }, [sessions, workspaces])
-
   const openSession = (id: string) => {
+    setActiveSessionId(id)
     setOpenSessionRequest({ id, nonce: Date.now() })
     setPage('chat'); setSidebarOpen(false)
   }
@@ -283,8 +273,6 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
       try { await api.deleteWorkspace(workspace.slug || workspace.id); notify('已删除工作区'); await refreshAll() } catch (err: any) { notify(err.message) }
     }
   }
-
-  const ungrouped = sessionsByWorkspace.get('ungrouped') || []
 
   return (
     <div className={`shell ${sidebarOpen ? 'sidebar-open' : ''}`}>
@@ -313,74 +301,27 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
             </button>
           ))}
         </nav>
-        <div className="workspace-browser" aria-label="工作区">
-          <div className="workspace-head">
-            <span className="workspace-title">工作区</span>
-            <button className="workspace-add" onClick={() => void addWorkspace()} title="添加工作区" aria-label="添加工作区"><NavIcon id="plus" size={14} /></button>
-          </div>
-          <div className="workspace-list">
-            {!workspaces.length && (
-              <div className="workspace-empty">
-                <div className="muted small">还没有工作区</div>
-                <button className="small secondary workspace-empty-cta" onClick={() => void addWorkspace()}>新建工作区…</button>
-              </div>
-            )}
-            {workspaces.map((workspace: any) => {
-              const isOpen = expanded[workspace.id] !== false
-              const rows = sessionsByWorkspace.get(workspace.id) || []
-              return (
-                <div key={workspace.id} className="workspace-node">
-                  <div className="workspace-row">
-                    <button className="workspace-toggle" onClick={() => setExpanded((prev) => ({ ...prev, [workspace.id]: !isOpen }))} aria-label="展开/折叠工作区"><NavIcon id={isOpen ? 'chevron_down' : 'chevron_right'} size={12} /></button>
-                    <span className="workspace-icon"><NavIcon id="workspace" size={14} /></span>
-                    <button className="workspace-name" onClick={() => void api.useWorkspace(workspace.slug || workspace.id).then(() => { notify(`当前工作区：${workspace.name}`); return refreshAll() }).catch((err: any) => notify(err.message))} title={workspace.primary_path}>{workspace.name}</button>
-                    <span className="workspace-count">{rows.length}</span>
-                    <button className="workspace-action" title="在工作区新建对话" aria-label={`在工作区 ${workspace.name} 新建对话`} onClick={() => void workspaceMenu(workspace, 'new')}><NavIcon id="plus" size={13} /></button>
-                    <details className="workspace-menu">
-                      <summary title="工作区菜单" aria-label={`工作区 ${workspace.name} 菜单`}><NavIcon id="more" size={14} /></summary>
-                      <div className="menu-pop">
-                        <button onClick={() => void workspaceMenu(workspace, 'new')}>新建对话</button>
-                        <button onClick={() => void workspaceMenu(workspace, 'rename')}>重命名工作区</button>
-                        <button onClick={() => void workspaceMenu(workspace, 'manage')}>在工作区设置中管理</button>
-                        <button className="danger" onClick={() => void workspaceMenu(workspace, 'delete')}>删除工作区</button>
-                      </div>
-                    </details>
-                  </div>
-                  {isOpen && (
-                    <div className="workspace-sessions">
-                      {rows.map((row: any) => (
-                        <button key={row.id} className={`workspace-session ${openSessionRequest?.id === row.id ? 'active' : ''}`} onClick={() => openSession(row.id)} title={row.title || row.id}>
-                          <span>{row.pinned ? '📌 ' : ''}{row.title || '未命名会话'}</span>
-                          {row.unread && <span className="unread-dot" />}
-                        </button>
-                      ))}
-                      {!rows.length && <div className="muted small workspace-empty">暂无会话</div>}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-            {ungrouped.length > 0 && (
-              <div className="workspace-node">
-                <div className="workspace-row">
-                  <button className="workspace-toggle" onClick={() => setExpanded((prev) => ({ ...prev, ungrouped: prev.ungrouped === false ? true : false }))}><NavIcon id={expanded.ungrouped !== false ? 'chevron_down' : 'chevron_right'} size={12} /></button>
-                  <span className="workspace-icon"><NavIcon id="workspace" size={14} /></span>
-                  <span className="workspace-name static">未分组</span>
-                  <span className="workspace-count">{ungrouped.length}</span>
-                </div>
-                {expanded.ungrouped !== false && (
-                  <div className="workspace-sessions">
-                    {ungrouped.map((row: any) => (
-                      <button key={row.id} className={`workspace-session ${openSessionRequest?.id === row.id ? 'active' : ''}`} onClick={() => openSession(row.id)} title={row.title || row.id}>
-                        <span>{row.pinned ? '📌 ' : ''}{row.title || '未命名会话'}</span>
-                        {row.unread && <span className="unread-dot" />}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+        <div className="workspace-region workspace-browser-shell" aria-label="工作区">
+        <WorkspaceBrowser
+          emptyCtaLabel="新建工作区…" ungroupedLabel="未分组"
+          api={api}
+          notify={notify}
+          workspaces={workspaces}
+          sessions={sessions}
+          activeSessionId={activeSessionId}
+          onOpenSession={openSession}
+          onSessionDeleted={(id) => {
+            localStorage.removeItem('fish.currentSession')
+            if (activeSessionId === id) setActiveSessionId('')
+            if (openSessionRequest?.id === id) setOpenSessionRequest({ id: '', nonce: Date.now() })
+          }}
+          onNewInWorkspace={(workspace) => newSessionInWorkspace(workspace)}
+          onRenameWorkspace={(workspace) => workspaceMenu(workspace, 'rename')}
+          onManageWorkspace={(workspace) => workspaceMenu(workspace, 'manage')}
+          onDeleteWorkspace={(workspace) => workspaceMenu(workspace, 'delete')}
+          onAddWorkspace={addWorkspace}
+          refreshAll={refreshAll}
+        />
         </div>
         <div className="sidebar-foot">
           <button className="nav-item settings-entry" onClick={() => navigate('settings')} aria-current={page === 'settings' ? 'page' : undefined}>
@@ -398,7 +339,8 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
       <main className={`main ${page === 'chat' ? 'main-chat' : ''}`} data-page={page}>
         <Suspense fallback={<div className="page-loading" role="status" aria-live="polite">正在加载页面…</div>}>
         {page === 'chat' && <Chat api={api} config={config} notify={notify} overview={overview} doctor={doctor} workspaces={workspaces} sessions={sessions}
-          refreshAll={refreshAll} onOpenPage={navigate} openSessionRequest={openSessionRequest} newChatNonce={newChatNonce} />}
+          refreshAll={refreshAll} onOpenPage={navigate} openSessionRequest={openSessionRequest} newChatNonce={newChatNonce}
+          onSessionChange={setActiveSessionId} />}
         {page === 'overview' && <OverviewPage api={api} overview={overview} doctor={doctor} refreshAll={refreshAll} onOpenPage={navigate} />}
         {page === 'sessions' && <SessionsPage api={api} sessions={sessions} refreshAll={refreshAll} notify={notify} onOpenSession={openSession} />}
         {page === 'agents' && <AgentsPage api={api} notify={notify} onChanged={refreshAll} />}

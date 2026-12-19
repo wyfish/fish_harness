@@ -1301,7 +1301,9 @@ _SESSION_COLORS = {"red", "orange", "yellow", "green", "blue", "purple", "pink",
 
 _IMAGE_EXTS = {"png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "heic", "heif", "tif", "tiff"}
 _LIBRARY_SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", ".hermes",
-                      ".idea", ".vscode", "dist", ".mypy_cache", ".pytest_cache"}
+                      ".idea", ".vscode", "dist", "build", "resources", "release", "coverage",
+                      "target", "__MACOSX", ".next", ".nuxt", ".cache", ".turbo",
+                      ".mypy_cache", ".pytest_cache"}
 
 
 def _iso_mtime(path: pathlib.Path) -> str:

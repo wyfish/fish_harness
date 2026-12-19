@@ -26,6 +26,7 @@ type ChatProps = {
   onOpenPage: (page: string) => void
   openSessionRequest: { id: string; nonce: number } | null
   newChatNonce?: number
+  onSessionChange?: (id: string) => void
 }
 
 function eventsToMessages(events: any[]): Message[] {
@@ -87,7 +88,7 @@ function MessageBubble({ message, showReasoning }: { message: Message; showReaso
 }
 
 export default function Chat(props: ChatProps) {
-  const { api, config, notify, overview, doctor, workspaces, sessions, refreshAll, onOpenPage, openSessionRequest, newChatNonce } = props
+  const { api, config, notify, overview, doctor, workspaces, sessions, refreshAll, onOpenPage, openSessionRequest, newChatNonce, onSessionChange } = props
   const [sessionId, setSessionId] = useState<string>(() => localStorage.getItem('fish.currentSession') || '')
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
@@ -138,6 +139,8 @@ export default function Chat(props: ChatProps) {
     setSessionId(openSessionRequest.id)
   }, [openSessionRequest?.nonce])
 
+  useEffect(() => { onSessionChange?.(sessionId) }, [sessionId])
+
   useEffect(() => {
     if (!newChatNonce) return
     stopPolling()
@@ -147,6 +150,17 @@ export default function Chat(props: ChatProps) {
     setLiveText(''); setLiveReasoning(''); setLiveTools([])
     localStorage.removeItem('fish.currentSession')
   }, [newChatNonce])
+
+  const clearStaleSession = (message: string) => {
+    if (!message.includes('unknown session')) return false
+    localStorage.removeItem('fish.currentSession')
+    setSessionId('')
+    setMessages([])
+    setError('')
+    notify('会话不存在或已删除，已返回新对话')
+    void refreshAll()
+    return true
+  }
 
   useEffect(() => {
     if (!sessionId) { setMessages([]); return }
@@ -160,7 +174,10 @@ export default function Chat(props: ChatProps) {
       if (row.provider) setProvider(String(row.provider).replace(/^custom:/, ''))
       if (row.agent) setAgent(row.agent)
       if (row.reasoning_effort !== undefined) setReasoningEffort(row.reasoning_effort || '')
-    }).catch((err: any) => setError(err.message))
+    }).catch((err: any) => {
+      const message = String(err?.message || err || '')
+      if (!clearStaleSession(message)) setError(message)
+    })
   }, [sessionId])
 
   useEffect(() => () => { stopRef.current = true; streamAbortRef.current?.abort(); if (pollRef.current) window.clearInterval(pollRef.current) }, [])
@@ -467,7 +484,8 @@ export default function Chat(props: ChatProps) {
                   <SessionRow key={row.id} row={row} active={row.id === sessionId}
                     workspaces={workspaces} api={api}
                     onSelect={() => { setSessionId(row.id); setWorkspace(row.workspace_id || '') }}
-                    onAction={sessionAction} />
+                    onAction={sessionAction}
+                    onDeleted={() => { if (row.id === sessionId) { setSessionId(''); setWorkspace(''); localStorage.removeItem('fish.currentSession') } }} />
                 ))}
               </div>
             ))}
@@ -595,9 +613,10 @@ function FishMark() {
   )
 }
 
-function SessionRow({ row, active, workspaces, api, onSelect, onAction }: {
+function SessionRow({ row, active, workspaces, api, onSelect, onAction, onDeleted }: {
   row: any; active: boolean; workspaces: any[]; api: FishAPI; onSelect: () => void
   onAction: (fn: () => Promise<any>, ok: string) => Promise<void>
+  onDeleted?: () => void
 }) {
   const [menu, setMenu] = useState(false)
   return (
@@ -624,7 +643,7 @@ function SessionRow({ row, active, workspaces, api, onSelect, onAction }: {
             <option value="">未分组</option>
             {workspaces.map((item: any) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-          <button className="danger" onClick={async () => { setMenu(false); if (await confirmDanger('删除该会话？', '删除会话')) void onAction(() => api.deleteSession(row.id), '已删除会话') }}>删除会话</button>
+          <button className="danger" onClick={async () => { setMenu(false); if (await confirmDanger('删除该会话？', '删除会话')) { await onAction(() => api.deleteSession(row.id), '已删除会话'); onDeleted?.() } }}>删除会话</button>
         </div>
       )}
     </div>

@@ -665,3 +665,35 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 安全：原始 HTML 只作为文本转义显示；URL 仅允许 http/https/mailto，拒绝 javascript:/data:；外部链接经 preload openExternal 打开（target=_blank + rel=noopener noreferrer）；图片仅 http/https；CSP img-src 增加 https:。
 - 体验：围栏代码块带语言标签与“复制/已复制”按钮；表格横向滚动；任务列表使用 ☑/☐；侧栏对话同步渲染；CSS 使用 dsw 令牌适配浅深色。
 - 验证：`markdown-core.test.ts` 6 项；npm typecheck/vitest 15、smoke；Python 564 tests OK（skipped 94）；TDD valid。
+
+## v0.64 DeepSeek 工作区侧栏复刻 + 全站前端问题审计与修复（r64）
+
+### 工作区侧栏（WorkspaceBrowser.tsx，按 DeepSeek Harness 复刻）
+- 分区头部：视图选项（分组方式 按工作区/单列表、排序 最近更新/按名称、筛选 隐藏已归档/全部对话（显示已归档）/仅已归档，localStorage 持久化）+ 添加工作区。
+- 会话搜索：搜索会话名称（标题/ID/工作区/归档状态），清除按钮，结果行显示标题+工作区+已归档/已置顶；已归档不可直接打开；空结果提示。
+- 工作区行：展开/折叠按钮、打开/关闭文件夹图标、名称省略、会话计数、定宽操作区（新建会话+菜单），操作区 flex 不挤压标题；右击/菜单打开固定定位 popover（不被侧栏 overflow 裁切）。
+- 会话行：role=treeitem、aria-selected、状态点/未读点/归档图标、标题省略、已置顶图标、相对时间、悬停快捷置顶/归档/菜单（focus-within 同样可见）。
+- 会话菜单：重命名、置顶/取消置顶、标为已读/未读、分叉会话、复制 Session ID、移动到工作区、归档/取消归档、删除会话（二次确认，删除当前会话同步清理活动会话与 localStorage）；置顶/归档支持撤销 toast。
+- 工作区菜单：新建对话、重命名工作区、在工作区设置中管理、归档所有会话、删除工作区。
+- 悬停信息卡：650ms 延迟 fixed 弹出（工作区：名称/路径/创建时间/会话数；会话：标题/工作区/更新时间/状态），pointer-events:none，不被容器或状态栏遮挡。
+- 活动会话：App 维护 activeSessionId，Chat onSessionChange 同步；sidebar 高亮；删除/失效会话自动回到空态。
+- 失效 session 修复：Chat 加载 unknown session 时清 localStorage + 清 error + 返回新对话，不再显示红色错误条。
+
+### 资源库（Library.tsx）
+- 根因：全局 button 固定 height:32px 导致 image-card / settings-link 等内容溢出重叠；资源库图片卡片高度塌陷、文件名/目录/大小叠在一起。
+- 图片卡片：真实缩略图懒加载（IntersectionObserver + libraryPreview，传相对路径修复预览 400），缩略图 4:3、object-fit:cover，文件名 2 行 clamp，目录+大小独立单行省略，卡片 height:auto，网格对齐。
+- 文件/链接列表行 height:auto、min-height；tablist/tab/aria-selected；骨架屏；空态文案与引导；根目录路径中间省略 + title 全路径。
+- 后端 _LIBRARY_SKIP_DIRS 增加 build/resources/release/coverage/target/__MACOSX/.next/.nuxt/.cache/.turbo，避免 SDK/构建图标污染用户资源库。
+
+### 全局与逐页修复
+- 全局 button: min-height:32px; height:auto（修复 Settings 常用设置列表重叠、Library/卡片内按钮被固定高度挤压）；.main 底部留白 56px；设置侧栏 entry[aria-current] 高亮；settings-link min-height:44px。
+- Agents：表单卡片头部常驻创建/保存按钮；分区添加空值禁用；上移/下移 aria-label。
+- Cron：无任务时任务详情提示“创建任务后在此查看详情。”；创建操作栏 form-actions。
+- 全站逐页截图审计（chat/sessions/agents/connections/market/library/cron/workspaces/mcp/gateway/models/config/settings）并修复系统性按钮高度/底部安全区问题。
+
+### 运行时审计（Electron smoke）
+- seed Smoke Workspace + 两个会话 + smoke.png 后运行：
+  - checkSidebarLayout：sidebar footer 可见且不与 workspace-list 重叠（footerOverlap=false）。
+  - checkWorkspaceMenu：hover 信息卡出现；会话菜单包含“删除会话”；Escape 关闭 popover。
+  - checkLibraryLayout：卡片存在、缩略图加载、缩略图/文件名/目录大小几何无重叠、卡片之间无重叠。
+  - 全页面 a11y issueCount=0。
