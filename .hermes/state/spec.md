@@ -748,3 +748,16 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-142 | 桌面入口拆分：`desktop/AppEntry.swift` 承载 FishHarnessApp/SmokeRunner/Launcher，AppDelegate（含 FISH_SNAPSHOT_PATH）保留在 FishHarnessApp.swift；build 脚本编译 AppEntry.swift 与 Core 源码。 |
 | AC-143 | Developer ID 签名/Notarization 流水线：`desktop/FishHarness.entitlements`、Info.plist 麦克风说明、`scripts/sign_notarize.sh`（--options runtime/--timestamp/--entitlements、components 签名、notarytool submit --wait、stapler staple/validate、spctl assess、preflight 身份/凭据检查且不泄漏密钥）；无证书时 --preflight 明确输出 DEVELOPER_ID_MISSING/NOTARY_CREDENTIALS_MISSING。 |
 | AC-144 | 测试 3 项新增；全量 518 测试、桌面构建（内嵌运行时）、文档、证据、提交；TDD valid。 |
+
+---
+
+# Spec Revision r46 — 真实 DeepSeek 多场景 E2E + 桌面新能力 UI 闭环 + AX/截图回归
+
+## Acceptance Criteria (r46)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-145 | `scripts/e2e/deepseek_scenarios_e2e.py` 使用真实 DeepSeek 完成：流式 SSE（/sessions/{id}/chat/stream + 事件/SSE）、工具审批（rules ask + /runs/{id}/approvals 允许）、上下文压缩（/sessions/{id}/compact 且 summary 非空）、错误隔离/恢复（invalid model -> error -> valid model 恢复）、并发 HTTP 对话（两个并发请求均成功）；key 不打印；缺 key 诚实 SKIP。 |
+| AC-146 | 桌面 UI 闭环：CUA 状态 helper/辅助功能/屏幕录制/检查权限；语音 provider=openai 配置字段与保存；连接器 OAuth 授权 sheet（开始授权/回调授权码/state/完成回调）；远程消息设备 token 拉取；APIClient/Models 对应方法与类型；build 包含 ConnectorOAuthViews.swift；App 支持 FISH_INITIAL_SECTION。 |
+| AC-147 | AX/截图回归：`scripts/e2e/desktop_pages_snapshot_e2e.py` 以 FISH_INITIAL_SECTION 逐页启动 App，System Events 检查窗口进程，FISH_SNAPSHOT_PATH 生成 PNG 并验证尺寸/大小（plugins/connections/gateway/reviews）；实际运行通过并保存报告。 |
+| AC-148 | 测试 3 项新增；全量 521 测试、构建（内嵌运行时）、DeepSeek 多场景实跑、文档、证据、提交；TDD valid。 |

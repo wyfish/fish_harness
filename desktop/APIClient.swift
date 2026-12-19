@@ -29,7 +29,8 @@ final class APIClient {
         value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? value
     }
 
-    private func makeRequest(_ method: String, _ path: String, body: [String: Any]?) throws -> URLRequest {
+    private func makeRequest(_ method: String, _ path: String, body: [String: Any]?,
+                             deviceToken: String? = nil) throws -> URLRequest {
         guard let base = baseURL, let url = URL(string: base.absoluteString + path) else {
             throw APIError(message: "后端尚未就绪")
         }
@@ -37,6 +38,9 @@ final class APIClient {
         request.httpMethod = method
         if !token.isEmpty {
             request.setValue(token, forHTTPHeaderField: "X-Fish-Token")
+        }
+        if let deviceToken = deviceToken, !deviceToken.isEmpty {
+            request.setValue(deviceToken, forHTTPHeaderField: "X-Fish-Device-Token")
         }
         if let body = body {
             request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [])
@@ -515,10 +519,40 @@ final class APIClient {
     func voiceConfig() async throws -> VoiceConfig {
         try await get("/voice/config")
     }
-    func updateVoiceConfig(inputEnabled: Bool, outputEnabled: Bool) async throws -> VoiceConfig {
-        try await send("POST", "/voice/config",
-                       body: ["input_enabled": inputEnabled, "output_enabled": outputEnabled],
-                       as: VoiceConfig.self)
+    func updateVoiceConfig(inputEnabled: Bool, outputEnabled: Bool, provider: String? = nil,
+                           baseURL: String? = nil, model: String? = nil,
+                           ttsModel: String? = nil, voice: String? = nil,
+                           apiKeyEnv: String? = nil) async throws -> VoiceConfig {
+        var body: [String: Any] = ["input_enabled": inputEnabled, "output_enabled": outputEnabled]
+        if let provider = provider { body["provider"] = provider }
+        if let baseURL = baseURL { body["base_url"] = baseURL }
+        if let model = model { body["model"] = model }
+        if let ttsModel = ttsModel { body["tts_model"] = ttsModel }
+        if let voice = voice { body["voice"] = voice }
+        if let apiKeyEnv = apiKeyEnv { body["api_key_env"] = apiKeyEnv }
+        return try await send("POST", "/voice/config", body: body, as: VoiceConfig.self)
+    }
+
+    func connectorOAuthStart(_ id: String) async throws -> ConnectorOAuthStartResponse {
+        try await get("/connectors/\(APIClient.enc(id))/oauth/start")
+    }
+
+    func connectorOAuthCallback(_ id: String, code: String, state: String) async throws -> ConnectorOAuthCallbackResponse {
+        try await send("POST", "/connectors/\(APIClient.enc(id))/oauth/callback",
+                       body: ["code": code, "state": state],
+                       as: ConnectorOAuthCallbackResponse.self)
+    }
+
+    func remoteClientStatus(deviceToken: String) async throws -> RemoteClientStatusResponse {
+        let request = try makeRequest("GET", "/remote/client/status", body: nil,
+                                      deviceToken: deviceToken)
+        return try decode(RemoteClientStatusResponse.self, from: try await perform(request))
+    }
+
+    func remoteClientMessages(deviceToken: String) async throws -> RemoteMessagesResponse {
+        let request = try makeRequest("GET", "/remote/client/messages", body: nil,
+                                      deviceToken: deviceToken)
+        return try decode(RemoteMessagesResponse.self, from: try await perform(request))
     }
     func voiceTranscribe(audioBase64: String, filename: String = "audio.wav") async throws -> VoiceTranscriptResponse {
         try await send("POST", "/voice/transcribe",

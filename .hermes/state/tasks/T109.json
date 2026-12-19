@@ -1,0 +1,32 @@
+{
+  "id": "T109",
+  "type": "code",
+  "objective": "r46 实跑 DeepSeek 多场景、截图/AX 回归、构建、文档、证据、提交。",
+  "scope": "src/fish_harness/*, desktop/Models.swift, desktop/APIClient.swift, desktop/Views2.swift, desktop/ConnectorOAuthViews.swift, desktop/HermesPages.swift, desktop/FishHarnessApp.swift, scripts/build_desktop_app.sh, scripts/e2e/deepseek_scenarios_e2e.py, scripts/e2e/desktop_pages_snapshot_e2e.py, tests/test_r46_deepseek_scenarios_desktop_ui_ax.py",
+  "files": [
+    "src/fish_harness/*",
+    "desktop/Models.swift",
+    "desktop/APIClient.swift",
+    "desktop/Views2.swift",
+    "desktop/ConnectorOAuthViews.swift",
+    "desktop/HermesPages.swift",
+    "desktop/FishHarnessApp.swift",
+    "scripts/build_desktop_app.sh",
+    "scripts/e2e/deepseek_scenarios_e2e.py",
+    "scripts/e2e/desktop_pages_snapshot_e2e.py",
+    "tests/test_r46_deepseek_scenarios_desktop_ui_ax.py"
+  ],
+  "checks": [
+    "tests/test_r46_deepseek_scenarios_desktop_ui_ax.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T108"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r46",
+  "status": "complete"
+}

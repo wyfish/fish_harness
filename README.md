@@ -764,7 +764,7 @@ the fish Desktop shell was restructured to follow the same information architect
 - P1 接口边界：worktree 路径限制在仓库父目录并校验 branch；MCP 导入拒绝敏感路径/超大文件/非 JSON；插件索引拒绝回环/私网 URL 与重定向；远程配对 claim 5 次/60 秒限流。
 - 发布卫生：版本统一 0.2.0、补 MIT LICENSE、README 测试数修正、新增 `.github/workflows/ci.yml`；构建脚本支持 `FISH_EMBED_PYTHON` 内嵌独立 Python 运行时，App 优先使用 `Contents/Resources/python/bin/python3`。
 - 真实模型 E2E：`scripts/e2e/deepseek_e2e.py` 使用真实 `deepseek-flash` 完成工具调用写文件 + 认证桌面 HTTP 对话，结果见 `docs/E2E_R43_DEEPSEEK.md`。
-- 测试：tests/test_r43_p0_p1_hardening.py 10 项；r44 后全量 515；r45 后全量 518。
+- 测试：tests/test_r43_p0_p1_hardening.py 10 项；r44 后全量 515；r45 后全量 518；r46 后全量 522。
 
 ### 下一阶段优先级（r44）
 
@@ -784,6 +784,14 @@ the fish Desktop shell was restructured to follow the same information architect
 - Developer ID 签名/Notarization：新增 `desktop/FishHarness.entitlements`、Info.plist 麦克风/AppleEvents 说明、`scripts/sign_notarize.sh`（`codesign --options runtime --timestamp --entitlements` 签名内嵌 runtime/helper/App、`notarytool submit --wait`、`stapler staple/validate`、`spctl --assess`，`--preflight/--sign-only/--notarize-only`）。
 - 当前本机 `security find-identity` 无有效 Developer ID Application 证书、无 notary 凭据，`scripts/sign_notarize.sh --preflight` 如实返回 `SIGNING_PREFLIGHT_BLOCKED`（`DEVELOPER_ID_MISSING` / `NOTARY_CREDENTIALS_MISSING`），未伪造签名或公证结果。
 - 测试：tests/test_r45_desktop_modules_xctest_notarize.py 3 项；全量 518。
+
+### r46：真实 DeepSeek 多场景 E2E + 桌面新能力 UI 闭环 + AX/截图回归
+
+- 真实 DeepSeek 多场景（`scripts/e2e/deepseek_scenarios_e2e.py`，`deepseek-flash`）：流式 SSE、工具审批允许/拒绝、上下文压缩、无效模型错误隔离与恢复、并发 HTTP 对话，全部通过；报告 `docs/E2E_R46_DEEPSEEK.md`。发现短历史压缩后 token 可能增加（真实摘要较详细），列为后续压缩质量优化项。
+- 桌面 UI 闭环：插件页 CUA helper/辅助功能/屏幕录制状态与“检查权限”；语音 provider（命令/系统、OpenAI 兼容）配置字段与保存；连接器 OAuth 授权 sheet（开始授权、state、授权码回调、回调地址）；网关页远程设备 token 拉取远程消息。APIClient/Models 增加对应类型与方法，build 加入 `ConnectorOAuthViews.swift`。
+- AX/截图回归：新增 `scripts/e2e/desktop_pages_snapshot_e2e.py`，用 `FISH_INITIAL_SECTION` 依次启动 plugins/connections/gateway/reviews 页面，System Events AX 验证进程/窗口，`FISH_SNAPSHOT_PATH` 生成 PNG 并校验尺寸/大小；4/4 PASS，报告 `docs/E2E_R46_DESKTOP_PAGES.json`。
+- 本地 CI 等价脚本：`scripts/ci_local.sh` 实跑 compile + 522 tests + CLI/API/Core E2E + desktop core tests + desktop build，结果 `CI_LOCAL_OK`；本机仅 CLT 无 XCTest、且仓库无 remote，因此真实 `swift test` 与 GitHub Actions 仍待在带 Xcode/XCTest 的 CI 环境验证。
+- 测试：tests/test_r46_deepseek_scenarios_desktop_ui_ax.py 4 项；全量 522。
 
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 

@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "desktop modularization XCTest signing notarization",
-  "task_hash": "bbaf2fb4d54e",
+  "task": "r46 real deepseek scenarios + desktop ui ax snapshot",
+  "task_hash": "f31c2ff38fd3",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T08:48:19.879429+00:00",
+  "recorded_at": "2026-12-19T09:09:12.333278+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "ca1e044ee51e82c4",
-  "sig": "81059ef31ca98b783bbee0a3c39b1959f04bc1e4b3b1d1dfeca9f1fcefa50fe3"
+  "router_engagement": "3225760b61182bfe",
+  "sig": "dcf4b22cb321dae7e3576e95f9d37ee79dc60ec8c38df448aec7ad37c10cc9f4"
 }

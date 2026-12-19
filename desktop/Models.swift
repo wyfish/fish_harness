@@ -267,11 +267,20 @@ struct CUAAppPermission: Codable, Identifiable, Hashable {
     var id: String { app }
 }
 
+struct CUAPermissions: Codable {
+    var accessibility: Bool?
+    var screen_recording: Bool?
+    var known: Bool?
+    var error: String?
+}
+
 struct CUAStatus: Codable {
     var enabled: Bool?
     var preferences: [String: Bool]?
     var saved_apps: [CUAAppPermission]?
     var native_helper: Bool?
+    var helper_available: Bool?
+    var permissions: CUAPermissions?
     var note: String?
 }
 
@@ -288,6 +297,12 @@ struct CUAPlanResponse: Codable {
 struct VoiceConfig: Codable {
     var input_enabled: Bool?
     var output_enabled: Bool?
+    var provider: String?
+    var base_url: String?
+    var model: String?
+    var tts_model: String?
+    var voice: String?
+    var api_key_env: String?
 }
 
 struct VoiceTranscriptResponse: Codable {
@@ -318,6 +333,40 @@ struct RemoteClaimResponse: Codable {
 struct RemoteDevicesResponse: Codable {
     var devices: [RemoteDevice]?
     var count: Int?
+}
+
+struct RemoteMessage: Codable, Identifiable, Hashable {
+    var id: String
+    var device_id: String?
+    var text: String?
+    var created_at: String?
+}
+
+struct RemoteMessagesResponse: Codable {
+    var messages: [RemoteMessage]?
+    var count: Int?
+}
+
+struct RemoteClientStatusResponse: Codable {
+    var device: RemoteDevice?
+    var messages_pending: Int?
+}
+
+struct ConnectorOAuthStartResponse: Codable {
+    var connector: String?
+    var authorization_url: String?
+    var state: String?
+    var expires_in: Int?
+    var redirect_uri: String?
+    var error: String?
+}
+
+struct ConnectorOAuthCallbackResponse: Codable {
+    var ok: Bool?
+    var connected: Bool?
+    var connector: String?
+    var token_saved: Bool?
+    var error: String?
 }
 
 struct BuiltinSubagentConfig: Codable, Hashable {

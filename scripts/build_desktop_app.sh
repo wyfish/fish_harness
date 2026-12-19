@@ -40,7 +40,8 @@ swiftc -O -swift-version 5 -target "$TARGET" -sdk "$SDK_PATH" -parse-as-library 
   "$ROOT/desktop/AppearanceSettingsView.swift" \
   "$ROOT/desktop/HermesPages.swift" \
   "$ROOT/desktop/BrowserPanelView.swift" \
-  "$ROOT/desktop/ReviewWorktreeViews.swift"
+  "$ROOT/desktop/ReviewWorktreeViews.swift" \
+  "$ROOT/desktop/ConnectorOAuthViews.swift"
 
 echo "[2.5/4] compile CUA helper" >&2
 mkdir -p "$APP/Contents/Resources/bin"

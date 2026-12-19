@@ -348,3 +348,8 @@
 - FishDesktopCore SwiftPM 模块/XCTest（本地 CLT 无 XCTest 回退自测）；AppEntry 拆分；sign_notarize.sh/entitlements/preflight。
 - 本机无 Developer ID 证书/notary 凭据，preflight 如实 BLOCKED；未伪造签名/公证。
 - 测试 3 项新增；GREEN 518/518；TDD valid。
+
+## r46 — 真实 DeepSeek 多场景 + 桌面 UI 闭环 + AX/截图（T108–T109）
+
+- 真实 DeepSeek 6 场景通过；桌面 CUA/语音/OAuth/远程 UI 闭环；4 页面 AX+PNG 回归通过；本地 CI 等价 CI_LOCAL_OK。
+- 测试 4 项新增；GREEN 522/522；TDD valid。真实 XCTest/远程 GitHub Actions 仍受本机无 Xcode/无 remote 限制。

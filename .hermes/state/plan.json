@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r45",
+  "plan_revision": "r46",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r45",
+  "spec_revision": "r46",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -278,7 +278,11 @@
     "AC-141",
     "AC-142",
     "AC-143",
-    "AC-144"
+    "AC-144",
+    "AC-145",
+    "AC-146",
+    "AC-147",
+    "AC-148"
   ],
   "tasks": [
     {
@@ -3077,6 +3081,65 @@
         "T106"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T108",
+      "type": "code",
+      "objective": "实现 r46 DeepSeek 多场景脚本、桌面 CUA/语音/OAuth/远程 UI 闭环与 AX/截图脚本。",
+      "scope": "src/fish_harness/*, desktop/Models.swift, desktop/APIClient.swift, desktop/Views2.swift, desktop/ConnectorOAuthViews.swift, desktop/HermesPages.swift, desktop/FishHarnessApp.swift, scripts/build_desktop_app.sh, scripts/e2e/deepseek_scenarios_e2e.py, scripts/e2e/desktop_pages_snapshot_e2e.py",
+      "files": [
+        "src/fish_harness/*",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/Views2.swift",
+        "desktop/ConnectorOAuthViews.swift",
+        "desktop/HermesPages.swift",
+        "desktop/FishHarnessApp.swift",
+        "scripts/build_desktop_app.sh",
+        "scripts/e2e/deepseek_scenarios_e2e.py",
+        "scripts/e2e/desktop_pages_snapshot_e2e.py"
+      ],
+      "checks": [
+        "tests/test_r46_deepseek_scenarios_desktop_ui_ax.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T106"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T109",
+      "type": "code",
+      "objective": "r46 实跑 DeepSeek 多场景、截图/AX 回归、构建、文档、证据、提交。",
+      "scope": "src/fish_harness/*, desktop/Models.swift, desktop/APIClient.swift, desktop/Views2.swift, desktop/ConnectorOAuthViews.swift, desktop/HermesPages.swift, desktop/FishHarnessApp.swift, scripts/build_desktop_app.sh, scripts/e2e/deepseek_scenarios_e2e.py, scripts/e2e/desktop_pages_snapshot_e2e.py, tests/test_r46_deepseek_scenarios_desktop_ui_ax.py",
+      "files": [
+        "src/fish_harness/*",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/Views2.swift",
+        "desktop/ConnectorOAuthViews.swift",
+        "desktop/HermesPages.swift",
+        "desktop/FishHarnessApp.swift",
+        "scripts/build_desktop_app.sh",
+        "scripts/e2e/deepseek_scenarios_e2e.py",
+        "scripts/e2e/desktop_pages_snapshot_e2e.py",
+        "tests/test_r46_deepseek_scenarios_desktop_ui_ax.py"
+      ],
+      "checks": [
+        "tests/test_r46_deepseek_scenarios_desktop_ui_ax.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T108"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -3112,7 +3175,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "desktop module + XCTest + signing pipeline",
+  "next": "r46 scenarios + ui ax snapshot",
   "revisions": {
     "r11": {
       "tasks": [

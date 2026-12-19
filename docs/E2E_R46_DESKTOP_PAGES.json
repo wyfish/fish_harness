@@ -1,0 +1,81 @@
+{
+  "ok": true,
+  "pages": {
+    "plugins": {
+      "ok": true,
+      "ax": {
+        "found": true,
+        "name": "FishHarness",
+        "windows": 1,
+        "title": "",
+        "size": [
+          1200,
+          754
+        ]
+      },
+      "png": {
+        "bytes": 187598,
+        "width": 2400,
+        "height": 1508
+      },
+      "exit_code": 0
+    },
+    "connections": {
+      "ok": true,
+      "ax": {
+        "found": true,
+        "name": "FishHarness",
+        "windows": 1,
+        "title": "",
+        "size": [
+          1200,
+          754
+        ]
+      },
+      "png": {
+        "bytes": 312717,
+        "width": 2400,
+        "height": 1508
+      },
+      "exit_code": 0
+    },
+    "gateway": {
+      "ok": true,
+      "ax": {
+        "found": true,
+        "name": "FishHarness",
+        "windows": 1,
+        "title": "",
+        "size": [
+          1200,
+          754
+        ]
+      },
+      "png": {
+        "bytes": 275957,
+        "width": 2400,
+        "height": 1508
+      },
+      "exit_code": 0
+    },
+    "reviews": {
+      "ok": true,
+      "ax": {
+        "found": true,
+        "name": "FishHarness",
+        "windows": 1,
+        "title": "",
+        "size": [
+          1200,
+          754
+        ]
+      },
+      "png": {
+        "bytes": 220017,
+        "width": 2400,
+        "height": 1508
+      },
+      "exit_code": 0
+    }
+  }
+}

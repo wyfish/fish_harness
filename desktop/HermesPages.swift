@@ -5,9 +5,22 @@ import AppKit
 
 struct ConnectionsView: View {
     @EnvironmentObject var model: AppModel
+    @StateObject private var oauthPresenter = ConnectorOAuthPresenter()
 
     var body: some View {
-        ConnectionsWorkspaceView(connectedTitle: "已连接", recommendedTitle: "推荐连接")
+        VStack(spacing: 0) {
+            HStack {
+                Spacer()
+                Button("连接器 OAuth 授权") { oauthPresenter.show = true }
+                    .font(FishFont.meta)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 6)
+            }
+            ConnectionsWorkspaceView(connectedTitle: "已连接", recommendedTitle: "推荐连接")
+        }
+        .sheet(isPresented: $oauthPresenter.show) {
+            ConnectorOAuthSheet()
+        }
     }
 }
 

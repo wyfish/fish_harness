@@ -333,6 +333,10 @@ final class AppModel: ObservableObject {
             let port = try startBackendSync()
             client.setPort(port)
             backendPort = port
+            if let raw = ProcessInfo.processInfo.environment["FISH_INITIAL_SECTION"],
+               let section = AppSection(rawValue: raw) {
+                selected = section
+            }
             await refreshAll()
             await restoreTerminalLayoutIfNeeded()
         } catch {

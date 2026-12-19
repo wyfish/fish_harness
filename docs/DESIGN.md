@@ -584,3 +584,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - desktop/Core: FishDesktopCore SwiftPM 包 + DesktopLogic 纯逻辑；AppModel/SessionMenuViews 复用；XCTest 用例 5 个 + 本地无 XCTest 时 SelfTestMain 回退。
 - AppEntry.swift 拆分 FishHarnessApp/SmokeRunner/Launcher（AppDelegate 与快照保留）。
 - sign_notarize.sh + entitlements + Info.plist usage + RELEASE_SIGNING.md；preflight 如实报告缺证书/凭据。
+
+## v0.46 真实 DeepSeek 多场景 + 桌面新能力 UI 闭环 + AX/截图（r46）
+
+- deepseek_scenarios_e2e：流式 SSE、审批 allow/deny、staged 压缩、无效模型恢复、并发 HTTP。
+- 桌面：CUA 权限/helper 状态、语音 openai provider 配置、ConnectorOAuthSheet、远程消息拉取、FISH_INITIAL_SECTION。
+- desktop_pages_snapshot_e2e：AX 进程/窗口 + 2400x1508 PNG 校验，4 页面 PASS；ci_local.sh 本地 CI 等价通过。

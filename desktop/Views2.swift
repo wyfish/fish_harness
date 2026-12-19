@@ -990,6 +990,12 @@ final class PluginsViewState: ObservableObject {
     @Published var cuaApp = ""
     @Published var voiceInputEnabled = false
     @Published var voiceOutputEnabled = false
+    @Published var voiceProvider = "command"
+    @Published var voiceBaseURL = ""
+    @Published var voiceModel = "whisper-1"
+    @Published var voiceTTSModel = "tts-1"
+    @Published var voiceName = "alloy"
+    @Published var voiceApiKeyEnv = ""
     @Published var voiceText = ""
     @Published var voiceTranscript = ""
     @Published var remoteCode = ""
@@ -1065,6 +1071,12 @@ struct PluginsView: View {
                     if let voice = try? await model.client.voiceConfig() {
                         state.voiceInputEnabled = voice.input_enabled ?? false
                         state.voiceOutputEnabled = voice.output_enabled ?? false
+                        state.voiceProvider = voice.provider ?? "command"
+                        state.voiceBaseURL = voice.base_url ?? ""
+                        state.voiceModel = voice.model ?? "whisper-1"
+                        state.voiceTTSModel = voice.tts_model ?? "tts-1"
+                        state.voiceName = voice.voice ?? "alloy"
+                        state.voiceApiKeyEnv = voice.api_key_env ?? ""
                     }
                 }
             }
@@ -1095,8 +1107,13 @@ struct PluginsView: View {
                         GroupBox("自动电脑操作") {
                             VStack(alignment: .leading, spacing: 8) {
                                 Toggle("启用自动电脑操作（opt-in）", isOn: $state.cuaEnabled)
-                                Text("系统权限：屏幕录制 / 辅助功能（需在系统设置中授权）")
+                                Text("原生 helper：\(state.cuaStatus?.helper_available == true ? "可用" : "未配置")")
                                     .font(FishFont.meta).foregroundStyle(.secondary)
+                                Text("辅助功能：\(state.cuaStatus?.permissions?.accessibility == true ? "已授权" : "未授权") · 屏幕录制：\(state.cuaStatus?.permissions?.screen_recording == true ? "已授权" : "未授权")")
+                                    .font(FishFont.meta).foregroundStyle(.secondary)
+                                Button("检查权限") {
+                                    Task { state.cuaStatus = try? await model.client.cuaStatus() }
+                                }
                                 Toggle("实时预览", isOn: $state.cuaShowPreviews)
                                 Toggle("显示虚拟指针与操作动画", isOn: $state.cuaShowAnimations)
                                 Toggle("允许系统鼠标键盘", isOn: $state.cuaAllowSystemInput)
@@ -1128,6 +1145,22 @@ struct PluginsView: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 Toggle("启用语音输入", isOn: $state.voiceInputEnabled)
                                 Toggle("启用语音朗读", isOn: $state.voiceOutputEnabled)
+                                Picker("语音提供商", selection: $state.voiceProvider) {
+                                    Text("命令 / 系统").tag("command")
+                                    Text("OpenAI 兼容").tag("openai")
+                                }
+                                .pickerStyle(.segmented)
+                                .labelsHidden()
+                                .frame(width: 260)
+                                if state.voiceProvider == "openai" {
+                                    TextField("base_url（OpenAI 兼容音频 API）", text: $state.voiceBaseURL).textFieldStyle(.roundedBorder)
+                                    HStack(spacing: 6) {
+                                        TextField("model（STT）", text: $state.voiceModel).textFieldStyle(.roundedBorder)
+                                        TextField("tts_model", text: $state.voiceTTSModel).textFieldStyle(.roundedBorder)
+                                        TextField("voice", text: $state.voiceName).textFieldStyle(.roundedBorder)
+                                        TextField("api_key_env", text: $state.voiceApiKeyEnv).textFieldStyle(.roundedBorder)
+                                    }
+                                }
                                 HStack {
                                     TextField("朗读文本", text: $state.voiceText).textFieldStyle(.roundedBorder)
                                     Button("朗读") {
@@ -1142,7 +1175,13 @@ struct PluginsView: View {
                                     Task {
                                         _ = try? await model.client.updateVoiceConfig(
                                             inputEnabled: state.voiceInputEnabled,
-                                            outputEnabled: state.voiceOutputEnabled)
+                                            outputEnabled: state.voiceOutputEnabled,
+                                            provider: state.voiceProvider,
+                                            baseURL: state.voiceBaseURL,
+                                            model: state.voiceModel,
+                                            ttsModel: state.voiceTTSModel,
+                                            voice: state.voiceName,
+                                            apiKeyEnv: state.voiceApiKeyEnv)
                                     }
                                 }
                             }.padding(6)
@@ -2466,6 +2505,8 @@ final class GatewayViewState: ObservableObject {
     @Published var code: String = ""
     @Published var remoteCode: String = ""
     @Published var remoteDevices: [RemoteDevice] = []
+    @Published var remoteToken = ""
+    @Published var remoteMessages: [RemoteMessage] = []
 }
 struct GatewayView: View {
 @StateObject private var state = GatewayViewState()
@@ -2539,6 +2580,22 @@ struct GatewayView: View {
                                 Button("刷新设备") {
                                     Task { state.remoteDevices = (try? await model.client.remoteDevices())?.devices ?? [] }
                                 }
+                            }
+                            HStack(spacing: 6) {
+                                TextField("设备 token", text: $state.remoteToken).textFieldStyle(.roundedBorder)
+                                Button("拉取远程消息") {
+                                    Task {
+                                        let res = try? await model.client.remoteClientMessages(
+                                            deviceToken: state.remoteToken)
+                                        state.remoteMessages = res?.messages ?? []
+                                    }
+                                }
+                                .disabled(state.remoteToken.isEmpty)
+                            }
+                            Text("远程消息").font(FishFont.meta).foregroundStyle(.secondary)
+                            ForEach(state.remoteMessages) { message in
+                                Text("\(message.device_id ?? "") · \(message.text ?? "")")
+                                    .font(FishFont.mono).textSelection(.enabled)
                             }
                             Text("设备配对与已登记设备").font(FishFont.meta).foregroundStyle(.secondary)
                             ForEach(state.remoteDevices) { device in
