@@ -16,7 +16,6 @@ struct RightOverviewPanel: View {
         ("terminal", "终端", "切换到终端"),
         ("browser", "浏览器", "切换到浏览器"),
         ("side", "侧栏对话", "切换到侧栏对话"),
-        ("trajectory", "轨迹", "切换到轨迹"),
     ]
 
     var body: some View {
@@ -76,7 +75,6 @@ struct RightOverviewPanel: View {
             case "terminal": terminalPane
             case "browser": browserPane
             case "side": sidePane
-            case "trajectory": trajectoryPane
             default: overviewPane
             }
         }
@@ -93,8 +91,6 @@ struct RightOverviewPanel: View {
                 Task { await model.loadWorkspaceChanges() }
             } else if model.workspacePanelTab == "terminal" && model.terminalId == nil {
                 Task { await model.startTerminal() }
-            } else if model.workspacePanelTab == "trajectory" {
-                Task { await model.loadTrajectory() }
             }
         }
     }
@@ -155,54 +151,6 @@ struct RightOverviewPanel: View {
                     .disabled(model.sideBusy || model.sideInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
             .padding(.horizontal, 10).padding(.bottom, 8)
-        }
-    }
-
-    private var trajectoryPane: some View {
-        AdaptiveScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("轨迹").font(FishFont.section)
-                    Spacer()
-                    Button("刷新轨迹") { Task { await model.loadTrajectory() } }
-                        .font(FishFont.meta)
-                }
-                Text("压缩摘要").font(FishFont.ui).fontWeight(.semibold)
-                if model.compactionSummaries.isEmpty {
-                    Text("暂无压缩摘要").font(FishFont.meta).foregroundStyle(.secondary)
-                }
-                ForEach(model.compactionSummaries) { item in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("压缩 · \(item.engine ?? "staged")")
-                            .font(FishFont.meta).foregroundStyle(.secondary)
-                        Text(item.summary ?? "").font(FishFont.ui).textSelection(.enabled)
-                    }
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.08)))
-                }
-                Divider()
-                Text("事件时间线").font(FishFont.ui).fontWeight(.semibold)
-                if let items = model.trajectory?.items, !items.isEmpty {
-                    ForEach(items) { item in
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Badge(text: item.kind ?? "event")
-                                Text(item.title ?? item.type ?? "").font(FishFont.ui).fontWeight(.medium)
-                            }
-                            if let detail = item.detail, !detail.isEmpty {
-                                Text(detail).font(FishFont.mono).foregroundStyle(.secondary).lineLimit(4)
-                            }
-                        }
-                        .padding(6)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.06)))
-                    }
-                } else {
-                    Text("当前会话暂无轨迹。").font(FishFont.meta).foregroundStyle(.secondary)
-                }
-            }
-            .padding(12)
         }
     }
 

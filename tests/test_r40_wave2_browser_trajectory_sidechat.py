@@ -111,10 +111,11 @@ class Wave2DesktopSourceTests(unittest.TestCase):
             self.assertIn(text, self.browser, f"BrowserPanelView missing {text}")
         self.assertIn("BrowserPanelView.swift", self.build)
         self.assertIn("-framework WebKit", self.build)
-        for text in ["浏览器", "侧栏对话", "轨迹", "全屏", "分屏",
-                     "BrowserPanelView(", "browserPane", "sidePane", "trajectoryPane",
-                     "压缩摘要"]:
+        for text in ["浏览器", "侧栏对话", "全屏", "分屏",
+                     "BrowserPanelView(", "browserPane", "sidePane"]:
             self.assertIn(text, self.panel, f"WorkspacePanel missing {text}")
+        self.assertNotIn('("trajectory", "轨迹"', self.panel, "右侧边栏不应再提供轨迹标签")
+        self.assertNotIn("trajectoryPane", self.panel, "右侧边栏轨迹面板已移除")
 
     @_guarded
     def test_side_chat_slash_command_and_drag_session_to_right_panel(self):

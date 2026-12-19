@@ -615,3 +615,8 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 
 - config DEFAULTS 新增 show_reasoning=false；configschema 模型分组增加“显示思考过程” bool 字段。
 - MessageBubble 增加 showReasoning 默认 false；ChatView 传入 model.showReasoning = configValues["show_reasoning"] ?? false；所有模型默认只显示最终结果，配置开启后显示 reasoning。
+
+## v0.55 侧栏精简（r55）
+
+- RightOverviewPanel tabs 移除 trajectory/轨迹；trajectoryPane 与 loadTrajectory 触发移除（API/Model 保留）。
+- primarySidebarSections 移除 .inbox；CronView 新增“任务 / 运行结果”切换（CronViewState.pane），嵌入 InboxView(embedded: true) 并支持点击结果回选任务；InboxView 支持 embedded/onSelect。

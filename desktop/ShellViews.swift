@@ -46,7 +46,7 @@ final class ModelPickerState: ObservableObject {
 }
 
 
-let primarySidebarSections: [AppSection] = [.chat, .agents, .connections, .market, .library, .cron, .inbox] + [.reviews]
+let primarySidebarSections: [AppSection] = [.chat, .agents, .connections, .market, .library, .cron] + [.reviews]
 
 func sidebarTitle(_ section: AppSection) -> String {
     switch section {

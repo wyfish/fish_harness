@@ -810,3 +810,13 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-159 | 默认配置 `show_reasoning=false`；configschema 模型分组新增“显示思考过程”（bool，默认关闭）；配置页可切换并持久化到 home config。 |
 | AC-160 | 桌面对话 MessageBubble 仅在 showReasoning=true 时渲染思考过程；ChatView 传入 model.showReasoning（由 configValues["show_reasoning"] 计算）；所有模型默认只显示最终结果，开启配置后才显示思考过程。 |
 | AC-161 | 新增测试；全量 533 Python tests；重建 dist/FishHarness.app；快照/配置验证；文档、证据、提交、TDD valid。 |
+
+---
+
+# Spec Revision r55 — 移除右侧轨迹；收件箱合并进例行任务
+
+| ID | 可观察结果 |
+|---|---|
+| AC-162 | 右侧边栏移除“轨迹”标签与轨迹面板；概览/文件/变更/终端/浏览器/侧栏对话保留。 |
+| AC-163 | 左侧主导航移除“收件箱”；例行任务页内置“任务 / 运行结果”视图，运行结果复用收件箱数据与搜索（未读错误徽标），点击结果选中对应任务并回到任务视图。 |
+| AC-164 | 更新测试断言 + 新增 test_r55；全量测试；重建 FishHarness.app；文档；TDD valid；提交。 |

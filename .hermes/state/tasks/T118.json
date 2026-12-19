@@ -1,0 +1,25 @@
+{
+  "id": "T118",
+  "type": "code",
+  "objective": "移除右侧轨迹标签，收件箱合并进例行任务，重建桌面端并验证。",
+  "scope": "desktop/WorkspacePanelViews.swift, desktop/ShellViews.swift, desktop/Views2.swift, desktop/HermesPages.swift, tests/",
+  "files": [
+    "desktop/WorkspacePanelViews.swift",
+    "desktop/ShellViews.swift",
+    "desktop/Views2.swift",
+    "desktop/HermesPages.swift"
+  ],
+  "checks": [
+    "tests/test_r55_merge_inbox_remove_trajectory.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T116"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r55",
+  "status": "complete"
+}

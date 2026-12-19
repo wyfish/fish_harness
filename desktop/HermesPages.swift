@@ -586,6 +586,8 @@ final class InboxState: ObservableObject {
 struct InboxView: View {
     @EnvironmentObject var model: AppModel
     @StateObject private var state = InboxState()
+    var embedded: Bool = false
+    var onSelect: ((String) -> Void)? = nil
 
     private var items: [InboxItem] {
         let all = model.inbox?.items ?? []
@@ -600,13 +602,27 @@ struct InboxView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader("收件箱", subtitle: "例行任务运行完成后，把结果送到这里。") {
+            if embedded {
                 HStack(spacing: 8) {
+                    Text("运行结果").font(FishFont.section)
+                    if let unread = model.inbox?.unread, unread > 0 {
+                        Badge(text: "\(unread) 条错误未处理", color: .red)
+                    }
+                    Spacer()
                     Button("刷新") { Task { await model.refreshAll() } }
-                    Button("打开例行任务") { model.select(.cron) }
+                        .font(FishFont.meta)
                 }
+                .padding(.horizontal, 24).padding(.vertical, 12)
+                Divider()
+            } else {
+                PageHeader("收件箱", subtitle: "例行任务运行完成后，把结果送到这里。") {
+                    HStack(spacing: 8) {
+                        Button("刷新") { Task { await model.refreshAll() } }
+                        Button("打开例行任务") { model.select(.cron) }
+                    }
+                }
+                Divider()
             }
-            Divider()
             ResponsiveBar {
             HStack {
                 HStack(spacing: 6) {
@@ -631,7 +647,9 @@ struct InboxView: View {
                     Image(systemName: "tray").font(.system(size: 34)).foregroundStyle(.secondary)
                     Text("暂无收件").font(FishFont.section)
                     Text("例行任务运行后，结果会出现在这里。").font(FishFont.ui).foregroundStyle(.secondary)
-                    Button("打开例行任务") { model.select(.cron) }
+                    if !embedded {
+                        Button("打开例行任务") { model.select(.cron) }
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -652,7 +670,11 @@ struct InboxView: View {
         let status = item.status ?? "scheduled"
         let isError = status == "error" || status == "failed"
         return Button {
-            model.select(.cron)
+            if let onSelect {
+                onSelect(item.id)
+            } else {
+                model.select(.cron)
+            }
         } label: {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: isError ? "exclamationmark.circle.fill" : "checkmark.circle.fill")

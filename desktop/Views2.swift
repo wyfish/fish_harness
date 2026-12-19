@@ -199,6 +199,7 @@ struct WorkspacesView: View {
 // MARK: - Cron
 
 final class CronViewState: ObservableObject {
+    @Published var pane = "jobs"
     @Published var selected: String?
     @Published var statusFilter = "all"
     @Published var jobSearch = ""
@@ -257,19 +258,47 @@ struct CronView: View {
                 }
             }
             HStack(spacing: 6) {
-                Picker("状态", selection: $state.statusFilter) {
-                    Text("全部").tag("all")
-                    Text("已开启").tag("enabled")
-                    Text("已暂停").tag("paused")
-                    Text("已结束").tag("finished")
+                HStack(spacing: 4) {
+                    Button { state.pane = "jobs" } label: {
+                        Text("任务").font(FishFont.ui)
+                            .fontWeight(state.pane == "jobs" ? .semibold : .regular)
+                            .foregroundStyle(state.pane == "jobs" ? Color.white : Color.accentColor)
+                            .padding(.horizontal, 12).padding(.vertical, 5)
+                            .background(RoundedRectangle(cornerRadius: 6)
+                                .fill(state.pane == "jobs" ? Color.accentColor : Color.accentColor.opacity(0.12)))
+                    }
+                    .buttonStyle(.plain)
+                    Button { state.pane = "inbox" } label: {
+                        Text(inboxTabTitle).font(FishFont.ui)
+                            .fontWeight(state.pane == "inbox" ? .semibold : .regular)
+                            .foregroundStyle(state.pane == "inbox" ? Color.white : Color.accentColor)
+                            .padding(.horizontal, 12).padding(.vertical, 5)
+                            .background(RoundedRectangle(cornerRadius: 6)
+                                .fill(state.pane == "inbox" ? Color.accentColor : Color.accentColor.opacity(0.12)))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 340)
+                if state.pane == "jobs" {
+                    Picker("状态", selection: $state.statusFilter) {
+                        Text("全部").tag("all")
+                        Text("已开启").tag("enabled")
+                        Text("已暂停").tag("paused")
+                        Text("已结束").tag("finished")
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 340)
+                }
                 Spacer()
             }
             .padding(.horizontal, 16).padding(.vertical, 6)
             Divider()
+            if state.pane == "inbox" {
+                InboxView(embedded: true) { id in
+                    state.selected = id
+                    state.pane = "jobs"
+                }
+            } else {
             HSplitView {
                 AdaptiveScrollView {
                     VStack(alignment: .leading, spacing: 12) {
@@ -459,7 +488,13 @@ struct CronView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            }
         }
+    }
+
+    private var inboxTabTitle: String {
+        let unread = model.inbox?.unread ?? 0
+        return unread > 0 ? "运行结果 (\(unread))" : "运行结果"
     }
 
     private func templateCard(_ template: CronTemplate) -> some View {
