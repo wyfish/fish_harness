@@ -422,5 +422,6 @@ struct SessionSidebarRow: View {
         .contextMenu {
             SessionMenuContent(session: session, state: state)
         }
+        .draggable(session.id)
     }
 }

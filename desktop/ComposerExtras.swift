@@ -83,6 +83,7 @@ let composerSlashCommands: [SlashCommand] = [
     SlashCommand(id: "/model", title: "选择模型", subtitle: "打开模型选择器", icon: "cpu"),
     SlashCommand(id: "/agent", title: "切换智能体", subtitle: "打开智能体页面", icon: "person.2"),
     SlashCommand(id: "/clear", title: "清空输入", subtitle: "清空当前草稿", icon: "xmark.circle"),
+    SlashCommand(id: "/side", title: "侧栏对话", subtitle: "从当前会话派生并继续对话", icon: "sidebar.right"),
 ]
 
 struct SlashCommandMenu: View {

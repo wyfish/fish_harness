@@ -624,6 +624,7 @@ struct ChatView: View {
         case "/model": state.showModelPicker = true
         case "/agent": model.selected = .agents
         case "/clear": model.chatInput = ""
+        case "/side": Task { await model.openSideChat() }
         default: break
         }
     }
@@ -687,6 +688,12 @@ struct ChatView: View {
             }
         }
         .sheet(isPresented: $state.showLinkSheet) { linkSheet }
+        .onChange(of: model.workspacePanelTab) { tab in
+            if ["side", "browser", "trajectory"].contains(tab) {
+                state.showRightPanel = true
+            }
+            if tab == "trajectory" { Task { await model.loadTrajectory() } }
+        }
         .task {
             if model.workspaceFiles == nil { await model.loadWorkspaceFiles(path: "") }
         }

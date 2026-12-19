@@ -171,6 +171,38 @@ struct ArchiveAllResponse: Codable {
     var archived: Int?
 }
 
+struct TrajectoryItem: Codable, Identifiable, Hashable {
+    var seq: Int?
+    var ts: String?
+    var type: String?
+    var kind: String?
+    var title: String?
+    var detail: String?
+    var id: Int { seq ?? 0 }
+}
+
+struct TrajectoryResponse: Codable {
+    var session_id: String?
+    var items: [TrajectoryItem]
+    var count: Int?
+}
+
+struct CompactionSummary: Codable, Identifiable, Hashable {
+    var seq: Int?
+    var ts: String?
+    var summary: String?
+    var engine: String?
+    var tokens_before: Int?
+    var tokens_after: Int?
+    var id: Int { seq ?? 0 }
+}
+
+struct CompactionResponse: Codable {
+    var session_id: String?
+    var summaries: [CompactionSummary]
+    var count: Int?
+}
+
 struct BuiltinSubagentConfig: Codable, Hashable {
     var max_depth: Int?
     var max_parallel: Int?

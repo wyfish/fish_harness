@@ -20,7 +20,7 @@ iconutil -c icns "$BUILD/icon.iconset" -o "$APP/Contents/Resources/AppIcon.icns"
 
 echo "[2/4] compile SwiftUI app" >&2
 swiftc -O -swift-version 5 -target "$TARGET" -sdk "$SDK_PATH" -parse-as-library \
-  -framework SwiftUI -framework AppKit -framework Foundation -framework CoreImage \
+  -framework SwiftUI -framework AppKit -framework Foundation -framework CoreImage -framework WebKit \
   -o "$APP/Contents/MacOS/FishHarness" \
   "$ROOT/desktop/Models.swift" \
   "$ROOT/desktop/APIClient.swift" \
@@ -36,7 +36,8 @@ swiftc -O -swift-version 5 -target "$TARGET" -sdk "$SDK_PATH" -parse-as-library 
   "$ROOT/desktop/CommandPaletteView.swift" \
   "$ROOT/desktop/ComposerExtras.swift" \
   "$ROOT/desktop/AppearanceSettingsView.swift" \
-  "$ROOT/desktop/HermesPages.swift"
+  "$ROOT/desktop/HermesPages.swift" \
+  "$ROOT/desktop/BrowserPanelView.swift"
 
 echo "[3/4] bundle metadata + embedded backend" >&2
 cp "$ROOT/desktop/Info.plist" "$APP/Contents/Info.plist"

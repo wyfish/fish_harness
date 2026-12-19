@@ -668,3 +668,17 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 |---|---|
 | AC-126 | 后端 `_apply_composer_mode` + `_expand_references`：`/chat` 与 session chat 接受 mode（非法 400；chat/minimal→read-only），@plugin:name/@session:id 展开为 Refs 并出现在回复；`POST /sessions/archive-all` 归档全部并返回数量；`GET/POST /plugins/builtin` 持久化 subagents/terminal/auto_approval_review 并校验范围。 |
 | AC-127 | Swift AppModel composerMode/inputHistory/回召/composerTokenEstimate/pluginReferences/sessionReferences；APIClient 传 mode、archiveAllSessions、builtinPlugins/saveBuiltinPlugins；ShellViews 模式与 token 显示、ComposerHistoryKeyMonitor；SessionMenuViews 分组/排序/归档全部；PluginsView 内置配置表单；CronView 搜索/状态筛选/推荐；新增测试 7 项全过，全量测试/构建/证据/提交。 |
+
+---
+
+# Spec Revision r40 — 四波第二波（浏览器/分屏/压缩摘要/轨迹/侧栏对话）
+
+## Background
+第二波：右侧栏新增 WebKit 浏览器、侧栏对话（/side + 拖拽会话到右侧栏）、轨迹只读视图（基于 session JSONL）、压缩摘要预览、全屏/分屏入口。
+
+## Acceptance Criteria (r40, material ≤2)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-128 | 后端 `GET /sessions/{id}/trajectory` 返回按事件生成的 items（user/assistant/tool/compaction 等含 seq/kind/title/detail/ts）；`GET /sessions/{id}/compaction` 返回 summaries；`POST /sessions/{id}/side` 派生带“侧栏”标题与 parent_id 的新会话；未知会话 404。 |
+| AC-129 | Swift BrowserPanelView（WKWebView）与 build 脚本 WebKit 链接；RightOverviewPanel 增加 浏览器/侧栏对话/轨迹 tabs、全屏/分屏按钮、压缩摘要；/side slash 命令；会话行 .draggable(session.id) + 右侧栏 dropDestination；AppModel sideSessionId/sideMessages/openSideChat/openSessionInRightPanel/sendSideMessage/trajectory/compactionSummaries；APIClient createSideSession/sessionTrajectory/sessionCompaction；新增测试 4 项全过，全量/构建/证据/提交。 |

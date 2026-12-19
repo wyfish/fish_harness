@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "fish_harness r39: wave1 composer modes/references/recall, session grouping/archive, builtin plugin config, cron recommendations",
-  "task_hash": "cd78b19d9411",
+  "task": "fish_harness r41: commit r40 then wave3 PR/worktree, MCP import/connectors, plugin discover, IM adapters, creator drafts",
+  "task_hash": "0b88a978c983",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T07:16:43.507608+00:00",
+  "recorded_at": "2026-12-19T07:32:42.410572+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "b5a90806e55a7b23",
-  "sig": "9d65181a3b8917d157dfef09b5f1528ba9916d0966371ef22395273e8a2576e4"
+  "router_engagement": "c463d3f129934738",
+  "sig": "a39bfa096e7e4a07a85a697f52981c614085a86f5d166589b762e3d64dd8e51d"
 }

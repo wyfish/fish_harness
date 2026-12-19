@@ -734,6 +734,13 @@ the fish Desktop shell was restructured to follow the same information architect
 - 自动化：搜索、状态筛选（全部/已开启/已暂停/已结束）、新建任务方式下拉、推荐模板区。
 - 测试：tests/test_r39_wave1_composer_sessions_plugins_cron.py 7 项；全量 484。
 
+### 第二波：浏览器/侧栏对话/轨迹/压缩摘要（r40）
+
+- 后端：`GET /sessions/{id}/trajectory` 生成只读轨迹（user/assistant/tool/compaction/turn/step/event），`GET /sessions/{id}/compaction` 返回压缩摘要，`POST /sessions/{id}/side` 派生“侧栏 · …”会话。
+- 右侧栏：新增“浏览器”（WKWebView + 地址栏）、“侧栏对话”（/side 与拖拽会话到侧栏，支持继续对话）、“轨迹”（事件时间线 + 压缩摘要预览）标签；增加“分屏”“全屏”入口。
+- Composer `/side` 命令；会话行 `.draggable(session.id)`，右侧栏 `.dropDestination(for: String.self)` 打开会话。
+- 测试：tests/test_r40_wave2_browser_trajectory_sidechat.py 4 项；全量 488。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -796,7 +803,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (484 tests, offline)
+tests/                    unittest suite (488 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

@@ -213,6 +213,52 @@ def _overrides_from_body(body: dict, cfg: dict) -> dict:
     return overrides
 
 
+def _event_to_dict(event) -> dict:
+    try:
+        return event.to_dict()
+    except Exception:
+        pass
+    data = getattr(event, "data", {}) or {}
+    return {"seq": getattr(event, "seq", 0), "ts": getattr(event, "ts", ""),
+            "type": getattr(event, "type", ""), "data": data}
+
+
+def _build_trajectory(index, sid: str) -> dict:
+    events = index.sessions.open(sid).events
+    items: list[dict] = []
+    for raw in events:
+        event = _event_to_dict(raw)
+        etype = str(event.get("type") or "")
+        data = event.get("data") if isinstance(event.get("data"), dict) else {}
+        if etype == "user_message":
+            kind, title = "user", "用户"
+            detail = str(data.get("text") or data.get("content") or "")
+        elif etype in ("assistant_message", "assistant_delta"):
+            kind, title = "assistant", "助手"
+            detail = str(data.get("text") or data.get("content") or "")
+        elif etype.startswith("tool") or etype.startswith("approval"):
+            kind, title = "tool", etype
+            detail = json.dumps(data, ensure_ascii=False)[:1200]
+        elif etype == "compaction":
+            kind, title = "compaction", "上下文压缩"
+            detail = str(data.get("summary") or json.dumps(data, ensure_ascii=False))
+        elif etype == "error":
+            kind, title = "error", "错误"
+            detail = str(data.get("message") or data.get("error") or "")
+        elif etype.startswith("turn"):
+            kind, title = "turn", etype
+            detail = json.dumps(data, ensure_ascii=False)[:600]
+        elif etype.startswith("step"):
+            kind, title = "step", etype
+            detail = json.dumps(data, ensure_ascii=False)[:600]
+        else:
+            kind, title = "event", etype
+            detail = json.dumps(data, ensure_ascii=False)[:600]
+        items.append({"seq": event.get("seq"), "ts": event.get("ts"), "type": etype,
+                      "kind": kind, "title": title, "detail": detail[:2000]})
+    return {"session_id": sid, "items": items, "count": len(items)}
+
+
 def _sessions(console, home, query, method, segs, body):
     index = ConversationIndex(home)
     if method == "GET" and len(segs) == 1:
@@ -265,6 +311,34 @@ def _sessions(console, home, query, method, segs, body):
                 raise KeyError(f"unknown session: {sid}")
             return 200, {"deleted": sid}
     action = segs[2] if len(segs) > 2 else ""
+    if method == "GET" and action == "trajectory" and len(segs) == 3:
+        if index.get(sid) is None:
+            raise KeyError(f"unknown session: {sid}")
+        return 200, _build_trajectory(index, sid)
+    if method == "GET" and action == "compaction" and len(segs) == 3:
+        if index.get(sid) is None:
+            raise KeyError(f"unknown session: {sid}")
+        summaries = []
+        for raw in index.sessions.open(sid).events:
+            event = _event_to_dict(raw)
+            if event.get("type") != "compaction":
+                continue
+            data = event.get("data") if isinstance(event.get("data"), dict) else {}
+            summaries.append({"seq": event.get("seq"), "ts": event.get("ts"),
+                              "summary": str(data.get("summary") or ""),
+                              "engine": data.get("engine") or "",
+                              "tokens_before": data.get("tokens_before"),
+                              "tokens_after": data.get("tokens_after")})
+        return 200, {"session_id": sid, "summaries": summaries, "count": len(summaries)}
+    if method == "POST" and action == "side" and len(segs) == 3:
+        row = index.get(sid)
+        if row is None:
+            raise KeyError(f"unknown session: {sid}")
+        child = index.fork(sid)
+        new_id = str(child.get("id"))
+        title = "侧栏 · " + str(row.get("title") or sid[:8])
+        index.rename(new_id, title[:120])
+        return 200, index.get(new_id) or child
     if method == "POST" and action == "chat" and len(segs) >= 4 and segs[3] == "stream":
         row = index.get(sid)
         if row is None:

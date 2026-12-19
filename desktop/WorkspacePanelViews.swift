@@ -7,12 +7,16 @@ struct RightOverviewPanel: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var appearance: AppearanceStore
     @Binding var showPanel: Bool
+    @StateObject private var browserState = BrowserPaneState()
 
     private let tabs: [(id: String, title: String, help: String)] = [
         ("overview", "概览", "切换到概览"),
         ("files", "文件", "切换到文件"),
         ("changes", "变更", "切换到变更"),
         ("terminal", "终端", "切换到终端"),
+        ("browser", "浏览器", "切换到浏览器"),
+        ("side", "侧栏对话", "切换到侧栏对话"),
+        ("trajectory", "轨迹", "切换到轨迹"),
     ]
 
     var body: some View {
@@ -38,6 +42,14 @@ struct RightOverviewPanel: View {
                         }
                     }
                 }
+                Button("分屏") { model.toggleTerminalSplit() }
+                    .font(FishFont.meta)
+                    .buttonStyle(.borderless)
+                    .help("切换终端分屏")
+                Button("全屏") { model.toggleRightPanelFullScreen() }
+                    .font(FishFont.meta)
+                    .buttonStyle(.borderless)
+                    .help(model.rightPanelFullScreen ? "恢复右侧栏宽度" : "右侧栏全屏")
                 Button {
                     showPanel = false
                 } label: {
@@ -62,10 +74,18 @@ struct RightOverviewPanel: View {
             case "files": filesPane
             case "changes": changesPane
             case "terminal": terminalPane
+            case "browser": browserPane
+            case "side": sidePane
+            case "trajectory": trajectoryPane
             default: overviewPane
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
+        .dropDestination(for: String.self) { items, _ in
+            guard let id = items.first else { return false }
+            Task { await model.openSessionInRightPanel(id) }
+            return true
+        }
         .onAppear {
             if model.workspacePanelTab == "files" && model.workspaceFiles == nil {
                 Task { await model.loadWorkspaceFiles(path: "") }
@@ -73,7 +93,116 @@ struct RightOverviewPanel: View {
                 Task { await model.loadWorkspaceChanges() }
             } else if model.workspacePanelTab == "terminal" && model.terminalId == nil {
                 Task { await model.startTerminal() }
+            } else if model.workspacePanelTab == "trajectory" {
+                Task { await model.loadTrajectory() }
             }
+        }
+    }
+
+    // MARK: Browser / Side chat / Trajectory
+
+    private var browserPane: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                TextField("输入网址…", text: $browserState.urlText)
+                    .textFieldStyle(.roundedBorder)
+                    .font(FishFont.meta)
+                Button("打开") { browserState.reloadToken += 1 }
+                    .font(FishFont.meta)
+            }
+            .padding(.horizontal, 10).padding(.top, 8)
+            BrowserPanelView(urlString: browserState.urlText, reloadToken: browserState.reloadToken)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var sidePane: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("侧栏对话").font(FishFont.meta).foregroundStyle(.secondary)
+                Spacer()
+                if let sid = model.sideSessionId {
+                    Text(sid).font(FishFont.mono).foregroundStyle(.tertiary).lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 10).padding(.top, 8)
+            AdaptiveScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(model.sideMessages) { message in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(message.role == "user" ? "你" : (message.role == "assistant" ? "Fish" : "系统"))
+                                .font(FishFont.meta).foregroundStyle(.secondary)
+                            Text(message.text).font(FishFont.ui).textSelection(.enabled)
+                        }
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.08)))
+                    }
+                    if model.sideMessages.isEmpty {
+                        Text("在侧栏中继续当前会话，或把左侧会话拖到这里。")
+                            .font(FishFont.meta).foregroundStyle(.secondary).padding(8)
+                    }
+                }
+                .padding(10)
+            }
+            HStack(spacing: 6) {
+                TextField("在侧栏继续对话…", text: $model.sideInput)
+                    .textFieldStyle(.roundedBorder)
+                    .font(FishFont.ui)
+                    .onSubmit { Task { await model.sendSideMessage() } }
+                Button("发送消息") { Task { await model.sendSideMessage() } }
+                    .font(FishFont.meta)
+                    .disabled(model.sideBusy || model.sideInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .padding(.horizontal, 10).padding(.bottom, 8)
+        }
+    }
+
+    private var trajectoryPane: some View {
+        AdaptiveScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("轨迹").font(FishFont.section)
+                    Spacer()
+                    Button("刷新轨迹") { Task { await model.loadTrajectory() } }
+                        .font(FishFont.meta)
+                }
+                Text("压缩摘要").font(FishFont.ui).fontWeight(.semibold)
+                if model.compactionSummaries.isEmpty {
+                    Text("暂无压缩摘要").font(FishFont.meta).foregroundStyle(.secondary)
+                }
+                ForEach(model.compactionSummaries) { item in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("压缩 · \(item.engine ?? "staged")")
+                            .font(FishFont.meta).foregroundStyle(.secondary)
+                        Text(item.summary ?? "").font(FishFont.ui).textSelection(.enabled)
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.08)))
+                }
+                Divider()
+                Text("事件时间线").font(FishFont.ui).fontWeight(.semibold)
+                if let items = model.trajectory?.items, !items.isEmpty {
+                    ForEach(items) { item in
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Badge(text: item.kind ?? "event")
+                                Text(item.title ?? item.type ?? "").font(FishFont.ui).fontWeight(.medium)
+                            }
+                            if let detail = item.detail, !detail.isEmpty {
+                                Text(detail).font(FishFont.mono).foregroundStyle(.secondary).lineLimit(4)
+                            }
+                        }
+                        .padding(6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.06)))
+                    }
+                } else {
+                    Text("当前会话暂无轨迹。").font(FishFont.meta).foregroundStyle(.secondary)
+                }
+            }
+            .padding(12)
         }
     }
 

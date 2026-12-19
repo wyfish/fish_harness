@@ -253,6 +253,15 @@ final class APIClient {
     func exportSession(_ id: String) async throws -> SessionExportResponse {
         try await get("/sessions/\(APIClient.enc(id))/export")
     }
+    func createSideSession(_ id: String) async throws -> SessionRow {
+        try await send("POST", "/sessions/\(APIClient.enc(id))/side", body: [:], as: SessionRow.self)
+    }
+    func sessionTrajectory(_ id: String) async throws -> TrajectoryResponse {
+        try await get("/sessions/\(APIClient.enc(id))/trajectory")
+    }
+    func sessionCompaction(_ id: String) async throws -> CompactionResponse {
+        try await get("/sessions/\(APIClient.enc(id))/compaction")
+    }
 
     func agents() async throws -> [AgentSpec] { try await get("/agents") }
     func currentAgent() async throws -> AgentSpec { try await get("/agents/current") }

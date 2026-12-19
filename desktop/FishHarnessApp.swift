@@ -198,6 +198,13 @@ final class AppModel: ObservableObject {
     @Published var inbox: InboxResponse?
     @Published var showCommandPalette = false
     @Published var workspacePanelTab = "overview"
+    @Published var rightPanelFullScreen = false
+    @Published var sideSessionId: String?
+    @Published var sideMessages: [ChatMessage] = []
+    @Published var sideInput = ""
+    @Published var sideBusy = false
+    @Published var trajectory: TrajectoryResponse?
+    @Published var compactionSummaries: [CompactionSummary] = []
     @Published var workspaceFiles: WorkspaceFilesResponse?
     @Published var workspaceFilesPath = ""
     @Published var workspaceFile: WorkspaceFileContent?
@@ -1238,6 +1245,75 @@ final class AppModel: ObservableObject {
         case "terminal": if terminalId == nil { Task { await startTerminal() } }
         default: break
         }
+    }
+
+    func toggleRightPanelFullScreen() {
+        rightPanelFullScreen.toggle()
+        appearance.rightPanelWidth = rightPanelFullScreen
+            ? Double(AppearanceStore.maxRightPanelWidth)
+            : Double(AppearanceStore.defaultRightPanelWidth)
+    }
+
+    func openSideChat() async {
+        do {
+            let target: SessionRow
+            if let sid = currentSessionId {
+                target = try await client.createSideSession(sid)
+            } else {
+                target = try await client.createSession(title: "侧栏对话")
+            }
+            sideSessionId = target.id
+            sideMessages = []
+            sideInput = ""
+            workspacePanelTab = "side"
+            flash("已打开侧栏对话")
+        } catch { fail(error) }
+    }
+
+    func openSessionInRightPanel(_ id: String) async {
+        sideSessionId = id
+        workspacePanelTab = "side"
+        do {
+            let detail = try await client.sessionDetail(id)
+            var loaded: [ChatMessage] = []
+            for event in detail.events {
+                if event.type == "user_message" || event.type == "assistant_message" {
+                    let text = event.data?["text"]?.stringValue ?? event.data?["content"]?.stringValue ?? ""
+                    if !text.isEmpty {
+                        loaded.append(ChatMessage(role: event.type == "user_message" ? "user" : "assistant",
+                                                  text: text))
+                    }
+                }
+            }
+            sideMessages = loaded
+        } catch { fail(error) }
+    }
+
+    func sendSideMessage() async {
+        let text = sideInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !sideBusy, let sid = sideSessionId else { return }
+        sideInput = ""
+        sideBusy = true
+        sideMessages.append(ChatMessage(role: "user", text: text))
+        do {
+            let reply = try await client.chatInSession(sid, text: text, mode: "chat")
+            sideMessages.append(ChatMessage(role: "assistant", text: reply.reply ?? ""))
+        } catch {
+            sideMessages.append(ChatMessage(role: "system", text: error.localizedDescription))
+        }
+        sideBusy = false
+    }
+
+    func loadTrajectory() async {
+        guard let sid = currentSessionId else {
+            trajectory = nil
+            compactionSummaries = []
+            return
+        }
+        do {
+            trajectory = try await client.sessionTrajectory(sid)
+            compactionSummaries = (try await client.sessionCompaction(sid)).summaries
+        } catch { fail(error) }
     }
 
     func loadWorkspaceFiles(path: String = "") async {

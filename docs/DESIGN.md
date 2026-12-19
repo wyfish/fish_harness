@@ -547,3 +547,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - desktop_api: COMPOSER_MODES/_apply_composer_mode/_expand_references；/chat 与 session chat 接受 mode；POST /sessions/archive-all；GET/POST /plugins/builtin（默认+范围校验+config 持久化）。
 - Swift: AppModel composerMode/inputHistory/recall/composerTokenEstimate/pluginReferences/sessionReferences/builtinPlugins；APIClient mode/archiveAllSessions/builtinPlugins/saveBuiltinPlugins；ComposerExtras ComposerModeCatalog/ComposerHistoryKeyMonitor；ShellViews 模式/访问/ token/引用；SessionMenuViews 分组/排序/归档全部；PluginsView 内置配置表单；CronView 搜索/筛选/推荐。
 - 测试 tests/test_r39_* 7 项；全量 484。
+
+## v0.40 第二波（r40）
+
+- desktop_api: _build_trajectory/_event_to_dict；GET /sessions/{id}/trajectory、/compaction；POST /sessions/{id}/side（fork+重命名）。
+- Swift: BrowserPanelView（WebKit）；WorkspacePanelViews 浏览器/侧栏对话/轨迹 pane、分屏/全屏、dropDestination、压缩摘要；AppModel side*/trajectory/openSideChat/openSessionInRightPanel/sendSideMessage/loadTrajectory/rightPanelFullScreen；/side slash；会话行 draggable；APIClient 三个接口；build 链接 WebKit。
+- 测试 tests/test_r40_* 4 项；全量 488。
