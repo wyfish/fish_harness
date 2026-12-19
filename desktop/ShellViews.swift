@@ -376,19 +376,6 @@ struct WorkspaceBrowserSection: View {
             }
             ForEach(model.workspaces) { workspace in workspaceRow(workspace) }
             if !ungroupedSessions.isEmpty { ungroupedGroup }
-            Button { chooseWorkspaceDirectory() } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "folder.badge.plus").font(FishFont.meta)
-                    Text("添加工作区…").font(FishFont.meta)
-                    Spacer()
-                }
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 8).padding(.vertical, 5)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("添加工作区")
         }
         .alert("重命名工作区", isPresented: Binding(
             get: { state.renameWorkspaceTarget != nil },

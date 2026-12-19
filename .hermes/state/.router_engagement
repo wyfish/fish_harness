@@ -1,1 +1,1 @@
-{"nonce": "c10d5cd85c9f38a9660268e50c06205e", "route": "full", "task": "move workspace section below nav", "created_at": "1797677372", "consumed": true, "sig": "a263672875c77dad6dfc82f52d54c840", "consumed_at": "1797677374"}
+{"nonce": "48bfc97b9f007a239c2043c5b6fadb57", "route": "full", "task": "remove redundant add workspace button", "created_at": "1797677796", "consumed": true, "sig": "3ac69a02ffcc0f9535cab8e084ccec78", "consumed_at": "1797677797"}
