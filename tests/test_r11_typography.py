@@ -21,15 +21,16 @@ class TypographyParityTests(unittest.TestCase):
         # Hermes tokens: body/ui 14, meta/caption 12, composer 15,
         # compact 13, section 14 semibold, display 30 (page title), mono 12.
         for snippet in [
-            "static let display = Font.system(size: 30, weight: .semibold)",
-            "static let section = Font.system(size: 14, weight: .semibold)",
-            "static let body = Font.system(size: 14)",
-            "static let ui = Font.system(size: 14)",
-            "static let compact = Font.system(size: 13)",
-            "static let meta = Font.system(size: 12)",
-            "static let metaBold = Font.system(size: 12, weight: .semibold)",
-            "static let composer = Font.system(size: 15)",
-            "static let mono = Font.system(size: 12, design: .monospaced)",
+            "static var scale: CGFloat { CGFloat(AppearanceStore.shared.fontScale) }",
+            "static var display: Font { Font.system(size: 30 * scale, weight: .semibold) }",
+            "static var section: Font { Font.system(size: 14 * scale, weight: .semibold) }",
+            "static var body: Font { Font.system(size: 14 * scale) }",
+            "static var ui: Font { Font.system(size: 14 * scale) }",
+            "static var compact: Font { Font.system(size: 13 * scale) }",
+            "static var meta: Font { Font.system(size: 12 * scale) }",
+            "static var metaBold: Font { Font.system(size: 12 * scale, weight: .semibold) }",
+            "static var composer: Font { Font.system(size: 15 * scale) }",
+            "static var mono: Font { Font.system(size: 12 * scale, design: .monospaced) }",
         ]:
             self.assertIn(snippet, self.models, f"missing FishFont token: {snippet}")
 

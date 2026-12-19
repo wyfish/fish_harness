@@ -551,6 +551,19 @@ the fish Desktop shell was restructured to follow the same information architect
   - `AppModel.sendChat` 使用 `for try await status in client.streamRunEvents(...)`，移除 120ms 轮询；流意外结束显示 `流式连接已中断`
 - 测试：`tests/test_r23_sse_stream.py`（3：SSE 生成器、HTTP SSE 端点/404、客户端源码不用轮询）；全量 421 通过；临时 echo home 桌面实测 SSE 对话成功（`hello sse ui 3` → `echo: hello sse ui 3`）。
 
+### 持久终端面板、Composer 排队引导、外观与键位（r24）
+
+- **持久终端面板**：
+  - 后端 `terminals.TerminalManager`：`pty.openpty` + `subprocess.Popen(start_new_session=True)`，shell 白名单 `/bin/zsh|/bin/bash|/bin/sh`，cwd 限制在工作区内，最多 8 个会话，200k 输出缓冲，reader 线程 + 增量 cursor，支持 write/resize/close/close_all。
+  - API：`GET/POST /api/v1/terminals`、`GET /api/v1/terminals/{id}?since=`、`DELETE /api/v1/terminals/{id}`、`POST /api/v1/terminals/{id}/input|resize|close`（未知 404、参数/越界 400、已退出写入 400）。
+  - 桌面右侧面板新增 `终端` tab（help `切换到终端`）：启动/重启/清空/关闭/发送中断（Ctrl-C）、等宽输出可选中、`输入命令…` + 发送、250ms 增量轮询；AX 实测 `echo R24_TERM_OK` 输出可见并可关闭。
+- **Composer 排队引导（steer）**：
+  - 生成中按 Enter 或点击 `排队发送` 调用 `POST /runs/{id}/steer`，追加本地用户消息并提示 `已排队，将在下一步生效`；Composer 显示 `生成中，输入内容将排队引导下一步`；停止生成按钮保留。
+- **外观与键位设置**：
+  - `AppearanceStore`：UserDefaults 持久化 `fish.appearance.theme / fontScale / interfaceMode / commandPaletteKey`；主题 跟随系统/浅色/深色 → `preferredColorScheme`；字号 0.85–1.25 实时缩放全部 `FishFont` token；界面模式 标准/简化（简化隐藏设置说明）；命令面板快捷键 ⌘K/⌘P；恢复默认。
+  - 新增设置页 `外观与键位`（AppSection `.appearance`，接入设置首页与命令面板）：主题、字号、界面模式、快捷键列表。
+- **测试**：`tests/test_r24_terminal_steer_appearance.py`（4）；更新 r10/r11/r22 断言；全量 425 通过；桌面重建 + AX 实测终端。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -613,7 +626,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (421 tests, offline)
+tests/                    unittest suite (425 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

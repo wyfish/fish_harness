@@ -435,3 +435,11 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - APIClient.swift：streamRunEvents AsyncThrowingStream + URLSession.bytes.lines 解析（event/data 边界 flush）。
 - FishHarnessApp.swift：sendChat for-await SSE，删除 120ms 轮询；未终止显示流式连接已中断。
 - 测试：test_r23_sse_stream.py 3 项；全量 421；echo SSE 实测通过。
+
+## v0.24 持久终端、Composer steer、外观与键位（r24）
+
+- terminals.py：PTY TerminalManager（白名单 shell、cwd 限制、200k 缓冲、增量 cursor、close_all）；desktop_api /terminals 路由。
+- WorkspacePanelViews 终端 tab；AppModel terminal 状态/轮询/输入/中断/重启/关闭；APIClient terminal 方法。
+- Composer steer：AppModel.steerChat / ShellViews 排队发送/提示。
+- AppearanceSettingsView：AppearanceStore（UserDefaults 持久化、主题/字号/界面模式/命令面板快捷键）、FishFont 动态缩放、AppSection .appearance、preferredColorScheme、动态 ⌘K/⌘P。
+- 测试：tests/test_r24_terminal_steer_appearance.py 4 项；全量 425；AX 实测终端。

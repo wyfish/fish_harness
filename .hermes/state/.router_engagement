@@ -1,1 +1,1 @@
-{"nonce": "782f6a6ff8c6ca00e7a9da186baef6e0", "route": "full", "task": "fish_harness r23b closeout: commit SSE direct streaming", "created_at": "1797642680", "consumed": true, "sig": "81d40ce2d6054b3778a93292a8ca709e", "consumed_at": "1797642681"}
+{"nonce": "48b06345c94f63ed5d18831d524b4204", "route": "full", "task": "fish_harness r24: persistent terminal panel, composer queue/steer UI, appearance and keybindings settings", "created_at": "1797642835", "consumed": true, "sig": "1dc4b11465718eb12ebe7e8cff36a59e", "consumed_at": "1797642836"}

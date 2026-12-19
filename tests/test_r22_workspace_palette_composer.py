@@ -190,7 +190,7 @@ class DesktopFeatureSourceTests(unittest.TestCase):
             self.assertIn(text, self.app)
         self.assertIn("CommandPaletteView()", self.shell)
         self.assertIn("$model.showCommandPalette", self.shell)
-        self.assertIn("keyboardShortcut(\"k\", modifiers: .command)", self.app)
+        self.assertIn("KeyEquivalent(Character(appearance.commandPaletteKey))", self.app)
 
     @_guarded
     def test_right_panel_tabs_files_preview_and_changes(self):

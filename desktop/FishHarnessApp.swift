@@ -4,7 +4,7 @@ import AppKit
 enum AppSection: String, CaseIterable, Identifiable {
     case chat, overview, sessions, agents, workspaces, cron, skills, plugins, mcp, models, profiles, gateway, config
     case connections, market, library, inbox
-    case settings
+    case appearance, settings
     var id: String { rawValue }
 
     var title: String {
@@ -26,6 +26,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .market: return "技能与插件"
         case .library: return "资源库"
         case .inbox: return "收件箱"
+        case .appearance: return "外观与键位"
         case .settings: return "设置"
         }
     }
@@ -49,6 +50,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .market: return "storefront"
         case .library: return "photo.on.rectangle.angled"
         case .inbox: return "tray"
+        case .appearance: return "paintbrush"
         case .settings: return "gearshape"
         }
     }
@@ -88,6 +90,14 @@ final class AppModel: ObservableObject {
     @Published var chatAttachments: [ComposerAttachment] = []
     @Published var activeRunId: String?
     @Published var runApprovals: [RunApproval] = []
+    @Published var terminalId: String?
+    @Published var terminalOutput = ""
+    @Published var terminalCursor = 0
+    @Published var terminalAlive = false
+    @Published var terminalInfo: TerminalSnapshot?
+    @Published var terminalInput = ""
+    @Published var terminalError: String?
+    let appearance = AppearanceStore.shared
 
     @Published var agents: [AgentSpec] = []
     @Published var agentSections: [AgentSection] = []
@@ -458,6 +468,96 @@ final class AppModel: ObservableObject {
         } catch { fail(error) }
     }
 
+    func steerChat() async {
+        guard let jobId = activeRunId, chatBusy else { return }
+        let text = chatInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (!text.isEmpty || !chatAttachments.isEmpty), !chatAttachments.isEmpty || !text.isEmpty else { return }
+        let outgoing = composedText(text)
+        chatInput = ""
+        chatAttachments = []
+        do {
+            try await client.steerRun(jobId, text: outgoing)
+            messages.append(ChatMessage(role: "user", text: outgoing))
+            flash("已排队，将在下一步生效")
+        } catch { fail(error) }
+    }
+
+    // MARK: terminal
+
+    func startTerminal() async {
+        do {
+            let snapshot = try await client.createTerminal()
+            terminalInfo = snapshot
+            terminalId = snapshot.id
+            terminalOutput = snapshot.output ?? ""
+            terminalCursor = snapshot.cursor ?? 0
+            terminalAlive = snapshot.alive ?? true
+            terminalError = nil
+        } catch { terminalError = error.localizedDescription }
+    }
+
+    func pollTerminalOnce() async {
+        guard let id = terminalId else { return }
+        do {
+            let snapshot = try await client.terminalSnapshot(id, since: terminalCursor)
+            if let output = snapshot.output, !output.isEmpty {
+                terminalOutput += output
+                if terminalOutput.count > 200_000 {
+                    terminalOutput = String(terminalOutput.suffix(200_000))
+                }
+            }
+            terminalCursor = snapshot.cursor ?? terminalCursor
+            terminalAlive = snapshot.alive ?? false
+            terminalInfo = snapshot
+            terminalError = nil
+        } catch { terminalError = error.localizedDescription }
+    }
+
+    func pollTerminalLoop() async {
+        guard terminalId != nil else { return }
+        while !Task.isCancelled {
+            await pollTerminalOnce()
+            try? await Task.sleep(nanoseconds: 250_000_000)
+        }
+    }
+
+    func sendTerminalInput() async {
+        guard let id = terminalId, terminalAlive else { return }
+        let text = terminalInput
+        guard !text.isEmpty else { return }
+        do {
+            try await client.terminalInput(id, text: text + "\n")
+            terminalInput = ""
+            await pollTerminalOnce()
+        } catch { terminalError = error.localizedDescription }
+    }
+
+    func interruptTerminal() async {
+        guard let id = terminalId, terminalAlive else { return }
+        do {
+            try await client.terminalInput(id, text: "\u{3}")
+            await pollTerminalOnce()
+        } catch { terminalError = error.localizedDescription }
+    }
+
+    func clearTerminalOutput() {
+        terminalOutput = ""
+    }
+
+    func restartTerminal() async {
+        await closeTerminal()
+        await startTerminal()
+    }
+
+    func closeTerminal() async {
+        guard let id = terminalId else { return }
+        _ = try? await client.closeTerminal(id)
+        terminalId = nil
+        terminalAlive = false
+        terminalInfo = nil
+        terminalError = nil
+    }
+
     private func parsedToolCalls(_ data: [String: JSONValue]) -> [ChatToolCall] {
         guard case .array(let items)? = data["tool_calls"] else { return [] }
         var calls: [ChatToolCall] = []
@@ -729,6 +829,7 @@ final class AppModel: ObservableObject {
         switch tab {
         case "files": Task { await loadWorkspaceFiles(path: workspaceFilesPath) }
         case "changes": Task { await loadWorkspaceChanges() }
+        case "terminal": if terminalId == nil { Task { await startTerminal() } }
         default: break
         }
     }
@@ -819,11 +920,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct FishHarnessApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel()
+    @StateObject private var appearance = AppearanceStore.shared
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environmentObject(model)
+                .environmentObject(appearance)
                 .frame(minWidth: 1120, minHeight: 720)
                 .task { await model.boot() }
         }
@@ -846,7 +949,7 @@ struct FishHarnessApp: App {
             }
             CommandMenu("应用") {
                 Button("命令面板…") { model.showCommandPalette = true }
-                    .keyboardShortcut("k", modifiers: .command)
+                    .keyboardShortcut(KeyEquivalent(Character(appearance.commandPaletteKey)), modifiers: .command)
                 Divider()
                 Button("刷新") { Task { await model.refreshAll() } }
                     .keyboardShortcut("r", modifiers: .command)

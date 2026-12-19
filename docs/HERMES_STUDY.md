@@ -175,3 +175,9 @@ Hermes 是「单机 Agent 运行时 + 多平台 IM 网关 + 单文件配置 + �
 ## 20. r23b SSE 直连
 
 - 桌面端不再轮询 /runs/{id}，改为 GET /api/v1/runs/{id}/stream SSE 直读（URLSession.bytes），事件帧 update/done/keepalive；后续工具卡片/审批/流式文本更新全部由 SSE push 驱动。
+
+## 21. r24 借鉴 Hermes 的持久终端/队列/外观键位
+
+- 参考 Hermes `right-sidebar/terminal/`：Fish 右侧面板新增持久 PTY 终端（多实例管理保留在 manager，当前 UI 单会话 + 重启/关闭/中断/清空/增量输出）。
+- 参考 Hermes Composer 队列/steer 与 settings appearance/keybinds：Fish 增加生成中 steer 排队，以及主题/字号/界面模式/命令面板快捷键设置页。
+- 尚未实现：多终端 tab/侧栏列表、终端 resize 拖拽、完整键位自定义（目前仅命令面板快捷键可选）、Routines/资源库/MCP 升级、多窗口/语音。

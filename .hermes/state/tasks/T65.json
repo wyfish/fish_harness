@@ -1,0 +1,25 @@
+{
+  "id": "T65",
+  "type": "code",
+  "objective": "r24 文档、TDD/证据/提交与桌面终端/外观实测。",
+  "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+  "files": [
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/HERMES_STUDY.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r24_terminal_steer_appearance.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T64"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r24",
+  "status": "complete"
+}

@@ -547,6 +547,26 @@ final class APIClient {
         try await get("/workspace/diff?path=" + APIClient.enc(path))
     }
 
+    func createTerminal(cwd: String? = nil) async throws -> TerminalSnapshot {
+        var body: [String: Any] = ["cols": 100, "rows": 30]
+        if let cwd = cwd, !cwd.isEmpty { body["cwd"] = cwd }
+        return try await send("POST", "/terminals", body: body, as: TerminalSnapshot.self)
+    }
+    func terminalSnapshot(_ id: String, since: Int) async throws -> TerminalSnapshot {
+        try await get("/terminals/\(APIClient.enc(id))?since=\(since)")
+    }
+    func terminalInput(_ id: String, text: String) async throws {
+        _ = try await send("POST", "/terminals/\(APIClient.enc(id))/input",
+                           body: ["text": text], as: OkResponse.self)
+    }
+    func resizeTerminal(_ id: String, cols: Int, rows: Int) async throws {
+        _ = try await send("POST", "/terminals/\(APIClient.enc(id))/resize",
+                           body: ["cols": cols, "rows": rows], as: OkResponse.self)
+    }
+    func closeTerminal(_ id: String) async throws {
+        _ = try await send("DELETE", "/terminals/\(APIClient.enc(id))", as: OkResponse.self)
+    }
+
     func gateway() async throws -> GatewayStatus { try await get("/gateway") }
     func pairApprove(platform: String, code: String) async throws {
         _ = try await send("POST", "/gateway/pair-approve",

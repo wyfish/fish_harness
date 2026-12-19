@@ -92,6 +92,7 @@ struct SidebarNavRow: View {
 
 struct ContentView: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var appearance: AppearanceStore
 
     var body: some View {
         NavigationSplitView {
@@ -141,7 +142,9 @@ struct ContentView: View {
         .sheet(isPresented: $model.showCommandPalette) {
             CommandPaletteView()
                 .environmentObject(model)
+                .environmentObject(appearance)
         }
+        .preferredColorScheme(appearance.colorScheme)
     }
 
     private var statusBar: some View {
@@ -168,6 +171,7 @@ struct ContentView: View {
         case .market: MarketView()
         case .library: LibraryView()
         case .inbox: InboxView()
+        case .appearance: AppearanceSettingsView()
         case .settings: SettingsHomeView()
         }
     }
@@ -333,6 +337,8 @@ let settingsHomeGroups: [SettingsNavGroupModel] = [
                                 desc: "当前模型、提供商连接、API 密钥与 Hermes 模型目录。"),
             SettingsNavRowModel(section: .config, title: "配置",
                                 desc: "上下文、压缩、记忆、工具权限、高级配置与诊断。"),
+            SettingsNavRowModel(section: .appearance, title: "外观与键位",
+                                desc: "主题、界面字号、界面模式与键盘快捷键。"),
         ]),
     SettingsNavGroupModel(
         id: "workflow",
@@ -378,6 +384,7 @@ let settingsHomeGroups: [SettingsNavGroupModel] = [
 
 struct SettingsHomeView: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var appearance: AppearanceStore
     @StateObject private var state = SettingsHomeState()
 
     private var filteredGroups: [SettingsNavGroupModel] {
@@ -440,7 +447,9 @@ struct SettingsHomeView: View {
                     ForEach(filteredGroups) { group in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(group.title).font(FishFont.section)
-                            Text(group.desc).font(FishFont.ui).foregroundStyle(.secondary)
+                            if appearance.interfaceMode != "simple" {
+                                Text(group.desc).font(FishFont.ui).foregroundStyle(.secondary)
+                            }
                             VStack(spacing: 0) {
                                 ForEach(group.rows) { row in
                                     Button {
@@ -614,7 +623,11 @@ struct ChatView: View {
             runSlash(command)
             return
         }
-        Task { await model.sendChat() }
+        if model.chatBusy {
+            Task { await model.steerChat() }
+        } else {
+            Task { await model.sendChat() }
+        }
     }
 
     private var agentLabel: String {
@@ -856,6 +869,10 @@ struct ChatView: View {
                 Text("松开以添加文件或文件夹")
                     .font(FishFont.meta).foregroundStyle(Color.accentColor)
             }
+            if model.chatBusy {
+                Text("生成中，输入内容将排队引导下一步")
+                    .font(FishFont.meta).foregroundStyle(.secondary)
+            }
             if let approval = model.runApprovals.first {
                 ApprovalCard(approval: approval) { allow in
                     Task { await model.decideApproval(approval, allow: allow) }
@@ -910,6 +927,15 @@ struct ChatView: View {
             .help("更多选项")
 
             if model.chatBusy {
+                if !model.chatInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !model.chatAttachments.isEmpty {
+                    Button("排队发送") {
+                        Task { await model.steerChat() }
+                    }
+                    .font(FishFont.meta)
+                    .buttonStyle(.bordered)
+                    .help("排队引导下一步")
+                    .accessibilityLabel("排队发送")
+                }
                 Button {
                     Task { await model.stopChat() }
                 } label: {

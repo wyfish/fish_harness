@@ -223,3 +223,9 @@
 - 后端：/runs/{id}/stream SSE、TurnJobManager.wait/run_signature、逐帧 flush、400/404 与 keepalive。
 - 桌面：APIClient streamRunEvents（URLSession.bytes.lines，event/data 边界 flush）、AppModel for-await，移除 120ms 轮询。
 - 测试：test_r23_sse_stream.py 3 项；RED 4 失败 0 错误 → GREEN 421/421；TDD valid；echo SSE 实测成功。
+
+## r24 — 持久终端面板 + Composer 排队引导 + 外观与键位（T64–T65）
+
+- 后端：TerminalManager PTY 会话与 /terminals API（输入/增量输出/resize/close/安全校验）。
+- 桌面：右侧终端 tab；Composer 生成中 steer 排队；AppearanceStore + 外观与键位设置页 + 动态 FishFont + 主题/快捷键。
+- 测试：test_r24_terminal_steer_appearance.py 4 项；更新 r10/r11/r22；RED 7 失败 0 错误 → GREEN 425/425；TDD valid；AX 实测终端 echo R24_TERM_OK。

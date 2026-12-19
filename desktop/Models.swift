@@ -5,16 +5,17 @@ import SwiftUI
 // (src/app/redesign/tokens/type.css: body/ui 0.875rem=14, meta/caption 0.75rem=12,
 //  composer 0.9375rem=15, compact 0.8125rem=13, section 14 semibold, display 30).
 enum FishFont {
-    static let display = Font.system(size: 30, weight: .semibold)
-    static let title = Font.system(size: 20, weight: .semibold)
-    static let section = Font.system(size: 14, weight: .semibold)
-    static let body = Font.system(size: 14)
-    static let ui = Font.system(size: 14)
-    static let compact = Font.system(size: 13)
-    static let meta = Font.system(size: 12)
-    static let metaBold = Font.system(size: 12, weight: .semibold)
-    static let composer = Font.system(size: 15)
-    static let mono = Font.system(size: 12, design: .monospaced)
+    static var scale: CGFloat { CGFloat(AppearanceStore.shared.fontScale) }
+    static var display: Font { Font.system(size: 30 * scale, weight: .semibold) }
+    static var title: Font { Font.system(size: 20 * scale, weight: .semibold) }
+    static var section: Font { Font.system(size: 14 * scale, weight: .semibold) }
+    static var body: Font { Font.system(size: 14 * scale) }
+    static var ui: Font { Font.system(size: 14 * scale) }
+    static var compact: Font { Font.system(size: 13 * scale) }
+    static var meta: Font { Font.system(size: 12 * scale) }
+    static var metaBold: Font { Font.system(size: 12 * scale, weight: .semibold) }
+    static var composer: Font { Font.system(size: 15 * scale) }
+    static var mono: Font { Font.system(size: 12 * scale, design: .monospaced) }
 }
 
 // MARK: - Flexible JSON value
@@ -401,6 +402,22 @@ struct WorkspaceDiffResponse: Codable {
     var path: String
     var diff: String
     var truncated: Bool?
+}
+
+struct TerminalSnapshot: Codable, Identifiable {
+    var id: String
+    var cwd: String?
+    var shell: String?
+    var alive: Bool?
+    var exit_code: Int?
+    var cols: Int?
+    var rows: Int?
+    var output: String?
+    var cursor: Int?
+}
+
+struct TerminalListResponse: Codable {
+    var terminals: [TerminalSnapshot]
 }
 
 struct WorkspaceRow: Codable, Identifiable, Hashable {

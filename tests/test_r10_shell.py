@@ -24,7 +24,7 @@ class HermesShellTests(unittest.TestCase):
         self.assertIn('"$ROOT/desktop/ShellViews.swift"', build)
 
     def test_settings_section_and_home_groups(self):
-        self.assertIn("case settings", self.app)
+        self.assertIn("case appearance, settings", self.app)
         self.assertIn('case .settings: return "设置"', self.app)
         for text in ["struct SettingsHomeView", "搜索设置", "你的模型", "模型与提供商",
                      "上下文、压缩", "这些设置适用于所有智能体", "前往智能体",

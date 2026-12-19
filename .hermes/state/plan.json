@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r23b",
+  "plan_revision": "r24",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r23b",
+  "spec_revision": "r24",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -220,7 +220,10 @@
     "AC-83",
     "AC-84",
     "AC-85",
-    "AC-86"
+    "AC-86",
+    "AC-87",
+    "AC-88",
+    "AC-89"
   ],
   "tasks": [
     {
@@ -1841,6 +1844,62 @@
         "T62"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T64",
+      "type": "code",
+      "objective": "实现持久终端后端/面板、Composer 排队 steer、外观与键位设置；更新相关断言并新增 r24 测试。",
+      "scope": "src/fish_harness/terminals.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/ShellViews.swift, desktop/WorkspacePanelViews.swift, desktop/CommandPaletteView.swift, desktop/AppearanceSettingsView.swift, scripts/build_desktop_app.sh, tests/test_r24_terminal_steer_appearance.py, tests/test_r11_typography.py, tests/test_r10_shell.py, tests/test_r22_workspace_palette_composer.py",
+      "files": [
+        "src/fish_harness/terminals.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/ShellViews.swift",
+        "desktop/WorkspacePanelViews.swift",
+        "desktop/CommandPaletteView.swift",
+        "desktop/AppearanceSettingsView.swift",
+        "scripts/build_desktop_app.sh",
+        "tests/test_r24_terminal_steer_appearance.py",
+        "tests/test_r11_typography.py",
+        "tests/test_r10_shell.py",
+        "tests/test_r22_workspace_palette_composer.py"
+      ],
+      "checks": [
+        "tests/test_r24_terminal_steer_appearance.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T62"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T65",
+      "type": "code",
+      "objective": "r24 文档、TDD/证据/提交与桌面终端/外观实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r24_terminal_steer_appearance.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T64"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -1876,7 +1935,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r23b complete; candidate frozen after evidence",
+  "next": "r24 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

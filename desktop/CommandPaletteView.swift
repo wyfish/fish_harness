@@ -20,6 +20,7 @@ struct CommandPaletteView: View {
 
     private static let settingsEntries: [(String, AppSection, String)] = [
         ("设置 · 模型与提供商", .models, "当前模型、提供商连接、API Key 与目录"),
+        ("设置 · 外观与键位", .appearance, "主题、界面字号、界面模式与快捷键"),
         ("设置 · 配置", .config, "上下文、压缩、记忆、工具权限与诊断"),
         ("设置 · 连接", .connections, "应用、消息平台与 MCP 连接"),
         ("设置 · 技能与插件", .market, "已安装技能与插件、Git 安装"),

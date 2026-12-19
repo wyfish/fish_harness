@@ -435,3 +435,18 @@ Hermes composer “+” 菜单（源码 i18n `portal-composer-copy.ts` + `portal
 |---|---|
 | AC-85 | 后端 SSE：`stream_jobs.TurnJobManager.wait` 基于条件变量等待新事件/状态变化（超时返回 None），`run_signature` 用于变化检测；`desktop_api.run_event_stream(job_id,since)` 生成 SSE 帧（`event: update` 增量 JSON、`event: done` 终止、空闲 `: keepalive`），游标推进后不重复发空 update；webui `GET /api/v1/runs/{id}/stream?since=N` 直接写 `text/event-stream; charset=utf-8`、`Cache-Control: no-cache`、`X-Accel-Buffering: no`、`Connection: close`，逐帧 flush，未知 job 404；原 JSON polling `/runs/{id}` 保留兼容。 |
 | AC-86 | 桌面端：`APIClient.streamRunEvents(jobId,since)` 返回 `AsyncThrowingStream<RunStatusResponse,Error>`，用 `URLSession.bytes(for:)` 逐行解析 SSE（忽略 `:` 心跳与 `event:` 行，按 `data:` 累积并在 event/空行边界 flush；URLSession lines 跳过空行时也能正确帧切分；非 2xx 抛 APIError），流结束/取消清理；`AppModel.sendChat` 改用 `for try await status in client.streamRunEvents(handle.job_id, since: 0)`，处理事件/审批/终止状态，未收到终止状态追加 `流式连接已中断`；源码中无 120ms 轮询 sleep；tests/test_r23_sse_stream.py（3）全过；全量 421 通过；桌面重建 + 临时 echo home AX 实测发送得到 `echo: ...` 无中断提示；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r24 — 持久终端面板 + Composer 排队/steer + 外观与键位设置
+
+## Background
+继续 P0/P1 路线：右侧工作区面板新增持久 PTY 终端；Composer 在生成中支持排队引导（/runs/{id}/steer）；新增 外观与键位 设置页（主题、字号缩放、界面模式、命令面板快捷键），全局面板与字体即时生效。
+
+## Acceptance Criteria (r24, material ≤6)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-87 | 持久终端：`terminals.TerminalManager`（pty.openpty + subprocess start_new_session，/bin/zsh|/bin/bash|/bin/sh 白名单，cwd 限制在工作区内，MAX_SESSIONS=8，200k 缓冲，reader 线程，增量 cursor，write/resize/close/close_all）；API `GET/POST /terminals`、`GET/DELETE /terminals/{id}?since=`、`POST /terminals/{id}/input|resize|close`（未知 404、缺 text/cols/rows/shell/cwd 越界 400、已退出写入 400）；右侧面板新增 `终端` tab（帮助 切换到终端；启动/重启/清空/关闭/发送中断 Ctrl-C、输出等宽可选中、`输入命令…` + 发送终端输入、250ms 轮询增量输出）；运行时实测 `echo R24_TERM_OK` 输出可见并可关闭。 |
+| AC-88 | Composer 排队/steer：生成中 Enter 或 `排队发送` 调用 AppModel.steerChat → APIClient.steerRun → `POST /runs/{id}/steer`，本地追加用户消息并提示 `已排队，将在下一步生效`；Composer 显示 `生成中，输入内容将排队引导下一步`；停止按钮保留。 |
+| AC-89 | 外观与键位：`AppearanceStore`（UserDefaults 持久化 fish.appearance.theme/fontScale/interfaceMode/commandPaletteKey；theme system/light/dark → colorScheme；fontScale 0.85-1.25；interfaceMode standard/simple 隐藏设置说明；commandPaletteKey k/p；resetDefaults）；FishFont 所有 token 按 fontScale 动态缩放；新增 `AppearanceSettingsView` 设置页（主题/界面字号/界面模式/键盘快捷键/恢复默认/KeyBindingRow）；新增 AppSection `.appearance`（外观与键位）并接入设置首页、命令面板与 detailView；FishHarnessApp 注入 AppearanceStore，命令面板 ⌘K/⌘P 动态键，ContentView preferredColorScheme；测试 tests/test_r24_terminal_steer_appearance.py（4）全过；更新 r11/r10/r22 断言；全量 425 通过；桌面重建 + AX 实测终端；文档/TDD/证据/提交。 |

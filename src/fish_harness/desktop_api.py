@@ -28,9 +28,11 @@ from .sandbox import sandbox_available
 from .scheduler import CronStore, Scheduler, parse_schedule
 from .skillhub import SkillHub
 from .stream_jobs import TurnJobManager
+from .terminals import TerminalManager
 from .workspaces import WorkspaceStore
 
 _TURN_JOBS = TurnJobManager()
+_TERMINALS = TerminalManager()
 
 _PUT_AGENT_FIELDS = ("display_name", "description", "model", "provider", "skills", "toolsets",
                      "disabled_tools", "permission_mode", "workspace", "avatar_color",
@@ -987,6 +989,68 @@ def run_event_stream(job_id: str, since: int = 0):
         yield ": keepalive\n\n"
 
 
+def _terminals(console, home, query, method, segs, body):
+    """Persistent workspace terminal sessions (PTY)."""
+    if len(segs) == 1:
+        if method == "GET":
+            return 200, {"terminals": _TERMINALS.list()}
+        if method == "POST":
+            try:
+                cols = int(body.get("cols") or 100)
+                rows = int(body.get("rows") or 30)
+            except (TypeError, ValueError):
+                return 400, {"error": "cols/rows must be integers"}
+            snapshot = _TERMINALS.create(console.cwd, cwd=body.get("cwd"),
+                                         shell=body.get("shell"), cols=cols, rows=rows)
+            return 201, snapshot
+        return None
+    session_id = segs[1]
+    if len(segs) == 2:
+        if method == "GET":
+            since_raw = _first(query, "since")
+            try:
+                since = None if since_raw is None else int(since_raw)
+            except (TypeError, ValueError):
+                since = None
+            snapshot = _TERMINALS.snapshot(session_id, since)
+            if snapshot is None:
+                raise KeyError(f"unknown terminal: {session_id}")
+            return 200, snapshot
+        if method == "DELETE":
+            if not _TERMINALS.close(session_id):
+                raise KeyError(f"unknown terminal: {session_id}")
+            return 200, {"ok": True, "closed": session_id}
+        return None
+    action = segs[2]
+    if method == "POST" and action == "input":
+        if _TERMINALS.snapshot(session_id, since=None) is None:
+            raise KeyError(f"unknown terminal: {session_id}")
+        text = body.get("text")
+        if text is None:
+            return 400, {"error": "text is required"}
+        result = _TERMINALS.write(session_id, str(text))
+        if result is None:
+            raise KeyError(f"unknown terminal: {session_id}")
+        if not result:
+            return 400, {"error": "terminal is not running"}
+        return 200, {"ok": True}
+    if method == "POST" and action == "resize":
+        try:
+            cols = int(body.get("cols"))
+            rows = int(body.get("rows"))
+        except (TypeError, ValueError):
+            return 400, {"error": "cols/rows must be integers"}
+        result = _TERMINALS.resize(session_id, cols, rows)
+        if result is None:
+            raise KeyError(f"unknown terminal: {session_id}")
+        return 200, {"ok": bool(result)}
+    if method == "POST" and action == "close":
+        if not _TERMINALS.close(session_id):
+            raise KeyError(f"unknown terminal: {session_id}")
+        return 200, {"ok": True, "closed": session_id}
+    return None
+
+
 def _runs(console, home, query, method, segs, body):
     """Polling and control surface for streaming turn jobs."""
     if len(segs) < 2:
@@ -1406,7 +1470,8 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
                    "models": _models, "providers": _providers, "profiles": _profiles,
                    "config": _config, "gateway": _gateway, "catalog": _catalog,
                    "connections": _connections, "import": _import, "library": _library,
-                   "inbox": _inbox, "workspace": _workspace_panel, "runs": _runs}.get(head)
+                   "inbox": _inbox, "workspace": _workspace_panel, "runs": _runs,
+                   "terminals": _terminals}.get(head)
         if handler is None:
             return 404, {"error": "not found"}
         result = handler(console, home, query, method, segs, body)

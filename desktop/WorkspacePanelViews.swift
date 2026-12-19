@@ -11,6 +11,7 @@ struct RightOverviewPanel: View {
         ("overview", "概览", "切换到概览"),
         ("files", "文件", "切换到文件"),
         ("changes", "变更", "切换到变更"),
+        ("terminal", "终端", "切换到终端"),
     ]
 
     var body: some View {
@@ -56,6 +57,7 @@ struct RightOverviewPanel: View {
             switch model.workspacePanelTab {
             case "files": filesPane
             case "changes": changesPane
+            case "terminal": terminalPane
             default: overviewPane
             }
         }
@@ -65,6 +67,8 @@ struct RightOverviewPanel: View {
                 Task { await model.loadWorkspaceFiles(path: "") }
             } else if model.workspacePanelTab == "changes" && model.workspaceChanges == nil {
                 Task { await model.loadWorkspaceChanges() }
+            } else if model.workspacePanelTab == "terminal" && model.terminalId == nil {
+                Task { await model.startTerminal() }
             }
         }
     }
@@ -213,6 +217,108 @@ struct RightOverviewPanel: View {
                     .padding(.vertical, 5)
                 }
             }
+        }
+    }
+
+
+    // MARK: Terminal
+
+    private var terminalPane: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(model.terminalAlive ? Color.green : Color.secondary.opacity(0.5))
+                    .frame(width: 7, height: 7)
+                Text(model.terminalAlive ? "终端运行中" : (model.terminalId == nil ? "未启动" : "终端已退出"))
+                    .font(FishFont.meta)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    Task { await model.interruptTerminal() }
+                } label: {
+                    Image(systemName: "stop.circle").font(FishFont.meta)
+                }
+                .buttonStyle(.borderless)
+                .disabled(!model.terminalAlive)
+                .help("发送中断（Ctrl-C）")
+                .accessibilityLabel("发送中断（Ctrl-C）")
+
+                Button {
+                    Task { await model.restartTerminal() }
+                } label: {
+                    Image(systemName: "arrow.clockwise").font(FishFont.meta)
+                }
+                .buttonStyle(.borderless)
+                .help("重启终端")
+                .accessibilityLabel("重启终端")
+
+                Button {
+                    model.clearTerminalOutput()
+                } label: {
+                    Image(systemName: "trash").font(FishFont.meta)
+                }
+                .buttonStyle(.borderless)
+                .help("清空终端")
+                .accessibilityLabel("清空终端")
+
+                Button {
+                    Task { await model.closeTerminal() }
+                } label: {
+                    Image(systemName: "xmark.circle").font(FishFont.meta)
+                }
+                .buttonStyle(.borderless)
+                .disabled(model.terminalId == nil)
+                .help("关闭终端")
+                .accessibilityLabel("关闭终端")
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            Divider()
+            if let error = model.terminalError {
+                Text(error).font(FishFont.meta).foregroundStyle(.red)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                Divider()
+            }
+            if model.terminalId == nil {
+                VStack(spacing: 8) {
+                    Text("尚未启动终端").font(FishFont.ui).foregroundStyle(.secondary)
+                    Button("启动终端") { Task { await model.startTerminal() } }
+                        .font(FishFont.ui)
+                        .help("启动终端")
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        Text(model.terminalOutput.isEmpty ? "（等待终端输出…）" : model.terminalOutput)
+                            .font(FishFont.mono)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(8)
+                            .id("terminal-bottom")
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .onChange(of: model.terminalOutput) { _ in
+                        proxy.scrollTo("terminal-bottom", anchor: .bottom)
+                    }
+                }
+                Divider()
+                HStack(spacing: 6) {
+                    TextField("输入命令…", text: $model.terminalInput)
+                        .textFieldStyle(.plain)
+                        .font(FishFont.mono)
+                        .onSubmit { Task { await model.sendTerminalInput() } }
+                    Button("发送") { Task { await model.sendTerminalInput() } }
+                        .font(FishFont.meta)
+                        .disabled(!model.terminalAlive || model.terminalInput.isEmpty)
+                        .help("发送终端输入")
+                        .accessibilityLabel("发送终端输入")
+                }
+                .padding(8)
+            }
+        }
+        .task(id: model.terminalId ?? "none") {
+            await model.pollTerminalLoop()
         }
     }
 
