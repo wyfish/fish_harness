@@ -761,3 +761,16 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-146 | 桌面 UI 闭环：CUA 状态 helper/辅助功能/屏幕录制/检查权限；语音 provider=openai 配置字段与保存；连接器 OAuth 授权 sheet（开始授权/回调授权码/state/完成回调）；远程消息设备 token 拉取；APIClient/Models 对应方法与类型；build 包含 ConnectorOAuthViews.swift；App 支持 FISH_INITIAL_SECTION。 |
 | AC-147 | AX/截图回归：`scripts/e2e/desktop_pages_snapshot_e2e.py` 以 FISH_INITIAL_SECTION 逐页启动 App，System Events 检查窗口进程，FISH_SNAPSHOT_PATH 生成 PNG 并验证尺寸/大小（plugins/connections/gateway/reviews）；实际运行通过并保存报告。 |
 | AC-148 | 测试 3 项新增；全量 521 测试、构建（内嵌运行时）、DeepSeek 多场景实跑、文档、证据、提交；TDD valid。 |
+
+---
+
+# Spec Revision r47 — 跨平台桌面重构（Electron + Web Renderer，对齐 Hermes 桌面架构）
+
+## Acceptance Criteria (r47)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-149 | 新增 `apps/desktop`：Electron main/preload + React/TypeScript/Vite renderer + 跨平台 Python 后端进程管理（process.platform、python.exe、Resources 运行时、FISH_CONSOLE_TOKEN/PORT、PYTHONPATH、退出清理、--smoke ELECTRON_SMOKE_OK）；contextIsolation true / nodeIntegration false。 |
+| AC-150 | Renderer API 客户端与页面：/api/v1 + X-Fish-Token；覆盖对话、会话、插件/CUA/语音、连接器 OAuth、网关/远程设备/消息、设置等 Hermes 风格导航；TypeScript typecheck、Vite build、前端单测通过。 |
+| AC-151 | 跨平台打包与 CI：electron-builder 配置 mac dmg / win nsis / linux AppImage+deb、extraResources backend；stage-backend 脚本复制 Python 源码/可选内嵌运行时；CI 增加 ubuntu/windows/macos 桌面构建/测试矩阵；README 标注 Electron 跨平台为默认、Swift 为 macOS legacy。 |
+| AC-152 | 测试 3 项新增；全量 525 Python 测试、npm test/typecheck/build、Electron --smoke、内嵌 Python 后端、文档、证据、提交；TDD valid。 |

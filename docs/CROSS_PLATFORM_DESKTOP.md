@@ -1,0 +1,43 @@
+# Fish Harness 跨平台桌面（Electron + React）架构
+
+## 目标
+
+对齐 Hermes Desktop 的实现方式：**Electron 壳 + Web 渲染层 + 本地 Python HTTP 后端**，以同一套前端代码支持 macOS / Linux / Windows，替代原来的 SwiftUI/AppKit 原生实现路径（Swift 应用保留为 macOS legacy）。
+
+## 目录
+
+- `apps/desktop/electron/main.mjs`：Electron 主进程；启动并管理 Python 后端；生成/传递 `FISH_CONSOLE_TOKEN`；解析 `FISH_CONSOLE_PORT=`；创建 BrowserWindow（contextIsolation=true、nodeIntegration=false）；实现 `--smoke`。
+- `apps/desktop/electron/backend.mjs`：跨平台后端进程管理：`process.platform` 候选 Python（`FISH_PYTHON`、`Resources/python/bin/python3`、`python.exe`、`python3.11`/`python3`/`python`）；`PYTHONPATH` 指向打包 backend 或开发 src；Windows `taskkill` 清理；stdout 协议解析。
+- `apps/desktop/electron/preload.mjs`：`contextBridge.exposeInMainWorld('fishDesktop', ...)` 仅暴露配置读取 IPC。
+- `apps/desktop/src/`：React 18 + TypeScript + Vite 渲染层；`api.ts` 统一 `/api/v1` 客户端与 `X-Fish-Token`/`X-Fish-Device-Token` 头；`App.tsx` 提供概览、对话（流式 + 工具审批）、会话、智能体、工作区、定时任务、技能、插件（内置/CUA/语音/发现/创造模式）、MCP、连接器 OAuth、网关/远程设备/远程消息、模型、配置、资源库、收件箱、审阅、设置。
+- `apps/desktop/electron-builder.config.cjs`：mac（dmg/zip）、win（nsis）、linux（AppImage/deb）目标与 `extraResources` backend/python。
+- `apps/desktop/scripts/stage-backend.mjs`：复制 `src/fish_harness` 到 `resources/backend/src/fish_harness`；设置 `FISH_EMBED_PYTHON` 时复制独立 Python 运行时到 `resources/python`。
+
+## 开发与验证
+
+```sh
+cd apps/desktop
+npm install
+npm run typecheck
+npm test
+npm run build
+npm run start
+npm run smoke
+```
+
+`npm run smoke` 已在 macOS 验证：隐藏窗口加载 renderer（`window.__FISH_READY__ === true`）、本地后端 `/api/v1/overview` 与 `/api/v1/chat` 通过，输出 `ELECTRON_SMOKE_OK`。
+`npm run stage:backend` + `FISH_EMBED_PYTHON=...` 已验证 staged 后端与内嵌 Python 运行时能独立启动并响应 `/api/v1/overview`。
+
+## 跨平台打包
+
+- `npm run dist:mac`：macOS dmg/zip（可配置 Developer ID 签名/hardened runtime entitlements，见 `build/entitlements.mac.plist`）。
+- `npm run dist:win`：Windows nsis。
+- `npm run dist:linux`：Linux AppImage/deb。
+- 打包后 Python 后端位于 `resources/backend/src`；若设置 `FISH_EMBED_PYTHON`，独立 Python 位于 `resources/python`，主进程优先使用它，否则回退到 `FISH_PYTHON` 或系统 Python。
+- CI `.github/workflows/ci.yml` 新增 `desktop` matrix（macos-14 / ubuntu-latest / windows-latest），执行 typecheck、unit tests、renderer build、stage backend；macOS 额外执行 Electron smoke。
+
+## 兼容边界
+
+- 当前本机验证环境是 macOS；Linux/Windows 行为通过跨平台 Python 路径解析单测和 CI matrix 配置覆盖，尚未在真实 Linux/Windows 主机实跑。
+- macOS 专属能力（CUA Swift helper、Seatbelt、Swift legacy App）不适用于 Linux/Windows；Electron 版 CUA 页面会如实显示 helper 不可用，Linux/Windows 可使用终端/文件/技能/插件/MCP/网关等核心能力。
+- 现有 Python 后端 `terminals.py` 依赖 POSIX PTY；Windows 终端页面需后续接入 ConPTY/平台适配（本重构先完成桌面壳与核心页面跨平台化）。

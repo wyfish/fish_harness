@@ -353,3 +353,9 @@
 
 - 真实 DeepSeek 6 场景通过；桌面 CUA/语音/OAuth/远程 UI 闭环；4 页面 AX+PNG 回归通过；本地 CI 等价 CI_LOCAL_OK。
 - 测试 4 项新增；GREEN 522/522；TDD valid。真实 XCTest/远程 GitHub Actions 仍受本机无 Xcode/无 remote 限制。
+
+## r47 — 跨平台桌面重构（T110–T111）
+
+- Electron + React/TS 桌面（apps/desktop），Hermes 风格本地 HTTP 后端；跨平台 Python 进程管理、token 隔离、--smoke；renderer 页面覆盖核心能力。
+- 验证：npm typecheck、vitest 8 tests、vite build、Electron smoke（ELECTRON_SMOKE_OK）、staged backend + 内嵌 Python 启动验证；Python 525 tests；CI 增加 mac/linux/windows desktop matrix（未在远程实际跑）。
+- 说明：Linux/Windows 未在本机实机运行，仅通过跨平台代码/单测/CI 配置覆盖。

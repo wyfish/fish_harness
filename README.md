@@ -19,6 +19,23 @@ A plugin-kernel agent harness platform in pure Python (stdlib only, Python ≥3.
 | Extensions | Hooks (command + in-process), skills (`SKILL.md`, progressive disclosure, `skill_manage`), bounded memory (frozen snapshot), compaction, subagents (isolation, role filters, depth limit, background), MCP stdio client |
 | Config | Layered profiles/bundles (`~/.fish_harness`, project `.fish_harness`), env overrides, OpenAI-compatible provider plus deterministic offline `mock`/`echo` providers |
 
+## 跨平台桌面端（apps/desktop）
+
+默认桌面实现已改为 Hermes 风格的 **Electron + React/TypeScript 渲染层 + 本地 Python HTTP 后端**，面向 macOS / Linux / Windows：
+
+```sh
+cd apps/desktop
+npm install
+npm run build
+npm start          # Electron 桌面窗口
+npm run smoke      # 隐藏窗口 + 本地后端端到端自检（echo provider）
+npm run dist:mac   # macOS dmg / zip（electron-builder）
+npm run dist:win   # Windows nsis（electron-builder）
+npm run dist:linux # Linux AppImage / deb（electron-builder）
+```
+
+旧版 SwiftUI 原生应用（`desktop/`）保留为 macOS legacy 参考实现。
+
 ## Quick start
 
 ```sh
@@ -764,7 +781,7 @@ the fish Desktop shell was restructured to follow the same information architect
 - P1 接口边界：worktree 路径限制在仓库父目录并校验 branch；MCP 导入拒绝敏感路径/超大文件/非 JSON；插件索引拒绝回环/私网 URL 与重定向；远程配对 claim 5 次/60 秒限流。
 - 发布卫生：版本统一 0.2.0、补 MIT LICENSE、README 测试数修正、新增 `.github/workflows/ci.yml`；构建脚本支持 `FISH_EMBED_PYTHON` 内嵌独立 Python 运行时，App 优先使用 `Contents/Resources/python/bin/python3`。
 - 真实模型 E2E：`scripts/e2e/deepseek_e2e.py` 使用真实 `deepseek-flash` 完成工具调用写文件 + 认证桌面 HTTP 对话，结果见 `docs/E2E_R43_DEEPSEEK.md`。
-- 测试：tests/test_r43_p0_p1_hardening.py 10 项；r44 后全量 515；r45 后全量 518；r46 后全量 522。
+- 测试：tests/test_r43_p0_p1_hardening.py 10 项；r44 后全量 515；r45 后全量 518；r46 后全量 522；r47 后全量 525。
 
 ### 下一阶段优先级（r44）
 
@@ -792,6 +809,14 @@ the fish Desktop shell was restructured to follow the same information architect
 - AX/截图回归：新增 `scripts/e2e/desktop_pages_snapshot_e2e.py`，用 `FISH_INITIAL_SECTION` 依次启动 plugins/connections/gateway/reviews 页面，System Events AX 验证进程/窗口，`FISH_SNAPSHOT_PATH` 生成 PNG 并校验尺寸/大小；4/4 PASS，报告 `docs/E2E_R46_DESKTOP_PAGES.json`。
 - 本地 CI 等价脚本：`scripts/ci_local.sh` 实跑 compile + 522 tests + CLI/API/Core E2E + desktop core tests + desktop build，结果 `CI_LOCAL_OK`；本机仅 CLT 无 XCTest、且仓库无 remote，因此真实 `swift test` 与 GitHub Actions 仍待在带 Xcode/XCTest 的 CI 环境验证。
 - 测试：tests/test_r46_deepseek_scenarios_desktop_ui_ax.py 4 项；全量 522。
+
+### 跨平台桌面重构：Electron + Web Renderer（r47）
+
+- 新的默认桌面实现：`apps/desktop`，架构对齐 Hermes Desktop：Electron 壳（`electron/main.mjs`、`preload.mjs`、`backend.mjs`）+ React/TypeScript/Vite Web 渲染层 + 本地 Python HTTP 后端（`desktop_backend`，127.0.0.1 随机端口，`X-Fish-Token` 认证，contextIsolation=true / nodeIntegration=false）。
+- 跨平台：`electron/backend.mjs` 按 `process.platform` 选择 `Resources/python/bin/python3`（macOS/Linux）或 `python.exe`（Windows），支持 `FISH_PYTHON`、打包内嵌运行时、`PYTHONPATH`、Windows `taskkill` 清理；`electron-builder.config.cjs` 提供 mac dmg/zip、Windows nsis、Linux AppImage/deb 目标，`scripts/stage-backend.mjs` 复制 Python 后端与可选独立运行时。
+- Renderer 功能：概览、流式对话（工具审批 allow/deny）、会话、智能体、工作区、定时任务、技能、插件（内置配置 / CUA 自动电脑操作 / 语音 provider / 插件发现 / 创造模式）、MCP、连接器 OAuth、网关与远程设备/消息、模型、配置、资源库、收件箱、审阅与设置；支持深色/浅色主题。
+- 旧版 SwiftUI 应用（`desktop/`、`scripts/build_desktop_app.sh`、`docs/RELEASE_SIGNING.md`）保留为 macOS legacy 可选实现；Linux/Windows 使用 `apps/desktop`。
+- 开发/构建：`cd apps/desktop && npm install && npm run build && npm start`；`npm run smoke` 启动隐藏 Electron 窗口并验证 renderer + 后端；`npm run dist:mac|dist:win|dist:linux` 打包；CI 增加 macos-14 / ubuntu-latest / windows-latest 桌面矩阵（typecheck、test、build、stage、macOS Electron smoke）。
 
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 

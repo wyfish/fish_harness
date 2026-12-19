@@ -590,3 +590,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - deepseek_scenarios_e2e：流式 SSE、审批 allow/deny、staged 压缩、无效模型恢复、并发 HTTP。
 - 桌面：CUA 权限/helper 状态、语音 openai provider 配置、ConnectorOAuthSheet、远程消息拉取、FISH_INITIAL_SECTION。
 - desktop_pages_snapshot_e2e：AX 进程/窗口 + 2400x1508 PNG 校验，4 页面 PASS；ci_local.sh 本地 CI 等价通过。
+
+## v0.47 跨平台桌面重构（Electron + React，r47）
+
+- 新默认桌面：apps/desktop Electron main/preload/backend.mjs + React/TS/Vite renderer；本地 desktop_backend token/port 协议；--smoke。
+- 跨平台 Python 运行时解析：FISH_PYTHON / Resources/python(mac/linux) / python.exe(win) / PATH；Windows taskkill；PYTHONPATH backend/src。
+- electron-builder mac dmg/zip、win nsis、linux AppImage/deb；stage-backend + FISH_EMBED_PYTHON；CI desktop matrix。
+- Legacy SwiftUI 保留 macOS legacy。

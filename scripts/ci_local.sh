@@ -32,4 +32,11 @@ bash scripts/test_desktop.sh
 echo "== desktop build =="
 bash scripts/build_desktop_app.sh
 
+if [ -d "$ROOT/apps/desktop/node_modules" ]; then
+  echo "== Electron desktop =="
+  (cd "$ROOT/apps/desktop" && npm run typecheck && npm test && npm run build && npm run smoke)
+else
+  echo "Electron desktop: apps/desktop/node_modules missing (skipped)"
+fi
+
 echo "CI_LOCAL_OK"

@@ -1,0 +1,36 @@
+{
+  "name": "fish-harness-desktop",
+  "productName": "Fish Harness",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Fish Harness cross-platform desktop (Electron + React/TypeScript + local HTTP backend)",
+  "type": "module",
+  "main": "electron/main.mjs",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "start": "electron .",
+    "smoke": "npm run build && electron . --smoke",
+    "test": "vitest run",
+    "stage:backend": "node scripts/stage-backend.mjs",
+    "dist:mac": "npm run build && npm run stage:backend && electron-builder --mac --config electron-builder.config.cjs",
+    "dist:win": "npm run build && npm run stage:backend && electron-builder --win --config electron-builder.config.cjs",
+    "dist:linux": "npm run build && npm run stage:backend && electron-builder --linux --config electron-builder.config.cjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "electron": "^33.4.11",
+    "vite": "^5.4.11",
+    "typescript": "^5.7.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron-builder": "^25.1.8",
+    "vitest": "^2.1.8"
+  }
+}

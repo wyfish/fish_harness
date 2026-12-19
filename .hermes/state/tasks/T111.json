@@ -1,0 +1,36 @@
+{
+  "id": "T111",
+  "type": "code",
+  "objective": "r47 npm test/typecheck/build、Electron smoke、Python 全测、文档/证据/提交。",
+  "scope": "apps/desktop/package.json, apps/desktop/electron/main.mjs, apps/desktop/electron/backend.mjs, apps/desktop/electron/preload.mjs, apps/desktop/src/main.tsx, apps/desktop/src/App.tsx, apps/desktop/src/api.ts, apps/desktop/src/styles.css, apps/desktop/index.html, apps/desktop/vite.config.ts, apps/desktop/tsconfig.json, apps/desktop/electron-builder.config.cjs, apps/desktop/scripts/stage-backend.mjs, .github/workflows/ci.yml, tests/test_r47_cross_platform_desktop.py",
+  "files": [
+    "apps/desktop/package.json",
+    "apps/desktop/electron/main.mjs",
+    "apps/desktop/electron/backend.mjs",
+    "apps/desktop/electron/preload.mjs",
+    "apps/desktop/src/main.tsx",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/src/api.ts",
+    "apps/desktop/src/styles.css",
+    "apps/desktop/index.html",
+    "apps/desktop/vite.config.ts",
+    "apps/desktop/tsconfig.json",
+    "apps/desktop/electron-builder.config.cjs",
+    "apps/desktop/scripts/stage-backend.mjs",
+    ".github/workflows/ci.yml",
+    "tests/test_r47_cross_platform_desktop.py"
+  ],
+  "checks": [
+    "tests/test_r47_cross_platform_desktop.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T110"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r47",
+  "status": "complete"
+}
