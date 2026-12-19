@@ -819,6 +819,11 @@ final class MCPViewState: ObservableObject {
     @Published var url: String = ""
     @Published var trust: String = "full"
     @Published var testResult: McpTestResult?
+    @Published var selectedServer: String?
+    @Published var tools: McpServerTools?
+    @Published var toolsLoading = false
+    @Published var includeText = ""
+    @Published var excludeText = ""
 }
 struct MCPView: View {
 @StateObject private var state = MCPViewState()
@@ -867,7 +872,14 @@ struct MCPView: View {
                                 Text(server.name).fontWeight(.medium)
                                 Text("\(server.transport ?? "stdio") · 信任级别 \(trustLabel(server.trust))")
                                     .font(FishFont.meta).foregroundStyle(.secondary)
+                                if let filter = server.tool_filter,
+                                   ((filter.include?.isEmpty == false) || (filter.exclude?.isEmpty == false)) {
+                                    Text("工具过滤：包含 \(filter.include?.count ?? 0) · 排除 \(filter.exclude?.count ?? 0)")
+                                        .font(FishFont.meta).foregroundStyle(.tertiary)
+                                }
                             }
+                            .contentShape(Rectangle())
+                            .onTapGesture { selectServer(server.name) }
                             Spacer()
                             Toggle("", isOn: Binding(
                                 get: { server.enabled ?? true },
@@ -937,6 +949,12 @@ struct MCPView: View {
                             KeyValueRow(key: "工具", value: (result.tools ?? []).joined(separator: ", "))
                             if let error = result.error { KeyValueRow(key: "错误", value: error) }
                         }
+                        if let selectedName = state.selectedServer {
+                            Divider()
+                            serverToolsSection(selectedName)
+                        }
+                        Divider()
+                        mcpLogsSection
                     }
                     .padding(16)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -944,6 +962,170 @@ struct MCPView: View {
                 .frame(minWidth: 360, maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+
+    @ViewBuilder
+    private func serverToolsSection(_ name: String) -> some View {
+        HStack(spacing: 8) {
+            Text("工具集：\(name)").font(FishFont.section)
+            if let server = model.mcpServers.first(where: { $0.name == name }) {
+                Badge(text: server.enabled == false ? "已禁用" : "已启用",
+                      color: server.enabled == false ? .secondary : .green)
+            }
+            Spacer()
+            Button("刷新工具") { Task { await loadTools(name) } }
+                .font(FishFont.meta)
+                .help("刷新工具集")
+                .accessibilityLabel("刷新工具集")
+        }
+        if state.toolsLoading {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text("正在加载工具集…").font(FishFont.meta).foregroundStyle(.secondary)
+            }
+        } else if let result = state.tools {
+            if result.ok {
+                Text("共 \(result.count ?? result.tools.count) 个工具，允许 \(result.allowed ?? result.tools.filter { $0.allowed ?? true }.count) 个")
+                    .font(FishFont.meta).foregroundStyle(.secondary)
+                if result.tools.isEmpty {
+                    Text("该服务器没有公开工具。").font(FishFont.ui).foregroundStyle(.secondary)
+                }
+                ForEach(result.tools) { tool in
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: tool.allowed == false ? "slash.circle" : "wrench.and.screwdriver")
+                            .font(FishFont.meta)
+                            .foregroundStyle(tool.allowed == false ? Color.secondary : Color.accentColor)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(tool.name).font(FishFont.ui).fontWeight(.medium)
+                            if let desc = tool.description, !desc.isEmpty {
+                                Text(desc).font(FishFont.meta).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                        }
+                        Spacer()
+                        Badge(text: tool.allowed == false ? "已过滤" : "允许",
+                              color: tool.allowed == false ? .secondary : .green)
+                    }
+                    .padding(7)
+                    .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
+                }
+            } else {
+                Text("加载工具失败：\(result.error ?? "未知错误")")
+                    .font(FishFont.ui).foregroundStyle(.red).textSelection(.enabled)
+            }
+        }
+        Text("工具过滤").font(FishFont.ui).foregroundStyle(.secondary)
+        Text("include（逗号或换行分隔，留空表示全部）").font(FishFont.meta).foregroundStyle(.secondary)
+        TextField("include 模式", text: $state.includeText, axis: .vertical)
+            .lineLimit(1...3).font(FishFont.mono).textFieldStyle(.roundedBorder)
+        Text("exclude（逗号或换行分隔）").font(FishFont.meta).foregroundStyle(.secondary)
+        TextField("exclude 模式", text: $state.excludeText, axis: .vertical)
+            .lineLimit(1...3).font(FishFont.mono).textFieldStyle(.roundedBorder)
+        Button("保存工具过滤") { Task { await saveTools(name) } }
+            .font(FishFont.ui)
+            .buttonStyle(.bordered)
+            .help("保存工具过滤")
+            .accessibilityLabel("保存工具过滤")
+    }
+
+    @ViewBuilder
+    private var mcpLogsSection: some View {
+        HStack {
+            Text("最近活动").font(FishFont.section)
+            Spacer()
+            Button("刷新日志") { Task { await model.loadMcpLogs() } }
+                .font(FishFont.meta)
+                .help("刷新 MCP 日志")
+                .accessibilityLabel("刷新 MCP 日志")
+        }
+        if model.mcpLogs.isEmpty {
+            Text("暂无 MCP 活动记录。").font(FishFont.ui).foregroundStyle(.secondary)
+        } else {
+            ForEach(model.mcpLogs.prefix(20)) { entry in
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Badge(text: entry.ok == false ? "失败" : "成功",
+                              color: entry.ok == false ? .red : .green)
+                        Text(mcpLogKindLabel(entry.kind)).font(FishFont.meta).foregroundStyle(.secondary)
+                        Text(logTarget(entry)).font(FishFont.ui).lineLimit(1)
+                        if let ms = entry.duration_ms {
+                            Text("\(ms) ms").font(FishFont.meta).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text(entry.ts?.prefix(19) ?? "").font(FishFont.meta).foregroundStyle(.tertiary)
+                    }
+                    if let detail = entry.detail, !detail.isEmpty {
+                        Text(detail).font(FishFont.meta).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    if let error = entry.error, !error.isEmpty {
+                        Text(error).font(FishFont.meta).foregroundStyle(.red).lineLimit(2)
+                    }
+                }
+                .padding(7)
+                .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 6))
+            }
+        }
+    }
+
+    private func mcpLogKindLabel(_ kind: String?) -> String {
+        switch kind ?? "" {
+        case "tool_call": return "工具调用"
+        case "test": return "连接测试"
+        case "tools_listed": return "工具发现"
+        case "tool_filter_updated": return "工具过滤"
+        case "server_added": return "添加服务器"
+        case "server_removed": return "移除服务器"
+        case "server_enabled": return "启用服务器"
+        case "server_disabled": return "禁用服务器"
+        default: return kind ?? "活动"
+        }
+    }
+
+    private func logTarget(_ entry: McpLogEntry) -> String {
+        var text = entry.server ?? ""
+        if let tool = entry.tool, !tool.isEmpty { text += " · \(tool)" }
+        return text
+    }
+
+    private func selectServer(_ name: String) {
+        state.selectedServer = name
+        if let server = model.mcpServers.first(where: { $0.name == name }) {
+            state.includeText = (server.tool_filter?.include ?? []).joined(separator: ", ")
+            state.excludeText = (server.tool_filter?.exclude ?? []).joined(separator: ", ")
+        }
+        state.tools = nil
+        Task { await loadTools(name) }
+    }
+
+    private func loadTools(_ name: String) async {
+        await MainActor.run { state.toolsLoading = true }
+        do {
+            let result = try await model.client.mcpTools(name)
+            await MainActor.run {
+                state.tools = result
+                state.toolsLoading = false
+            }
+        } catch {
+            await MainActor.run { state.toolsLoading = false }
+            model.fail(error)
+        }
+    }
+
+    private func saveTools(_ name: String) async {
+        let include = parsePatterns(state.includeText)
+        let exclude = parsePatterns(state.excludeText)
+        do {
+            try await model.client.updateMcpTools(name, include: include.isEmpty ? nil : include, exclude: exclude)
+            await model.refreshAll()
+            await loadTools(name)
+            model.flash("已保存工具过滤")
+        } catch { model.fail(error) }
+    }
+
+    private func parsePatterns(_ text: String) -> [String] {
+        text.split(whereSeparator: { ", \n\t".contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
     }
 
     private func toggle(_ name: String, _ on: Bool) async {

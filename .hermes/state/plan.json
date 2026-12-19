@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r25",
+  "plan_revision": "r26",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r25",
+  "spec_revision": "r26",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -226,7 +226,10 @@
     "AC-89",
     "AC-90",
     "AC-91",
-    "AC-92"
+    "AC-92",
+    "AC-93",
+    "AC-94",
+    "AC-95"
   ],
   "tasks": [
     {
@@ -1954,6 +1957,57 @@
         "T66"
       ],
       "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T68",
+      "type": "code",
+      "objective": "实现 MCP 工具集发现/过滤/日志后端与桌面端接线；新增 r26 测试。",
+      "scope": "src/fish_harness/mcp_logs.py, src/fish_harness/mcp.py, src/fish_harness/agent.py, src/fish_harness/desktop_api.py, desktop/Models.swift, desktop/APIClient.swift, desktop/FishHarnessApp.swift, desktop/Views2.swift, tests/test_r26_mcp_tools_logs.py",
+      "files": [
+        "src/fish_harness/mcp_logs.py",
+        "src/fish_harness/mcp.py",
+        "src/fish_harness/agent.py",
+        "src/fish_harness/desktop_api.py",
+        "desktop/Models.swift",
+        "desktop/APIClient.swift",
+        "desktop/FishHarnessApp.swift",
+        "desktop/Views2.swift",
+        "tests/test_r26_mcp_tools_logs.py"
+      ],
+      "checks": [
+        "tests/test_r26_mcp_tools_logs.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T66"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T69",
+      "type": "code",
+      "objective": "r26 文档、TDD/证据/提交与桌面 MCP 页面实测。",
+      "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+      "files": [
+        "README.md",
+        "docs/DESIGN.md",
+        "docs/HERMES_STUDY.md",
+        "docs/REVIEW.md"
+      ],
+      "checks": [
+        "tests/test_r26_mcp_tools_logs.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T68"
+      ],
+      "reviewer": "reviewer-1"
     }
   ],
   "verification_scope": {
@@ -1989,7 +2043,7 @@
     },
     "cross_package_checks": []
   },
-  "next": "r25 complete; candidate frozen after evidence",
+  "next": "r26 complete; candidate frozen after evidence",
   "revisions": {
     "r11": {
       "tasks": [

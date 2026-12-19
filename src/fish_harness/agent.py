@@ -161,7 +161,8 @@ class FishRuntime:
             interval_hours=int(curator_cfg.get("interval_hours", 168)))
         self._learning_state = {}
         self._learning_lock = threading.Lock()
-        self.mcp = McpManager(self.config, cwd=str(self.cwd))
+        from .mcp_logs import McpLogStore
+        self.mcp = McpManager(self.config, cwd=str(self.cwd), log_store=McpLogStore(self.home))
         self.depth = 0
         self.session_id = None
         self._provider = provider

@@ -451,3 +451,11 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - desktop：Views2 CronView 模板卡片与日志展开详情；Models CronTemplate/CronLog.duration_ms/APIClient cronTemplates/createCronFromTemplate/cronLogDetail。
 - library：q 搜索、路径仅工作区相对、/library/preview（文本/图片/binary/截断）；HermesPages 预览 sheet 与匹配计数。
 - 测试：tests/test_r25_routines_library.py 4 项；全量 429；TDD valid。
+
+## v0.26 MCP 工具集/过滤/活动日志（r26）
+
+- mcp_logs.py：JSONL 日志 append/recent、4000 条上限、敏感值脱敏。
+- mcp.py：McpManager(log_store)、tool_call 日志、list_servers tool_filter、server_tools 工具集发现（allowed 标记）。
+- desktop_api /mcp/{name}/tools GET/POST、/mcp/logs、POST /mcp tools_include/exclude；agent.py 注入 McpLogStore。
+- desktop：Models McpToolFilter/McpToolInfo/McpServerTools/McpLogEntry；APIClient mcpLogs/mcpTools/updateMcpTools；AppModel mcpLogs；MCPView 工具集/过滤编辑/最近活动。
+- 测试：tests/test_r26_mcp_tools_logs.py 3 项；全量 432；TDD valid。

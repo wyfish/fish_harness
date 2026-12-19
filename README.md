@@ -580,6 +580,23 @@ the fish Desktop shell was restructured to follow the same information architect
   - LibraryView 图片/文件行增加 `预览` 按钮与 `LibraryPreviewSheet`（图片/文本/二进制/过大/截断提示），搜索时显示 `匹配 N 项`。
 - **测试**：`tests/test_r25_routines_library.py`（4）；全量 429 通过；桌面重建。
 
+### MCP 工具集、工具过滤与活动日志（r26）
+
+- **工具集发现与过滤**：
+  - `McpManager.list_servers` 返回 `tool_filter{include,exclude}`；新增 `McpManager.server_tools(name)`，返回全部工具及 `allowed` 标记、数量与过滤规则（禁用/`trust=deny`/缺失命令返回 `ok:false`）。
+  - `GET /api/v1/mcp/{name}/tools` 查看工具集；`POST /api/v1/mcp/{name}/tools` 保存 `include`（null 或数组）与 `exclude` 数组（非法 400、未知服务器 404）。
+  - `POST /api/v1/mcp` 支持 `tools_include` / `tools_exclude` 初始过滤。
+- **MCP 活动日志**：
+  - 新增 `mcp_logs.McpLogStore`：JSONL 持久化（最多 4000 条）、`append`/`recent(limit, server)`、Bearer 与 api_key/token/secret/password 值脱敏。
+  - `FishRuntime` 将 `log_store` 注入 `McpManager`；工具调用成功/失败/审批拒绝记录 `tool_call`（tool、ok、duration_ms、detail、error）。
+  - MCP 操作记录：`server_added`、`server_removed`、`server_enabled`、`server_disabled`、`test`、`tools_listed`、`tool_filter_updated`。
+  - `GET /api/v1/mcp/logs?limit=&server=` 返回 `{logs,count}`。
+- **桌面端 MCP 页面**：
+  - 点击服务器加载工具集：显示 `共 N 个工具，允许 M 个`、每个工具 `允许`/`已过滤` 徽标与描述；`刷新工具`。
+  - `工具过滤`：`include 模式` / `exclude 模式`（逗号或换行分隔）+ `保存工具过滤`。
+  - `最近活动`：成功/失败徽标、中文活动类型（工具调用/连接测试/工具发现/工具过滤等）、目标、耗时、详情、错误；`刷新日志`。
+- **测试**：`tests/test_r26_mcp_tools_logs.py`（3，含真实 fake MCP stdio 服务器工具发现/过滤、运行时工具调用日志、密钥脱敏）；全量 432 通过；桌面重建。
+
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
 
 ## Desktop App (macOS)
@@ -642,7 +659,7 @@ src/fish_harness/
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 desktop/                  native macOS SwiftUI app sources (FishHarnessApp/Views/Views2/Models/APIClient, Info.plist, tools/make_icon.swift)
 scripts/build_desktop_app.sh   builds dist/FishHarness.app (SwiftUI binary + icon + embedded backend)
-tests/                    unittest suite (429 tests, offline)
+tests/                    unittest suite (432 tests, offline)
 docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 ```
 

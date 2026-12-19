@@ -12,6 +12,7 @@ import json
 import os
 import re
 import subprocess
+import time
 import urllib.request
 
 __version__ = "0.1.0"
@@ -203,11 +204,20 @@ class HttpMcpClient:
 
 
 class McpManager:
-    def __init__(self, config: dict, cwd="."):
+    def __init__(self, config: dict, cwd=".", log_store=None):
         self.servers = dict((config or {}).get("mcp_servers") or {})
         self.cwd = cwd
         self.clients: dict[str, object] = {}
         self.errors: dict[str, str] = {}
+        self.log_store = log_store
+
+    def _log(self, kind: str, server: str, **fields) -> None:
+        if self.log_store is None:
+            return
+        try:
+            self.log_store.append(kind, server, **fields)
+        except Exception:
+            pass
 
     def _make_client(self, server: str, spec: dict):
         if spec.get("url"):
@@ -259,6 +269,7 @@ class McpManager:
 
                     def _handler(tc, args, _client=client, _name=tool_name,
                                  _server=server, _trust=trust):
+                        started = time.monotonic()
                         if _trust == "prompt":
                             from .permissions import ApprovalGate, Verdict
                             from .tools import ToolDenied
@@ -267,9 +278,25 @@ class McpManager:
                                               reason=f"mcp server '{_server}' trust=prompt requires approval")
                             decision = gate.check(_name, args, verdict)
                             if not decision.allowed:
+                                self._log("tool_call", _server, tool=_name, ok=False,
+                                          duration_ms=int((time.monotonic() - started) * 1000),
+                                          error=f"approval denied: {decision.reason or 'denied'}")
                                 raise ToolDenied(f"mcp server '{_server}' requires approval: "
                                                  f"{decision.reason or 'denied'}")
-                        return _client.call_tool(_name, args)
+                        try:
+                            result = _client.call_tool(_name, args)
+                        except Exception as exc:
+                            self._log("tool_call", _server, tool=_name, ok=False,
+                                      duration_ms=int((time.monotonic() - started) * 1000),
+                                      error=f"{type(exc).__name__}: {exc}")
+                            raise
+                        is_error = isinstance(result, tuple) and bool(result[1])
+                        detail = result[0] if isinstance(result, tuple) else result
+                        self._log("tool_call", _server, tool=_name, ok=not is_error,
+                                  duration_ms=int((time.monotonic() - started) * 1000),
+                                  detail=str(detail)[:400] if detail is not None else None,
+                                  error="tool returned isError" if is_error else None)
+                        return result
 
                     registry.register({
                         "name": full_name,
@@ -288,6 +315,7 @@ class McpManager:
         rows = []
         for name, spec in sorted(self.servers.items()):
             spec = spec if isinstance(spec, dict) else {}
+            tool_spec = spec.get("tools") if isinstance(spec.get("tools"), dict) else {}
             rows.append({
                 "name": name,
                 "enabled": spec.get("enabled") is not False,
@@ -295,8 +323,63 @@ class McpManager:
                 "command": spec.get("command"),
                 "url": spec.get("url"),
                 "trust": spec.get("trust", "full"),
+                "tool_filter": {
+                    "include": tool_spec.get("include") if isinstance(tool_spec.get("include"), list) else None,
+                    "exclude": list(tool_spec.get("exclude") or []),
+                },
             })
         return rows
+
+    def server_tools(self, name: str) -> dict:
+        """Discover every tool of a server with allow/deny flags for the UI toolset."""
+        spec = self.servers.get(name)
+        if not isinstance(spec, dict):
+            return {"name": name, "ok": False, "error": "unknown server", "tools": [],
+                    "count": 0, "allowed": 0}
+        if spec.get("enabled") is False:
+            return {"name": name, "ok": False, "error": "server is disabled", "tools": [],
+                    "count": 0, "allowed": 0}
+        if self._trust(spec) == "deny":
+            return {"name": name, "ok": False, "error": "trust=deny", "tools": [],
+                    "count": 0, "allowed": 0}
+        if not (spec.get("command") or spec.get("url")):
+            return {"name": name, "ok": False, "error": "missing command or url", "tools": [],
+                    "count": 0, "allowed": 0}
+        client = None
+        try:
+            client = self._make_client(name, spec)
+            client.start()
+            client.initialize()
+            tools = []
+            for tool in client.list_tools():
+                tool_name = tool.get("name")
+                if not tool_name:
+                    continue
+                tools.append({
+                    "name": tool_name,
+                    "description": tool.get("description") or "",
+                    "allowed": self._tool_allowed(spec, tool_name),
+                    "input_schema": tool.get("inputSchema") or {"type": "object", "properties": {}},
+                })
+            return {
+                "name": name, "ok": True, "tools": tools,
+                "count": len(tools), "allowed": sum(1 for item in tools if item["allowed"]),
+                "filter": {
+                    "include": (spec.get("tools") or {}).get("include")
+                    if isinstance(spec.get("tools"), dict) else None,
+                    "exclude": list((spec.get("tools") or {}).get("exclude") or [])
+                    if isinstance(spec.get("tools"), dict) else [],
+                },
+            }
+        except Exception as exc:
+            return {"name": name, "ok": False, "error": f"{type(exc).__name__}: {exc}",
+                    "tools": [], "count": 0, "allowed": 0}
+        finally:
+            if client is not None:
+                try:
+                    client.close()
+                except Exception:
+                    pass
 
     def test_server(self, name: str) -> dict:
         spec = self.servers.get(name)

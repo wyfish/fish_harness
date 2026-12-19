@@ -532,6 +532,11 @@ struct PluginDetail: Codable {
     var path: String?
 }
 
+struct McpToolFilter: Codable, Hashable {
+    var include: [String]?
+    var exclude: [String]?
+}
+
 struct McpServer: Codable, Identifiable, Hashable {
     var name: String
     var enabled: Bool?
@@ -539,7 +544,48 @@ struct McpServer: Codable, Identifiable, Hashable {
     var command: String?
     var url: String?
     var trust: String?
+    var tool_filter: McpToolFilter?
     var id: String { name }
+}
+
+struct McpToolInfo: Codable, Identifiable, Hashable {
+    var name: String
+    var description: String?
+    var allowed: Bool?
+    var id: String { name }
+}
+
+struct McpServerTools: Codable {
+    var name: String?
+    var ok: Bool
+    var error: String?
+    var tools: [McpToolInfo]
+    var count: Int?
+    var allowed: Int?
+    var filter: McpToolFilter?
+}
+
+struct McpLogEntry: Codable, Identifiable, Hashable {
+    var id: String
+    var ts: String?
+    var kind: String?
+    var server: String?
+    var tool: String?
+    var ok: Bool?
+    var duration_ms: Int?
+    var error: String?
+    var detail: String?
+    var count: Int?
+}
+
+struct McpLogsResponse: Codable {
+    var logs: [McpLogEntry]
+    var count: Int?
+}
+
+struct McpToolsUpdateResponse: Codable {
+    var name: String?
+    var tool_filter: McpToolFilter?
 }
 
 struct McpListResponse: Codable {

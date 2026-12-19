@@ -465,3 +465,18 @@ Routines 页面增加内置模板（一键填充或直接创建）与完整执�
 | AC-90 | 例行任务模板与日志详情：`routines.py` 6 个模板（daily-brief/weekly-review/repo-health/dependency-watch/disk-cleanup/inbox-digest，含 id/name/description/category/icon/schedule/mode/prompt/tags）；`GET /api/v1/cron/templates` 返回 `{templates:[...]}`；`POST /api/v1/cron/from-template`（缺 template_id 400、未知模板 404、非法 schedule 400、成功 201 创建 scheduled 任务并继承 prompt/调度/deliver/workdir）；`Scheduler.logs` 增加 duration_ms，新增 `Scheduler.log(job_id, execution_id)`；`GET /api/v1/cron/{id}/logs/{execution_id}` 返回完整日志（未知 job/execution 404）；CronView 新增 从模板开始 卡片（使用模板填充、立即创建调用 API）、日志 查看完整输出/收起输出/执行详情/耗时/退出码/错误。 |
 | AC-91 | 资源库后端：`_library` path 仅允许工作区内相对目录（绝对路径/../越界/非目录 400）；q 大小写不敏感过滤 images/files/links（label/value/dir/sessionTitle/path），返回 query/total；新增 `GET /api/v1/library/preview?path=`（缺失 path 400、目录/缺失 404、越界/绝对路径 400；文本/markdown 200k 截断、图片 base64≤2MB、binary、too_large）。 |
 | AC-92 | 资源库桌面端：`LibraryPreview` 模型与 APIClient.libraryPreview；LibraryView 预览按钮（预览图片/预览文件）、LibraryPreviewSheet（关闭、图片/文本/二进制/过大/截断提示）、匹配 N 项计数、sheet 绑定；Models/APIClient/AppModel/CronView 接线；tests/test_r25_routines_library.py（4）全过；全量 429 通过；桌面重建；文档/TDD/证据/提交。 |
+
+---
+
+# Spec Revision r26 — MCP 工具集、工具过滤与活动日志
+
+## Background
+MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现全部工具并标注是否被 include/exclude 过滤，可编辑保存过滤规则；MCP 服务器添加/移除/启停/测试/工具发现/工具调用写入脱敏 JSONL 日志并在 UI 展示。
+
+## Acceptance Criteria (r26, material ≤4)
+
+| ID | 可观察结果 |
+|---|---|
+| AC-93 | 工具集与过滤：`McpManager` 接受 `log_store`；`list_servers` 返回 `tool_filter{include,exclude}`；`server_tools(name)` 返回 `{name,ok,error,tools:[{name,description,allowed,input_schema}],count,allowed,filter}`（禁用/deny/缺失命令返回 ok:false；未知服务器 API 404）；API `GET /api/v1/mcp/{name}/tools`、`POST /api/v1/mcp/{name}/tools` 保存 include(null/数组)/exclude(数组)（非法 400）；`POST /api/v1/mcp` 支持 tools_include/tools_exclude。 |
+| AC-94 | MCP 活动日志：`mcp_logs.McpLogStore`（JSONL、最多 4000 条、append/recent、limit/server 过滤、Bearer 与 api_key/token/secret/password 值脱敏）；`FishRuntime` 把 log_store 交给 McpManager，工具调用成功/失败/审批拒绝记录 `tool_call`（tool/ok/duration_ms/detail/error）；`_mcp` 记录 server_added/removed/enabled/disabled/test/tools_listed/tool_filter_updated；新增 `GET /api/v1/mcp/logs?limit=&server=` 返回 `{logs,count}`。 |
+| AC-95 | 桌面端：Models McpToolFilter/McpToolInfo/McpServerTools/McpLogEntry/McpLogsResponse；APIClient mcpLogs/mcpTools/updateMcpTools；AppModel mcpLogs/loadMcpLogs 并在 refreshAll 加载；MCPView 选择服务器、显示工具集列表（允许/已过滤、共 N 个允许 M 个）、include/exclude 编辑与 保存工具过滤、刷新工具集；最近活动列表（成功/失败、中文活动标签、耗时、详情、错误）与 刷新日志；tests/test_r26_mcp_tools_logs.py（3）全过；全量 432 通过；桌面重建；文档/TDD/证据/提交。 |

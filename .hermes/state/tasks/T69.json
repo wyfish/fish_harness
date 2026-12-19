@@ -1,0 +1,25 @@
+{
+  "id": "T69",
+  "type": "code",
+  "objective": "r26 文档、TDD/证据/提交与桌面 MCP 页面实测。",
+  "scope": "README.md, docs/DESIGN.md, docs/HERMES_STUDY.md, docs/REVIEW.md",
+  "files": [
+    "README.md",
+    "docs/DESIGN.md",
+    "docs/HERMES_STUDY.md",
+    "docs/REVIEW.md"
+  ],
+  "checks": [
+    "tests/test_r26_mcp_tools_logs.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T68"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r26",
+  "status": "complete"
+}

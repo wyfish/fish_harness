@@ -112,6 +112,7 @@ final class AppModel: ObservableObject {
     @Published var plugins: [PluginRow] = []
     @Published var pluginDetail: PluginDetail?
     @Published var mcpServers: [McpServer] = []
+    @Published var mcpLogs: [McpLogEntry] = []
     @Published var modelsInfo: ModelsInfo?
     @Published var providers: [String: ProviderEntry] = [:]
     @Published var profilesInfo: ProfilesInfo?
@@ -270,6 +271,7 @@ final class AppModel: ObservableObject {
             taps = try await client.taps()
             plugins = try await client.plugins()
             mcpServers = try await client.mcpServers()
+            mcpLogs = (try? await client.mcpLogs(limit: 40)) ?? mcpLogs
             modelsInfo = try await client.models()
             if chatModel.isEmpty { chatModel = modelsInfo?.model ?? overview?.model ?? "" }
             if chatProvider.isEmpty { chatProvider = normalizeProvider(modelsInfo?.provider ?? overview?.provider) }
@@ -282,6 +284,10 @@ final class AppModel: ObservableObject {
         } catch {
             fail(error)
         }
+    }
+
+    func loadMcpLogs() async {
+        do { mcpLogs = try await client.mcpLogs(limit: 40) } catch { fail(error) }
     }
 
     func loadCronTemplates() async {

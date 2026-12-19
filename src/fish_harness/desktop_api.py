@@ -591,12 +591,30 @@ def _plugins(console, home, query, method, segs, body):
 
 
 def _mcp(console, home, query, method, segs, body):
+    from .mcp_logs import McpLogStore
+
     cfg = effective_config(console, home)
     manager = McpManager(cfg, cwd=str(console.cwd))
     data = settings.load_home_config(home)
     servers = data.setdefault("mcp_servers", {})
+    log_store = McpLogStore(home)
+
+    def record(kind: str, server: str, **fields) -> None:
+        try:
+            log_store.append(kind, server, **fields)
+        except Exception:
+            pass
+
     if method == "GET" and len(segs) == 1:
         return 200, {"servers": manager.list_servers()}
+    if method == "GET" and len(segs) == 2 and segs[1] == "logs":
+        try:
+            limit = int(_first(query, "limit", "50") or 50)
+        except (TypeError, ValueError):
+            limit = 50
+        server_filter = _first(query, "server")
+        rows = log_store.recent(limit=limit, server=str(server_filter) if server_filter else None)
+        return 200, {"logs": rows, "count": len(rows)}
     if method == "POST" and len(segs) == 1:
         name = body.get("name")
         if not name or not (body.get("command") or body.get("url")):
@@ -610,24 +628,81 @@ def _mcp(console, home, query, method, segs, body):
         for key in ("env", "headers", "trust", "timeout"):
             if body.get(key) is not None:
                 entry[key] = body[key]
+        include = body.get("tools_include")
+        exclude = body.get("tools_exclude")
+        if include is not None or exclude is not None:
+            if include is not None and not isinstance(include, list):
+                return 400, {"error": "tools_include must be a list"}
+            if exclude is not None and not isinstance(exclude, list):
+                return 400, {"error": "tools_exclude must be a list"}
+            tools_filter: dict = {}
+            if include is not None:
+                tools_filter["include"] = [str(item) for item in include]
+            if exclude is not None:
+                tools_filter["exclude"] = [str(item) for item in exclude]
+            entry["tools"] = tools_filter
         servers[str(name)] = entry
         settings.save_home_config(home, data)
+        record("server_added", str(name), ok=True,
+               detail=f"{'http' if body.get('url') else 'stdio'} · trust={entry.get('trust', 'full')}")
         return (201, {"name": name, "config": entry})
     if len(segs) == 2 and method == "DELETE":
         if servers.pop(segs[1], None) is None:
             raise KeyError(f"unknown mcp server: {segs[1]}")
         settings.save_home_config(home, data)
+        record("server_removed", segs[1], ok=True)
         return 200, {"removed": segs[1]}
     name = segs[1]
+    if len(segs) == 3 and segs[2] == "tools":
+        if name not in servers:
+            raise KeyError(f"unknown mcp server: {name}")
+        if method == "GET":
+            result = manager.server_tools(name)
+            if result.get("ok"):
+                record("tools_listed", name, ok=True, count=int(result.get("count") or 0),
+                       detail=f"{result.get('allowed', 0)}/{result.get('count', 0)} allowed")
+            else:
+                record("tools_listed", name, ok=False, error=result.get("error"))
+            return 200, result
+        if method == "POST":
+            include = body.get("include")
+            exclude = body.get("exclude")
+            if include is not None and not isinstance(include, list):
+                return 400, {"error": "include must be a list or null"}
+            if exclude is not None and not isinstance(exclude, list):
+                return 400, {"error": "exclude must be a list"}
+            tools_filter: dict = {}
+            if include is not None:
+                tools_filter["include"] = [str(item) for item in include]
+            if exclude is not None:
+                tools_filter["exclude"] = [str(item) for item in exclude]
+            if tools_filter:
+                servers[name]["tools"] = tools_filter
+            else:
+                servers[name].pop("tools", None)
+            settings.save_home_config(home, data)
+            record("tool_filter_updated", name, ok=True,
+                   detail=f"include={tools_filter.get('include')} exclude={tools_filter.get('exclude')}")
+            return 200, {"name": name, "tool_filter": {
+                "include": tools_filter.get("include"),
+                "exclude": list(tools_filter.get("exclude") or []),
+            }}
+        return None
     if len(segs) == 3 and method == "POST":
         action = segs[2]
         if action == "test":
-            return 200, manager.test_server(name)
+            result = manager.test_server(name)
+            record("test", name, ok=bool(result.get("ok")),
+                   error=result.get("error"), count=len(result.get("tools") or []),
+                   detail=", ".join(result.get("tools") or []))
+            return 200, result
         if action in ("enable", "disable"):
             if name not in servers:
                 raise KeyError(f"unknown mcp server: {name}")
             servers[name]["enabled"] = action == "enable"
             settings.save_home_config(home, data)
+            record("server_enabled" if action == "enable" else "server_disabled",
+                   name, ok=True, detail=action)
             return 200, {"enabled": servers[name]["enabled"]}
     return None
 

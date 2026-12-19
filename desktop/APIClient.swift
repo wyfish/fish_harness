@@ -438,6 +438,21 @@ final class APIClient {
     func removeMcp(_ name: String) async throws {
         _ = try await send("DELETE", "/mcp/\(APIClient.enc(name))", as: OkResponse.self)
     }
+    func mcpLogs(limit: Int = 50, server: String? = nil) async throws -> [McpLogEntry] {
+        var path = "/mcp/logs?limit=\(limit)"
+        if let server = server, !server.isEmpty { path += "&server=" + APIClient.enc(server) }
+        let response: McpLogsResponse = try await get(path)
+        return response.logs
+    }
+    func mcpTools(_ name: String) async throws -> McpServerTools {
+        try await get("/mcp/\(APIClient.enc(name))/tools")
+    }
+    func updateMcpTools(_ name: String, include: [String]?, exclude: [String]) async throws {
+        var body: [String: Any] = ["exclude": exclude]
+        if let include = include { body["include"] = include } else { body["include"] = NSNull() }
+        _ = try await send("POST", "/mcp/\(APIClient.enc(name))/tools", body: body,
+                           as: McpToolsUpdateResponse.self)
+    }
 
     func models() async throws -> ModelsInfo { try await get("/models") }
     func setModel(_ model: String, provider: String, addIfMissing: Bool = true) async throws {

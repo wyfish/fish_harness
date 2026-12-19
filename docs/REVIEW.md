@@ -235,3 +235,9 @@
 - 后端：routines.py 6 模板、/cron/templates、/cron/from-template、Scheduler duration_ms/log、/cron/{id}/logs/{eid}；library q 搜索、路径加固、/library/preview。
 - 桌面：CronView 模板卡片/日志展开详情；LibraryView 预览按钮/sheet/匹配计数；Models/APIClient/AppModel 接线。
 - 测试：test_r25_routines_library.py 4 项；RED 4 失败 0 错误 → GREEN 429/429；TDD valid；桌面重建。
+
+## r26 — MCP 工具集、工具过滤与活动日志（T68–T69）
+
+- 后端：mcp_logs.py 脱敏日志；mcp.py log_store/tool_call 日志/server_tools；desktop_api /mcp/{name}/tools、/mcp/logs、tools_include/exclude；agent 注入日志。
+- 桌面：MCPView 工具集选择/列表/过滤编辑/最近活动；Models/APIClient/AppModel 接线。
+- 测试：test_r26_mcp_tools_logs.py 3 项；RED 3 失败 0 错误 → GREEN 432/432；TDD valid；桌面重建。
