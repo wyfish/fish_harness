@@ -428,6 +428,11 @@ export default function Chat(props: ChatProps) {
   }
 
   const modelOptions: any[] = modelsInfo?.models_by_provider?.[provider] || []
+  const providerNames: string[] = Array.from(new Set([
+    ...(modelsInfo?.providers || []).map((item: any) => String(item).replace(/^custom:/, '')),
+    ...Object.keys(modelsInfo?.models_by_provider || {}).map((item: string) => item.replace(/^custom:/, '')),
+    ...(provider ? [provider] : []),
+  ])) as string[]
   const workspaceValue = workspace || workspaces.find((item) => item.id === (activeSessions.find((row) => row.id === sessionId)?.workspace_id))?.slug || ''
 
   return (
@@ -470,7 +475,10 @@ export default function Chat(props: ChatProps) {
               {modelOptions.map((opt: any) => <option key={opt.id || opt} value={opt.id || opt}>{opt.id || opt}</option>)}
               {model && !modelOptions.some((opt: any) => (opt.id || opt) === model) && <option value={model}>{model}</option>}
             </select>
-            <input className="compact" placeholder="provider" value={provider} onChange={(e) => setProvider(e.target.value)} title="提供商" />
+            <select value={provider} onChange={(e) => setProvider(e.target.value)} title="提供商">
+              <option value="">默认提供商</option>
+              {providerNames.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
             <select value={reasoningEffort} onChange={(e) => setReasoningEffort(e.target.value)} title="推理强度">
               <option value="">推理 · 默认</option><option value="low">推理 · 低</option><option value="medium">推理 · 中</option><option value="high">推理 · 高</option>
             </select>

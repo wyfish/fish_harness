@@ -1,8 +1,8 @@
 {
-  "plan_revision": "r57",
+  "plan_revision": "r58",
   "mode": "standard",
   "spec_ref": ".hermes/state/spec.md",
-  "spec_revision": "r57",
+  "spec_revision": "r58",
   "approved_by": "user-yuwang",
   "approval_state": "approved",
   "implementer_id": "fish-agent",
@@ -305,7 +305,10 @@
     "AC-168",
     "AC-169",
     "AC-170",
-    "AC-171"
+    "AC-171",
+    "AC-172",
+    "AC-173",
+    "AC-174"
   ],
   "tasks": [
     {
@@ -3496,6 +3499,50 @@
       "parallel_eligible": false,
       "depends_on": [
         "T120"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T124",
+      "type": "code",
+      "objective": "Electron 视觉对齐 Hermes Desktop 并修复工作区位置，验证。",
+      "scope": "apps/desktop/src, apps/desktop/electron/main.mjs, tests/",
+      "files": [
+        "apps/desktop/src/styles.css",
+        "apps/desktop/src/App.tsx",
+        "apps/desktop/electron/main.mjs"
+      ],
+      "checks": [
+        "tests/test_r58_hermes_style_workspace_position.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T122"
+      ],
+      "reviewer": "reviewer-1"
+    },
+    {
+      "id": "T125",
+      "type": "code",
+      "objective": "r58 文档/证据/提交。",
+      "scope": "apps/desktop/src, apps/desktop/electron/main.mjs, tests/",
+      "files": [
+        "apps/desktop/src/styles.css",
+        "apps/desktop/src/App.tsx",
+        "apps/desktop/electron/main.mjs"
+      ],
+      "checks": [
+        "tests/test_r58_hermes_style_workspace_position.py"
+      ],
+      "tdd": "required",
+      "done": "完成",
+      "owner": "fish-agent",
+      "parallel_eligible": false,
+      "depends_on": [
+        "T122"
       ],
       "reviewer": "reviewer-1"
     }

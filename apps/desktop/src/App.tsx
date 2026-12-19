@@ -39,6 +39,28 @@ const SECONDARY_NAV: { id: PageId; label: string; icon: string; hint: string }[]
 
 const ALL_NAV = [...PRIMARY_NAV, ...SECONDARY_NAV]
 
+function NavIcon({ id, size = 16 }: { id: string; size?: number }) {
+  const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+  switch (id) {
+    case 'chat': return <svg {...common}><path d="M4 5h16v11H9l-5 4V5Z" /></svg>
+    case 'agents': return <svg {...common}><rect x="5" y="8" width="14" height="11" rx="2" /><path d="M12 4v4M9 13h.01M15 13h.01M9 16h6" /></svg>
+    case 'connections': return <svg {...common}><path d="M10 14a4 4 0 0 0 5.7 0l2.3-2.3a4 4 0 0 0-5.7-5.7L11 7" /><path d="M14 10a4 4 0 0 0-5.7 0L6 12.3a4 4 0 0 0 5.7 5.7L13 17" /></svg>
+    case 'market': return <svg {...common}><path d="m12 3 2.2 4.8L19 10l-4.8 2.2L12 17l-2.2-4.8L5 10l4.8-2.2L12 3Z" /><path d="m19 16 .8 1.7L21.5 19l-1.7.8L19 21.5l-.8-1.7L16.5 19l1.7-1.3L19 16Z" /></svg>
+    case 'library': return <svg {...common}><rect x="4" y="4" width="16" height="16" rx="2" /><path d="m4 16 4-4 4 4 3-3 5 5" /><circle cx="9" cy="9" r="1" /></svg>
+    case 'cron': return <svg {...common}><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></svg>
+    case 'settings': return <svg {...common}><circle cx="12" cy="12" r="3" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" /></svg>
+    case 'workspace': return <svg {...common}><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" /></svg>
+    case 'plus': return <svg {...common}><path d="M12 5v14M5 12h14" /></svg>
+    case 'search': return <svg {...common}><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></svg>
+    case 'chevron_down': return <svg {...common}><path d="m6 9 6 6 6-6" /></svg>
+    case 'chevron_right': return <svg {...common}><path d="m9 6 6 6-6 6" /></svg>
+    case 'more': return <svg {...common}><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></svg>
+    case 'brand': return <svg {...common}><path d="M3 12c3-4.5 8-5.5 12-3.5L20 5v14l-5-3.5C11 17.5 6 16.5 3 12Z" /><circle cx="8" cy="11.2" r=".8" fill="currentColor" stroke="none" /></svg>
+    default: return <svg {...common}><circle cx="12" cy="12" r="7" /></svg>
+  }
+}
+
+
 export default function App() {
   const [config, setConfig] = useState<DesktopConfig | null>(null)
   const [bootError, setBootError] = useState('')
@@ -212,18 +234,18 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
       <div className="sidebar-scrim" onClick={() => setSidebarOpen(false)} />
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">F</div>
+          <div className="brand-mark"><NavIcon id="brand" size={18} /></div>
           <div>
             <strong>Fish Harness</strong>
-            <span>Electron 桌面端</span>
+            <span>Agent</span>
           </div>
-          <button className="small secondary brand-palette" onClick={() => { setPaletteOpen(true); setPaletteQuery('') }} title="命令面板 (⌘K)">⌘K</button>
+          <button className="brand-palette" onClick={() => { setPaletteOpen(true); setPaletteQuery('') }} title="命令面板 (⌘K)" aria-label="命令面板"><NavIcon id="search" size={15} /><span>⌘K</span></button>
         </div>
         <input className="search" placeholder="搜索页面…" value={navQuery} onChange={(e) => setNavQuery(e.target.value)} />
         <nav className="primary-nav">
           {primaryVisible.map((item) => (
             <button key={item.id} className={`nav-item ${page === item.id ? 'active' : ''}`} onClick={() => navigate(item.id)} title={item.hint}>
-              <span className="nav-icon">{item.icon}</span>
+              <span className="nav-icon"><NavIcon id={item.id} /></span>
               <span className="grow">{item.label}</span>
               {item.id === 'cron' && <span className="nav-count">{overview?.cron_jobs ?? 0}</span>}
               {item.id === 'library' && overview?.library_items !== undefined && <span className="nav-count">{overview.library_items}</span>}
@@ -233,7 +255,7 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
         <div className="workspace-browser" aria-label="工作区">
           <div className="workspace-head">
             <span className="workspace-title">工作区</span>
-            <button className="small secondary workspace-add" onClick={() => void addWorkspace()} title="添加工作区" aria-label="添加工作区">＋</button>
+            <button className="workspace-add" onClick={() => void addWorkspace()} title="添加工作区" aria-label="添加工作区"><NavIcon id="plus" size={14} /></button>
           </div>
           <div className="workspace-list">
             {!workspaces.length && <div className="muted small workspace-empty">还没有工作区</div>}
@@ -243,13 +265,13 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
               return (
                 <div key={workspace.id} className="workspace-node">
                   <div className="workspace-row">
-                    <button className="workspace-toggle" onClick={() => setExpanded((prev) => ({ ...prev, [workspace.id]: !isOpen }))} aria-label="展开/折叠工作区">{isOpen ? '▾' : '▸'}</button>
-                    <span className="workspace-icon">▣</span>
+                    <button className="workspace-toggle" onClick={() => setExpanded((prev) => ({ ...prev, [workspace.id]: !isOpen }))} aria-label="展开/折叠工作区"><NavIcon id={isOpen ? 'chevron_down' : 'chevron_right'} size={12} /></button>
+                    <span className="workspace-icon"><NavIcon id="workspace" size={14} /></span>
                     <button className="workspace-name" onClick={() => void api.useWorkspace(workspace.slug || workspace.id).then(() => { notify(`当前工作区：${workspace.name}`); return refreshAll() }).catch((err: any) => notify(err.message))} title={workspace.primary_path}>{workspace.name}</button>
                     <span className="workspace-count">{rows.length}</span>
-                    <button className="workspace-action" title="在工作区新建对话" onClick={() => void workspaceMenu(workspace, 'new')}>＋</button>
+                    <button className="workspace-action" title="在工作区新建对话" onClick={() => void workspaceMenu(workspace, 'new')}><NavIcon id="plus" size={13} /></button>
                     <details className="workspace-menu">
-                      <summary title="工作区菜单">…</summary>
+                      <summary title="工作区菜单"><NavIcon id="more" size={14} /></summary>
                       <div className="menu-pop">
                         <button onClick={() => void workspaceMenu(workspace, 'new')}>新建对话</button>
                         <button onClick={() => void workspaceMenu(workspace, 'rename')}>重命名工作区</button>
@@ -275,8 +297,8 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
             {ungrouped.length > 0 && (
               <div className="workspace-node">
                 <div className="workspace-row">
-                  <button className="workspace-toggle" onClick={() => setExpanded((prev) => ({ ...prev, ungrouped: prev.ungrouped === false ? true : false }))}>{expanded.ungrouped !== false ? '▾' : '▸'}</button>
-                  <span className="workspace-icon">◇</span>
+                  <button className="workspace-toggle" onClick={() => setExpanded((prev) => ({ ...prev, ungrouped: prev.ungrouped === false ? true : false }))}><NavIcon id={expanded.ungrouped !== false ? 'chevron_down' : 'chevron_right'} size={12} /></button>
+                  <span className="workspace-icon"><NavIcon id="workspace" size={14} /></span>
                   <span className="workspace-name static">未分组</span>
                   <span className="workspace-count">{ungrouped.length}</span>
                 </div>
@@ -296,7 +318,7 @@ function Shell({ api, config, notify }: { api: FishAPI; config: DesktopConfig; n
         </div>
         <div className="sidebar-foot">
           <button className="nav-item settings-entry" onClick={() => navigate('settings')}>
-            <span className="nav-icon">⚙</span><span>设置</span>
+            <span className="nav-icon"><NavIcon id="settings" /></span><span>设置</span>
           </button>
           <div className="backend-line"><span className="status-dot" /> 离线本地后端 127.0.0.1</div>
         </div>

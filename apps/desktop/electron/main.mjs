@@ -107,7 +107,7 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
 
-function createWindow() {
+function createWindow(initialPage = '') {
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -128,7 +128,8 @@ function createWindow() {
   if (devServer) {
     mainWindow.loadURL(devServer)
   } else {
-    mainWindow.loadURL(pathToFileURL(path.join(APP_ROOT, 'dist', 'index.html')).href)
+    const target = pathToFileURL(path.join(APP_ROOT, 'dist', 'index.html')).href + (initialPage ? `?page=${initialPage}` : '')
+    mainWindow.loadURL(target)
   }
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://') || url.startsWith('http://')) shell.openExternal(url)
@@ -178,7 +179,7 @@ async function runSmoke() {
     const overviewResp = await fetch(`${info.baseUrl}/overview`, { headers })
     if (!overviewResp.ok) throw new Error(`overview HTTP ${overviewResp.status}`)
     const overview = await overviewResp.json()
-    const win = createWindow()
+    const win = createWindow('chat')
     const loaded = await waitForRenderer(win)
     win.setSize(400, 620)
     await new Promise((resolve) => setTimeout(resolve, 700))
@@ -214,6 +215,10 @@ async function runSmoke() {
       const rightTabs = texts('.right-tabs .tab')
       const sidebar = document.querySelector('.sidebar')
       const workspaceBrowser = document.querySelector('.workspace-browser')
+      const navNode = document.querySelector('.primary-nav')
+      const navBottom = navNode ? navNode.getBoundingClientRect().bottom : 0
+      const workspaceTop = workspaceBrowser ? workspaceBrowser.getBoundingClientRect().top : 0
+      const workspaceGap = Math.round(workspaceTop - navBottom)
       const plus = document.querySelector('.plus-button')
       return {
         width: window.innerWidth,
@@ -221,6 +226,9 @@ async function runSmoke() {
         rightTabs,
         sidebarVisible: Boolean(sidebar && getComputedStyle(sidebar).visibility !== 'hidden'),
         workspaceBrowser: Boolean(workspaceBrowser),
+        navBottom: Math.round(navBottom),
+        workspaceTop: Math.round(workspaceTop),
+        workspaceGap,
         plusButton: Boolean(plus),
         hasTrajectory: rightTabs.some((item) => item.includes('轨迹')),
         hasInbox: nav.some((item) => item.includes('收件箱')),
@@ -229,10 +237,16 @@ async function runSmoke() {
     })()`)
     const requiredNav = ['对话', '智能体', '连接', '技能与插件', '资源库', '例行任务']
     const requiredRight = ['概览', '文件', '变更', '终端', '浏览器', '侧栏对话']
+    // workspaceTop >= navBottom: workspace browser must sit directly under the primary nav.
     if (!parity.sidebarVisible || !parity.workspaceBrowser || !parity.plusButton || parity.hasTrajectory || parity.hasInbox || parity.hasReviews
         || requiredNav.some((label) => !parity.nav.some((item) => item.includes(label)))
-        || requiredRight.some((label) => !parity.rightTabs.some((item) => item.includes(label)))) {
+        || requiredRight.some((label) => !parity.rightTabs.some((item) => item.includes(label)))
+        || !(parity.workspaceTop >= parity.navBottom) || parity.workspaceGap > 24) {
       throw new Error('parity layout check failed: ' + JSON.stringify(parity))
+    }
+    if (process.env.FISH_ELECTRON_SCREENSHOT) {
+      const image = await win.webContents.capturePage()
+      fs.writeFileSync(process.env.FISH_ELECTRON_SCREENSHOT, image.toPNG())
     }
     const pageResults = []
     for (const page of ['overview', 'sessions', 'agents', 'connections', 'market', 'library', 'cron', 'workspaces', 'mcp', 'gateway', 'models', 'config', 'settings', 'chat']) {

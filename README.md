@@ -112,6 +112,7 @@ agent.close()
   project + user discovery, reversible unload, `plugin-data/<name>/` state.
 - MCP: `fish mcp list|add|test|rm|enable|disable` — config-driven stdio and HTTP servers,
   `tools.include/exclude`, failure isolation, `mcp__<server>__<tool>` naming with 64-char cap.
+- **Hermes Desktop design language**：Electron 桌面采用 Hermes Desktop 设计令牌——navy canvas (#0b0b24)、品牌蓝 (#0000f2)、ink 文本阶梯、hairline 细线、扁平不套卡、3/4/6/8/9/15px 圆角、Oswald/Mona Sans/JetBrains Mono 打包字体、mono signal captions；左侧边栏工作区紧贴主导航下方并随工作区增长自身滚动，设置固定在底部。
 - **Electron Desktop App** (`apps/desktop`): Electron + React/TypeScript renderer + local Python
   HTTP backend, the only long-term desktop implementation across macOS/Linux/Windows. Sidebar:
   对话 / 智能体 / 连接 / 技能与插件 / 资源库 / 例行任务 + 工作区浏览器 + 固定设置入口；二级页面

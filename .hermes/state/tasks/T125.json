@@ -1,0 +1,24 @@
+{
+  "id": "T125",
+  "type": "code",
+  "objective": "r58 文档/证据/提交。",
+  "scope": "apps/desktop/src, apps/desktop/electron/main.mjs, tests/",
+  "files": [
+    "apps/desktop/src/styles.css",
+    "apps/desktop/src/App.tsx",
+    "apps/desktop/electron/main.mjs"
+  ],
+  "checks": [
+    "tests/test_r58_hermes_style_workspace_position.py"
+  ],
+  "tdd": "required",
+  "done": "完成",
+  "owner": "fish-agent",
+  "parallel_eligible": false,
+  "depends_on": [
+    "T122"
+  ],
+  "reviewer": "reviewer-1",
+  "plan_revision": "r58",
+  "status": "complete"
+}

@@ -841,3 +841,13 @@ MCP 页面补齐 Hermes 的工具集视图与最近活动：按服务器发现�
 | AC-169 | 页面迁移：Agents（分区/编辑器）、Workspaces（文件夹/解析/当前）、Cron+运行结果、Market（技能/插件/CUA/语音/发现/创造模式）、MCP、Connections（应用/消息平台/OAuth）、Gateway/远程、Models/Providers/目录、Config schema+Raw、Library、Settings（档案/外观/信任/诊断）、Sessions/Overview。 |
 | AC-170 | 删除 Swift：desktop/、desktop/Core、Swift 构建/测试/签名脚本、Swift E2E 快照脚本、dist/FishHarness.app；CI 移除 Swift 步骤；文档更新；旧 Swift 源码断言测试标记退役（skipped）并由 Electron smoke/typecheck/r57 测试覆盖。 |
 | AC-171 | 验证：npm typecheck、vitest 9、npm run smoke（14 页面/窄宽布局/无轨迹收件箱审阅/show_reasoning/chat）通过；Python 全量 542 tests OK（skipped=94）；ci_local OK；TDD valid；evidence commit。 |
+
+---
+
+# Spec Revision r58 — Electron 视觉风格对齐 Hermes Desktop；工作区紧贴主导航
+
+| ID | 可观察结果 |
+|---|---|
+| AC-172 | Electron 采用 Hermes Desktop 设计语言：navy canvas、#0000f2 brand、ink 阶梯、hairline、扁平不套卡、3/4/6/9/15px 圆角、Oswald/Mona Sans/JetBrains Mono 打包字体、mono signal captions、Hermes 侧栏/状态条/输入区/右侧栏/浮层风格。 |
+| AC-173 | 左侧边栏工作区区块紧贴主导航下方（primary-nav 不 flex-grow）；工作区列表自身滚动增长；底部设置固定。 |
+| AC-174 | 新增 test_r58 + Electron smoke workspaceGap 断言；npm typecheck/test/smoke 通过；Python tests OK；TDD valid；重开 Electron 验证。 |

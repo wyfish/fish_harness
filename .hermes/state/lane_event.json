@@ -1,11 +1,11 @@
 {
   "route": "full",
-  "task": "migrate Swift desktop to Electron and remove Swift",
-  "task_hash": "54141e59da32",
+  "task": "align Electron style with Hermes desktop and place workspace under nav",
+  "task_hash": "3a83d092e5eb",
   "session_id": "local-5b59059817b44f968525bc6fdbf4289bcb0e4603c94abacb692df0399aafe95d",
-  "recorded_at": "2026-12-19T12:25:06.096449+00:00",
+  "recorded_at": "2026-12-19T12:34:30.158537+00:00",
   "project_root": "/Users/yuwang/fish_harness",
   "version": "2",
-  "router_engagement": "87435d5235af0848",
-  "sig": "718e5a8bed3d7ca7d72f286c4455bccee699539985be3c32fc26e31144dfa88c"
+  "router_engagement": "a4f8c379e9895d50",
+  "sig": "4ed2160bf5b068f10e744751dae51c67f91378b083e7380b0108d9ad172b5c00"
 }

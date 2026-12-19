@@ -626,3 +626,9 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - Electron + React 页面拆分：App/Chat/RightPanel/ui/pages/{Agents,Workspaces,Cron,Market,Mcp,Connections,Gateway,Models,Config,Library,Settings}。
 - 原生 dialog IPC（selectDirectory/selectFiles/openExternal）；SSE streamRunEvents + abort + polling fallback；配置 schema 驱动。
 - Swift legacy（desktop/、Core、build/test/sign 脚本、dist/FishHarness.app）删除；详见 docs/ELECTRON_MIGRATION.md。
+
+## v0.58 Hermes Desktop 视觉风格与工作区位置（r58）
+
+- 引入 Hermes Desktop 设计令牌：--portal-raw-navy #0b0b24 / --portal-raw-blue #0000f2 / ink 阶梯 / hairline / 3-4-6-8-9-15px 圆角；打包 Oswald、Mona Sans、JetBrains Mono（OFL）。
+- 侧栏/主区按 Hermes workspace frame 重做：navy canvas、圆角 frame、扁平卡片、mono signal captions、状态条 chips、Hermes 风格 composer/右侧栏/菜单/徽章；App 使用 SVG NavIcon。
+- 修复工作区位置：primary-nav flex: 0 0 auto，workspace-browser flex: 1 1 auto 且列表自身滚动，设置固定在底部；smoke 断言 workspaceGap=8px。

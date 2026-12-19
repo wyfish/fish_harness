@@ -84,7 +84,6 @@ export default function RightPanel(props: RightPanelProps) {
         )}
         {tab === 'side' && <SideChatPane api={api} sessionId={sessionId} notify={notify} />}
       </div>
-      <div className="right-foot muted small">{config.platform} · {config.version}</div>
     </aside>
   )
 }
@@ -100,7 +99,6 @@ function OverviewPane({ overview, doctor, onOpenPage }: { overview: any; doctor:
         <div className="row gap wrap">
           <button className="small secondary" onClick={() => onOpenPage('workspaces')}>查看工作区</button>
           <button className="small secondary" onClick={() => onOpenPage('cron')}>管理例行任务</button>
-          <button className="small secondary" onClick={() => onOpenPage('settings')}>设置</button>
         </div>
       </Card>
       <Card title="状态">

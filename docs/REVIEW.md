@@ -402,3 +402,8 @@
 - Electron 侧栏/工作区浏览器/命令面板/状态条、Chat（SSE+fallback、审批、附件、斜杠命令、隐藏推理默认）、右侧栏 6 标签、Agents/Workspaces/Cron+运行结果/Market/MCP/Connections/Gateway/Models/Config/Library/Settings/Sessions/Overview 全量迁移。
 - 删除 desktop/ 全部 Swift 源码、Core、构建/签名脚本、Swift 快照脚本与 dist/FishHarness.app；CI 移除 Swift 步骤。
 - 测试：`npm run typecheck`、vitest 9、`npm run smoke`（窄窗/宽窗/14 页面/show_reasoning/chat）通过；Python 全量 542 tests OK（skipped=94 旧 Swift 源码断言退役）。
+
+## r58 — Hermes Desktop 风格对齐 + 工作区上移
+
+- Hermes tokens/fonts + 扁平 frame + SVG nav icons；工作区紧贴主导航下方（smoke: navBottom=331, workspaceTop=339, workspaceGap=8）。
+- npm typecheck/vitest 9/smoke 通过；Python 545 tests OK（skipped 94）；TDD valid。
