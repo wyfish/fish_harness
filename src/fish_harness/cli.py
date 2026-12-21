@@ -731,6 +731,25 @@ def cmd_context(args) -> int:
             files = sorted((pathlib.Path(home) / "context_checkpoints").glob("*/*.json"))
         print(json.dumps({"checkpoints": [str(p) for p in files]}, ensure_ascii=False))
         return 0
+    if getattr(args, "index_rebuild", False):
+        from .context_index import ContextIndex
+        with ContextIndex(home) as index:
+            result = index.rebuild()
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+    if getattr(args, "index_status", False):
+        from .context_index import ContextIndex
+        with ContextIndex(home) as index:
+            result = index.status()
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+    if getattr(args, "search", None):
+        from .context_index import ContextIndex
+        with ContextIndex(home) as index:
+            index.sync_all()
+            result = index.search(args.search, session_id=getattr(args, "session", None))
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
     runtime = FishRuntime(cwd=cwd, config=config, home=home)
     report = runtime.context_report(getattr(args, "session", None))
     if getattr(args, "json", False):
@@ -1620,6 +1639,12 @@ def build_parser() -> argparse.ArgumentParser:
     context_p.add_argument("--restore-checkpoint", default=None)
     context_p.add_argument("--restore-mode", default="branch", choices=["branch", "inline"])
     context_p.add_argument("--list-checkpoints", action="store_true")
+    context_p.add_argument("--index-rebuild", action="store_true",
+                           help="rebuild the disposable SQLite context projection from JSONL")
+    context_p.add_argument("--index-status", action="store_true",
+                           help="show the SQLite context projection status/metrics")
+    context_p.add_argument("--search", default=None,
+                           help="search indexed context artifacts and ledger facts")
     context_p.add_argument("--json", action="store_true")
     common(context_p)
     context_p.set_defaults(func=cmd_context)

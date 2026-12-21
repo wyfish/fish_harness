@@ -508,6 +508,28 @@ def _context(console, home, query, method, segs, body):
                          "message_count": data.get("message_count", 0),
                          "tokens_before": data.get("tokens_before", 0)})
         return 200, {"session_id": str(sid), "checkpoints": rows, "count": len(rows)}
+    if len(segs) >= 2 and segs[1] == "index" and method == "GET":
+        from .context_index import ContextIndex
+        sid = str(_first(query, "session") or "")
+        with ContextIndex(home) as index:
+            if sid:
+                index.sync_session(sid)
+            else:
+                index.sync_all()
+            payload = {"metrics": index.metrics(sid or None), "fts": index.fts_enabled}
+            if sid:
+                payload["timeline"] = index.timeline(sid)
+                payload["facts"] = index.facts(sid)
+                payload["artifacts"] = index.artifacts(sid)
+            return 200, payload
+    if len(segs) >= 2 and segs[1] == "search" and method == "GET":
+        from .context_index import ContextIndex
+        q = str(_first(query, "q") or _first(query, "query") or "")
+        sid = str(_first(query, "session") or "") or None
+        with ContextIndex(home) as index:
+            index.sync_all()
+            result = index.search(q, session_id=sid)
+        return 200, result
     if len(segs) >= 2 and segs[1] == "restore" and method == "POST":
         from .context_checkpoint import ContextCheckpointStore, restore_checkpoint
         from .session import SessionStore

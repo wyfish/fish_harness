@@ -8,6 +8,42 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import pathlib
+
+
+def _fold_message(message, default_image_tokens: int) -> tuple[int, int]:
+    """Return (base_tokens, image_tokens) for one message (no calibration)."""
+    content = (message.get("content") if isinstance(message, dict)
+               else getattr(message, "content", None))
+    text_tokens, block_images = _message_content_tokens(content, default_image_tokens)
+    calls = (message.get("tool_calls") if isinstance(message, dict)
+             else getattr(message, "tool_calls", None)) or []
+    calls_tokens = estimate_dict_tokens(calls) if calls else 0
+    return text_tokens + 4 + calls_tokens, block_images
+
+
+def _fold_history(history, default_image_tokens: int) -> tuple[int, int]:
+    history_tokens = 0
+    image_tokens = 0
+    for message in history:
+        base, images = _fold_message(message, default_image_tokens)
+        history_tokens += base
+        image_tokens += images
+    return history_tokens, image_tokens
+
+
+def _message_hash(message) -> str:
+    if isinstance(message, dict):
+        content = message.get("content")
+        role = message.get("role")
+        calls = message.get("tool_calls") or []
+    else:
+        content = getattr(message, "content", None)
+        role = getattr(message, "role", "")
+        calls = getattr(message, "tool_calls", None) or []
+    blob = json.dumps([role, content, calls], ensure_ascii=False, sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:24]
 import math
 from dataclasses import dataclass, field
 
@@ -158,17 +194,7 @@ class ContextMeter:
         system_tokens = estimate_text_tokens(prompt_text)
         tool_tokens = estimate_dict_tokens(tools) if tools else 0
         default_image_tokens = int(self.config.get("image_tokens_default", 765) or 765)
-        history_tokens = 0
-        image_tokens = 0
-        for message in history:
-            content = (message.get("content") if isinstance(message, dict)
-                       else getattr(message, "content", None))
-            text_tokens, block_images = _message_content_tokens(content, default_image_tokens)
-            calls = (message.get("tool_calls") if isinstance(message, dict)
-                     else getattr(message, "tool_calls", None)) or []
-            calls_tokens = estimate_dict_tokens(calls) if calls else 0
-            history_tokens += text_tokens + 4 + calls_tokens
-            image_tokens += block_images
+        history_tokens, image_tokens = _fold_history(history, default_image_tokens)
         history_tokens += image_tokens
         factor = self.calibration_factor(model)
         if factor != 1.0:
@@ -205,5 +231,122 @@ class ContextMeter:
                        "history": history_tokens, "images": image_tokens,
                        "total": system_tokens + tool_tokens + history_tokens,
                        "calibration": factor},
+            envelope=current_envelope,
+        ).to_dict()
+
+
+class IncrementalMeter:
+    """Incremental fold cache for context metering.
+
+    Reuses per-message token fold for an unchanged history prefix (common on
+    append-only turns) and recomputes only the suffix after compaction/edits.
+    The cache file is a disposable checkpoint; the JSONL session log remains
+    the source of truth and any stale/corrupt cache falls back to full fold.
+    """
+
+    VERSION = 1
+
+    def __init__(self, config: dict | None = None):
+        self.config = dict(config or {})
+        self.meter = ContextMeter(self.config)
+        self.default_image_tokens = int(self.config.get("image_tokens_default", 765) or 765)
+
+    def _load_cache(self, path: pathlib.Path | None) -> dict | None:
+        if path is None or not path.is_file():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        if not isinstance(data, dict) or data.get("version") != self.VERSION:
+            return None
+        if int(data.get("default_image_tokens") or 0) != self.default_image_tokens:
+            return None
+        items = data.get("items")
+        if not isinstance(items, list):
+            return None
+        return data
+
+    def _save_cache(self, path: pathlib.Path, items: list[dict]) -> None:
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
+            payload = {"version": self.VERSION, "default_image_tokens": self.default_image_tokens,
+                       "items": items}
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh, ensure_ascii=False)
+                fh.flush()
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, path)
+        except OSError:
+            pass
+
+    def measure(self, history, *, cache_path=None, prompt_text: str = "", tools=None,
+                usage: dict | None = None, provider: str = "", model: str = "",
+                envelope: str = "", previous_envelope: str = "") -> dict:
+        history = list(history or [])
+        cache_file = pathlib.Path(cache_path) if cache_path else None
+        cached = self._load_cache(cache_file)
+        raw_items = cached.get("items") if isinstance(cached, dict) else []
+        cached_items = list(raw_items) if isinstance(raw_items, list) else []
+        hashes = [_message_hash(message) for message in history]
+        reuse = 0
+        for previous, current in zip(cached_items, hashes):
+            if previous.get("h") != current:
+                break
+            reuse += 1
+        items: list[dict] = []
+        for index, message in enumerate(history):
+            if index < reuse:
+                items.append({"h": hashes[index], "t": int(cached_items[index].get("t") or 0),
+                              "i": int(cached_items[index].get("i") or 0)})
+            else:
+                base, images = _fold_message(message, self.default_image_tokens)
+                items.append({"h": hashes[index], "t": base, "i": images})
+        if cache_file is not None:
+            self._save_cache(cache_file, items)
+        base_tokens = sum(item["t"] for item in items)
+        image_tokens = sum(item["i"] for item in items)
+        history_tokens = base_tokens + image_tokens
+        system_tokens = estimate_text_tokens(prompt_text)
+        tool_tokens = estimate_dict_tokens(tools) if tools else 0
+        factor = self.meter.calibration_factor(model)
+        if factor != 1.0:
+            system_tokens = int(round(system_tokens * factor))
+            tool_tokens = int(round(tool_tokens * factor))
+            history_tokens = int(round(history_tokens * factor))
+            image_tokens = int(round(image_tokens * factor))
+        surface = system_tokens + tool_tokens + history_tokens
+        current_envelope = envelope or envelope_fingerprint(
+            provider, model, prompt_text, tools, history)
+        usage = usage if isinstance(usage, dict) else {}
+        source = "estimate"
+        current = surface
+        if (str(usage.get("source") or "") == "provider"
+                and int(usage.get("prompt_tokens") or 0) > 0
+                and (not previous_envelope or previous_envelope == current_envelope)):
+            anchored = int(usage.get("prompt_tokens") or 0)
+            estimate_at = int(usage.get("estimate_at_response") or 0)
+            current = max(0, anchored + (surface - estimate_at))
+            source = "provider"
+        elif factor != 1.0:
+            source = "calibrated"
+        window = self.meter.context_window
+        threshold_tokens = int(window * self.meter.threshold)
+        return Measurement(
+            current_tokens=int(current),
+            surface_tokens=int(surface),
+            context_window=window,
+            threshold_tokens=threshold_tokens,
+            remaining_tokens=max(0, int(window - current)),
+            ratio=round(current / window, 4) if window else 0.0,
+            source=source,
+            breakdown={"system": system_tokens, "tools": tool_tokens,
+                       "history": history_tokens, "images": image_tokens,
+                       "total": system_tokens + tool_tokens + history_tokens,
+                       "calibration": factor,
+                       "meter_cache": {"reused": reuse, "computed": len(items) - reuse,
+                                       "hit": bool(reuse and len(items) == reuse)}},
             envelope=current_envelope,
         ).to_dict()

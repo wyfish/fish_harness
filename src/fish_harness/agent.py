@@ -323,6 +323,17 @@ class FishRuntime:
             report["fact_ledger"] = ledger.to_dict()
             last_summary = (last_compaction or {}).get("summary") if last_compaction else None
             report["drift_report"] = ledger.drift_report(last_summary)
+            if session_id and self.config.get("context_index_enabled", True):
+                try:
+                    from .context_index import ContextIndex
+                    with ContextIndex(self.home) as index:
+                        index.sync_session(session_id, ledger=ledger)
+                        report["context_index"] = {
+                            "metrics": index.metrics(session_id),
+                            "timeline": index.timeline(session_id)[-5:],
+                        }
+                except Exception:
+                    pass
         except Exception:
             pass
         report["session_id"] = session_id

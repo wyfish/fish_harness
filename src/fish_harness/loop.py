@@ -84,6 +84,8 @@ DEFAULT_CONFIG = {
     "micro_compaction_threshold": 0.55,
     "handoff_on_model_switch": False,
     "native_compaction_margin": 8192,
+    "context_index_enabled": True,
+    "context_meter_cache": True,
 }
 
 def _config_int(value, default: int = 0) -> int:
@@ -486,24 +488,37 @@ class AgentLoop:
             schemas = None
         if self.config.get("context_meter_v2", False):
             try:
-                meter = ContextMeter(self.config)
-                measured = meter.measure(
+                measured = self._measure_meter(
                     history, prompt_text=prompt_text, tools=schemas,
-                    provider=str(self.config.get("provider") or type(self.provider).__name__),
-                    model=str(self.config.get("model") or ""))
+                    session_id=getattr(thread, "session_id", None) or "")
                 return int(measured.get("current_tokens") or 0)
             except Exception:
                 pass
         return estimate_tokens(history) + len(prompt_text) // 4
 
-    def _measure_history_tokens(self, history, prompt_text: str = "", tools=None) -> int:
+    def _measure_meter(self, history, *, prompt_text: str = "", tools=None,
+                       session_id: str = "") -> dict:
+        """Run ContextMeter (with incremental fold cache when configured)."""
+        provider_name = str(self.config.get("provider") or type(self.provider).__name__)
+        model_name = str(self.config.get("model") or "")
+        if self.config.get("context_meter_cache", True) and session_id and self._home():
+            from .context_meter import IncrementalMeter
+            cache_path = (pathlib.Path(self._home()) / "context_usage"
+                          / f"{session_id}.meter.json")
+            return IncrementalMeter(self.config).measure(
+                history, cache_path=cache_path, prompt_text=prompt_text, tools=tools,
+                provider=provider_name, model=model_name)
+        meter = ContextMeter(self.config)
+        return meter.measure(history, prompt_text=prompt_text, tools=tools,
+                             provider=provider_name, model=model_name)
+
+    def _measure_history_tokens(self, history, prompt_text: str = "",
+                                tools=None, thread=None) -> int:
         if self.config.get("context_meter_v2", False):
             try:
-                meter = ContextMeter(self.config)
-                measured = meter.measure(
+                measured = self._measure_meter(
                     history, prompt_text=prompt_text, tools=tools,
-                    provider=str(self.config.get("provider") or type(self.provider).__name__),
-                    model=str(self.config.get("model") or ""))
+                    session_id=(getattr(thread, "session_id", None) or "") if thread else "")
                 return int(measured.get("current_tokens") or 0)
             except Exception:
                 pass
@@ -744,7 +759,7 @@ class AgentLoop:
             prompt_text = self.prompt_builder.render(self.variables)
         except Exception:
             prompt_text = ""
-        tokens_after = self._measure_history_tokens(pruned_history, prompt_text)
+        tokens_after = self._measure_history_tokens(pruned_history, prompt_text, thread=thread)
         thread.emit_event("tool_prune", kind="post_tool", pruned=pruned,
                           replacements=replacements,
                           archived_tool_outputs=archived,
@@ -896,6 +911,23 @@ class AgentLoop:
         try:
             path = pathlib.Path(home) / "context_ledgers" / f"{session_id}.json"
             ledger.save_atomic(path)
+        except Exception:
+            pass
+        self._sync_context_index(thread, ledger)
+
+    def _sync_context_index(self, thread, ledger=None) -> None:
+        """Best-effort refresh of the disposable SQLite context projection."""
+        if not self.config.get("context_index_enabled", True):
+            return
+        home = self._home()
+        session_id = getattr(thread, "session_id", None) or ""
+        log = getattr(thread, "log", None)
+        if not (home and session_id and log is not None):
+            return
+        try:
+            from .context_index import ContextIndex
+            with ContextIndex(home) as index:
+                index.sync_session(session_id, log=log, ledger=ledger)
         except Exception:
             pass
 
