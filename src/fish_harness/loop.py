@@ -23,6 +23,7 @@ import queue
 import threading
 import time
 import uuid
+import hashlib
 from datetime import datetime, timezone
 
 from .context_runtime import (owner_record, register_compaction,
@@ -77,7 +78,27 @@ DEFAULT_CONFIG = {
     "context_checkpoint_keep": 20,
     "compression_lock_stale_seconds": 600.0,
     "dynamic_token_accounting": True,
+    "max_summary_depth": 6,
+    "ledger_reground_every": 4,
+    "micro_compaction_enabled": False,
+    "micro_compaction_threshold": 0.55,
+    "handoff_on_model_switch": False,
+    "native_compaction_margin": 8192,
 }
+
+def _config_int(value, default: int = 0) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _config_float(value, default: float = 0.0) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
 
 _OVERFLOW_MARKERS = (
     "context length", "context_length", "maximum context", "context window",
@@ -240,6 +261,11 @@ class AgentLoop:
                 return
             for steer_text in thread.take_steering():
                 thread.emit_event("user_message", text=steer_text)
+            if not getattr(thread, "_context_compaction_blocked", None):
+                try:
+                    self._maybe_micro_compact(thread)
+                except Exception:
+                    pass
             if (compactions < max_compactions and not self._last_compaction_thrashed
                     and not getattr(thread, "_context_compaction_blocked", None)):
                 try:
@@ -485,8 +511,16 @@ class AgentLoop:
 
     def _route_budget(self) -> dict:
         provider_name = str(self.config.get("provider") or type(self.provider).__name__)
-        return resolve_compaction_budget(self.config, provider_name,
-                                         str(self.config.get("model") or ""))
+        budget = resolve_compaction_budget(self.config, provider_name,
+                                           str(self.config.get("model") or ""))
+        if self.config.get("native_compaction") and getattr(
+                self.provider, "supports_native_compaction", False):
+            # Leave a safety margin so the provider-side native compaction fires
+            # before the local trigger while local compaction stays armed.
+            margin = _config_int(self.config.get("native_compaction_margin", 8192), 8192)
+            if margin > 0:
+                budget["threshold_tokens"] = max(32, int(budget.get("threshold_tokens") or 0) - margin)
+        return budget
 
     def _current_tokens(self, thread) -> int:
         estimate = self._estimate_prompt_tokens(thread)
@@ -546,8 +580,12 @@ class AgentLoop:
         threshold = int(budget.get("threshold_tokens") or 0)
         if self._estimate_prompt_tokens(thread) < threshold:
             return None
+        instructions = "model switch compaction for target route capacity"
+        if self.config.get("handoff_on_model_switch", False):
+            instructions = ("handoff to the target model: preserve goals, decisions, open "
+                            "tasks, files/paths, anchors and next steps explicitly")
         return self.do_compact(
-            thread, instructions="model switch compaction for target route capacity",
+            thread, instructions=instructions,
             auto_reason="model_switch")
 
     def _archive_tool_output(self, thread, message) -> str:
@@ -621,6 +659,50 @@ class AgentLoop:
         event = self.do_compact(thread, instructions="idle compaction before the next request",
                                 auto_reason="idle")
         return bool(event is not None and getattr(event, "type", "") == "compaction")
+
+    def _maybe_micro_compact(self, thread) -> bool:
+        """Opt-in cheap pass: prune old tool results without summarizing.
+
+        Changes the prompt prefix, so it stays disabled unless explicitly
+        enabled via ``micro_compaction_enabled``.
+        """
+        if not self.config.get("micro_compaction_enabled", False):
+            return False
+        if self.config.get("context_engine") != "staged":
+            return False
+        window = int(self._route_budget().get("context_window") or 0)
+        if window <= 0:
+            return False
+        threshold = _config_float(self.config.get("micro_compaction_threshold", 0.55), 0.55)
+        tokens = self._current_tokens(thread)
+        if tokens < window * max(0.05, min(threshold, 0.95)):
+            return False
+        policy = ContextPolicy.from_config(self.config)
+        history = thread.log.messages() if getattr(thread, "log", None) is not None else []
+        if not history:
+            return False
+        session_id = getattr(thread, "session_id", None) or ""
+        head_chars = max(80, int(policy.prune_head_chars or 120))
+        pruned_history, pruned, archived = prune_tool_outputs_with_meta(
+            history, min_chars=policy.prune_tool_min_chars,
+            keep_recent=1, session_id=session_id,
+            protect_skills=policy.protect_skill_outputs,
+            head_chars=head_chars, tail_chars=policy.prune_tail_chars,
+            archive=lambda message: self._archive_tool_output(thread, message))
+        if pruned <= 0:
+            return False
+        replacements = []
+        for old, new in zip(history, pruned_history):
+            if old.content != new.content and getattr(old, "seq", None) is not None:
+                replacements.append({"seq": old.seq, "content": new.content,
+                                     "name": old.name or "tool"})
+        if not replacements:
+            return False
+        thread.emit_event("tool_prune", replacements=replacements, trigger="micro_compaction",
+                          pruned=len(replacements), archived=archived)
+        thread.emit_event("micro_compaction", pruned=len(replacements),
+                          tokens_before=tokens, tokens_after=self._current_tokens(thread))
+        return True
 
     def _maybe_post_tool_prune(self, thread) -> bool:
         policy = ContextPolicy.from_config(self.config)
@@ -818,13 +900,15 @@ class AgentLoop:
             pass
 
     def do_compact(self, thread, instructions: str = "", force: bool = False,
-                   auto_reason: str = "manual"):
+                   auto_reason: str = "manual", cancel_event=None):
         """Transactional wrapper around the compaction body.
 
         Any exception raised after ``compaction/start`` was written must close
         the transaction with ``compaction/end(error=...)`` so the session is
         never left permanently busy.
         """
+        cancel_event = cancel_event if cancel_event is not None else getattr(
+            thread, "_compaction_cancel_event", None)
         log = getattr(thread, "log", None)
         before_ids = set()
         if log is not None and hasattr(log, "active_compaction_start"):
@@ -837,7 +921,7 @@ class AgentLoop:
                 pass
         try:
             return self._do_compact_inner(thread, instructions, force=force,
-                                          auto_reason=auto_reason)
+                                          auto_reason=auto_reason, cancel_event=cancel_event)
         except Exception as exc:
             message = f"{type(exc).__name__}: {exc}"[:300]
             if log is not None and hasattr(log, "active_compaction_start"):
@@ -871,7 +955,7 @@ class AgentLoop:
             raise
 
     def _do_compact_inner(self, thread, instructions: str = "", force: bool = False,
-                          auto_reason: str = "manual"):
+                          auto_reason: str = "manual", cancel_event=None):
         instructions = self._merged_instructions(instructions)
         session_id = getattr(thread, "session_id", None) or ""
         home = self._home()
@@ -905,6 +989,16 @@ class AgentLoop:
             if self.hooks is not None:
                 self.hooks.run("pre_compact", {"session_id": thread.session_id})
             history = log.messages() if log is not None else []
+            prev_compaction = next((event for event in reversed(log.events)
+                                    if event.type == "compaction"), None) if log is not None else None
+            prev_depth = int(prev_compaction.data.get("checkpoint_depth") or 0) if prev_compaction else 0
+            prev_summary = str(prev_compaction.data.get("summary") or "") if prev_compaction else ""
+            parent_summary_sha256 = (hashlib.sha256(prev_summary.encode("utf-8")).hexdigest()
+                                     if prev_compaction else "")
+            next_depth = prev_depth + 1
+            max_depth = _config_int(self.config.get("max_summary_depth", 6), 6)
+            rehydrate = bool(prev_compaction is not None and next_depth > max_depth
+                             and log is not None and hasattr(log, "raw_messages"))
             staged = self.config.get("context_engine") == "staged"
             policy = ContextPolicy.from_config(self.config) if staged else None
             tail_override = None
@@ -923,7 +1017,22 @@ class AgentLoop:
                 retain_tokens = max(64, int(route_budget.get("retain_tokens") or 0))
                 staged_tail_budget = (tail_override if tail_override is not None
                                       else retain_tokens)
-                older, _tail = split_tail(history, staged_tail_budget, policy.min_tail_messages)
+                older, tail = split_tail(history, staged_tail_budget, policy.min_tail_messages)
+                if rehydrate:
+                    try:
+                        raw_all = log.raw_messages()
+                    except Exception:
+                        raw_all = []
+                    tail_seqs = {message.seq for message in tail
+                                 if isinstance(getattr(message, "seq", None), int)}
+                    min_tail = min(tail_seqs) if tail_seqs else None
+                    raw_older = [message for message in raw_all
+                                 if isinstance(getattr(message, "seq", None), int)
+                                 and (min_tail is None or message.seq < min_tail)]
+                    if raw_older:
+                        history = raw_older + list(tail)
+                        older, tail = split_tail(history, staged_tail_budget,
+                                                 policy.min_tail_messages)
                 if not older or all(message.content.startswith("[compaction summary]") for message in older):
                     try:
                         setattr(thread, "_context_compaction_blocked", "no_compactable_range")
@@ -1027,11 +1136,19 @@ class AgentLoop:
                     cache_aligned_summary=bool(self.config.get("cache_aligned_summary", False)),
                     archive=lambda message: self._archive_tool_output(thread, message),
                     ledger=ledger,
-                    tail_budget_tokens=staged_tail_budget)
+                    tail_budget_tokens=staged_tail_budget,
+                    cancel_event=cancel_event)
                 summary = outcome.summary or ""
                 error_code = ""
                 error_message = ""
                 error_stage = "summary"
+                if getattr(outcome, "cancelled", False) or (
+                        cancel_event is not None and cancel_event.is_set()):
+                    return self._fail_compaction(
+                        thread, compaction_id=compaction_id, auto_reason=auto_reason,
+                        trigger=trigger, code="cancelled",
+                        message="compaction cancelled by caller",
+                        stage="summary", remediation="retry compaction when ready")
                 if surface_changed():
                     error_code, error_stage = "changed", "commit"
                     error_message = "session surface changed while summarization was pending"
@@ -1117,7 +1234,15 @@ class AgentLoop:
                     deterministic_fallback=bool(outcome.deterministic_fallback),
                     typed_input=bool(outcome.typed_input),
                     archived_tool_outputs=list(outcome.archived_tool_outputs or []),
-                    tokens_source=tokens_source, usage_file=usage_file)
+                    tokens_source=tokens_source, usage_file=usage_file,
+                    surface_op={"op": "replace", "start": start_event.seq, "end": base_seq,
+                                "generation": base_generation + 1,
+                                "mode": "rehydrate" if rehydrate else "compact"},
+                    checkpoint_depth=next_depth,
+                    parent_summary_sha256=parent_summary_sha256,
+                    rehydrated=rehydrate,
+                    anchor_total=int(getattr(outcome, "anchor_total", 0) or 0),
+                    anchors_retained=int(getattr(outcome, "anchors_retained", 0) or 0))
                 try:
                     thread.emit_event("compaction/end", compaction_id=compaction_id,
                                       trigger=trigger, error=None, committed_seq=event.seq)
@@ -1129,6 +1254,19 @@ class AgentLoop:
                                       tokens_after=outcome.tokens_after,
                                       reduction=round(reduction, 4))
                 self._persist_ledger(thread, ledger)
+                reground_every = _config_int(self.config.get("ledger_reground_every", 4), 4)
+                if (ledger is not None and reground_every > 0 and log is not None
+                        and hasattr(log, "events")):
+                    compaction_count = int(event.data.get("summary_version") or 0)
+                    if compaction_count and compaction_count % reground_every == 0:
+                        try:
+                            report = ledger.reground(log.events)
+                            self._persist_ledger(thread, ledger)
+                            thread.emit_event("context_drift_report",
+                                              compaction_id=compaction_id,
+                                              compaction_count=compaction_count, **report)
+                        except Exception:
+                            pass
                 if thrashed:
                     self._set_thrash_cooldown(thread)
                 tracker.reset_after_compaction(outcome.tokens_after)
@@ -1178,6 +1316,10 @@ class AgentLoop:
                 base_generation=base_generation, surface_generation=base_generation + 1,
                 base_seq=base_seq, start_seq=start_event.seq,
                 shadowed_seqs=shadowed_seqs, shadowed_range=shadowed_range,
+                surface_op={"op": "replace", "start": start_event.seq, "end": base_seq,
+                            "generation": base_generation + 1, "mode": "compact"},
+                checkpoint_depth=next_depth,
+                parent_summary_sha256=parent_summary_sha256,
                 degraded=False, degraded_reason="")
             try:
                 thread.emit_event("compaction/end", compaction_id=compaction_id,

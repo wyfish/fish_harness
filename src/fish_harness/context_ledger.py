@@ -19,7 +19,88 @@ _CMD_RE = re.compile(r"\b(?:pytest|python3(?:\.\d+)?|npm|unittest|git|fish)\b[^\
 _CONSTRAINT_MARKERS = re.compile(
     r"(必须|不要|不能|禁止|验收|acceptance|must\b|never\b|always\b|do not\b|required\b)",
     re.IGNORECASE)
+_ACCEPTANCE_MARKERS = re.compile(
+    r"(验收|acceptance criteria|done when|pass criteria|definition of done|必须通过)",
+    re.IGNORECASE)
+_DECISION_MARKERS = re.compile(
+    r"(决定|采用|改用|decision|decided|we will use|use .+ instead)",
+    re.IGNORECASE)
+_OPEN_TASK_MARKERS = re.compile(
+    r"(待办|未完成|下一步|todo|follow[- ]?up|remaining work|open task)",
+    re.IGNORECASE)
 _SENTENCE_SPLIT = re.compile(r"[。；;\n]+")
+_ANCHOR_PATTERNS = (
+    re.compile(r"\b(?:sa-\d+-[A-Za-z0-9]+|(?:task|job|deleg|op|run)-[A-Za-z0-9][A-Za-z0-9-]{3,})\b"),
+    re.compile(r"\b(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b"),
+    re.compile(r"\b[A-Z][A-Z0-9]{2,}(?:_[A-Z0-9]+)+\b"),
+    re.compile(r"`[a-z][a-z0-9]*(?:_[a-z0-9]+)+`"),
+    re.compile(r"(?<!\w)#\d+\b"),
+    re.compile(r"\b[A-Za-z][A-Za-z0-9]*Error\b"),
+)
+
+
+def extract_anchors(messages, limit: int = 40) -> list[str]:
+    """Collect stable identifiers that summaries should not silently drop."""
+    seen: list[str] = []
+
+    def add(value: str) -> bool:
+        value = str(value or "").strip().strip("`").strip()
+        if not value:
+            return False
+        if any(value in existing or existing in value for existing in seen):
+            return False
+        seen.append(value[:120])
+        return len(seen) >= limit
+
+    for message in messages or []:
+        if getattr(message, "role", "") not in ("user", "assistant", "tool"):
+            continue
+        content = str(getattr(message, "content", "") or "")
+        # Carry forward anchors already indexed by a previous compaction summary.
+        lines = content.splitlines()
+        for index, line in enumerate(lines):
+            if "Anchors (auto-indexed):" in line:
+                for follow in lines[index + 1:]:
+                    stripped = follow.strip()
+                    if stripped.startswith("- "):
+                        if add(stripped[2:]):
+                            return seen
+                    elif stripped:
+                        break
+        if content.startswith("[compaction summary]"):
+            continue
+        for pattern in _ANCHOR_PATTERNS:
+            for match in pattern.findall(content):
+                if add(match):
+                    return seen
+    return seen
+
+
+def ensure_anchors(summary: str, anchors, *, max_extra_chars: int | None = None) -> str:
+    text = str(summary or "")
+    missing = [a for a in (anchors or []) if a and a not in text]
+    if not missing:
+        return text
+    header = "\n\nAnchors (auto-indexed):\n"
+    budget = None if max_extra_chars is None else max(0, int(max_extra_chars))
+    used = len(header)
+    lines: list[str] = []
+    for anchor in missing:
+        line = f"- {anchor}"
+        cost = len(line) + 1
+        if budget is not None:
+            room = budget - used - 1
+            if room <= 0:
+                break
+            if cost > room:
+                if not lines and room > 20:
+                    lines.append(line[:room])
+                break
+        lines.append(line)
+        used += cost
+    if not lines:
+        return text
+    return (text + header + "\n".join(lines)).strip()
 
 
 def _fact_id(kind: str, key: str, text: str) -> str:
@@ -65,14 +146,28 @@ def extract_facts(messages) -> list[ContextFact]:
     for message in messages or []:
         role = getattr(message, "role", "")
         content = str(getattr(message, "content", "") or "")
+        if content.startswith("[compaction summary]"):
+            continue
         seqs = _provenance(message)
         if role == "user":
             for sentence in _SENTENCE_SPLIT.split(content):
-                sentence = sentence.strip()
-                if sentence and _CONSTRAINT_MARKERS.search(sentence):
+                sentence = sentence.strip().lstrip("-*").strip()
+                if not sentence:
+                    continue
+                kind = ""
+                pinned = False
+                if _ACCEPTANCE_MARKERS.search(sentence):
+                    kind, pinned = "acceptance", True
+                elif _DECISION_MARKERS.search(sentence):
+                    kind = "decision"
+                elif _OPEN_TASK_MARKERS.search(sentence):
+                    kind = "open_task"
+                elif _CONSTRAINT_MARKERS.search(sentence):
+                    kind, pinned = "user_constraint", True
+                if kind:
                     facts.append(ContextFact(
-                        kind="user_constraint", key=sentence[:80], text=sentence[:400],
-                        provenance=seqs, pinned=True))
+                        kind=kind, key=sentence[:80], text=sentence[:400],
+                        provenance=seqs, pinned=pinned))
             for match in set(_PATH_RE.findall(content) + _FILE_RE.findall(content)):
                 facts.append(ContextFact(kind="file_path", key=match, text=match,
                                          provenance=seqs))
@@ -144,11 +239,19 @@ class ContextFactLedger:
         text = _norm_text(summary)
         return [f for f in self.pinned() if _norm_text(_visible_text(f)) not in text]
 
+    def missing_facts(self, summary: str) -> list["ContextFact"]:
+        text = _norm_text(summary)
+        return [f for f in self.all() if _norm_text(_visible_text(f)) not in text]
+
     def ensure_pinned(self, summary: str, *, limit: int = 40,
                       max_extra_chars: int | None = None) -> str:
-        missing = self.verify_summary(summary)
-        if not missing:
+        missing_all = self.missing_facts(summary)
+        if not missing_all:
             return str(summary or "")
+        # Pinned facts come first, then remaining regular facts until the
+        # configured character budget is exhausted.
+        missing = ([f for f in missing_all if f.pinned]
+                   + [f for f in missing_all if not f.pinned])
         base = str(summary or "")
         header = "\n\nVerified facts (pinned ledger):\n"
         budget = None if max_extra_chars is None else max(0, int(max_extra_chars))
@@ -256,6 +359,24 @@ class ContextFactLedger:
             if self._facts.pop(fact_id, None) is not None:
                 removed += 1
         return removed
+
+    def reground(self, events) -> dict:
+        """Re-verify every fact against raw events and drop ungrounded ones."""
+        report = self.verify_provenance(events)
+        removed = 0
+        for fact_id in report.get("invalid_ids") or []:
+            if self._facts.pop(fact_id, None) is not None:
+                removed += 1
+        drift = self.drift_report()
+        return {
+            "verified": int(report.get("valid", 0)),
+            "invalid": int(report.get("invalid", 0)),
+            "pruned": removed,
+            "pinned_count": drift.get("pinned_count", 0),
+            "conflict_count": drift.get("conflict_count", 0),
+            "missing_pinned": drift.get("missing_pinned", []),
+            "drift": bool(report.get("invalid") or drift.get("drift")),
+        }
 
     def save_atomic(self, path) -> None:
         """Atomically persist the ledger (0600, tmp + fsync + replace)."""

@@ -61,6 +61,11 @@ class Thread:
                     self._busy = True
                 self._cond.notify_all()
             self._thread.join(timeout)
+        if self.log is not None and not self.is_alive():
+            try:
+                self.log.append_end_seed(reason="thread_stopped")
+            except Exception:
+                pass
 
     def is_alive(self) -> bool:
         return bool(self._thread is not None and self._thread.is_alive())

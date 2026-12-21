@@ -125,11 +125,31 @@ class ContextMeter:
         config = config or {}
         self.config = dict(config)
         self.context_window = int(config.get("context_window") or 128000)
+        calibrations = config.get("meter_calibrations") or config.get("context_meter_calibrations") or {}
+        self.calibrations = ({str(k): v for k, v in calibrations.items()}
+                             if isinstance(calibrations, dict) else {})
+        self.default_calibration = config.get("meter_calibration_factor")
         try:
             threshold = float(config.get("auto_compact_threshold", 0.8))
         except (TypeError, ValueError):
             threshold = 0.8
         self.threshold = max(0.01, min(1.0, threshold))
+
+    def calibration_factor(self, model: str = "") -> float:
+        value = None
+        if model and model in self.calibrations:
+            value = self.calibrations.get(model)
+        elif self.default_calibration is not None:
+            value = self.default_calibration
+        if value is None:
+            return 1.0
+        try:
+            factor = float(value)
+        except (TypeError, ValueError):
+            return 1.0
+        if factor <= 0:
+            return 1.0
+        return max(0.75, min(1.33, factor))
 
     def measure(self, history, *, prompt_text: str = "", tools=None, usage: dict | None = None,
                 provider: str = "", model: str = "", envelope: str = "",
@@ -150,6 +170,11 @@ class ContextMeter:
             history_tokens += text_tokens + 4 + calls_tokens
             image_tokens += block_images
         history_tokens += image_tokens
+        factor = self.calibration_factor(model)
+        if factor != 1.0:
+            system_tokens = int(round(system_tokens * factor))
+            tool_tokens = int(round(tool_tokens * factor))
+            history_tokens = int(round(history_tokens * factor))
         surface = system_tokens + tool_tokens + history_tokens
         current_envelope = envelope or envelope_fingerprint(
             provider, model, prompt_text, tools, history)
@@ -164,6 +189,8 @@ class ContextMeter:
             delta = surface - estimate_at  # signed: shrink reduces the anchor too
             current = max(0, anchored + delta)
             source = "provider"
+        elif factor != 1.0:
+            source = "calibrated"
         window = self.context_window
         threshold_tokens = int(window * self.threshold)
         return Measurement(
@@ -176,6 +203,7 @@ class ContextMeter:
             source=source,
             breakdown={"system": system_tokens, "tools": tool_tokens,
                        "history": history_tokens, "images": image_tokens,
-                       "total": system_tokens + tool_tokens + history_tokens},
+                       "total": system_tokens + tool_tokens + history_tokens,
+                       "calibration": factor},
             envelope=current_envelope,
         ).to_dict()

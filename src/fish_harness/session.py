@@ -16,10 +16,19 @@ import threading
 import uuid
 from datetime import datetime, timezone
 
+import importlib
+
 try:  # POSIX advisory file lock for cross-process append safety
-    import fcntl as _fcntl
+    _fcntl = importlib.import_module("fcntl")
 except ImportError:  # pragma: no cover - non-POSIX
     _fcntl = None
+
+_msvcrt = None
+if os.name == "nt":  # pragma: no cover - Windows only
+    try:
+        _msvcrt = importlib.import_module("msvcrt")
+    except ImportError:
+        _msvcrt = None
 
 from .types import Event, Message, ToolCall
 
@@ -49,10 +58,10 @@ def _path_lock(key: str) -> threading.RLock:
 def _cross_process_lock(path: pathlib.Path | None):
     """Advisory inter-process lock guarding JSONL append/refresh/repair.
 
-    Uses a sidecar ``<log>.lock`` file with flock(2) on POSIX; platforms without
-    fcntl degrade to the in-process lock only.
+    Uses a sidecar ``<log>.lock`` file: flock(2) on POSIX, msvcrt.locking on
+    Windows, degrading to the in-process lock where neither exists.
     """
-    if _fcntl is None or path is None:
+    if path is None:
         yield
         return
     lock_path = path.with_name(path.name + ".lock")
@@ -63,17 +72,36 @@ def _cross_process_lock(path: pathlib.Path | None):
     except OSError:
         yield
         return
+    locked = False
     try:
-        try:
-            _fcntl.flock(fd, _fcntl.LOCK_EX)
-        except OSError:
-            pass
+        if _fcntl is not None:
+            try:
+                _fcntl.flock(fd, _fcntl.LOCK_EX)
+                locked = True
+            except OSError:
+                pass
+        elif _msvcrt is not None:
+            try:
+                locking = getattr(_msvcrt, "locking")
+                lock_mode = getattr(_msvcrt, "LK_LOCK")
+                if os.fstat(fd).st_size == 0:
+                    os.write(fd, b"\0")
+                os.lseek(fd, 0, os.SEEK_SET)
+                locking(fd, lock_mode, 1)
+                locked = True
+            except OSError:
+                pass
         yield
     finally:
-        try:
-            _fcntl.flock(fd, _fcntl.LOCK_UN)
-        except OSError:
-            pass
+        if locked:
+            try:
+                if _fcntl is not None:
+                    _fcntl.flock(fd, _fcntl.LOCK_UN)
+                elif _msvcrt is not None:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    getattr(_msvcrt, "locking")(fd, getattr(_msvcrt, "LK_UNLCK"), 1)
+            except OSError:
+                pass
         try:
             os.close(fd)
         except OSError:
@@ -194,10 +222,30 @@ class SessionLog:
         return sum(1 for event in self.events
                    if event.type in self.SURFACE_REPLACEMENT_EVENTS)
 
+    def latest_end_seed_seq(self) -> int:
+        """Seq of the newest lifecycle end-seed, or 0 when none exists.
+
+        A compaction/start at or before the newest end-seed belongs to a
+        previous session lifetime and must not block the current one.
+        """
+        for event in reversed(self.events):
+            if event.type == "session/end-seed":
+                return event.seq
+        return 0
+
+    def append_end_seed(self, reason: str = "") -> Event | None:
+        try:
+            return self.append("session/end-seed", reason=reason)
+        except Exception:
+            return None
+
     def active_compaction_start(self):
-        """Return the newest unmatched compaction/start event, if any."""
+        """Return the newest unmatched compaction/start in the current epoch."""
+        boundary = self.latest_end_seed_seq()
         active: dict = {}
         for event in self.events:
+            if event.seq <= boundary:
+                continue
             if event.type == "compaction/start":
                 key = str(event.data.get("compaction_id") or f"seq-{event.seq}")
                 active[key] = event
@@ -207,6 +255,27 @@ class SessionLog:
         if not active:
             return None
         return list(active.values())[-1]
+
+    def raw_messages(self) -> list[Message]:
+        """Project raw message events only, ignoring compaction/prune/restore.
+
+        Used to rehydrate a summary chain from original history when
+        summary-of-summary depth exceeds the configured limit.
+        """
+        out: list[Message] = []
+        for event in self.events:
+            if event.type == "user_message":
+                out.append(Message(role="user", content=event.data.get("text", ""), seq=event.seq))
+            elif event.type == "assistant_message":
+                calls = [ToolCall(c.get("id", ""), c.get("name", ""), c.get("arguments") or {})
+                         for c in event.data.get("tool_calls") or []]
+                out.append(Message(role="assistant", content=event.data.get("text", ""),
+                                   tool_calls=calls, seq=event.seq))
+            elif event.type == "tool_result":
+                out.append(Message(role="tool", content=event.data.get("content", ""),
+                                   tool_call_id=event.data.get("tool_call_id"),
+                                   name=event.data.get("name"), seq=event.seq))
+        return out
 
     def recover_orphan_compaction(self, current_pid: int | None = None):
         """Close an orphan compaction/start left by a dead owner process.

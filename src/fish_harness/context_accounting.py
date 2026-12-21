@@ -29,21 +29,38 @@ def _as_int(value) -> int:
 
 
 def extract_usage(usage: dict | None) -> dict:
-    """Normalize OpenAI- and Anthropic-style usage payloads."""
+    """Normalize OpenAI- and Anthropic-style usage payloads into disjoint buckets."""
     raw = usage if isinstance(usage, dict) else {}
     details = raw.get("prompt_tokens_details") or raw.get("input_tokens_details") or {}
     if not isinstance(details, dict):
         details = {}
+    completion_details = raw.get("completion_tokens_details") or raw.get("output_tokens_details") or {}
+    if not isinstance(completion_details, dict):
+        completion_details = {}
     prompt = _as_int(raw.get("prompt_tokens", raw.get("input_tokens", 0)))
     completion = _as_int(raw.get("completion_tokens", raw.get("output_tokens", 0)))
     cached = _as_int(details.get("cached_tokens", details.get("cache_read_input_tokens", 0)))
     if not cached:
         cached = _as_int(raw.get("cache_read_input_tokens", raw.get("cached_tokens", 0)))
+    cache_write = _as_int(details.get("cache_creation_input_tokens",
+                                      raw.get("cache_creation_input_tokens",
+                                              raw.get("cache_write_tokens", 0))))
+    reasoning = _as_int(completion_details.get("reasoning_tokens",
+                                               details.get("reasoning_tokens",
+                                                           raw.get("reasoning_tokens", 0))))
     total = _as_int(raw.get("total_tokens", 0))
     if not total and (prompt or completion):
         total = prompt + completion
+    # Disjoint buckets: cached input is a subset of prompt; uncached is the rest.
+    uncached = max(0, prompt - cached)
     return {"prompt_tokens": prompt, "completion_tokens": completion,
-            "total_tokens": total, "cached_tokens": cached}
+            "total_tokens": total, "cached_tokens": cached,
+            "uncached_input_tokens": uncached,
+            "cache_read_tokens": cached,
+            "cache_write_tokens": cache_write,
+            "output_tokens": completion,
+            "reasoning_tokens": reasoning,
+            "buckets_total_tokens": uncached + cached + cache_write + completion}
 
 
 @dataclass
@@ -59,6 +76,12 @@ class ContextUsageTracker:
     updated_at: str = ""
     reported_prompt_tokens: int = 0
     reported_total_tokens: int = 0
+    uncached_input_tokens: int = 0
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    output_tokens: int = 0
+    reasoning_tokens: int = 0
+    buckets_total_tokens: int = 0
 
     def update_from_response(self, usage: dict | None, estimated_prompt_tokens: int = 0) -> bool:
         norm = extract_usage(usage)
@@ -69,6 +92,12 @@ class ContextUsageTracker:
         self.completion_tokens = norm["completion_tokens"]
         self.total_tokens = norm["total_tokens"] or prompt + self.completion_tokens
         self.cached_tokens = norm["cached_tokens"]
+        self.uncached_input_tokens = norm["uncached_input_tokens"]
+        self.cache_read_tokens = norm["cache_read_tokens"]
+        self.cache_write_tokens = norm["cache_write_tokens"]
+        self.output_tokens = norm["output_tokens"]
+        self.reasoning_tokens = norm["reasoning_tokens"]
+        self.buckets_total_tokens = norm["buckets_total_tokens"]
         self.reported_prompt_tokens = self.prompt_tokens
         self.reported_total_tokens = self.total_tokens
         self.calls += 1
@@ -97,6 +126,12 @@ class ContextUsageTracker:
         self.prompt_tokens = 0
         self.completion_tokens = 0
         self.total_tokens = 0
+        self.uncached_input_tokens = 0
+        self.cache_read_tokens = 0
+        self.cache_write_tokens = 0
+        self.output_tokens = 0
+        self.reasoning_tokens = 0
+        self.buckets_total_tokens = 0
         self.estimate_at_response = max(0, int(tokens_after or 0))
         self.updated_at = _now()
 
@@ -112,6 +147,12 @@ class ContextUsageTracker:
             "estimate_at_response": self.estimate_at_response,
             "reported_prompt_tokens": self.reported_prompt_tokens,
             "reported_total_tokens": self.reported_total_tokens,
+            "uncached_input_tokens": self.uncached_input_tokens,
+            "cache_read_tokens": self.cache_read_tokens,
+            "cache_write_tokens": self.cache_write_tokens,
+            "output_tokens": self.output_tokens,
+            "reasoning_tokens": self.reasoning_tokens,
+            "buckets_total_tokens": self.buckets_total_tokens,
             "updated_at": self.updated_at,
         }
 
@@ -130,6 +171,12 @@ class ContextUsageTracker:
             updated_at=str(data.get("updated_at") or ""),
             reported_prompt_tokens=_as_int(data.get("reported_prompt_tokens")),
             reported_total_tokens=_as_int(data.get("reported_total_tokens")),
+            uncached_input_tokens=_as_int(data.get("uncached_input_tokens")),
+            cache_read_tokens=_as_int(data.get("cache_read_tokens")),
+            cache_write_tokens=_as_int(data.get("cache_write_tokens")),
+            output_tokens=_as_int(data.get("output_tokens")),
+            reasoning_tokens=_as_int(data.get("reasoning_tokens")),
+            buckets_total_tokens=_as_int(data.get("buckets_total_tokens")),
         )
 
 

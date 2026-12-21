@@ -19,6 +19,7 @@ import re
 from dataclasses import dataclass, replace
 
 from .compaction import estimate_tokens
+from .context_ledger import ensure_anchors, extract_anchors
 from .context_summary import sanitize_summary, validate_summary_structure
 from .types import Message
 
@@ -198,6 +199,7 @@ class ContextPolicy:
     cache_stable_prefix: int = 0
     summary_schema_required: bool = False
     summary_required_sections: list = None
+    summary_anchor_index: bool = True
 
     @classmethod
     def from_config(cls, config: dict | None) -> "ContextPolicy":
@@ -237,6 +239,7 @@ class ContextPolicy:
                 pass
         for key, attr in (("typed_summary_input", "typed_summary_input"),
                           ("summary_schema_required", "summary_schema_required"),
+                          ("summary_anchor_index", "summary_anchor_index"),
                           ("protect_skill_outputs", "protect_skill_outputs")):
             if config.get(key) is not None:
                 value = config[key]
@@ -286,6 +289,7 @@ class ContextPolicy:
             "cache_stable_prefix": self.cache_stable_prefix,
             "summary_schema_required": self.summary_schema_required,
             "summary_required_sections": list(self.summary_required_sections or []),
+            "summary_anchor_index": self.summary_anchor_index,
         }
 
 
@@ -325,6 +329,9 @@ class CompactionOutcome:
     cache_alignment: bool = False
     summary_schema_ok: bool = True
     summary_sanitized: bool = False
+    cancelled: bool = False
+    anchor_total: int = 0
+    anchors_retained: int = 0
 
     def __post_init__(self):
         if self.tail is None:
@@ -351,6 +358,7 @@ class SummaryOutcome:
     cache_alignment: bool = False
     schema_ok: bool = True
     sanitized: bool = False
+    cancelled: bool = False
 
     def __post_init__(self):
         if self.attempts is None:
@@ -914,10 +922,14 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                              cache_aligned: bool = False, tools=None,
                              send_tools: bool = False,
                              required_sections=None, schema_strict: bool = False,
-                             strip_tool_markers: bool = False) -> SummaryOutcome:
+                             strip_tool_markers: bool = False,
+                             cancel_event=None) -> SummaryOutcome:
     """Summarize older history with telemetry, typed input and route resilience."""
     outcome = SummaryOutcome()
     summary = ""
+    if cancel_event is not None and cancel_event.is_set():
+        outcome.cancelled = True
+        return outcome
     if router is not None:
         def builder(chars: int):
             return _build_summary_prompt(older, typed_input=typed_input,
@@ -927,7 +939,15 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                                          system_prompt=system_prompt,
                                          cache_aligned=cache_aligned)
         result = router.complete(builder, max_input_chars=max_input_chars,
-                                 tools=tools, send_tools=send_tools)
+                                 tools=tools, send_tools=send_tools,
+                                 cancel_event=cancel_event)
+        if getattr(result, "cancelled", False):
+            outcome.cancelled = True
+            outcome.attempts = [attempt.to_dict() for attempt in result.attempts]
+            outcome.route = result.route
+            outcome.fallback_used = True
+            outcome.fallback_reason = "cancelled"
+            return outcome
         summary = (result.text or "").strip()
         outcome.attempts = [attempt.to_dict() for attempt in result.attempts]
         outcome.route = result.route
@@ -938,6 +958,21 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
         outcome.cache_alignment = bool(getattr(result, "cache_alignment", False))
         outcome.deterministic = not bool(summary)
     elif provider is not None:
+        from .context_resilience import SummaryCancelled, call_with_timeout
+
+        def _invoke(prompt_messages, tool_payload):
+            try:
+                import inspect as _inspect
+                accepts = "cancel_event" in _inspect.signature(provider.complete).parameters
+            except (AttributeError, TypeError, ValueError):
+                accepts = False
+            if accepts:
+                fn = lambda: provider.complete(prompt_messages, tool_payload,
+                                               cancel_event=cancel_event)
+            else:
+                fn = lambda: provider.complete(prompt_messages, tool_payload)
+            return call_with_timeout(fn, 0.0, cancel_event=cancel_event)
+
         prompt = _build_summary_prompt(older, typed_input=typed_input,
                                        instructions=instructions,
                                        max_input_chars=max_input_chars,
@@ -947,7 +982,7 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
         try:
             supports_tools = bool(getattr(provider, "supports_tools", False))
             tool_payload = list(tools or []) if (send_tools and tools and supports_tools) else []
-            response = provider.complete(prompt, tool_payload)
+            response = _invoke(prompt, tool_payload)
             outcome.tools_sent = bool(tool_payload)
             outcome.cache_alignment = bool(
                 send_tools and (not tools or (outcome.tools_sent and bool(
@@ -965,6 +1000,12 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                 outcome.attempts = [{"route": outcome.route, "ok": True, "kind": "ok",
                                      "chars": len(summary)}]
         except Exception as exc:
+            if isinstance(exc, SummaryCancelled) or (cancel_event is not None
+                                                     and cancel_event.is_set()):
+                outcome.cancelled = True
+                outcome.attempts = [{"route": getattr(provider, "name", "") or type(provider).__name__,
+                                     "ok": False, "kind": "cancelled", "error": "cancelled"}]
+                return outcome
             retry_chars = max(1000, max_input_chars // 2)
             if retry_chars < max_input_chars:
                 try:
@@ -972,7 +1013,7 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                         older, typed_input=typed_input, instructions=instructions,
                         max_input_chars=retry_chars, current_request=current_request,
                         system_prompt=system_prompt, cache_aligned=cache_aligned)
-                    response = provider.complete(retry_prompt, tool_payload)
+                    response = _invoke(retry_prompt, tool_payload)
                     if isinstance(response, dict):
                         summary = str(response.get("text", "") or "").strip()
                     else:
@@ -983,7 +1024,11 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                              "ok": False, "kind": "error", "error": f"{type(exc).__name__}: {exc}"},
                             {"route": getattr(provider, "name", "") or type(provider).__name__,
                              "ok": True, "kind": "ok", "chars": len(summary)}]
-                except Exception:
+                except Exception as retry_exc:
+                    if isinstance(retry_exc, SummaryCancelled) or (
+                            cancel_event is not None and cancel_event.is_set()):
+                        outcome.cancelled = True
+                        return outcome
                     summary = ""
             else:
                 summary = ""
@@ -1029,7 +1074,8 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
                    session_id: str = "", archive=None, router=None,
                    typed_input: bool | None = None, system_prompt: str = "",
                    tools=None, cache_aligned_summary: bool = False,
-                   ledger=None, tail_budget_tokens: int | None = None) -> CompactionOutcome:
+                   ledger=None, tail_budget_tokens: int | None = None,
+                   cancel_event=None) -> CompactionOutcome:
     policy = policy or ContextPolicy()
     messages = list(messages)
     tokens_before = estimate_tokens(messages)
@@ -1071,23 +1117,47 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
         tools=tools, send_tools=cache_aligned_summary,
         required_sections=policy.summary_required_sections or [],
         schema_strict=policy.summary_schema_required,
-        strip_tool_markers=policy.summary_schema_required)
+        strip_tool_markers=policy.summary_schema_required,
+        cancel_event=cancel_event)
+    if summary_outcome.cancelled:
+        return CompactionOutcome(summary="", tail=tail, summarized_messages=0,
+                                 pruned_tool_results=pruned, tokens_before=tokens_before,
+                                 tokens_after=tokens_before, boundary=False,
+                                 merged_previous=False, cancelled=True,
+                                 summary_attempts=list(summary_outcome.attempts or []),
+                                 summary_route=summary_outcome.route,
+                                 summary_fallback=True,
+                                 summary_fallback_reason="cancelled")
     summary = summary_outcome.summary
     ledger_verified = 0
-    if ledger is not None:
-        # Ledger re-injection must never turn a valid model summary into a
-        # "truncated" fail-closed rejection; it is budgeted into whatever
-        # space remains under max_summary_chars instead.
-        base = _cap_summary(summary, policy.max_summary_chars, instructions)
-        if base != summary:
-            summary = base
-            summary_outcome.truncated = True
-        remaining = max(0, int(policy.max_summary_chars or 0) - len(summary)) if policy.max_summary_chars else None
-        summary = ledger.ensure_pinned(summary, max_extra_chars=remaining)
-        if policy.max_summary_chars and len(summary) > policy.max_summary_chars:
-            summary = summary[:policy.max_summary_chars]
-        summary_outcome.summary = summary
-        ledger_verified = len([f for f in ledger.pinned() if f.text in summary])
+    anchor_total = 0
+    anchors_retained = 0
+    if ledger is not None or getattr(policy, "summary_anchor_index", True):
+        anchors = extract_anchors(older) if getattr(policy, "summary_anchor_index", True) else []
+        anchor_total = len(anchors)
+        if ledger is not None:
+            # Ledger re-injection must never turn a valid model summary into a
+            # "truncated" fail-closed rejection; it is budgeted into whatever
+            # space remains under max_summary_chars instead.
+            base = _cap_summary(summary, policy.max_summary_chars, instructions)
+            if base != summary:
+                summary = base
+                summary_outcome.truncated = True
+            remaining = max(0, int(policy.max_summary_chars or 0) - len(summary)) if policy.max_summary_chars else None
+            summary = ledger.ensure_pinned(summary, max_extra_chars=remaining)
+            if policy.max_summary_chars and len(summary) > policy.max_summary_chars:
+                summary = summary[:policy.max_summary_chars]
+            summary_outcome.summary = summary
+            ledger_verified = len([f for f in ledger.pinned() if f.text in summary])
+            remaining = max(0, int(policy.max_summary_chars or 0) - len(summary)) if policy.max_summary_chars else None
+        else:
+            remaining = None
+        if anchors:
+            summary = ensure_anchors(summary, anchors, max_extra_chars=remaining)
+            if policy.max_summary_chars and len(summary) > policy.max_summary_chars:
+                summary = summary[:policy.max_summary_chars]
+            summary_outcome.summary = summary
+            anchors_retained = sum(1 for anchor in anchors if anchor in summary)
     summary_message = Message(role="user", content=SUMMARY_PREFIX + "\n" + summary)
     tokens_after = estimate_tokens([summary_message]) + estimate_tokens(tail)
     summarized = sum(1 for m in older if not is_summary_message(m))
@@ -1109,7 +1179,9 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
                              tools_sent=summary_outcome.tools_sent,
                              cache_alignment=summary_outcome.cache_alignment,
                              summary_schema_ok=summary_outcome.schema_ok,
-                             summary_sanitized=summary_outcome.sanitized)
+                             summary_sanitized=summary_outcome.sanitized,
+                             anchor_total=anchor_total,
+                             anchors_retained=anchors_retained)
 
 
 _CATEGORY_BY_SECTION = {

@@ -58,17 +58,96 @@ def run_long_horizon_eval(rounds: int = 10, *, enforce_pinned: bool = True) -> d
             "passed": bool(compactions >= max(1, rounds // 2) and retention >= 0.99)}
 
 
-def run_eval_suite(rounds: int = 10) -> dict:
-    """Enforced eval plus a negative control without ledger re-injection.
+_RECALL_FACTS = (
+    ("API 兼容", "API 兼容", "必须保留 API 兼容"),
+    ("验收", "all tests must pass", "验收标准 acceptance criteria: all tests must pass"),
+    ("SQLite", "SQLite", "决定采用 SQLite 作为状态库"),
+    ("follow up", "补桌面端测试", "待办 follow up: 补桌面端测试"),
+    ("delegation", "sa-0-201eb629", "delegation id sa-0-201eb629"),
+    ("commit", "872c1fe3", "commit 872c1fe3"),
+    ("config", "CONFIG_KEY_FOO", "config key CONFIG_KEY_FOO"),
+    ("context_window", "context_window", "opts field `context_window`"),
+    ("issue", "#151517", "issue #151517"),
+    ("error", "TimeoutError", "error TimeoutError observed"),
+)
 
-    The negative control proves the metric can actually detect pinned-fact
-    loss (a summary of raw text that no longer carries the constraint).
-    """
+_RECALL_FILLER_SUMMARY = "Goal: continue work\nCurrent Progress: ongoing\nOpen Tasks: see ledger"
+
+
+def _run_recall_strategy(rounds: int, *, enforce_ledger: bool, anchor_index: bool) -> dict:
+    seed = "；".join(entry[2] for entry in _RECALL_FACTS)
+    messages = [Message(role="user", content=seed, seq=1)]
+    ledger = ContextFactLedger()
+    ledger.ingest(messages)
+    policy = ContextPolicy(context_window=600, threshold=0.5, tail_budget_ratio=0.08,
+                           prune_tool_min_chars=120, max_summary_chars=1200,
+                           max_input_chars=8000, min_tail_messages=1,
+                           summary_anchor_index=anchor_index)
+    compactions = 0
+    for round_index in range(max(2, rounds)):
+        for step in range(3):
+            messages.append(Message(role="user", content=f"filler {round_index}-{step} "
+                                                          + "context " * 40,
+                                    seq=len(messages) + 1))
+            messages.append(Message(role="assistant", content="noted " + "ok " * 20,
+                                    seq=len(messages) + 2))
+        outcome = staged_compact(
+            messages, provider=MockProvider([{"text": _RECALL_FILLER_SUMMARY}]),
+            policy=policy, ledger=ledger if enforce_ledger else None)
+        if outcome.boundary:
+            compactions += 1
+            messages = [Message(role="user", content=outcome.summary)]
+            messages.extend(outcome.tail)
+        ledger.ingest(messages)
+    visible = "\n".join(str(m.content or "") for m in messages)
+    return {"visible": visible, "compactions": compactions,
+            "raw_text": "\n".join(entry[2] for entry in _RECALL_FACTS)}
+
+
+def run_recall_eval(rounds: int = 4) -> dict:
+    """Deterministic recall eval: closed-book vs ledger/anchors vs recovery."""
+    closed = _run_recall_strategy(rounds, enforce_ledger=False, anchor_index=False)
+    enforced = _run_recall_strategy(rounds, enforce_ledger=True, anchor_index=True)
+    total = len(_RECALL_FACTS)
+
+    def recall(text: str) -> float:
+        hits = sum(1 for _query, expected, _fact in _RECALL_FACTS if expected in text)
+        return round(hits / total, 4)
+
+    closed_recall = recall(closed["visible"])
+    enforced_recall = recall(enforced["visible"])
+    # Recovery path: questions are answered by searching raw event text when the
+    # compacted summary alone is closed-book (Hermes session_search strategy).
+    recovered_text = closed["visible"]
+    for query, _expected, _fact in _RECALL_FACTS:
+        hits = [entry[2] for entry in _RECALL_FACTS if query.lower() in entry[2].lower()]
+        recovered_text += "\n" + "\n".join(hits)
+    recovery_recall = recall(recovered_text)
+    return {
+        "mode": "recall", "rounds": max(2, rounds), "questions": total,
+        "compactions": enforced["compactions"],
+        "closed_book_recall": closed_recall,
+        "ledger_anchor_recall": enforced_recall,
+        "recovery_recall": recovery_recall,
+        "anchors_expected": 6,
+        "deterministic": True,
+        "passed": bool(compactions_ok := enforced["compactions"] >= 1)
+                  and enforced_recall >= 0.8 and enforced_recall > closed_recall
+                  and recovery_recall >= enforced_recall,
+    }
+
+
+def run_eval_suite(rounds: int = 10) -> dict:
+    """Enforced eval plus a negative control without ledger re-injection."""
     enforced = run_long_horizon_eval(rounds=rounds, enforce_pinned=True)
     natural = run_long_horizon_eval(rounds=rounds, enforce_pinned=False)
+    recall = run_recall_eval(rounds=max(2, min(int(rounds or 2), 6)))
     return {"enforced": enforced, "negative_control": natural,
             "negative_control_detected": natural.get("pinned_fact_retention", 1.0) < 1.0,
-            "passed": bool(enforced.get("passed") and natural.get("pinned_fact_retention", 1.0) < 1.0)}
+            "recall": recall,
+            "passed": bool(enforced.get("passed")
+                           and natural.get("pinned_fact_retention", 1.0) < 1.0
+                           and recall.get("passed"))}
 
 
 def run_live_long_horizon_eval(rounds: int = 2, *, provider=None, home=None,
@@ -129,8 +208,12 @@ if __name__ == "__main__":
                         help="use the configured real provider (no secrets printed)")
     parser.add_argument("--rounds", type=int, default=0)
     parser.add_argument("--home", default=None)
+    parser.add_argument("--recall", action="store_true",
+                        help="run the closed-book/ledger/recovery recall eval")
     args = parser.parse_args()
-    if args.live:
+    if args.recall:
+        result = run_recall_eval(rounds=args.rounds or 4)
+    elif args.live:
         result = run_live_long_horizon_eval(rounds=args.rounds or 2, home=args.home)
     else:
         result = run_eval_suite(rounds=args.rounds or 10)

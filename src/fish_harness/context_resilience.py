@@ -8,6 +8,7 @@ summary (empty text lets the caller use its deterministic digest).
 """
 from __future__ import annotations
 
+import inspect
 import queue
 import re
 import threading
@@ -53,6 +54,7 @@ class SummaryCallResult:
     finish_reason: str = ""
     tools_sent: bool = False
     cache_alignment: bool = False
+    cancelled: bool = False
 
 
 def route_name(provider) -> str:
@@ -89,9 +91,19 @@ def is_summary_refusal(text: str) -> bool:
     return any(pattern.search(stripped) for pattern in _REFUSAL_PATTERNS)
 
 
-def call_with_timeout(fn: Callable, timeout_seconds: float):
-    """Run ``fn`` in a daemon thread; raise TimeoutError without killing it."""
-    if not timeout_seconds or timeout_seconds <= 0:
+class SummaryCancelled(Exception):
+    """Raised when a summary call is cancelled by its caller."""
+
+
+def call_with_timeout(fn: Callable, timeout_seconds: float,
+                      cancel_event: "threading.Event | None" = None):
+    """Run ``fn`` in a daemon thread; raise TimeoutError without killing it.
+
+    When ``cancel_event`` is provided the wait is aborted promptly on cancel
+    (the in-flight worker is abandoned; providers that accept cancel_event also
+    stop cooperatively).
+    """
+    if (not timeout_seconds or timeout_seconds <= 0) and cancel_event is None:
         return fn()
     box: queue.Queue = queue.Queue(maxsize=1)
 
@@ -103,13 +115,33 @@ def call_with_timeout(fn: Callable, timeout_seconds: float):
 
     thread = threading.Thread(target=worker, name="fish-summary-call", daemon=True)
     thread.start()
-    try:
-        status, value = box.get(timeout=timeout_seconds)
-    except queue.Empty:
-        raise TimeoutError(f"summary call exceeded {timeout_seconds:.1f}s") from None
+    deadline = (time.monotonic() + timeout_seconds) if timeout_seconds and timeout_seconds > 0 else None
+    while True:
+        if cancel_event is not None and cancel_event.is_set():
+            raise SummaryCancelled("summary call cancelled")
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError(f"summary call exceeded {timeout_seconds:.1f}s")
+            wait = min(0.05, remaining) if cancel_event is not None else remaining
+        else:
+            wait = 0.05
+        try:
+            status, value = box.get(timeout=wait)
+            break
+        except queue.Empty:
+            continue
     if status == "err":
         raise value
     return value
+
+
+def _provider_accepts_cancel(provider) -> bool:
+    try:
+        sig = inspect.signature(getattr(provider, "complete"))
+    except (AttributeError, TypeError, ValueError):
+        return False
+    return "cancel_event" in sig.parameters
 
 
 class SummaryRouter:
@@ -155,7 +187,8 @@ class SummaryRouter:
         state["cooldown_until"] = 0.0
 
     def complete(self, prompt_builder: Callable[[int], list], *, max_input_chars: int = 24000,
-                 min_input_chars: int = 128, tools=None, send_tools: bool = False) -> SummaryCallResult:
+                 min_input_chars: int = 128, tools=None, send_tools: bool = False,
+                 cancel_event=None) -> SummaryCallResult:
         """Run the summary call.
 
         ``prompt_builder(chars)`` returns the messages for a given input budget;
@@ -165,6 +198,11 @@ class SummaryRouter:
         """
         attempts: list[SummaryAttempt] = []
         result = SummaryCallResult(attempts=attempts)
+        if cancel_event is not None and cancel_event.is_set():
+            result.cancelled = True
+            result.fallback_reason = "cancelled"
+            self.last_result = result
+            return result
         usable = [p for p in self.providers if not self._in_cooldown(p)]
         if not usable:
             result.deterministic_pin = True
@@ -181,8 +219,13 @@ class SummaryRouter:
                     messages = prompt_builder(budget)
                     supports_tools = bool(getattr(provider, "supports_tools", False))
                     tool_payload = list(tools or []) if (send_tools and tools and supports_tools) else []
+                    if _provider_accepts_cancel(provider):
+                        call_fn = lambda: provider.complete(messages, tool_payload,
+                                                            cancel_event=cancel_event)
+                    else:
+                        call_fn = lambda: provider.complete(messages, tool_payload)
                     response = call_with_timeout(
-                        lambda: provider.complete(messages, tool_payload), self.timeout_seconds)
+                        call_fn, self.timeout_seconds, cancel_event=cancel_event)
                     if isinstance(response, dict):
                         raw_text = response.get("text", "")
                         finish_reason = str(response.get("finish_reason") or "")
@@ -220,6 +263,15 @@ class SummaryRouter:
                     break
                 except Exception as exc:  # noqa: BLE001 - classified below
                     elapsed = int((time.monotonic() - started) * 1000)
+                    if isinstance(exc, SummaryCancelled) or (cancel_event is not None
+                                                             and cancel_event.is_set()):
+                        attempts.append(SummaryAttempt(route=name, ok=False, kind="cancelled",
+                                                       duration_ms=elapsed, error="cancelled"))
+                        result.cancelled = True
+                        result.fallback_used = True
+                        result.fallback_reason = "cancelled"
+                        self.last_result = result
+                        return result
                     kind = classify_summary_error(exc)
                     attempts.append(SummaryAttempt(route=name, ok=False, kind=kind,
                                                    duration_ms=elapsed,

@@ -33,6 +33,7 @@ def _coerce(item) -> ProviderResponse:
 class MockProvider:
     supports_images = False
     max_images = 0
+    supports_native_compaction = False
     """Deterministic offline provider: list of responses or a callable script."""
 
     def __init__(self, script=None):
@@ -44,7 +45,9 @@ class MockProvider:
     def exhausted(self) -> bool:
         return not callable(self.script) and self._index >= len(self.script)
 
-    def complete(self, messages, tools, model=None) -> ProviderResponse:
+    def complete(self, messages, tools, model=None, cancel_event=None) -> ProviderResponse:
+        if cancel_event is not None and cancel_event.is_set():
+            raise RuntimeError("request cancelled")
         self.calls.append({"messages": messages, "tools": tools, "model": model})
         if callable(self.script):
             return _coerce(self.script(messages, tools))
@@ -54,8 +57,9 @@ class MockProvider:
         self._index += 1
         return _coerce(item)
 
-    def complete_stream(self, messages, tools, model=None, on_delta=None, on_reasoning=None) -> ProviderResponse:
-        response = self.complete(messages, tools, model=model)
+    def complete_stream(self, messages, tools, model=None, on_delta=None, on_reasoning=None,
+                        cancel_event=None) -> ProviderResponse:
+        response = self.complete(messages, tools, model=model, cancel_event=cancel_event)
         if on_delta and response.text:
             step = max(1, len(response.text) // 4)
             for i in range(0, len(response.text), step):
@@ -66,9 +70,12 @@ class MockProvider:
 class EchoProvider:
     supports_images = False
     max_images = 0
+    supports_native_compaction = False
     """Smoke-test provider: echoes the last user message."""
 
-    def complete(self, messages, tools, model=None) -> ProviderResponse:
+    def complete(self, messages, tools, model=None, cancel_event=None) -> ProviderResponse:
+        if cancel_event is not None and cancel_event.is_set():
+            raise RuntimeError("request cancelled")
         last = ""
         for message in reversed(messages):
             if message.get("role") == "user":
@@ -76,8 +83,9 @@ class EchoProvider:
                 break
         return ProviderResponse(text=f"echo: {last}")
 
-    def complete_stream(self, messages, tools, model=None, on_delta=None, on_reasoning=None) -> ProviderResponse:
-        response = self.complete(messages, tools, model=model)
+    def complete_stream(self, messages, tools, model=None, on_delta=None, on_reasoning=None,
+                        cancel_event=None) -> ProviderResponse:
+        response = self.complete(messages, tools, model=model, cancel_event=cancel_event)
         if on_delta and response.text:
             step = max(1, len(response.text) // 4)
             for i in range(0, len(response.text), step):
@@ -88,22 +96,40 @@ class EchoProvider:
 class OpenAICompatProvider:
     supports_images = False
     max_images = 0
+    supports_native_compaction = False
     """Minimal OpenAI-compatible /chat/completions client (stdlib only)."""
 
     def __init__(self, base_url: str = "", api_key: str = "", model: str = "", timeout: int = 120,
-                 reasoning_effort: str = ""):
+                 reasoning_effort: str = "", native_compaction: bool = False,
+                 native_compaction_threshold: int | None = None, api_mode: str = ""):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
         self.timeout = timeout
         self.reasoning_effort = str(reasoning_effort or "")
+        self.native_compaction = bool(native_compaction)
+        self.native_compaction_threshold = (int(native_compaction_threshold)
+                                            if native_compaction_threshold else None)
+        self.api_mode = str(api_mode or "")
+        self.supports_native_compaction = bool(native_compaction)
 
-    def complete(self, messages, tools, model=None) -> ProviderResponse:
+    def _apply_native_compaction(self, payload: dict) -> dict:
+        if self.native_compaction and self.native_compaction_threshold:
+            payload["context_management"] = [{
+                "type": "compaction",
+                "compact_threshold": int(self.native_compaction_threshold),
+            }]
+        return payload
+
+    def complete(self, messages, tools, model=None, cancel_event=None) -> ProviderResponse:
+        if cancel_event is not None and cancel_event.is_set():
+            raise RuntimeError("request cancelled")
         payload = {"model": model or self.model, "messages": messages}
         if self.reasoning_effort:
             payload["reasoning_effort"] = self.reasoning_effort
         if tools:
             payload["tools"] = to_openai_tools(tools)
+        self._apply_native_compaction(payload)
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(payload).encode("utf-8"),
@@ -129,12 +155,16 @@ class OpenAICompatProvider:
                                 usage=dict(data.get("usage") or {}),
                                 finish_reason=finish_reason)
 
-    def complete_stream(self, messages, tools, model=None, on_delta=None, on_reasoning=None) -> ProviderResponse:
+    def complete_stream(self, messages, tools, model=None, on_delta=None, on_reasoning=None,
+                        cancel_event=None) -> ProviderResponse:
+        if cancel_event is not None and cancel_event.is_set():
+            raise RuntimeError("request cancelled")
         payload = {"model": model or self.model, "messages": messages, "stream": True}
         if self.reasoning_effort:
             payload["reasoning_effort"] = self.reasoning_effort
         if tools:
             payload["tools"] = to_openai_tools(tools)
+        self._apply_native_compaction(payload)
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(payload).encode("utf-8"),
@@ -151,6 +181,8 @@ class OpenAICompatProvider:
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 for raw_line in response:
+                    if cancel_event is not None and cancel_event.is_set():
+                        raise RuntimeError("request cancelled")
                     line = raw_line.decode("utf-8", errors="replace").strip()
                     if not line or not line.startswith("data:"):
                         continue
@@ -198,7 +230,7 @@ class OpenAICompatProvider:
                             slot["arguments"] += str(fn["arguments"])
         except Exception:
             if not emitted:
-                return self.complete(messages, tools, model=model)
+                return self.complete(messages, tools, model=model, cancel_event=cancel_event)
             raise
         calls = []
         for idx in sorted(calls_by_index):
@@ -238,8 +270,13 @@ def build_single_provider(config: dict, env=None):
         return EchoProvider()
     spec = models.resolve_provider(config, env=env)
     effort = str(config.get("reasoning_effort") or "")
-    provider = OpenAICompatProvider(spec.base_url, spec.api_key, spec.model, spec.timeout,
-                                    reasoning_effort=effort)
+    native_enabled = bool(config.get("native_compaction", False))
+    native_threshold = config.get("native_compaction_threshold")
+    provider = OpenAICompatProvider(
+        spec.base_url, spec.api_key, spec.model, spec.timeout,
+        reasoning_effort=effort, native_compaction=native_enabled,
+        native_compaction_threshold=(int(native_threshold) if native_threshold else None),
+        api_mode=str(getattr(spec, "api_mode", "") or config.get("api_mode") or ""))
     provider.supports_images = bool(config.get("provider_supports_images", False))
     try:
         provider.max_images = int(config.get("provider_max_images", 0) or 0)

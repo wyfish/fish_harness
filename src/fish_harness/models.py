@@ -1,10 +1,19 @@
 """Model/provider resolution with fallback chains (Hermes-style ``custom:<name>``)."""
 from __future__ import annotations
 
+import inspect
 import os
 from dataclasses import dataclass, field
 
 from . import settings
+
+
+def _accepts_cancel(provider, method: str = "complete") -> bool:
+    try:
+        sig = inspect.signature(getattr(provider, method))
+    except (AttributeError, TypeError, ValueError):
+        return False
+    return "cancel_event" in sig.parameters
 
 
 @dataclass
@@ -78,12 +87,19 @@ class FallbackProvider:
         self.used_index = 0
         self.errors: list[str] = []
 
-    def complete(self, messages, tools, model=None):
+    def complete(self, messages, tools, model=None, cancel_event=None):
         last_exc = None
         for index, provider in enumerate(self.providers):
+            if cancel_event is not None and cancel_event.is_set():
+                raise RuntimeError("request cancelled")
             try:
-                response = provider.complete(messages, tools)
+                if _accepts_cancel(provider):
+                    response = provider.complete(messages, tools, cancel_event=cancel_event)
+                else:
+                    response = provider.complete(messages, tools)
             except Exception as exc:  # fall through to the next provider
+                if cancel_event is not None and cancel_event.is_set():
+                    raise
                 last_exc = exc
                 self.errors.append(f"{self.names[index]}: {type(exc).__name__}: {exc}")
                 continue
@@ -91,15 +107,22 @@ class FallbackProvider:
             return response
         raise last_exc if last_exc is not None else RuntimeError("no provider available")
 
-    def complete_stream(self, messages, tools, model=None, on_delta=None, on_reasoning=None):
+    def complete_stream(self, messages, tools, model=None, on_delta=None, on_reasoning=None,
+                        cancel_event=None):
         last_exc = None
         for index, provider in enumerate(self.providers):
+            if cancel_event is not None and cancel_event.is_set():
+                raise RuntimeError("request cancelled")
             if not hasattr(provider, "complete_stream"):
                 continue
             try:
-                response = provider.complete_stream(messages, tools, model=None,
-                                                    on_delta=on_delta, on_reasoning=on_reasoning)
+                kwargs = {"model": None, "on_delta": on_delta, "on_reasoning": on_reasoning}
+                if _accepts_cancel(provider, "complete_stream"):
+                    kwargs["cancel_event"] = cancel_event
+                response = provider.complete_stream(messages, tools, **kwargs)
             except Exception as exc:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise
                 last_exc = exc
                 self.errors.append(f"{self.names[index]}: {type(exc).__name__}: {exc}")
                 continue
@@ -107,7 +130,7 @@ class FallbackProvider:
             return response
         if last_exc is not None:
             raise last_exc
-        return self.complete(messages, tools)
+        return self.complete(messages, tools, cancel_event=cancel_event)
 
     @property
     def name(self):
