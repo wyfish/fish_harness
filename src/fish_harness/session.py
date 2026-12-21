@@ -7,6 +7,7 @@ the file (DeepSeek Harness event sourcing + Codex rollout persistence).
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import pathlib
@@ -15,11 +16,17 @@ import threading
 import uuid
 from datetime import datetime, timezone
 
+try:  # POSIX advisory file lock for cross-process append safety
+    import fcntl as _fcntl
+except ImportError:  # pragma: no cover - non-POSIX
+    _fcntl = None
+
 from .types import Event, Message, ToolCall
 
 _LOCKS_GUARD = threading.Lock()
 _PATH_LOCKS: dict[str, threading.RLock] = {}
 _PATH_TAIL: dict[str, int] = {}
+_PATH_SIZE: dict[str, int] = {}
 
 
 def _path_key(path) -> str:
@@ -36,6 +43,67 @@ def _path_lock(key: str) -> threading.RLock:
             lock = threading.RLock()
             _PATH_LOCKS[key] = lock
         return lock
+
+
+@contextlib.contextmanager
+def _cross_process_lock(path: pathlib.Path | None):
+    """Advisory inter-process lock guarding JSONL append/refresh/repair.
+
+    Uses a sidecar ``<log>.lock`` file with flock(2) on POSIX; platforms without
+    fcntl degrade to the in-process lock only.
+    """
+    if _fcntl is None or path is None:
+        yield
+        return
+    lock_path = path.with_name(path.name + ".lock")
+    fd = None
+    try:
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    except OSError:
+        yield
+        return
+    try:
+        try:
+            _fcntl.flock(fd, _fcntl.LOCK_EX)
+        except OSError:
+            pass
+        yield
+    finally:
+        try:
+            _fcntl.flock(fd, _fcntl.LOCK_UN)
+        except OSError:
+            pass
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+
+
+def _parse_events(raw: str) -> tuple[list[Event], bool]:
+    events: list[Event] = []
+    damaged = False
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            data = json.loads(line)
+            if not isinstance(data, dict):
+                raise ValueError("event must be an object")
+            seq = data["seq"]
+            ts = data["ts"]
+            etype = data["type"]
+            if not isinstance(seq, int) or not isinstance(ts, str) or not isinstance(etype, str):
+                raise ValueError("malformed event envelope")
+            payload = data.get("data") or {}
+            if not isinstance(payload, dict):
+                raise ValueError("malformed event data")
+        except (ValueError, KeyError, TypeError):
+            damaged = True
+            continue
+        events.append(Event(seq=seq, ts=ts, type=etype, data=payload))
+    return events, damaged
 
 
 def now_iso() -> str:
@@ -55,50 +123,68 @@ class SessionLog:
             with self._lock:
                 _PATH_TAIL[self._key] = max(
                     int(_PATH_TAIL.get(self._key, 0)), self.events[-1].seq)
+        if self._key and self.path is not None:
+            try:
+                if self.path.is_file():
+                    _PATH_SIZE[self._key] = int(self.path.stat().st_size)
+            except OSError:
+                pass
+
+    def _sync_from_disk_locked(self) -> None:
+        """Refresh local projection if another process appended/rewrote the file.
+
+        Caller must hold both the in-process RLock and the inter-process flock.
+        """
+        if self._key and self.path is not None and self.path.is_file():
+            try:
+                size = int(self.path.stat().st_size)
+            except OSError:
+                return
+            local_last = self.events[-1].seq if self.events else 0
+            tail = int(_PATH_TAIL.get(self._key, 0))
+            known_size = _PATH_SIZE.get(self._key)
+            if known_size == size and tail <= local_last and self.events:
+                return
+            try:
+                raw = self.path.read_text(encoding="utf-8", errors="replace")
+                refreshed, _damaged = _parse_events(raw)
+            except OSError:
+                return
+            if refreshed:
+                self.events = refreshed
+            _PATH_TAIL[self._key] = max(
+                tail, self.events[-1].seq if self.events else 0)
+            _PATH_SIZE[self._key] = size
 
     # -- writing ----------------------------------------------------------
     def append(self, type: str, **data) -> Event:
         with self._lock:
-            local_last = self.events[-1].seq if self.events else 0
-            tail = int(_PATH_TAIL.get(self._key, 0)) if self._key else 0
-            if self._key and tail > local_last and self.path is not None and self.path.is_file():
-                # Another SessionLog instance in this process appended events;
-                # refresh our projection before appending so seq stays monotonic.
-                try:
-                    raw = self.path.read_text(encoding="utf-8", errors="replace")
-                    refreshed = []
-                    for line in raw.splitlines():
-                        line = line.strip()
-                        if not line:
-                            continue
-                        try:
-                            item = json.loads(line)
-                        except ValueError:
-                            continue
-                        if not isinstance(item, dict):
-                            continue
-                        seq_value = item.get("seq")
-                        if not isinstance(seq_value, int):
-                            continue
-                        refreshed.append(Event(seq=seq_value, ts=str(item.get("ts") or ""),
-                                               type=str(item.get("type") or ""),
-                                               data=item.get("data") if isinstance(item.get("data"), dict) else {}))
-                    if refreshed:
-                        self.events = refreshed
-                        local_last = max(local_last, refreshed[-1].seq)
-                except OSError:
-                    pass
-            seq = max(local_last, tail) + 1
-            event = Event(seq=seq, ts=now_iso(), type=type, data=data)
-            self.events.append(event)
             if self.path is not None:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
-                with self.path.open("a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(event.to_dict(), ensure_ascii=False) + "\n")
-                    fh.flush()
-            if self._key:
-                _PATH_TAIL[self._key] = seq
-            return event
+            with _cross_process_lock(self.path):
+                if self._key:
+                    self._sync_from_disk_locked()
+                local_last = self.events[-1].seq if self.events else 0
+                tail = int(_PATH_TAIL.get(self._key, 0)) if self._key else 0
+                seq = max(local_last, tail) + 1
+                event = Event(seq=seq, ts=now_iso(), type=type, data=data)
+                self.events.append(event)
+                if self.path is not None:
+                    with self.path.open("a", encoding="utf-8") as fh:
+                        fh.write(json.dumps(event.to_dict(), ensure_ascii=False) + "\n")
+                        fh.flush()
+                        try:
+                            os.fsync(fh.fileno())
+                        except OSError:
+                            pass
+                    if self._key:
+                        try:
+                            _PATH_SIZE[self._key] = int(self.path.stat().st_size)
+                        except OSError:
+                            pass
+                if self._key:
+                    _PATH_TAIL[self._key] = seq
+                return event
 
     # -- reading ----------------------------------------------------------
     SURFACE_REPLACEMENT_EVENTS = ("compaction", "tool_prune", "checkpoint/restore")
@@ -273,31 +359,11 @@ class SessionStore:
         path = self._path(session_id)
         if not path.is_file():
             raise KeyError(session_id)
-        raw = path.read_text(encoding="utf-8", errors="replace")
-        events = []
-        damaged = False
-        for line in raw.splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                data = json.loads(line)
-                if not isinstance(data, dict):
-                    raise ValueError("event must be an object")
-                seq = data["seq"]
-                ts = data["ts"]
-                etype = data["type"]
-                if not isinstance(seq, int) or not isinstance(ts, str) or not isinstance(etype, str):
-                    raise ValueError("malformed event envelope")
-                payload = data.get("data") or {}
-                if not isinstance(payload, dict):
-                    raise ValueError("malformed event data")
-            except (ValueError, KeyError, TypeError):
-                damaged = True
-                continue
-            events.append(Event(seq=seq, ts=ts, type=etype, data=payload))
-        if damaged and events:
-            self._repair_log(path, raw, events)
+        with _cross_process_lock(path):
+            raw = path.read_text(encoding="utf-8", errors="replace")
+            events, damaged = _parse_events(raw)
+            if damaged and events:
+                self._repair_log(path, raw, events)
         parent_id = None
         if events and events[0].type == "session_created":
             parent_id = events[0].data.get("parent_id")
@@ -318,6 +384,11 @@ class SessionStore:
         body = ("\n".join(lines) + "\n") if lines else ""
         tmp.write_text(body, encoding="utf-8")
         os.replace(tmp, path)
+        key = _path_key(path)
+        try:
+            _PATH_SIZE[key] = int(path.stat().st_size)
+        except OSError:
+            pass
 
     def fork(self, session_id: str) -> SessionLog:
         parent = self.open(session_id)

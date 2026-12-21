@@ -1154,7 +1154,26 @@ def context_report(history, sections=None, prompt_text: str = "", skills_index: 
         prompt_chars = len(prompt_text or "")
         section_rows = []
         prompt_tokens = _tokens(prompt_text) if prompt_chars else 0
-    history_tokens = estimate_tokens(history)
+    def _message_tokens(message) -> int:
+        if _meter is not None:
+            try:
+                content = getattr(message, "content", "") or ""
+                total = _meter.estimate_text_tokens(content)
+                calls = getattr(message, "tool_calls", None) or []
+                if calls:
+                    payload = json.dumps(
+                        [{"id": getattr(c, "id", ""), "name": getattr(c, "name", ""),
+                          "arguments": getattr(c, "arguments", {})} for c in calls],
+                        ensure_ascii=False)
+                    total += _meter.estimate_text_tokens(payload)
+                if total or getattr(message, "role", "") in ("assistant", "tool"):
+                    total += 4
+                return total
+            except Exception:
+                pass
+        return estimate_tokens([message])
+
+    history_tokens = sum(_message_tokens(message) for message in history)
     total = prompt_tokens + history_tokens
     window = int(policy.context_window or 0)
     ratio = round(total / window, 4) if window else 0.0

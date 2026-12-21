@@ -380,11 +380,31 @@ class AgentLoop:
         return ContextUsageStore(pathlib.Path(home) / "context_usage")
 
     def _tracker(self, thread) -> ContextUsageTracker:
-        tracker = getattr(thread, "_context_usage_tracker", None)
-        if tracker is not None:
-            return tracker
         store = self._usage_store()
         session_id = getattr(thread, "session_id", None) or ""
+        tracker = getattr(thread, "_context_usage_tracker", None)
+        if tracker is not None:
+            # Pick up out-of-band resets (e.g. inline checkpoint restore) written
+            # to the persisted usage store while this thread stayed alive.
+            if store is not None and session_id:
+                stamp = None
+                try:
+                    path = store._path(session_id)
+                    if path.is_file():
+                        stamp = path.stat().st_mtime_ns
+                except Exception:
+                    stamp = None
+                known = getattr(thread, "_context_usage_stamp", None)
+                if stamp is not None and stamp != known:
+                    try:
+                        fresh = store.load(session_id)
+                    except Exception:
+                        fresh = None
+                    if fresh is not None:
+                        tracker = fresh
+                        setattr(thread, "_context_usage_tracker", tracker)
+                        setattr(thread, "_context_usage_stamp", stamp)
+            return tracker
         tracker = None
         if store is not None and session_id:
             try:
@@ -397,6 +417,10 @@ class AgentLoop:
             tracker.model = str(self.config.get("model") or "")
         try:
             setattr(thread, "_context_usage_tracker", tracker)
+            if store is not None and session_id:
+                path = store._path(session_id)
+                if path.is_file():
+                    setattr(thread, "_context_usage_stamp", path.stat().st_mtime_ns)
         except Exception:
             pass
         return tracker
@@ -407,7 +431,11 @@ class AgentLoop:
         if store is None or not session_id:
             return
         try:
-            store.save(session_id, self._tracker(thread))
+            path = store.save(session_id, self._tracker(thread))
+            try:
+                setattr(thread, "_context_usage_stamp", path.stat().st_mtime_ns)
+            except Exception:
+                pass
         except Exception:
             pass
 

@@ -949,5 +949,79 @@ class ReviewFollowupTests(unittest.TestCase):
             self.assertTrue(th.engine is not None)
 
 
+class ResidualFixTests(unittest.TestCase):
+    def test_cross_process_append_syncs_seq_from_disk(self):
+        import subprocess
+        import sys as _sys
+        from fish_harness.session import SessionStore
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp) / "sessions"
+            store = SessionStore(root)
+            log = store.create(cwd=tmp, model="mock")
+            log.append("user_message", text="parent-1")
+            log.append("user_message", text="parent-2")
+            script = (
+                "import sys, pathlib; sys.path.insert(0, r'%s');"
+                "from fish_harness.session import SessionStore;"
+                "store = SessionStore(pathlib.Path(r'%s'));"
+                "log = store.open(r'%s');"
+                "[log.append('user_message', text=f'child-{i}') for i in range(3)]"
+            ) % (str(ROOT / "src"), str(root), log.session_id)
+            proc = subprocess.run([_sys.executable, "-c", script], capture_output=True,
+                                  text=True, timeout=60)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            # Parent process has not seen the child's writes in memory; appending
+            # must refresh from disk under the file lock and continue the seq.
+            log.append("user_message", text="parent-3")
+            log.append("user_message", text="parent-4")
+            reopened = store.open(log.session_id)
+            seqs = [e.seq for e in reopened.events]
+            self.assertEqual(seqs, list(range(1, len(seqs) + 1)))
+            texts = [e.data.get("text") for e in reopened.events if e.type == "user_message"]
+            self.assertEqual(texts, ["parent-1", "parent-2", "child-0", "child-1", "child-2",
+                                     "parent-3", "parent-4"])
+
+    def test_inline_restore_refreshes_live_thread_usage_tracker(self):
+        from fish_harness.agent import FishRuntime
+        from fish_harness.context_checkpoint import ContextCheckpointStore, restore_checkpoint
+        from fish_harness.providers import MockProvider
+        with tempfile.TemporaryDirectory() as tmp:
+            base = pathlib.Path(tmp)
+            home = base / "home"
+            work = base / "work"
+            work.mkdir()
+            rt = FishRuntime(cwd=str(work), config={"provider": "mock", "model": "mock",
+                                                    "home": str(home)},
+                             home=str(home), provider=MockProvider([{"text": "ok"}]))
+            th = rt.create_thread()
+            th.log.append("user_message", text="before restore")
+            tracker = th.engine._tracker(th)
+            tracker.update_from_response({"prompt_tokens": 50000, "completion_tokens": 10,
+                                          "total_tokens": 50010}, estimated_prompt_tokens=100)
+            th.engine._persist_usage(th)
+            self.assertEqual(th.engine._tracker(th).prompt_tokens, 50000)
+            cp = ContextCheckpointStore(home / "context_checkpoints")
+            path = cp.save(th.log.session_id, th.log.messages(), model="mock", tokens_before=5)
+            time.sleep(0.01)
+            restore_checkpoint(cp, rt.sessions, th.log.session_id, path, mode="inline")
+            refreshed = th.engine._tracker(th)
+            self.assertEqual(refreshed.source, "estimate")
+            self.assertEqual(refreshed.prompt_tokens, 0,
+                             "live thread must drop stale provider anchor after inline restore")
+            self.assertLess(th.engine._current_tokens(th), 1000)
+
+    def test_context_report_history_tokens_use_cjk_meter(self):
+        from fish_harness.context import ContextPolicy, context_report
+        content = "必须保留接口兼容性" * 50
+        report = context_report([_msg("user", content)],
+                                policy=ContextPolicy(context_window=10000))
+        naive = len(content) // 4
+        self.assertGreater(report["history_tokens"], naive * 1.5,
+                           "CJK history must not be priced with len//4")
+        ascii_report = context_report([_msg("user", "x" * 400)],
+                                      policy=ContextPolicy(context_window=10000))
+        self.assertGreater(ascii_report["history_tokens"], 80)
+
+
 if __name__ == "__main__":
     unittest.main()
