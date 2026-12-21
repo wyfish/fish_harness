@@ -85,6 +85,17 @@ class RuntimePromptBuilder:
             skills_index=rt.skills.index_text(),
             project_instructions=project_instructions(rt.cwd),
             git_status=git_status, repo_map=repo_map)
+        if (rt.config.get("section_budgets") or rt.config.get("sections_total_budget_chars")):
+            try:
+                from .context_sections import apply_section_budgets
+                pairs = [(section.name, section.content) for section in sections]
+                budgeted = apply_section_budgets(pairs, rt.config)
+                texts = {row["name"]: row["text"] for row in budgeted.get("sections") or []}
+                for section in sections:
+                    if section.name in texts:
+                        section.content = texts[section.name]
+            except Exception:
+                pass
         for section in sections:
             builder.add(section.name, section.content, section.priority)
         self._builder = builder
@@ -151,8 +162,10 @@ class FishRuntime:
         if self.agent_spec is not None and self.agent_spec.get("skills") is not None:
             allowed_skills = set(self.agent_spec["skills"] or [])
         self._plugin_skills: dict = {}
-        self.skills = SkillLibrary([self.home / "skills", self.cwd / ".fish_harness" / "skills"],
-                                   allowed=allowed_skills, extra=self._plugin_skills)
+        # Project skills shadow user skills (earlier root wins in SkillLibrary).
+        self.skills = SkillLibrary([self.cwd / ".fish_harness" / "skills", self.home / "skills"],
+                                   allowed=allowed_skills, extra=self._plugin_skills,
+                                   user_root=self.home / "skills")
         context_engine = self.config.get("context_engine", defaults_context_engine())
         self.config.setdefault("context_engine", context_engine)
         self.ledger = SkillLedger(self.home)
@@ -290,10 +303,26 @@ class FishRuntime:
             events=log_events)
         try:
             from .context_ledger import ContextFactLedger
-            ledger = ContextFactLedger()
-            ledger.ingest(history)
+            ledger = None
+            if session_id:
+                ledger_path = Path(self.home) / "context_ledgers" / f"{session_id}.json"
+                try:
+                    if ledger_path.is_file():
+                        ledger = ContextFactLedger.from_dict(
+                            json.loads(ledger_path.read_text(encoding="utf-8")))
+                except Exception:
+                    ledger = None
+            if ledger is None:
+                ledger = ContextFactLedger()
+                ledger.ingest(history)
+            if log_events:
+                try:
+                    ledger.prune_unverified(log_events)
+                except Exception:
+                    pass
             report["fact_ledger"] = ledger.to_dict()
-            report["drift_report"] = ledger.drift_report()
+            last_summary = (last_compaction or {}).get("summary") if last_compaction else None
+            report["drift_report"] = ledger.drift_report(last_summary)
         except Exception:
             pass
         report["session_id"] = session_id
@@ -591,6 +620,11 @@ class FishRuntime:
         new.kernel = kernel
         new.registry = registry
         new.depth = depth
+        new.session_id = None
+        new.thread = None
+        new._fact_ledger = None
+        new._summary_router_obj = None
+        new._learning_state = {}
         new.tool_ctx = ToolContext(cwd=self.cwd, kernel=kernel, permissions=self.permissions,
                                    config=self.config, approve=self.tool_ctx.approve,
                                    thread=self.tool_ctx.thread)
@@ -639,8 +673,10 @@ class FishAgent:
 
     def run(self, text: str, timeout: float = 60.0) -> str:
         self.thread.submit(UserInput(text))
-        self.thread.wait_idle(timeout=timeout)
+        idle = self.thread.wait_idle(timeout=timeout)
         self.events.extend(self.thread.drain_events())
+        if not idle:
+            raise TimeoutError(f"agent turn did not finish within {timeout}s")
         if self.thread.log is None:
             return ""
         return self.thread.log.last_assistant_text()

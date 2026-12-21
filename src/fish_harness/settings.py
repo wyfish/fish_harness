@@ -212,6 +212,38 @@ def set_dotenv_value(home, key: str, value: str) -> pathlib.Path:
     return path
 
 
+def delete_dotenv_value(home, key: str) -> bool:
+    key = str(key or "").strip()
+    if not _DOTENV_KEY_RE.match(key):
+        return False
+    path = dotenv_path(home)
+    if not path.is_file():
+        return False
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    out = []
+    removed = False
+    for raw in lines:
+        stripped = raw.strip()
+        if stripped and not stripped.startswith("#") and "=" in stripped:
+            existing_key = stripped.split("=", 1)[0].strip()
+            if existing_key.startswith("export "):
+                existing_key = existing_key[len("export "):].strip()
+            if existing_key == key:
+                removed = True
+                continue
+        out.append(raw)
+    if not removed:
+        return False
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(("\n".join(out).rstrip("\n") + "\n") if out else "", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+    return True
+
+
 def env_with_dotenv(home, env: dict | None = None) -> dict:
     base = dict(os.environ if env is None else env)
     merged = load_dotenv(home) if home else {}

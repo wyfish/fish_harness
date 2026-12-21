@@ -1,2 +1,0 @@
-{"ts": "2026-12-18T09:49:11.801334+00:00", "action": "refused", "bound": "ba56886afb1a30c4", "caller": "e17026b9819d808c", "route": "full", "task": "independent derivation review", "pid": 71658}
-{"ts": "2026-12-18T10:00:30.074064+00:00", "action": "refused", "bound": "ba56886afb1a30c4", "caller": "73417d20ea9aa0ce", "route": "full", "task": "reviewer-2 evidence audit of fish_harness fixes", "pid": 78543}

@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
@@ -136,20 +137,28 @@ class GatewayTests(unittest.TestCase):
     def test_http_webhook_end_to_end(self):
         self.assertIsNotNone(im, "im module missing")
         gw = _gateway(self.home, self.project, {"allow_all_users": True})
-        adapter = im.WebhookAdapter("webhook")
+        adapter = im.WebhookAdapter("webhook", auth_key="hook-secret-1")
         gw.register_adapter(adapter)
         port = adapter.start("127.0.0.1", 0)
         try:
             payload = json.dumps({"chat_id": "w1", "user_id": "u1", "text": "ping"}).encode()
             request = urllib.request.Request(
                 f"http://127.0.0.1:{port}/webhook", data=payload,
-                headers={"Content-Type": "application/json"}, method="POST")
+                headers={"Content-Type": "application/json",
+                         "X-Webhook-Key": "hook-secret-1"}, method="POST")
             with urllib.request.urlopen(request, timeout=5) as response:
                 body = json.loads(response.read().decode())
             self.assertEqual(body["reply"], "echo: ping")
             self.assertTrue(body["session_id"])
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as response:
                 self.assertEqual(json.loads(response.read().decode())["ok"], True)
+            # Missing/incorrect key must be rejected (fail-closed).
+            bad = urllib.request.Request(
+                f"http://127.0.0.1:{port}/webhook", data=payload,
+                headers={"Content-Type": "application/json"}, method="POST")
+            with self.assertRaises(urllib.error.HTTPError) as ctx:
+                urllib.request.urlopen(bad, timeout=5)
+            self.assertEqual(ctx.exception.code, 401)
         finally:
             adapter.stop()
 

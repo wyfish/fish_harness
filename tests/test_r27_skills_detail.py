@@ -134,29 +134,5 @@ class SkillDetailSourceTests(unittest.TestCase):
         self.models = (DESKTOP / "Models.swift").read_text(encoding="utf-8")
         self.client = (DESKTOP / "APIClient.swift").read_text(encoding="utf-8")
         self.views = (DESKTOP / "Views2.swift").read_text(encoding="utf-8")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_skill_detail_backend_models_client_and_ui_wiring(self):
-        for text in ["def skill_detail", "def skill_file", "skill_md", "content_hash",
-                     "installed_at", "files", "200_000"]:
-            self.assertTrue(text in self.hub, f"skillhub missing {text}")
-        for text in ["hub.skill_detail(segs[1])", 'segs[2] == "file"',
-                     "hub.skill_file(segs[1], rel)", "unknown skill file:",
-                     "install_source", 'row["version"]']:
-            self.assertTrue(text in self.api, f"desktop_api missing {text}")
-        for text in ["struct SkillFileEntry", "struct SkillDetail", "struct SkillFilePreview",
-                     "var skill_md: String?", "var install_source: String?"]:
-            self.assertTrue(text in self.models, f"Models missing {text}")
-        for text in ["func skillDetail", "func skillFile", "/skills/",
-                     "/file?path="]:
-            self.assertTrue(text in self.client, f"APIClient missing {text}")
-        for text in ["installSource", "Git URL 或本地路径", "从 Git/URL/路径安装技能",
-                     "查看技能详情", "SkillDetailSheet", "返回 SKILL.md", "查看技能文件",
-                     "内容已截断，仅显示前 200 KB。", "项目/本地", "已安装", "loadDetail",
-                     "detail: SkillDetail?", ".sheet(item: $state.detail)"]:
-            self.assertTrue(text in self.views, f"SkillsView missing {text}")
-
-
 if __name__ == "__main__":
     unittest.main()

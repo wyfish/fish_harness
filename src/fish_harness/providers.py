@@ -185,7 +185,9 @@ class OpenAICompatProvider:
                         emitted = True
                         idx = item.get("index")
                         if idx is None:
-                            idx = len(calls_by_index)
+                            # Some OpenAI-compatible gateways omit index: continuation
+                            # fragments belong to the most recent slot.
+                            idx = max(calls_by_index) if calls_by_index else 0
                         slot = calls_by_index.setdefault(idx, {"id": "", "name": "", "arguments": ""})
                         if item.get("id"):
                             slot["id"] = str(item["id"])
@@ -201,6 +203,8 @@ class OpenAICompatProvider:
         calls = []
         for idx in sorted(calls_by_index):
             slot = calls_by_index[idx]
+            if not slot["name"]:
+                continue
             raw = slot["arguments"] or "{}"
             try:
                 arguments = json.loads(raw) if isinstance(raw, str) else (raw or {})

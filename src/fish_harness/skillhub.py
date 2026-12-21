@@ -80,8 +80,16 @@ def safe_zip_extract(zip_path: pathlib.Path, dest: pathlib.Path) -> None:
                 target.mkdir(parents=True, exist_ok=True)
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
+            written = 0
             with zf.open(info) as source, open(target, "wb") as output:
-                shutil.copyfileobj(source, output)
+                while True:
+                    chunk = source.read(65536)
+                    if not chunk:
+                        break
+                    written += len(chunk)
+                    if written > _MAX_FILE_BYTES:
+                        raise ValueError(f"zip entry too large: {name!r}")
+                    output.write(chunk)
 
 
 

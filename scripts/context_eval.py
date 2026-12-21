@@ -18,7 +18,7 @@ from fish_harness.types import Message  # noqa: E402
 PINNED = "必须保留 API 兼容; Acceptance: all tests must pass"
 
 
-def run_long_horizon_eval(rounds: int = 10) -> dict:
+def run_long_horizon_eval(rounds: int = 10, *, enforce_pinned: bool = True) -> dict:
     rounds = max(2, int(rounds or 10))
     messages = [Message(role="user", content=PINNED + " seed constraint", seq=1)]
     ledger = ContextFactLedger()
@@ -36,8 +36,9 @@ def run_long_horizon_eval(rounds: int = 10) -> dict:
             messages.append(Message(role="assistant", content="noted " + "ok " * 20,
                                     seq=len(messages) + 2))
         if len(messages) > 8:
-            outcome = staged_compact(messages, provider=MockProvider([{"text": "COMPACT"}]) ,
-                                     policy=policy, ledger=ledger)
+            outcome = staged_compact(
+                messages, provider=MockProvider([{"text": "COMPACT"}]),
+                policy=policy, ledger=ledger if enforce_pinned else None)
             if outcome.boundary:
                 compactions += 1
                 messages = [Message(role="user", content=outcome.summary)]
@@ -52,8 +53,22 @@ def run_long_horizon_eval(rounds: int = 10) -> dict:
     return {"rounds": rounds, "compactions": compactions,
             "pinned_facts": len(ledger.pinned()),
             "pinned_fact_retention": round(retention, 4),
-            "drift_events": drift_events, "deterministic": True,
+            "drift_events": drift_events, "enforce_pinned": bool(enforce_pinned),
+            "deterministic": True,
             "passed": bool(compactions >= max(1, rounds // 2) and retention >= 0.99)}
+
+
+def run_eval_suite(rounds: int = 10) -> dict:
+    """Enforced eval plus a negative control without ledger re-injection.
+
+    The negative control proves the metric can actually detect pinned-fact
+    loss (a summary of raw text that no longer carries the constraint).
+    """
+    enforced = run_long_horizon_eval(rounds=rounds, enforce_pinned=True)
+    natural = run_long_horizon_eval(rounds=rounds, enforce_pinned=False)
+    return {"enforced": enforced, "negative_control": natural,
+            "negative_control_detected": natural.get("pinned_fact_retention", 1.0) < 1.0,
+            "passed": bool(enforced.get("passed") and natural.get("pinned_fact_retention", 1.0) < 1.0)}
 
 
 def run_live_long_horizon_eval(rounds: int = 2, *, provider=None, home=None,
@@ -118,6 +133,6 @@ if __name__ == "__main__":
     if args.live:
         result = run_live_long_horizon_eval(rounds=args.rounds or 2, home=args.home)
     else:
-        result = run_long_horizon_eval(rounds=args.rounds or 10)
+        result = run_eval_suite(rounds=args.rounds or 10)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     raise SystemExit(0 if result.get("passed") else 1)

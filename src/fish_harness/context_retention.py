@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import pathlib
 import re
 import time
@@ -44,12 +45,15 @@ def redact_messages(rows: list[dict]) -> tuple[list[dict], int]:
     return out, total
 
 
-def _file_stats(root: pathlib.Path) -> list[tuple[float, int, pathlib.Path]]:
+def _file_stats(root: pathlib.Path, skip_names=()) -> list[tuple[float, int, pathlib.Path]]:
     rows = []
     if not root.exists():
         return rows
+    skip = set(skip_names or ())
     for path in root.rglob("*"):
         if path.is_file():
+            if path.name in skip:
+                continue
             try:
                 stat = path.stat()
                 rows.append((stat.st_mtime, stat.st_size, path))
@@ -59,10 +63,15 @@ def _file_stats(root: pathlib.Path) -> list[tuple[float, int, pathlib.Path]]:
 
 
 def prune_tree(root, *, keep_files: int = 0, max_age_seconds: float = 0.0,
-               max_total_bytes: int = 0) -> dict:
-    """Prune files under root by age, total size and count; returns report."""
+               max_total_bytes: int = 0, skip_names=("archive_index.jsonl",)) -> dict:
+    """Prune files under root by age, total size and count; returns report.
+
+    ``archive_index.jsonl`` (the archive ledger) is skipped by default so a
+    retention sweep never deletes its own recovery index.
+    """
     base = pathlib.Path(root)
-    files = _file_stats(base)
+    skip = tuple(skip_names or ())
+    files = _file_stats(base, skip)
     removed = []
     now = time.time()
     # Remove by age first.
@@ -84,7 +93,7 @@ def prune_tree(root, *, keep_files: int = 0, max_age_seconds: float = 0.0,
                 removed.append(str(path))
             except OSError:
                 pass
-        files = _file_stats(base)
+        files = _file_stats(base, skip)
     # Remove oldest until total size fits.
     if max_total_bytes and max_total_bytes > 0:
         files.sort(key=lambda row: row[0])
@@ -98,7 +107,7 @@ def prune_tree(root, *, keep_files: int = 0, max_age_seconds: float = 0.0,
                 total -= size
             except OSError:
                 pass
-        files = _file_stats(base)
+        files = _file_stats(base, skip)
     # Remove empty directories under root.
     if base.exists():
         for directory in sorted([p for p in base.rglob("*") if p.is_dir()],
@@ -120,7 +129,12 @@ def index_archive(artifacts_root, session_id: str, *, seq, name: str, path,
     index = root / "archive_index.jsonl"
     row = {"session_id": str(session_id), "seq": seq, "name": str(name),
            "path": str(path), "chars": int(chars), "created_at": time.time()}
-    with index.open("a", encoding="utf-8") as handle:
+    fd = os.open(index, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    try:
+        os.chmod(index, 0o600)
+    except OSError:
+        pass
+    with os.fdopen(fd, "a", encoding="utf-8") as handle:
         handle.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
     return index
 

@@ -40,6 +40,12 @@ def _message_dict(message) -> dict:
     return {"role": getattr(message, "role", "user"), "content": str(message)}
 
 
+def _payload_checksum(payload: dict) -> str:
+    body = {key: value for key, value in payload.items() if key != "checksum"}
+    encoded = json.dumps(body, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
 class ContextCheckpointStore:
     """Durable pre-compress snapshots under ``root/<session_id>/``."""
 
@@ -58,12 +64,15 @@ class ContextCheckpointStore:
             os.chmod(directory, 0o700)
         except OSError:
             pass
+        try:
+            os.chmod(directory.parent, 0o700)
+        except OSError:
+            pass
         rows = [_message_dict(m) for m in messages]
         redacted = 0
         if redact:
             from .context_retention import redact_messages
             rows, redacted = redact_messages(rows)
-        encoded = json.dumps(rows, ensure_ascii=False, sort_keys=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
         path = directory / f"{stamp}-{uuid.uuid4().hex[:8]}.json"
         payload = {
@@ -74,10 +83,10 @@ class ContextCheckpointStore:
             "model": str(model or ""),
             "tokens_before": max(0, int(tokens_before or 0)),
             "message_count": len(rows),
-            "checksum": hashlib.sha256(encoded.encode("utf-8")).hexdigest(),
             "metadata": {**dict(metadata or {}), "redacted_count": redacted},
             "messages": rows,
         }
+        payload["checksum"] = _payload_checksum(payload)
         tmp = path.with_suffix(".json.tmp")
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         try:
@@ -99,10 +108,10 @@ class ContextCheckpointStore:
 
     def load(self, path: str | pathlib.Path) -> dict:
         data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
-        rows = data.get("messages") or []
-        encoded = json.dumps(rows, ensure_ascii=False, sort_keys=True)
-        expected = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
-        if data.get("checksum") and data["checksum"] != expected:
+        if not isinstance(data, dict):
+            raise ValueError("checkpoint payload must be an object")
+        expected = _payload_checksum(data)
+        if not data.get("checksum") or data["checksum"] != expected:
             raise ValueError("checkpoint checksum mismatch")
         return data
 
@@ -136,6 +145,7 @@ class CompressionLock:
 
     def __init__(self, root: str | pathlib.Path):
         self.root = pathlib.Path(root)
+        self._tokens: dict[str, str] = {}
 
     def _path(self, session_id: str) -> pathlib.Path:
         return self.root / f"{_validate_id(session_id)}.lock"
@@ -145,43 +155,98 @@ class CompressionLock:
         self.root.mkdir(parents=True, exist_ok=True)
         path = self._path(session_id)
         deadline = time.monotonic() + max(0.0, float(timeout or 0))
+        token = uuid.uuid4().hex
         while True:
             try:
                 fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
                 try:
                     from .context_runtime import owner_record
                     owner = owner_record()
-                    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                        json.dump({"pid": owner["pid"], "boot_id": owner["boot_id"],
-                                   "host": owner["host"], "session_id": session_id,
-                                   "acquired_at": _now_iso()}, fh)
-                finally:
-                    pass
+                    payload = json.dumps({"pid": owner["pid"], "boot_id": owner["boot_id"],
+                                          "host": owner["host"], "session_id": session_id,
+                                          "token": token,
+                                          "acquired_at": _now_iso()}).encode("utf-8")
+                    os.write(fd, payload)
+                    try:
+                        os.fsync(fd)
+                    except OSError:
+                        pass
+                except Exception:
+                    try:
+                        os.close(fd)
+                    except OSError:
+                        pass
+                    try:
+                        path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                    raise
+                os.close(fd)
+                self._tokens[session_id] = token
                 return True
             except FileExistsError:
                 try:
                     age = time.time() - path.stat().st_mtime
                     stale = bool(stale_after and age > float(stale_after))
+                    meta = {}
+                    try:
+                        meta = json.loads(path.read_text(encoding="utf-8")) or {}
+                    except Exception:
+                        meta = {}
                     if not stale:
                         try:
                             from .context_runtime import boot_id
-                            meta = json.loads(path.read_text(encoding="utf-8"))
                             if meta.get("boot_id") and meta.get("boot_id") != boot_id():
                                 stale = True
                         except Exception:
                             pass
                     if stale:
-                        path.unlink(missing_ok=True)
-                        continue
+                        # Reclaim by renaming the stale lock to a private name first
+                        # so a lock freshly created by another process is never
+                        # deleted by mistake (compare-and-delete).
+                        reclaim = path.with_name(f"{path.name}.stale.{uuid.uuid4().hex[:8]}")
+                        try:
+                            os.rename(path, reclaim)
+                        except OSError:
+                            reclaim = None
+                        if reclaim is not None:
+                            try:
+                                reclaimed_meta = json.loads(reclaim.read_text(encoding="utf-8")) or {}
+                            except Exception:
+                                reclaimed_meta = {}
+                            same_lock = (reclaimed_meta.get("token") == meta.get("token")
+                                         and reclaimed_meta.get("acquired_at") == meta.get("acquired_at"))
+                            if same_lock:
+                                try:
+                                    reclaim.unlink(missing_ok=True)
+                                except OSError:
+                                    pass
+                            else:
+                                # We renamed a fresh lock by mistake: restore it.
+                                try:
+                                    os.replace(reclaim, path)
+                                except OSError:
+                                    pass
+                            continue
                 except OSError:
                     pass
                 if time.monotonic() >= deadline:
                     return False
                 time.sleep(0.05)
 
-    def release(self, session_id: str) -> None:
+    def release(self, session_id: str, token: str | None = None) -> None:
         try:
-            self._path(session_id).unlink(missing_ok=True)
+            path = self._path(session_id)
+            expected = token or self._tokens.get(session_id)
+            if expected:
+                try:
+                    meta = json.loads(path.read_text(encoding="utf-8")) or {}
+                except Exception:
+                    meta = {}
+                if meta.get("token") != expected:
+                    return
+            path.unlink(missing_ok=True)
+            self._tokens.pop(session_id, None)
         except (OSError, ValueError):
             pass
 
@@ -211,7 +276,27 @@ def restore_checkpoint(checkpoint_store, session_store, session_id: str,
     messages = checkpoint_store.restore_messages(checkpoint_path)
     rows = [message.to_dict() for message in messages]
     if mode == "branch":
-        child = session_store.create(parent_id=session_id, extra={"model": data.get("model") or "mock-model"})
+        for row in rows:
+            row.pop("seq", None)
+        parent_meta: dict = {}
+        parent_settings: dict = {}
+        try:
+            parent = session_store.open(session_id)
+            if parent.events and parent.events[0].type == "session_created":
+                parent_meta = dict(parent.events[0].data)
+            parent_settings = parent.settings()
+        except (KeyError, ValueError, OSError):
+            parent_meta, parent_settings = {}, {}
+        extra = {}
+        for key in ("source", "agent", "workspace_id", "provider", "reasoning_effort"):
+            value = parent_settings.get(key) if key in ("provider", "reasoning_effort") else parent_meta.get(key)
+            if value is not None:
+                extra[key] = value
+        child = session_store.create(
+            cwd=str(parent_meta.get("cwd") or "."),
+            model=str(data.get("model") or parent_settings.get("model")
+                      or parent_meta.get("model") or "mock-model"),
+            parent_id=session_id, extra=extra)
         child.append("checkpoint/restore", checkpoint_ref=str(checkpoint_path),
                      source_session_id=session_id, mode="branch",
                      messages=rows, restored_tokens=data.get("tokens_before"))
@@ -220,10 +305,30 @@ def restore_checkpoint(checkpoint_store, session_store, session_id: str,
                 "checkpoint_ref": str(checkpoint_path)}
     if mode == "inline":
         log = session_store.open(session_id)
+        try:
+            if log.active_compaction_start() is not None:
+                raise ValueError("compaction in progress; retry restore when idle")
+        except AttributeError:
+            pass
         log.append("checkpoint/restore", checkpoint_ref=str(checkpoint_path),
                    source_session_id=session_id, mode="inline",
                    messages=rows, restored_tokens=data.get("tokens_before"))
+        _reset_usage_after_restore(session_store, session_id, messages)
         return {"mode": "inline", "session_id": session_id,
                 "parent_id": log.parent_id, "messages": len(rows),
                 "checkpoint_ref": str(checkpoint_path)}
     raise ValueError(f"unknown restore mode: {mode!r}")
+
+
+def _reset_usage_after_restore(session_store, session_id: str, messages) -> None:
+    """Drop the stale provider usage anchor after an inline restore."""
+    try:
+        from .compaction import estimate_tokens
+        from .context_accounting import ContextUsageStore
+        home = pathlib.Path(session_store.root).parent
+        store = ContextUsageStore(home / "context_usage")
+        tracker = store.load(session_id)
+        tracker.reset_after_compaction(estimate_tokens(messages))
+        store.save(session_id, tracker)
+    except Exception:
+        pass

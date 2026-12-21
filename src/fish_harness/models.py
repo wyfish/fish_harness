@@ -82,7 +82,7 @@ class FallbackProvider:
         last_exc = None
         for index, provider in enumerate(self.providers):
             try:
-                response = provider.complete(messages, tools, model=model)
+                response = provider.complete(messages, tools)
             except Exception as exc:  # fall through to the next provider
                 last_exc = exc
                 self.errors.append(f"{self.names[index]}: {type(exc).__name__}: {exc}")
@@ -90,6 +90,43 @@ class FallbackProvider:
             self.used_index = index
             return response
         raise last_exc if last_exc is not None else RuntimeError("no provider available")
+
+    def complete_stream(self, messages, tools, model=None, on_delta=None, on_reasoning=None):
+        last_exc = None
+        for index, provider in enumerate(self.providers):
+            if not hasattr(provider, "complete_stream"):
+                continue
+            try:
+                response = provider.complete_stream(messages, tools, model=None,
+                                                    on_delta=on_delta, on_reasoning=on_reasoning)
+            except Exception as exc:
+                last_exc = exc
+                self.errors.append(f"{self.names[index]}: {type(exc).__name__}: {exc}")
+                continue
+            self.used_index = index
+            return response
+        if last_exc is not None:
+            raise last_exc
+        return self.complete(messages, tools)
+
+    @property
+    def name(self):
+        try:
+            return self.names[self.used_index]
+        except Exception:
+            return type(self).__name__
+
+    @property
+    def model(self):
+        return getattr(self.providers[self.used_index], "model", "")
+
+    @property
+    def supports_images(self):
+        return bool(getattr(self.providers[self.used_index], "supports_images", False))
+
+    @property
+    def max_images(self):
+        return int(getattr(self.providers[self.used_index], "max_images", 0) or 0)
 
 
 def build_provider_chain(config: dict, env: dict | None = None) -> FallbackProvider:

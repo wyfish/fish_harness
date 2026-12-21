@@ -109,8 +109,17 @@ def _request(method: str, url: str, headers: dict, body: str | None, timeout: fl
     return data_obj
 
 
+def _validate_ilink_base(base_url: str) -> str:
+    from .permissions import validate_outbound_url
+    try:
+        return validate_outbound_url(base_url, allow_loopback_http=True)
+    except ValueError as exc:
+        raise RuntimeError(f"invalid iLink base_url: {exc}") from exc
+
+
 def api_get(base_url: str, endpoint: str, timeout: float = 35.0) -> dict:
     clean = (base_url or ILINK_BASE_URL).rstrip("/")
+    clean = _validate_ilink_base(clean)
     headers = {"iLink-App-Id": ILINK_APP_ID,
                "iLink-App-ClientVersion": str(ILINK_APP_CLIENT_VERSION)}
     return _request("GET", f"{clean}/{endpoint}", headers, None, timeout)
@@ -119,6 +128,7 @@ def api_get(base_url: str, endpoint: str, timeout: float = 35.0) -> dict:
 def api_post(base_url: str, endpoint: str, payload: dict, token: str | None = None,
              timeout: float = 15.0) -> dict:
     clean = (base_url or ILINK_BASE_URL).rstrip("/")
+    clean = _validate_ilink_base(clean)
     body = json.dumps({**payload, "base_info": {"channel_version": CHANNEL_VERSION}},
                       ensure_ascii=False, separators=(",", ":"))
     headers = _headers(token, body)
@@ -146,7 +156,10 @@ def qr_status(qrcode: str, base_url: str | None = None) -> dict:
     if status == "scaned":
         return {"state": "scanned", "base_url": base}
     if status == "scaned_but_redirect" and response.get("redirect_host"):
-        new_base = f"https://{response['redirect_host']}"
+        redirect_host = str(response["redirect_host"]).strip().lower()
+        if not (redirect_host == "weixin.qq.com" or redirect_host.endswith(".weixin.qq.com")):
+            return {"state": "error", "error": "iLink returned an untrusted redirect host"}
+        new_base = f"https://{redirect_host}"
         return {"state": "scanned", "base_url": new_base, "redirect": True}
     if status == "expired":
         return {"state": "expired", "base_url": base}
@@ -155,8 +168,13 @@ def qr_status(qrcode: str, base_url: str | None = None) -> dict:
         token = str(response.get("bot_token") or "")
         if not account_id or not token:
             return {"state": "error", "error": "iLink QR confirmed but credential payload was incomplete"}
+        confirmed_base = str(response.get("baseurl") or base)
+        try:
+            confirmed_base = _validate_ilink_base(confirmed_base.rstrip("/"))
+        except RuntimeError as exc:
+            return {"state": "error", "error": str(exc)}
         return {"state": "confirmed", "account_id": account_id, "token": token,
-                "base_url": str(response.get("baseurl") or base),
+                "base_url": confirmed_base,
                 "user_id": str(response.get("ilink_user_id") or "")}
     return {"state": "waiting", "base_url": base, "raw_status": status}
 

@@ -4,9 +4,28 @@ from __future__ import annotations
 import os
 import socket
 import subprocess
+import threading
 import uuid
 
 _CACHE: dict = {}
+_ACTIVE_GUARD = threading.Lock()
+_ACTIVE_COMPACTIONS: set = set()
+
+
+def register_compaction(compaction_id: str) -> None:
+    if compaction_id:
+        with _ACTIVE_GUARD:
+            _ACTIVE_COMPACTIONS.add(str(compaction_id))
+
+
+def unregister_compaction(compaction_id: str) -> None:
+    with _ACTIVE_GUARD:
+        _ACTIVE_COMPACTIONS.discard(str(compaction_id))
+
+
+def is_compaction_active(compaction_id: str) -> bool:
+    with _ACTIVE_GUARD:
+        return str(compaction_id) in _ACTIVE_COMPACTIONS
 
 
 def boot_id() -> str:

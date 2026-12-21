@@ -26,6 +26,11 @@ def platform_name() -> str:
     return platform.system().lower()
 
 
+def _sbpl_escape(path: str) -> str:
+    return (str(path).replace("\\", "\\\\").replace('"', '\\"')
+            .replace("\n", "").replace("\r", ""))
+
+
 def seatbelt_profile(policy: SandboxPolicy) -> str:
     lines = [
         "(version 1)",
@@ -39,9 +44,9 @@ def seatbelt_profile(policy: SandboxPolicy) -> str:
         if path in seen:
             continue
         seen.add(path)
-        lines.append(f'(allow file-write* (subpath "{path}"))')
+        lines.append(f'(allow file-write* (subpath "{_sbpl_escape(path)}"))')
     for path in policy.denied_reads:
-        lines.append(f'(deny file-read* (subpath "{path}"))')
+        lines.append(f'(deny file-read* (subpath "{_sbpl_escape(path)}"))')
     if policy.allow_network:
         lines.append("(allow network*)")
     return "\n".join(lines) + "\n"

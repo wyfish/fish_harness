@@ -94,7 +94,7 @@ def resolve_route_policy(config: dict | None, provider: str = "", model: str = "
             break
     merged = dict(cfg)
     merged.update(chosen)
-    if cfg.get("use_model_catalog") and not chosen.get("context_window"):
+    if cfg.get("use_model_catalog"):
         from .model_catalog import resolve_model_limits
         window = int(resolve_model_limits(provider, model,
                                           override_window=cfg.get("context_window_override"),
@@ -143,6 +143,37 @@ def resolve_threshold_tokens(policy: dict | None, window: int | None = None,
     if headroom or output:
         return max(32, int(min(raw, window - output - headroom)))
     return int(raw)
+
+
+def resolve_compaction_budget(config: dict | None, provider: str = "", model: str = "") -> dict:
+    """Single source of truth for window/threshold/tail budget.
+
+    Used by auto-compaction, manual compaction, post-tool pruning, warnings and
+    the staged compactor so every decision shares the same numbers.
+    """
+    route = resolve_route_policy(config, provider, model)
+    window = int(route.get("context_window") or 128000)
+    output_reserve = int(route.get("output_reserve_tokens") or 0)
+    threshold_tokens = resolve_threshold_tokens(route, window, output_reserve)
+    try:
+        threshold_ratio = float(route.get("threshold_ratio") or 0.8)
+    except (TypeError, ValueError):
+        threshold_ratio = 0.8
+    retain_tokens = int(route.get("retain_tokens") or 0)
+    if retain_tokens <= 0:
+        retain_tokens = max(64, int(max(0, window - output_reserve) * float(route.get("retain_ratio") or 0.25)))
+    return {
+        "provider": str(provider or ""),
+        "model": str(model or ""),
+        "context_window": window,
+        "output_reserve_tokens": output_reserve,
+        "headroom_tokens": int(route.get("headroom_tokens") or 0),
+        "threshold_ratio": threshold_ratio,
+        "threshold_tokens": int(threshold_tokens),
+        "retain_tokens": int(retain_tokens),
+        "summary_provider": str(route.get("summary_provider") or ""),
+        "summary_model": str(route.get("summary_model") or ""),
+    }
 
 
 @dataclass
@@ -715,16 +746,36 @@ def _typed_messages(older) -> list[dict]:
 
 
 def _shrink_typed_messages(messages: list[dict], max_input_chars: int) -> tuple[list[dict], bool]:
-    """Drop oldest transcript rows, then trim contents, to fit the input budget."""
+    """Drop oldest transcript rows, then trim contents, to fit the input budget.
+
+    Drops are grouped so an ``assistant(tool_calls)`` row and every ``tool``
+    row answering it are dropped together; the transcript must never begin
+    with an orphan ``tool`` row (providers reject that sequence).
+    """
     if max_input_chars <= 0:
         return messages, False
     def size(rows):
         return sum(len(json.dumps(row, ensure_ascii=False)) for row in rows)
-    rows = [dict(row) for row in messages]
+    units: list[list[dict]] = []
+    for row in messages:
+        copy = dict(row)
+        if row.get("role") == "assistant" and row.get("tool_calls"):
+            units.append([copy])
+        elif row.get("role") == "tool":
+            if units and units[-1][0].get("role") == "assistant" and units[-1][0].get("tool_calls"):
+                units[-1].append(copy)
+            else:
+                units.append([copy])  # orphan tool rows are dropped below
+        else:
+            units.append([copy])
+    # Drop orphan-only leading units (defensive; _typed_messages shouldn't emit them).
+    while units and units[0][0].get("role") == "tool":
+        units.pop(0)
     truncated = False
-    while len(rows) > 1 and size(rows) > max_input_chars:
-        rows.pop(0)
+    while len(units) > 1 and size([r for unit in units for r in unit]) > max_input_chars:
+        units.pop(0)
         truncated = True
+    rows = [r for unit in units for r in unit]
     if size(rows) > max_input_chars:
         excess = size(rows) - max_input_chars
         for row in rows:
@@ -978,13 +1029,15 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
                    session_id: str = "", archive=None, router=None,
                    typed_input: bool | None = None, system_prompt: str = "",
                    tools=None, cache_aligned_summary: bool = False,
-                   ledger=None) -> CompactionOutcome:
+                   ledger=None, tail_budget_tokens: int | None = None) -> CompactionOutcome:
     policy = policy or ContextPolicy()
     messages = list(messages)
     tokens_before = estimate_tokens(messages)
     budget = policy.tail_budget_tokens()
     if tail_override_tokens is not None:
         budget = max(32, int(tail_override_tokens))
+    elif tail_budget_tokens is not None:
+        budget = max(32, int(tail_budget_tokens))
     older, tail = split_tail(messages, budget, policy.min_tail_messages)
     if not older or (len(older) == 1 and is_summary_message(older[0]) and not tail):
         return CompactionOutcome(summary="", tail=tail or messages, summarized_messages=0,
@@ -1022,7 +1075,18 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
     summary = summary_outcome.summary
     ledger_verified = 0
     if ledger is not None:
-        summary = ledger.ensure_pinned(summary)
+        # Ledger re-injection must never turn a valid model summary into a
+        # "truncated" fail-closed rejection; it is budgeted into whatever
+        # space remains under max_summary_chars instead.
+        base = _cap_summary(summary, policy.max_summary_chars, instructions)
+        if base != summary:
+            summary = base
+            summary_outcome.truncated = True
+        remaining = max(0, int(policy.max_summary_chars or 0) - len(summary)) if policy.max_summary_chars else None
+        summary = ledger.ensure_pinned(summary, max_extra_chars=remaining)
+        if policy.max_summary_chars and len(summary) > policy.max_summary_chars:
+            summary = summary[:policy.max_summary_chars]
+        summary_outcome.summary = summary
         ledger_verified = len([f for f in ledger.pinned() if f.text in summary])
     summary_message = Message(role="user", content=SUMMARY_PREFIX + "\n" + summary)
     tokens_after = estimate_tokens([summary_message]) + estimate_tokens(tail)
@@ -1070,14 +1134,26 @@ def context_report(history, sections=None, prompt_text: str = "", skills_index: 
     policy = policy or ContextPolicy()
     history = list(history or [])
     sections = list(sections or [])
+    try:
+        from . import context_meter as _meter
+    except Exception:  # pragma: no cover - defensive
+        _meter = None
+
+    def _tokens(value) -> int:
+        if _meter is not None:
+            return _meter.estimate_text_tokens(value)
+        return max(1, len(str(value or "")) // 4) if value else 0
+
+    prompt_tokens = 0
     if sections:
         section_rows = [{"name": name, "chars": len(content),
-                         "tokens": max(1, len(content) // 4)} for name, content in sections]
+                         "tokens": max(1, _tokens(content))} for name, content in sections]
         prompt_chars = sum(row["chars"] for row in section_rows)
+        prompt_tokens = sum(row["tokens"] for row in section_rows)
     else:
         prompt_chars = len(prompt_text or "")
         section_rows = []
-    prompt_tokens = max(1, prompt_chars // 4) if prompt_chars else 0
+        prompt_tokens = _tokens(prompt_text) if prompt_chars else 0
     history_tokens = estimate_tokens(history)
     total = prompt_tokens + history_tokens
     window = int(policy.context_window or 0)
@@ -1099,7 +1175,7 @@ def context_report(history, sections=None, prompt_text: str = "", skills_index: 
     if tool_chars:
         bucket = categories.setdefault("tools", {"chars": 0, "tokens": 0, "sections": []})
         bucket["chars"] += tool_chars
-        bucket["tokens"] += max(1, tool_chars // 4)
+        bucket["tokens"] += max(1, _tokens(json.dumps(tools, ensure_ascii=False)))
         bucket["sections"].append("tools")
     categories["history"] = {"chars": sum(len(getattr(m, "content", "") or "") for m in history),
                              "tokens": history_tokens, "sections": ["history"]}
@@ -1160,6 +1236,7 @@ def context_report(history, sections=None, prompt_text: str = "", skills_index: 
         "memory_snapshot_chars": len(memory_snapshot or ""),
         "last_compaction": last_compaction,
         "total_tokens": total,
+        "current_tokens": total,
         "context_window": window,
         "ratio": ratio,
         "threshold_tokens": threshold_tokens,

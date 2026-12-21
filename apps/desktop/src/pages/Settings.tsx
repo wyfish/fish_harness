@@ -195,6 +195,11 @@ function ContextPane({ api, notify, onChanged }: { api: FishAPI; notify: Notify;
   }, [])
   const restore = async (checkpoint: string, mode: 'branch' | 'inline') => {
     if (!sessionId) return
+    if (mode === 'inline') {
+      const label = '原地恢复会替换当前会话的模型可见历史（原始日志保留）。确认继续？'
+      const ok = await confirmDanger(label, '原地恢复')
+      if (!ok) return
+    }
     try {
       const result = await api.restoreContext(sessionId, checkpoint, mode)
       notify(mode === 'branch' ? `已创建恢复分支：${result.session_id}` : '已原地恢复到该检查点')

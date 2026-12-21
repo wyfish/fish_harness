@@ -302,40 +302,5 @@ class ConnectionsUITests(unittest.TestCase):
         self.models = (DESKTOP / "Models.swift").read_text(encoding="utf-8")
         self.client = (DESKTOP / "APIClient.swift").read_text(encoding="utf-8")
         self.build = (ROOT / "scripts" / "build_desktop_app.sh").read_text(encoding="utf-8")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_connections_tabs_and_hermes_ui_copy(self):
-        for text in ["struct ConnectionsView", "ConnectionsWorkspaceView",
-                     '"已连接"', '"推荐连接"']:
-            self.assertIn(text, self.pages)
-        for text in [
-            "应用", "消息平台", "搜索连接", "添加 MCP 服务器", "所有类别", "全部状态",
-            "已连接", "未连接", "查看全部", "已在上方列出", "没有匹配的连接", "清除全部",
-            "搜索消息平台…", "已设置", "未设置", "管理", "设置", "需要设置", "已禁用",
-            "账户", "+ 添加其他账户", "重命名", "断开连接", "连接于", "在你重新连接之前",
-            "配对请求", "已批准用户", "批准", "撤销", "高级选项", "获取你的凭据",
-            "已保存（留空不修改）", "正在保存…", "启用", "清除",
-        ]:
-            self.assertIn(text, self.views, f"ConnectionsViews missing {text}")
-        self.assertIn('"$ROOT/desktop/ConnectionsViews.swift"', self.build)
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_connections_models_api_and_sheet_flows(self):
-        for text in ["ConnectorCategory", "ConnectorApp", "ConnectorAccount",
-                     "ConnectionsAppsResponse", "MessagingField", "MessagingUser",
-                     "MessagingPlatform", "MessagingPlatformsResponse"]:
-            self.assertIn(text, self.models, f"Models missing {text}")
-        for text in ["connectionsApps", "connectApp", "disconnectApp", "renameAppAccount",
-                     "messagingPlatforms", "updateMessagingPlatform",
-                     "approveMessagingPairing", "revokeMessagingPairing"]:
-            self.assertIn(text, self.client, f"APIClient missing {text}")
-        for text in ["AppConnectionSheet", "MessagingPlatformSheet", "ConnectionsWorkspaceView",
-                     "selectedApp", "selectedPlatform", "onChanged", "model.select(.mcp)",
-                     "model.select(.models)", "ConnectorLogoView"]:
-            self.assertIn(text, self.views, f"ConnectionsViews missing {text}")
-
-
 if __name__ == "__main__":
     unittest.main()

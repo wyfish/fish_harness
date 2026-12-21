@@ -11,10 +11,31 @@ import json
 import os
 import pathlib
 import re
+import threading
 import uuid
 from datetime import datetime, timezone
 
 from .types import Event, Message, ToolCall
+
+_LOCKS_GUARD = threading.Lock()
+_PATH_LOCKS: dict[str, threading.RLock] = {}
+_PATH_TAIL: dict[str, int] = {}
+
+
+def _path_key(path) -> str:
+    try:
+        return str(pathlib.Path(path).resolve())
+    except (OSError, RuntimeError):
+        return str(path)
+
+
+def _path_lock(key: str) -> threading.RLock:
+    with _LOCKS_GUARD:
+        lock = _PATH_LOCKS.get(key)
+        if lock is None:
+            lock = threading.RLock()
+            _PATH_LOCKS[key] = lock
+        return lock
 
 
 def now_iso() -> str:
@@ -28,17 +49,56 @@ class SessionLog:
         self.session_id = session_id
         self.parent_id = parent_id
         self.events: list[Event] = list(events or ())
+        self._key = _path_key(path) if path is not None else ""
+        self._lock = _path_lock(self._key) if self._key else threading.RLock()
+        if self._key and self.events:
+            with self._lock:
+                _PATH_TAIL[self._key] = max(
+                    int(_PATH_TAIL.get(self._key, 0)), self.events[-1].seq)
 
     # -- writing ----------------------------------------------------------
     def append(self, type: str, **data) -> Event:
-        seq = (self.events[-1].seq + 1) if self.events else 1
-        event = Event(seq=seq, ts=now_iso(), type=type, data=data)
-        self.events.append(event)
-        if self.path is not None:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with self.path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(event.to_dict(), ensure_ascii=False) + "\n")
-        return event
+        with self._lock:
+            local_last = self.events[-1].seq if self.events else 0
+            tail = int(_PATH_TAIL.get(self._key, 0)) if self._key else 0
+            if self._key and tail > local_last and self.path is not None and self.path.is_file():
+                # Another SessionLog instance in this process appended events;
+                # refresh our projection before appending so seq stays monotonic.
+                try:
+                    raw = self.path.read_text(encoding="utf-8", errors="replace")
+                    refreshed = []
+                    for line in raw.splitlines():
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            item = json.loads(line)
+                        except ValueError:
+                            continue
+                        if not isinstance(item, dict):
+                            continue
+                        seq_value = item.get("seq")
+                        if not isinstance(seq_value, int):
+                            continue
+                        refreshed.append(Event(seq=seq_value, ts=str(item.get("ts") or ""),
+                                               type=str(item.get("type") or ""),
+                                               data=item.get("data") if isinstance(item.get("data"), dict) else {}))
+                    if refreshed:
+                        self.events = refreshed
+                        local_last = max(local_last, refreshed[-1].seq)
+                except OSError:
+                    pass
+            seq = max(local_last, tail) + 1
+            event = Event(seq=seq, ts=now_iso(), type=type, data=data)
+            self.events.append(event)
+            if self.path is not None:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                with self.path.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(event.to_dict(), ensure_ascii=False) + "\n")
+                    fh.flush()
+            if self._key:
+                _PATH_TAIL[self._key] = seq
+            return event
 
     # -- reading ----------------------------------------------------------
     SURFACE_REPLACEMENT_EVENTS = ("compaction", "tool_prune", "checkpoint/restore")
@@ -76,13 +136,22 @@ class SessionLog:
             return None
         owner = start.data.get("owner")
         pid = owner.get("pid") if isinstance(owner, dict) else owner
-        if isinstance(pid, int) and pid > 0 and pid == current_pid:
-            return None
         from .context_runtime import boot_id
         if isinstance(owner, dict) and owner.get("boot_id"):
             if owner.get("boot_id") != boot_id():
                 # Previous boot: owner cannot still be alive even if pid was reused.
                 pid = None
+        if isinstance(pid, int) and pid > 0 and pid == current_pid:
+            compaction_id = str(start.data.get("compaction_id") or f"seq-{start.seq}")
+            try:
+                from .context_runtime import is_compaction_active
+                if is_compaction_active(compaction_id):
+                    return None
+            except Exception:
+                return None
+            # Same pid but no live compaction call registered: the writer died
+            # (crash/exception) — treat as an orphan instead of blocking forever.
+            pid = None
         if isinstance(pid, int) and pid > 0:
             try:
                 os.kill(pid, 0)
@@ -264,10 +333,43 @@ class SessionStore:
             if value is not None:
                 created[key] = value
         child.append("session_created", **created)
-        for event in parent.events:
-            if event.type == "session_created":
-                continue
-            child.append(event.type, **event.data)
+        copied = [event for event in parent.events if event.type != "session_created"]
+        # Remap parent seq references to the child's own seq numbering so
+        # tool_prune/compaction/restore projections stay consistent in the fork.
+        old_by_ref: list[int] = [event.seq for event in parent.events]
+        new_seqs: list[int] = []
+        next_seq = 2  # seq 1 is session_created
+        for _event in copied:
+            new_seqs.append(next_seq)
+            next_seq += 1
+        seq_map = {old: new for old, new in zip(old_by_ref, list(range(1, len(old_by_ref) + 1)))}
+        for event, new_seq in zip(copied, new_seqs):
+            seq_map[event.seq] = new_seq
+
+        def _remap(payload):
+            if isinstance(payload, list):
+                return [_remap(item) for item in payload]
+            if isinstance(payload, dict):
+                out = {}
+                for key, value in payload.items():
+                    if key == "seq" and isinstance(value, int) and value in seq_map:
+                        out[key] = seq_map[value]
+                    elif key in ("forgotten_seqs", "shadowed_seqs") and isinstance(value, list):
+                        out[key] = [seq_map.get(item, item) if isinstance(item, int) else item
+                                    for item in value]
+                    elif key in ("base_seq", "start_seq", "committed_seq") and isinstance(value, int):
+                        out[key] = seq_map.get(value, value)
+                    elif key == "shadowed_range" and isinstance(value, dict):
+                        out[key] = {k: (seq_map.get(v, v) if isinstance(v, int) else v)
+                                    for k, v in value.items()}
+                    else:
+                        out[key] = _remap(value)
+                return out
+            return payload
+
+        import copy as _copy
+        for event in copied:
+            child.append(event.type, **_remap(_copy.deepcopy(event.data)))
         return child
 
     def list(self) -> list[str]:

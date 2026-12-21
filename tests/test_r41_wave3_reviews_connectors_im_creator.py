@@ -201,35 +201,5 @@ class Wave3DesktopSourceTests(unittest.TestCase):
         self.models = (DESKTOP / "Models.swift").read_text(encoding="utf-8")
         self.build = BUILD.read_text(encoding="utf-8")
         self.reviews = (DESKTOP / "ReviewWorktreeViews.swift").read_text(encoding="utf-8") if (DESKTOP / "ReviewWorktreeViews.swift").exists() else ""
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_reviews_and_worktree_page_and_build(self):
-        for text in ["struct ReviewsView", "代码审阅", "Worktree", "创建 worktree", "刷新",
-                     "reviews()", "worktrees()", "createWorktree", "removeWorktree",
-                     "拉取请求", "合并请求"]:
-            self.assertIn(text, self.reviews + "\n" + self.client, f"reviews missing {text}")
-        self.assertIn("ReviewWorktreeViews.swift", self.build)
-        for text in [".reviews", "ReviewsView()", "审阅"]:
-            self.assertIn(text, self.app, f"AppSection missing {text}")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_plugin_discover_creator_connectors_and_mcp_import_client_wiring(self):
-        for text in ["发现", "插件索引", "添加索引", "创造模式", "生成草稿", "保存草稿",
-                     "连接器", "导入 MCP 配置", "importMcpConfig", "toggleConnector"]:
-            self.assertIn(text, self.views, f"Views2 missing {text}")
-        for text in ["func pluginIndexes", "func addPluginIndex", "func discoverPlugins",
-                     "func installDiscoveredPlugin", "func creatorDraft", "func creatorSave",
-                     "func connectorCatalog", "func toggleConnector", "func importMcpConfig",
-                     "/plugins/indexes", "/plugins/discover", "/creator/draft", "/creator/save",
-                     "/connectors", "/mcp/import"]:
-            self.assertIn(text, self.client, f"APIClient missing {text}")
-        for text in ["struct PluginIndexRequest", "struct PluginDiscoverItem",
-                     "struct CreatorDraftResponse", "struct ConnectorItem",
-                     "struct McpImportResponse"]:
-            self.assertIn(text, self.models, f"Models missing {text}")
-
-
 if __name__ == "__main__":
     unittest.main()

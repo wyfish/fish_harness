@@ -130,39 +130,5 @@ class MultiTerminalSourceTests(unittest.TestCase):
         self.models = (DESKTOP / "Models.swift").read_text(encoding="utf-8")
         self.app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
         self.panel = (DESKTOP / "WorkspacePanelViews.swift").read_text(encoding="utf-8")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_terminal_tab_model_and_app_state(self):
-        for text in ["struct TerminalTab", "var title: String", "var output: String",
-                     "var cursor: Int", "var alive: Bool", "var shell: String?", "var cwd: String?"]:
-            self.assertTrue(text in self.models, f"Models missing {text}")
-        for text in ["terminalTabs: [TerminalTab]", "activeTerminalId: String?",
-                     "private var terminalSequence = 0", "var terminalPollKey: String",
-                     "func addTerminal", "func selectTerminalTab", "func closeTerminalTab",
-                     "func pollTerminalTabsOnce", "terminalTabs.append(tab)",
-                     '"终端 \\(terminalSequence)"', "activeTerminalTitle", "activeTerminalShell",
-                     "activeTerminalCwd",                     "terminalTabs.remove(at: index)",
-                     "candidates[min(index, candidates.count - 1)].element.id"]:
-            self.assertTrue(text in self.app, f"FishHarnessApp missing {text}")
-        self.assertNotIn("terminalInfo =", self.app)
-        # The old single-session polling loop is replaced by all-tab polling.
-        self.assertTrue("for id in terminalTabs.map" in self.app)
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_terminal_panel_tabs_ui(self):
-        for text in ["model.terminalTabs", "model.activeTerminalId == tab.id",
-                     "model.selectTerminalTab(tab.id)", "ForEach(model.terminalTabs)",
-                     "model.addTerminal()", "新建终端", "切换到", "关闭 \\(tab.title)",
-                     ".task(id: model.terminalPollKey)", "pollTerminalLoop",
-                     "可同时打开多个终端标签", "终端运行中", "尚未启动终端",
-                     "model.activeTerminalTitle", "TerminalSurface(",
-                     "model.sendTerminalKeys(keys, tabId: id)", "resizeTerminal(tabId: id",
-                     "发送中断（Ctrl-C）", "重启终端", "清空终端", "关闭终端"]:
-            self.assertTrue(text in self.panel, f"WorkspacePanelViews missing {text}")
-        self.assertNotIn('.task(id: model.terminalId ?? "none")', self.panel)
-
-
 if __name__ == "__main__":
     unittest.main()

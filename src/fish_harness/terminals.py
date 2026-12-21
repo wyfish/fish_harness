@@ -140,6 +140,18 @@ class TerminalTextFilter:
         return buffer + "".join(out)
 
 
+_TERMINAL_ENV_KEYS = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE",
+                      "TERM", "COLORTERM", "TMPDIR", "SYSTEMROOT", "WINDIR", "COMSPEC",
+                      "PATHEXT", "APPDATA", "LOCALAPPDATA", "__CF_USER_TEXT_ENCODING",
+                      "PYTHONPATH", "VIRTUAL_ENV", "CONDA_PREFIX", "SSH_AUTH_SOCK")
+
+
+def _terminal_env(extra: dict | None = None) -> dict:
+    env = {key: os.environ[key] for key in _TERMINAL_ENV_KEYS if key in os.environ}
+    env.update({str(k): str(v) for k, v in (extra or {}).items()})
+    return env
+
+
 class TerminalSession:
     def __init__(self, session_id: str, cwd: str, shell: str,
                  env: dict | None = None, cols: int = 100, rows: int = 30):
@@ -166,7 +178,7 @@ class TerminalSession:
             self._resize_locked(self.cols, self.rows)
         except OSError:
             pass
-        run_env = ensure_utf8_locale(dict(env or os.environ))
+        run_env = ensure_utf8_locale(_terminal_env(env))
         try:
             self._proc = subprocess.Popen(
                 [shell],
@@ -256,17 +268,17 @@ class TerminalSession:
             if not self._alive or self._master_fd is None:
                 return False
             fd = self._master_fd
-        view = memoryview(data)
-        sent = 0
-        try:
-            while sent < len(view):
-                n = os.write(fd, view[sent:])
-                if n <= 0:
-                    return False
-                sent += n
-            return True
-        except OSError:
-            return False
+            view = memoryview(data)
+            sent = 0
+            try:
+                while sent < len(view):
+                    n = os.write(fd, view[sent:])
+                    if n <= 0:
+                        return False
+                    sent += n
+                return True
+            except OSError:
+                return False
 
     def resize(self, cols: int, rows: int) -> bool:
         cols = max(20, min(400, int(cols or 100)))
@@ -362,10 +374,22 @@ class TerminalManager:
         self._sessions: dict[str, TerminalSession] = {}
 
     def list(self) -> list[dict]:
+        dead = []
         with self._lock:
             sessions = list(self._sessions.values())
+            for session in sessions:
+                if not session._alive:
+                    dead.append(session.id)
+            for session_id in dead:
+                self._sessions.pop(session_id, None)
         rows = []
         for session in sessions:
+            if session.id in dead:
+                try:
+                    session.close()
+                except Exception:
+                    pass
+                continue
             snap = session.snapshot(since=session.snapshot()["cursor"])
             rows.append({
                 "id": session.id, "cwd": session.cwd, "shell": session.shell,
@@ -394,6 +418,13 @@ class TerminalManager:
         if chosen not in ALLOWED_SHELLS or not pathlib.Path(chosen).exists():
             raise ValueError(f"unsupported shell: {chosen}")
         with self._lock:
+            for session_id in [sid for sid, sess in self._sessions.items() if not sess._alive]:
+                dead = self._sessions.pop(session_id, None)
+                if dead is not None:
+                    try:
+                        dead.close()
+                    except Exception:
+                        pass
             live = [session for session in self._sessions.values() if session._alive]
             if len(live) >= max_sessions():
                 raise ValueError("too many open terminals")

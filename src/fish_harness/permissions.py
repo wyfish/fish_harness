@@ -10,10 +10,13 @@ from __future__ import annotations
 
 import fnmatch
 import glob as globlib
+import ipaddress
 import os
 import pathlib
 import re
 import shlex
+import socket
+import urllib.parse
 from dataclasses import dataclass
 
 MODES = ("read-only", "workspace-write", "danger-full-access")
@@ -22,12 +25,24 @@ DENY_SHELL_PATTERNS = ("mkfs", "dd if=", "shutdown", "reboot", "> /dev/sd", "chm
 ASK_SHELL_PREFIXES = ("sudo ", "git push", "git reset --hard", "curl ", "wget ",
                       "chmod 777", "npm publish")
 
-SENSITIVE_WRITE_DIRS = (".ssh", ".aws", ".gnupg", ".config")
-SENSITIVE_READ_NAMES = ("id_rsa", "id_ed25519", "id_dsa", "authorized_keys", "credentials")
+SENSITIVE_WRITE_DIRS = (".ssh", ".aws", ".gnupg", ".config", ".fish_harness", ".hermes",
+                        ".docker", ".kube")
+SENSITIVE_READ_NAMES = ("id_rsa", "id_ed25519", "id_dsa", "authorized_keys", "credentials",
+                        "credentials.json", "app_credentials.json",
+                        "messaging_credentials.json", "secrets.json", ".env", ".netrc")
 SENSITIVE_READ_SUFFIXES = (".pem", ".key", ".p12")
-SENSITIVE_SHELL_MARKERS = (".ssh", ".aws", ".gnupg", "id_rsa", "id_ed25519", "id_dsa",
-                           ".pem", ".key", ".p12", "authorized_keys", "/etc/shadow",
-                           "/etc/sudoers")
+SENSITIVE_SHELL_MARKERS = (".ssh", ".aws", ".gnupg", ".fish_harness", ".hermes",
+                           "id_rsa", "id_ed25519", "id_dsa", ".pem", ".key", ".p12",
+                           "authorized_keys", "/etc/shadow", "/etc/sudoers",
+                           "app_credentials.json", "messaging_credentials.json",
+                           "credentials.json", "secrets.json", ".env", ".netrc")
+
+_MUTATING_SHELL_WORDS = (
+    "rm", "rmdir", "mv", "cp", "mkdir", "touch", "chmod", "chown", "ln", "tee",
+    "truncate", "install", "dd", "patch", "sed -i", "git ", "python", "node",
+    "perl", "ruby", "php", "bash", "sh ", "zsh", "curl", "wget", "npm ", "pip ",
+    "fish ", "cargo ", "make", "go ",
+)
 
 WRITE_TOOLS = {"write_file", "edit_file", "apply_patch"}
 _PATCH_PATH_RE = re.compile(r"^\*\*\* (?:Add|Update|Delete) File: (.+)$", re.MULTILINE)
@@ -76,6 +91,15 @@ def shell_risk(command: str) -> tuple[list[str], list[str]]:
     return deny, ask
 
 
+def _name_sensitive(name: str) -> bool:
+    name = str(name or "").lower()
+    if name in SENSITIVE_READ_NAMES or name.startswith(".env."):
+        return True
+    if name.endswith(".json") and ("credential" in name or "secret" in name or "token" in name):
+        return True
+    return pathlib.Path(name).suffix in SENSITIVE_READ_SUFFIXES
+
+
 def is_sensitive_path(target: pathlib.Path, home: pathlib.Path | None = None) -> bool:
     """True when a resolved path touches a sensitive directory or secret file."""
     home = (home or pathlib.Path.home()).resolve()
@@ -86,11 +110,87 @@ def is_sensitive_path(target: pathlib.Path, home: pathlib.Path | None = None) ->
     try:
         rel = resolved.relative_to(home)
     except ValueError:
-        return resolved.name in SENSITIVE_READ_NAMES or resolved.suffix in SENSITIVE_READ_SUFFIXES
+        return _name_sensitive(resolved.name)
     parts = rel.parts
     if parts and parts[0] in SENSITIVE_WRITE_DIRS:
         return True
-    return resolved.name in SENSITIVE_READ_NAMES or resolved.suffix in SENSITIVE_READ_SUFFIXES
+    return _name_sensitive(resolved.name)
+
+
+def shell_looks_mutating(command: str) -> bool:
+    """Conservative heuristic: does this shell command likely write files/modules?"""
+    text = str(command or "")
+    if re.search(r"(?:^|[^>])>{1,2}\s*(?!&?\d|/dev/null)", text):
+        return True
+    lowered = text.lower()
+    for word in _MUTATING_SHELL_WORDS:
+        if word.strip() and (word in lowered if word.endswith(" ") else re.search(rf"\b{re.escape(word)}\b", lowered)):
+            return True
+    return False
+
+
+def validate_outbound_url(url: str, *, allow_loopback_http: bool = True,
+                          require_https_remote: bool = True) -> str:
+    """Validate a user-supplied outbound base URL (SSRF / scheme guard).
+
+    Loopback HTTP is allowed for local development; remote hosts must use
+    HTTPS and may not be private/link-local/loopback literal addresses.
+    """
+    raw = str(url or "").strip()
+    if not raw:
+        raise ValueError("URL is required")
+    parsed = urllib.parse.urlparse(raw)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("URL must be http(s) with a host")
+    host = parsed.hostname.lower().strip("[]").rstrip(".")
+    loopback = host in ("localhost", "127.0.0.1", "::1", "0:0:0:0:0:0:0:1")
+
+    def _forbidden(address) -> bool:
+        return bool(address.is_private or address.is_loopback or address.is_link_local
+                    or address.is_multicast or address.is_reserved or address.is_unspecified)
+
+    if not loopback:
+        address = None
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            # inet_aton handles decimal/octal/hex IPv4 forms (2130706433, 0177.0.0.1).
+            if re.fullmatch(r"[\d.]+", host) or host.lower().startswith("0x"):
+                try:
+                    address = ipaddress.IPv4Address(socket.inet_aton(host))
+                except OSError:
+                    address = None
+            if address is None:
+                try:
+                    if re.fullmatch(r"\d+", host):
+                        address = ipaddress.ip_address(int(host))
+                    elif re.fullmatch(r"0[xX][0-9a-fA-F]+", host):
+                        address = ipaddress.ip_address(int(host, 16))
+                except ValueError:
+                    address = None
+        if address is not None:
+            if _forbidden(address):
+                raise ValueError("URL host is a private/link-local address")
+        else:
+            if host.endswith(".local") or host in ("localhost",):
+                raise ValueError("URL host is a local hostname")
+            # Best-effort DNS check: reject hostnames that resolve to private ranges.
+            try:
+                infos = socket.getaddrinfo(host, None)
+            except OSError:
+                infos = []
+            for info in infos:
+                try:
+                    resolved = ipaddress.ip_address(str(info[4][0]).split("%")[0])
+                except (ValueError, IndexError):
+                    continue
+                if _forbidden(resolved):
+                    raise ValueError("URL host resolves to a private/link-local address")
+    if parsed.scheme == "http":
+        if not (loopback and allow_loopback_http):
+            if require_https_remote:
+                raise ValueError("remote URLs must use https")
+    return raw
 
 
 def _expand_home_token(token: str, home: pathlib.Path) -> str:
@@ -167,6 +267,8 @@ def shell_touches_sensitive(command: str, home: pathlib.Path | None = None,
                 expanded = _expand_home_token(part, home)
                 has_glob = any(ch in expanded for ch in "*?[")
                 if has_glob:
+                    if "**" in expanded or expanded.rstrip("/") in ("", "/", "/*"):
+                        return True  # recursive/root glob: fail closed (DoS-safe)
                     absolute = expanded if os.path.isabs(expanded) else str(workdir / expanded)
                     try:
                         matches = globlib.glob(absolute, recursive=True)
@@ -194,17 +296,19 @@ class Guardian:
     """Fail-closed rule-based auto reviewer (Codex Guardian analogue)."""
 
     SAFE_SHELL_PREFIXES = ("ls", "cat ", "echo", "pwd", "git status", "git diff", "git log",
-                           "python", "pytest", "npm test", "rg ", "grep ", "find ")
+                           "pytest", "npm test", "rg ", "grep ", "find ")
 
     def review(self, tool: str, args: dict) -> Verdict:
         if tool == "shell":
             command = " ".join(str(args.get("command", "")).split())
             if not command:
                 return Verdict("deny", "guardian: empty command")
+            if re.search(r"(?:&&|\|\||[;\n|`]|\$\()", command):
+                return Verdict("deny", "guardian: compound shell command not auto-approved")
             deny, ask = shell_risk(command)
             if deny or ask:
                 return Verdict("deny", f"guardian: risky shell pattern '{(deny or ask)[0]}'")
-            if command.startswith(self.SAFE_SHELL_PREFIXES) and "|" not in command and ";" not in command:
+            if command.startswith(self.SAFE_SHELL_PREFIXES):
                 return Verdict("allow", "guardian: safe shell prefix")
             return Verdict("deny", "guardian: unrecognized shell command")
         if tool in {"read_file", "glob", "grep", "write_file", "edit_file", "apply_patch"}:
@@ -296,6 +400,14 @@ class PermissionEngine:
             deny, _ = shell_risk(command)
             if deny:
                 return Verdict("deny", f"forbidden shell pattern: {deny[0]}")
+            if writes and self.mode == "workspace-write" and shell_looks_mutating(command):
+                try:
+                    from .sandbox import sandbox_available
+                    sandboxed = sandbox_available()
+                except Exception:
+                    sandboxed = False
+                if not sandboxed:
+                    return Verdict("ask", "mutating shell command needs approval without an OS sandbox")
         if tool == "apply_patch":
             for rel in patch_paths(args.get("patch", "")):
                 target = self._resolve(rel)

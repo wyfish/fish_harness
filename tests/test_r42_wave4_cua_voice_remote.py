@@ -142,32 +142,5 @@ class Wave4DesktopSourceTests(unittest.TestCase):
         self.models = (DESKTOP / "Models.swift").read_text(encoding="utf-8")
         self.views = (DESKTOP / "Views2.swift").read_text(encoding="utf-8")
         self.app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_cua_voice_remote_client_and_models(self):
-        for text in ["func cuaStatus", "func updateCUAConfig", "func saveCUAPermission",
-                     "func planCUA", "func actCUA", "func voiceConfig", "func voiceTranscribe",
-                     "func voiceSpeak", "func remotePairStart", "func remotePairClaim",
-                     "func remoteDevices", "func remoteRevoke",
-                     "/cua/status", "/cua/config", "/cua/permissions", "/cua/plan", "/cua/act",
-                     "/voice/config", "/voice/transcribe", "/voice/speak",
-                     "/remote/pair/start", "/remote/pair/claim", "/remote/devices"]:
-            self.assertIn(text, self.client, f"APIClient missing {text}")
-        for text in ["struct CUAStatus", "struct CUAPlanResponse", "struct VoiceConfig",
-                     "struct VoiceTranscriptResponse", "struct RemotePairStart",
-                     "struct RemoteDevice", "struct RemoteDevicesResponse"]:
-            self.assertIn(text, self.models, f"Models missing {text}")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_cua_voice_remote_ui_surface(self):
-        for text in ["自动电脑操作", "屏幕录制", "辅助功能", "实时预览", "虚拟指针",
-                     "允许系统鼠标键盘", "已保存的应用权限", "语音输入", "语音朗读",
-                     "远程连接", "生成配对码", "设备配对", "清除配对", "cuaStatus",
-                     "remotePairStart", "remoteDevices"]:
-            self.assertIn(text, self.views + "\n" + self.app, f"UI missing {text}")
-
-
 if __name__ == "__main__":
     unittest.main()

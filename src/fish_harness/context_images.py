@@ -58,10 +58,18 @@ def apply_image_offload(messages, targets) -> list:
             block = blocks[index]
             if not isinstance(block, dict) or block.get("type") != "image":
                 continue
-            path = block.get("path") or block.get("url") or block.get("name") or "image"
+            path = block.get("path") or block.get("name") or ""
+            if not path:
+                url = str(block.get("url") or "")
+                # Never inline data: URIs (they can embed megabytes of base64).
+                path = "" if url.startswith("data:") else url
+            if path:
+                placeholder = f"[image offloaded; read-only path: {path}]"
+            else:
+                placeholder = "[image offloaded]"
             blocks[index] = {"type": "text",
-                             "text": f"[image offloaded; read-only path: {path}]",
-                             "offloaded": True, "source_path": path}
+                             "text": placeholder, "offloaded": True,
+                             **({"source_path": path} if path else {})}
         if isinstance(message, dict):
             message["content"] = blocks
         else:

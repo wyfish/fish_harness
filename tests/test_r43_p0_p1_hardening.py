@@ -225,29 +225,5 @@ class SecurityHardeningTests(unittest.TestCase):
         self.assertEqual(status, 429, res)
 
 
-class ReleaseHygieneTests(unittest.TestCase):
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    def test_desktop_token_wiring_and_embedded_python_path(self):
-        client = (DESKTOP / "APIClient.swift").read_text(encoding="utf-8")
-        app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
-        build = (ROOT / "scripts/build_desktop_app.sh").read_text(encoding="utf-8")
-        for text in ["var token", "X-Fish-Token", "setToken"]:
-            self.assertIn(text, client, f"APIClient missing {text}")
-        for text in ["FISH_CONSOLE_TOKEN", "UUID().uuidString", "client.setToken"]:
-            self.assertIn(text, app, f"App missing {text}")
-        self.assertIn("Resources/python/bin/python3", app)
-        self.assertIn("FISH_EMBED_PYTHON", build)
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    def test_version_license_readme_and_ci_hygiene(self):
-        pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertIn('version = "0.2.0"', pyproject)
-        self.assertTrue((ROOT / "LICENSE").is_file())
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertNotIn("241 tests", readme)
-        self.assertIn("500 tests", readme)
-        self.assertTrue((ROOT / ".github" / "workflows" / "ci.yml").is_file())
-
-
 if __name__ == "__main__":
     unittest.main()

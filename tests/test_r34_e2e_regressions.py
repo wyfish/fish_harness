@@ -72,17 +72,5 @@ class WorkspaceResolveCLIRegressionTests(unittest.TestCase):
         self.assertEqual(out.getvalue().strip(), "none")
 
 
-class DesktopSettingsShortcutRegressionTests(unittest.TestCase):
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_cmd_comma_is_bound_to_standard_app_settings_command(self):
-        app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
-        self.assertIn("CommandGroup(replacing: .appSettings)", app)
-        self.assertIn('Button("设置…") { model.select(.settings) }', app)
-        # The old duplicate shortcut lived in the 前往 menu and could be shadowed
-        # by the system/app Settings key equivalent.
-        self.assertNotIn('Button("设置") { model.select(.settings) }.keyboardShortcut(",", modifiers: .command)', app)
-
-
 if __name__ == "__main__":
     unittest.main()

@@ -304,23 +304,5 @@ class WeixinUITests(unittest.TestCase):
         self.models = (DESKTOP / "Models.swift").read_text(encoding="utf-8")
         self.client = (DESKTOP / "APIClient.swift").read_text(encoding="utf-8")
         self.build = (ROOT / "scripts" / "build_desktop_app.sh").read_text(encoding="utf-8")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_weixin_qr_ui_and_build_links(self):
-        for text in ["QRCodeView", "CoreImage", "CIFilter.qrCodeGenerator",
-                     "微信扫码登录", "获取二维码", "刷新二维码", "等待微信扫码…",
-                     "已扫码，请在微信中确认…", "二维码已过期，请刷新", "已连接微信",
-                     "在浏览器中打开二维码", "startWeixinQR", "pollWeixinQR",
-                     "state.platform.id == \"weixin\""]:
-            self.assertIn(text, self.views, f"ConnectionsViews missing {text}")
-        for text in ["WeixinQRStart", "WeixinQRStatus"]:
-            self.assertIn(text, self.models)
-        for text in ["startWeixinQR", "pollWeixinQR", "/connections/messaging/weixin/qr/start",
-                     "/connections/messaging/weixin/qr/status"]:
-            self.assertIn(text, self.client)
-        self.assertIn("-framework CoreImage", self.build)
-
-
 if __name__ == "__main__":
     unittest.main()

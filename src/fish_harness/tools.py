@@ -140,6 +140,8 @@ class ToolPipeline:
         tool = self.registry.get(call.name)
         if tool is None:
             return self._error(call, f"unknown tool: {call.name}")
+        if call.arguments is not None and not isinstance(call.arguments, dict):
+            return self._error(call, "invalid tool arguments: expected a JSON object")
         args = dict(call.arguments or {})
         required = (tool.parameters or {}).get("required") or []
         for key in required:
@@ -213,9 +215,18 @@ class ToolPipeline:
         serial = [i for i, c in enumerate(calls) if i not in parallel]
         if parallel:
             with ThreadPoolExecutor(max_workers=min(8, len(parallel))) as pool:
-                futures = {i: pool.submit(self.run, tc, calls[i]) for i in parallel}
+                futures = {i: pool.submit(self._safe_run, tc, calls[i]) for i in parallel}
                 for i, future in futures.items():
-                    results[i] = future.result()
+                    try:
+                        results[i] = future.result()
+                    except Exception as exc:  # isolate unexpected tool failures
+                        results[i] = self._error(calls[i], f"{type(exc).__name__}: {exc}")
         for i in serial:
-            results[i] = self.run(tc, calls[i])
+            results[i] = self._safe_run(tc, calls[i])
         return [r for r in results if r is not None]
+
+    def _safe_run(self, tc: ToolContext, call) -> ToolOutcome:
+        try:
+            return self.run(tc, call)
+        except Exception as exc:  # never let a tool bug kill the engine thread
+            return self._error(call, f"{type(exc).__name__}: {exc}")

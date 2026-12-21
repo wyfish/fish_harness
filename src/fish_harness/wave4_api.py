@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import secrets
 import shutil
 import subprocess
@@ -17,6 +18,9 @@ import uuid
 from datetime import datetime, timezone
 
 from . import settings
+from .permissions import validate_outbound_url
+
+_ALLOWED_KEY_ENV_RE = re.compile(r"^(?:[A-Z][A-Z0-9_]*_API_KEY|FISH_VOICE_[A-Z0-9_]+)$")
 
 
 def _now() -> str:
@@ -197,8 +201,10 @@ def _save_voice(home, state: dict) -> None:
 
 
 def _voice_key(state: dict) -> str:
-    name = state.get("api_key_env") or ""
-    return os.environ.get(name, "") if name else ""
+    name = str(state.get("api_key_env") or "")
+    if not name or not _ALLOWED_KEY_ENV_RE.match(name):
+        return ""
+    return os.environ.get(name, "")
 
 
 def _voice_openai_transcribe(state: dict, raw: bytes, filename: str) -> tuple[int, dict]:
@@ -206,6 +212,10 @@ def _voice_openai_transcribe(state: dict, raw: bytes, filename: str) -> tuple[in
     key = _voice_key(state)
     if not base:
         return 400, {"error": "voice.base_url is required for openai provider"}
+    try:
+        validate_outbound_url(base)
+    except ValueError as exc:
+        return 400, {"error": f"voice.base_url invalid: {exc}"}
     if not key:
         return 400, {"error": "voice provider api key env is not configured"}
     boundary = "----multipart/form-data-fishvoice" + secrets.token_hex(8)
@@ -234,6 +244,10 @@ def _voice_openai_speak(home, state: dict, text: str) -> tuple[int, dict]:
     key = _voice_key(state)
     if not base:
         return 400, {"error": "voice.base_url is required for openai provider"}
+    try:
+        validate_outbound_url(base)
+    except ValueError as exc:
+        return 400, {"error": f"voice.base_url invalid: {exc}"}
     if not key:
         return 400, {"error": "voice provider api key env is not configured"}
     payload = json.dumps({"model": state.get("tts_model") or "tts-1", "input": text,
@@ -276,6 +290,14 @@ def voice(console, home, query, method, segs, body):
         for key in ("base_url", "model", "tts_model", "voice", "api_key_env"):
             if key in body:
                 state[key] = str(body.get(key) or "")
+        if state.get("base_url"):
+            try:
+                validate_outbound_url(state["base_url"])
+            except ValueError as exc:
+                return 400, {"error": f"voice.base_url invalid: {exc}"}
+        key_env = str(state.get("api_key_env") or "").strip()
+        if key_env and not _ALLOWED_KEY_ENV_RE.match(key_env):
+            return 400, {"error": "voice.api_key_env must name an *_API_KEY environment variable"}
         _save_voice(home, state)
         return 200, _voice_state(home)
     if method == "POST" and action == "transcribe":

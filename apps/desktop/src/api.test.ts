@@ -60,4 +60,17 @@ describe('FishAPI', () => {
     expect(seen[0].events[0].data.text).toBe('hi')
     expect(seen[1].reply).toBe('hi there')
   })
+
+  it('posts context restore mode and payload', async () => {
+    const fetchMock: any = vi.fn(async () => new Response(JSON.stringify({ mode: 'inline' }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const api = new FishAPI('http://127.0.0.1:9999/api/v1', 'tok-ctx')
+    await api.restoreContext('s1', '/tmp/cp.json', 'inline')
+    const call = fetchMock.mock.calls[0]
+    expect(call[0]).toContain('/context/restore')
+    expect((call[1] as any).method).toBe('POST')
+    expect(JSON.parse((call[1] as any).body)).toEqual({
+      session_id: 's1', checkpoint: '/tmp/cp.json', mode: 'inline',
+    })
+  })
 })

@@ -103,42 +103,5 @@ class Wave2DesktopSourceTests(unittest.TestCase):
         self.models = (DESKTOP / "Models.swift").read_text(encoding="utf-8")
         self.build = BUILD.read_text(encoding="utf-8")
         self.browser = (DESKTOP / "BrowserPanelView.swift").read_text(encoding="utf-8") if (DESKTOP / "BrowserPanelView.swift").exists() else ""
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_browser_panel_webkit_and_right_panel_tabs_fullscreen_split(self):
-        for text in ["import WebKit", "WKWebView", "struct BrowserPanelView", "NSViewRepresentable",
-                     "load(URLRequest", "navigationDelegate"]:
-            self.assertIn(text, self.browser, f"BrowserPanelView missing {text}")
-        self.assertIn("BrowserPanelView.swift", self.build)
-        self.assertIn("-framework WebKit", self.build)
-        for text in ["浏览器", "侧栏对话", "全屏", "分屏",
-                     "BrowserPanelView(", "browserPane", "sidePane"]:
-            self.assertIn(text, self.panel, f"WorkspacePanel missing {text}")
-        self.assertNotIn('("trajectory", "轨迹"', self.panel, "右侧边栏不应再提供轨迹标签")
-        self.assertNotIn("trajectoryPane", self.panel, "右侧边栏轨迹面板已移除")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_side_chat_slash_command_and_drag_session_to_right_panel(self):
-        for text in ["/side", "侧栏对话", "runSlash"]:
-            self.assertIn(text, self.extras + "\n" + self.shell, f"slash missing {text}")
-        self.assertIn('case "/side": Task { await model.openSideChat() }', self.shell)
-        for text in ["@Published var sideSessionId", "@Published var sideMessages: [ChatMessage]",
-                     "@Published var sideInput", "func openSideChat()",
-                     "func openSessionInRightPanel(_ id: String)", "func sendSideMessage()",
-                     "@Published var trajectory", "func loadTrajectory()",
-                     "@Published var compactionSummaries"]:
-            self.assertIn(text, self.app, f"AppModel missing {text}")
-        for text in ["func createSideSession(", "func sessionTrajectory(",
-                     "func sessionCompaction(", "/side", "/trajectory", "/compaction"]:
-            self.assertIn(text, self.client, f"APIClient missing {text}")
-        for text in ["struct TrajectoryItem", "struct TrajectoryResponse",
-                     "struct CompactionSummary", "struct CompactionResponse"]:
-            self.assertIn(text, self.models, f"Models missing {text}")
-        for text in [".draggable(session.id)", "openSessionInRightPanel", ".dropDestination(for: String.self)"]:
-            self.assertIn(text, self.session + "\n" + self.panel, f"drag-to-side missing {text}")
-
-
 if __name__ == "__main__":
     unittest.main()

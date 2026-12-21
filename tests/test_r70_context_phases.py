@@ -76,7 +76,9 @@ class ContextMeterAndPolicyTests(unittest.TestCase):
                                  envelope=measured["envelope"],
                                  previous_envelope=measured["envelope"])
         self.assertEqual(anchored["source"], "provider")
-        self.assertGreaterEqual(anchored["current_tokens"], 900)
+        self.assertEqual(anchored["current_tokens"],
+                         900 + (anchored["surface_tokens"] - 300),
+                         "provider anchor applies a signed growth delta")
         mismatched = meter.measure(messages, prompt_text="sys", provider="deepseek",
                                    model="deepseek-flash", usage=usage,
                                    envelope=measured["envelope"],

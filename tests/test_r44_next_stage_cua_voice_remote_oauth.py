@@ -303,21 +303,5 @@ class NextStageTests(unittest.TestCase):
             linear = next(c for c in catalog["connectors"] if c["id"] == "linear")
             self.assertTrue(linear.get("enabled"))
             self.assertTrue(linear.get("connected"))
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_cua_helper_source_and_app_launch_env(self):
-        helper = DESKTOP / "tools" / "cua_helper.swift"
-        self.assertTrue(helper.is_file())
-        text = helper.read_text(encoding="utf-8")
-        for needle in ["AXIsProcessTrusted", "CGPreflightScreenCaptureAccess", "CGEvent",
-                       "check", "act"]:
-            self.assertIn(needle, text)
-        app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
-        self.assertIn("FISH_CUA_NATIVE_HELPER", app)
-        build = (ROOT / "scripts" / "build_desktop_app.sh").read_text(encoding="utf-8")
-        self.assertIn("cua_helper.swift", build)
-
-
 if __name__ == "__main__":
     unittest.main()

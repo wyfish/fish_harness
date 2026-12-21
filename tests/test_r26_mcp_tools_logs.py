@@ -184,40 +184,5 @@ class McpToolsSourceTests(unittest.TestCase):
         self.client = (DESKTOP / "APIClient.swift").read_text(encoding="utf-8")
         self.app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
         self.views = (DESKTOP / "Views2.swift").read_text(encoding="utf-8")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_mcp_backend_tool_models_and_client_wiring(self):
-        for text in ["class McpLogStore", "def append", "def recent", "MAX_ENTRIES", "redacted"]:
-            self.assertTrue(text in self.logs, f"mcp_logs missing {text}")
-        for text in ["log_store=None", "def _log", "def server_tools", "tool_filter",
-                     'self._log("tool_call"', "allowed", "server is disabled", "trust=deny"]:
-            self.assertTrue(text in self.mcp, f"mcp.py missing {text}")
-        for text in ["McpLogStore(home)", 'segs[1] == "logs"', 'segs[2] == "tools"',
-                     "tools_include", "tools_exclude", "tool_filter_updated", "tools_listed",
-                     "server_added", "server_removed", "record(\"test\""]:
-            self.assertTrue(text in self.api, f"desktop_api missing {text}")
-        self.assertTrue("log_store=McpLogStore(self.home)" in self.agent)
-        for text in ["struct McpToolFilter", "struct McpToolInfo", "struct McpServerTools",
-                     "struct McpLogEntry", "struct McpLogsResponse", "var tool_filter: McpToolFilter?"]:
-            self.assertTrue(text in self.models, f"Models missing {text}")
-        for text in ["func mcpLogs", "func mcpTools", "func updateMcpTools",
-                     "/mcp/logs?limit=", "/tools", "McpToolsUpdateResponse"]:
-            self.assertTrue(text in self.client, f"APIClient missing {text}")
-        for text in ["mcpLogs: [McpLogEntry]", "loadMcpLogs", "mcpLogs(limit: 40)"]:
-            self.assertTrue(text in self.app, f"AppModel missing {text}")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_mcp_toolset_and_logs_ui_wiring(self):
-        for text in ["selectedServer", "toolsLoading", "includeText", "excludeText",
-                     "selectServer(server.name)", "serverToolsSection", "mcpLogsSection",
-                     "工具集：", "刷新工具", "刷新工具集", "工具过滤", "include 模式", "exclude 模式",
-                     "保存工具过滤", "已过滤", "允许", "最近活动", "刷新日志", "工具调用",
-                     "连接测试", "工具发现", "添加服务器", "移除服务器", "已保存工具过滤",
-                     "loadTools", "saveTools", "parsePatterns", "mcpLogKindLabel"]:
-            self.assertTrue(text in self.views, f"MCPView missing {text}")
-
-
 if __name__ == "__main__":
     unittest.main()

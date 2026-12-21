@@ -83,10 +83,17 @@ refresh();
 """
 
 
+_REQUIRE_AUTH_UNSET = object()
+
+
 class ConsoleServer:
     def __init__(self, home, cwd=".", config: dict | None = None,
                  host: str = "127.0.0.1", port: int = 8765, token: str | None = None,
-                 require_auth: bool = False):
+                 require_auth=_REQUIRE_AUTH_UNSET):
+        if require_auth is _REQUIRE_AUTH_UNSET:
+            require_auth = bool(token)
+        if require_auth and not token:
+            raise ValueError("ConsoleServer requires a token when require_auth=True")
         self.home = pathlib.Path(home)
         self.home.mkdir(parents=True, exist_ok=True)
         self.cwd = pathlib.Path(cwd).resolve()
@@ -234,7 +241,7 @@ class ConsoleServer:
             def _stream_run(self, job_id: str, since: int) -> None:
                 from . import desktop_api
 
-                if desktop_api._TURN_JOBS.get(job_id, since) is None:
+                if desktop_api._TURN_JOBS.get(job_id) is None:
                     self._json(404, {"error": f"unknown run: {job_id}"})
                     return
                 self.close_connection = True

@@ -10,12 +10,19 @@ import fnmatch
 import hashlib
 import json
 import os
+import queue
 import re
 import subprocess
+import threading
 import time
 import urllib.request
 
 __version__ = "0.1.0"
+
+_SAFE_ENV_KEYS = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE",
+                  "TERM", "TMPDIR", "SYSTEMROOT", "WINDIR", "PATHEXT", "COMSPEC",
+                  "APPDATA", "LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "PYTHONPATH",
+                  "__CF_USER_TEXT_ENCODING")
 
 
 class McpError(RuntimeError):
@@ -32,15 +39,36 @@ class McpClient:
         self.timeout = timeout
         self._proc: subprocess.Popen | None = None
         self._next_id = 0
+        self._lines: queue.Queue = queue.Queue()
+        self._reader: threading.Thread | None = None
+
+    def _minimal_env(self) -> dict:
+        env = {key: os.environ[key] for key in _SAFE_ENV_KEYS if key in os.environ}
+        env.update({str(k): str(v) for k, v in self.env.items()})
+        return env
 
     def start(self) -> None:
         if self._proc is not None:
             return
-        env = dict(os.environ)
-        env.update({k: str(v) for k, v in self.env.items()})
         self._proc = subprocess.Popen(
             [self.command, *self.args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, text=True, cwd=self.cwd, env=env, bufsize=1)
+            stderr=subprocess.DEVNULL, text=True, cwd=self.cwd, env=self._minimal_env(), bufsize=1)
+        self._lines = queue.Queue()
+        stdout = self._proc.stdout
+        if stdout is None:
+            return
+
+        def _read() -> None:
+            try:
+                for line in stdout:
+                    self._lines.put(line)
+            except Exception:
+                pass
+            finally:
+                self._lines.put(None)
+
+        self._reader = threading.Thread(target=_read, name=f"fish-mcp-{self.name}", daemon=True)
+        self._reader.start()
 
     def _send(self, message: dict) -> None:
         assert self._proc is not None and self._proc.stdin is not None
@@ -58,10 +86,16 @@ class McpClient:
         self._next_id += 1
         request_id = self._next_id
         self._send({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params or {}})
-        assert self._proc is not None and self._proc.stdout is not None
+        deadline = time.monotonic() + max(0.1, float(self.timeout or 15))
         while True:
-            line = self._proc.stdout.readline()
-            if not line:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise McpError(f"mcp server '{self.name}' timed out after {self.timeout}s")
+            try:
+                line = self._lines.get(timeout=min(remaining, 0.5))
+            except queue.Empty:
+                continue
+            if line is None:
                 raise McpError(f"mcp server '{self.name}' closed the connection")
             line = line.strip()
             if not line:
@@ -104,6 +138,8 @@ class McpClient:
         try:
             if proc.stdin:
                 proc.stdin.close()
+            if proc.stdout:
+                proc.stdout.close()
             proc.terminate()
             proc.wait(timeout=2)
         except Exception:
@@ -308,7 +344,12 @@ class McpManager:
                     })
             except Exception as exc:
                 self.errors[server] = f"{type(exc).__name__}: {exc}"
-                self.clients.pop(server, None)
+                client = self.clients.pop(server, None)
+                if client is not None:
+                    try:
+                        client.close()
+                    except Exception:
+                        pass
         return registry
 
     def list_servers(self) -> list[dict]:

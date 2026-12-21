@@ -57,10 +57,11 @@ def render_skill(name: str, description: str, body: str, extra: dict | None = No
 
 
 class SkillLibrary:
-    def __init__(self, roots, allowed=None, extra=None):
+    def __init__(self, roots, allowed=None, extra=None, user_root=None):
         self.roots = [pathlib.Path(root) for root in roots]
         self.allowed = set(allowed) if allowed is not None else None
         self.extra = extra if extra is not None else {}
+        self.user_root = pathlib.Path(user_root) if user_root is not None else None
 
     def _scan(self) -> dict[str, Skill]:
         found: dict[str, Skill] = {}
@@ -116,10 +117,26 @@ class SkillLibrary:
             raise FileNotFoundError(relpath)
         return target.read_text(encoding="utf-8", errors="replace")
 
-    def save(self, name: str, description: str, body: str, root_index: int = 0,
+    def _default_save_root_index(self) -> int:
+        """Prefer the user skills root (explicit), never a project root."""
+        if self.user_root is not None:
+            for index, root in enumerate(self.roots):
+                try:
+                    if pathlib.Path(root).resolve() == self.user_root.resolve():
+                        return index
+                except OSError:
+                    continue
+        for index, root in enumerate(self.roots):
+            if ".fish_harness" not in pathlib.Path(root).parts:
+                return index
+        return 0
+
+    def save(self, name: str, description: str, body: str, root_index: int | None = None,
              extra: dict | None = None) -> pathlib.Path:
         if not _NAME_RE.match(name or ""):
             raise ValueError(f"invalid skill name: {name!r}")
+        if root_index is None:
+            root_index = self._default_save_root_index()
         root = self.roots[root_index]
         target = root / name / "SKILL.md"
         target.parent.mkdir(parents=True, exist_ok=True)

@@ -19,11 +19,14 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import queue
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
 
-from .context_runtime import owner_record
+from .context_runtime import (owner_record, register_compaction,
+                              unregister_compaction)
 from .context_ledger import ContextFactLedger
 from .context_images import prepare_messages_for_provider
 from .context_meter import ContextMeter
@@ -31,12 +34,12 @@ from .context_retention import index_archive, prune_tree
 
 from .compaction import compact, estimate_tokens, should_compact
 from .context import (ContextPolicy, prune_tool_outputs_with_meta,
-                      resolve_route_policy, resolve_threshold_tokens, split_tail,
-                      staged_compact)
+                      resolve_compaction_budget, resolve_route_policy,
+                      resolve_threshold_tokens, split_tail, staged_compact)
 from .context_accounting import ContextUsageStore, ContextUsageTracker
 from .context_checkpoint import CompressionLock, ContextCheckpointStore
 from .context_resilience import SummaryRouter
-from .types import Compact, Interrupt, Shutdown, Steer, UserInput
+from .types import Compact, Interrupt, Message, Shutdown, Steer, UserInput
 
 DEFAULT_CONFIG = {
     "model": "mock",
@@ -65,7 +68,7 @@ DEFAULT_CONFIG = {
     "prune_head_chars": 0,
     "prune_tail_chars": 0,
     "cache_stable_prefix": 0,
-    "compaction_thrash_cooldown_seconds": 0.0,
+    "compaction_thrash_cooldown_seconds": 60.0,
     "context_checkpoint_redact": False,
     "context_checkpoint_max_age_seconds": 0.0,
     "context_checkpoint_max_bytes": 0,
@@ -81,6 +84,35 @@ _OVERFLOW_MARKERS = (
     "too many tokens", "token limit", "tokens exceed", "context size",
     "prompt is too long", "input is too long", "reduce the length", "exceeds the context",
 )
+
+
+class _Interrupted(Exception):
+    """Raised when an in-flight provider call is stopped by a user interrupt."""
+
+
+def _run_interruptible(thread, fn, poll: float = 0.05):
+    """Run ``fn`` in a worker thread while polling ``thread.interrupted``."""
+    box: queue.Queue = queue.Queue(maxsize=1)
+
+    def worker():
+        try:
+            box.put(("ok", fn()))
+        except BaseException as exc:  # noqa: BLE001 - propagated to caller
+            box.put(("err", exc))
+
+    worker_thread = threading.Thread(target=worker, name="fish-provider-call", daemon=True)
+    worker_thread.start()
+    while True:
+        if thread.interrupted:
+            raise _Interrupted()
+        try:
+            status, value = box.get(timeout=poll)
+            break
+        except queue.Empty:
+            continue
+    if status == "err":
+        raise value
+    return value
 
 
 def is_context_overflow(text: str) -> bool:
@@ -126,14 +158,23 @@ class AgentLoop:
                     thread.emit_event("thread_stopped")
                     break
                 if isinstance(op, UserInput):
-                    self.run_turn(thread, op.text)
+                    try:
+                        self.run_turn(thread, op.text)
+                    except Exception as exc:  # engine isolation: never kill the Thread
+                        thread.emit_event("error", message=f"{type(exc).__name__}: {exc}"[:500])
+                        thread.emit_event("turn_aborted", reason="engine_error")
                 elif isinstance(op, Steer):
                     thread.emit_event("steering_queued", text=op.text)
                 elif isinstance(op, Interrupt):
+                    already = bool(getattr(thread, "_abort_emitted", False))
                     thread.clear_interrupt()
-                    thread.emit_event("turn_aborted", reason="interrupt")
+                    if not already:
+                        thread.emit_event("turn_aborted", reason="interrupt")
                 elif isinstance(op, Compact):
-                    self.do_compact(thread, op.instructions, force=bool(getattr(op, "force", False)))
+                    try:
+                        self.do_compact(thread, op.instructions, force=bool(getattr(op, "force", False)))
+                    except Exception as exc:
+                        thread.emit_event("error", message=f"{type(exc).__name__}: {exc}"[:500])
                 thread.mark_idle()
         finally:
             thread.mark_idle()
@@ -167,6 +208,10 @@ class AgentLoop:
         thread.emit_event("turn_started")
         self._last_compaction_thrashed = False
         try:
+            setattr(thread, "_abort_emitted", False)
+        except Exception:
+            pass
+        try:
             setattr(thread, "_context_compaction_blocked", None)
         except Exception:
             pass
@@ -187,26 +232,46 @@ class AgentLoop:
                 return
             if thread.interrupted:
                 thread.clear_interrupt()
+                try:
+                    setattr(thread, "_abort_emitted", True)
+                except Exception:
+                    pass
                 thread.emit_event("turn_aborted", reason="interrupt")
                 return
             for steer_text in thread.take_steering():
                 thread.emit_event("user_message", text=steer_text)
             if (compactions < max_compactions and not self._last_compaction_thrashed
-                    and not getattr(thread, "_context_compaction_blocked", None)
-                    and self._maybe_auto_compact(thread)):
-                compactions += 1
+                    and not getattr(thread, "_context_compaction_blocked", None)):
+                try:
+                    compacted = self._maybe_auto_compact(thread)
+                except Exception as exc:
+                    try:
+                        setattr(thread, "_context_compaction_blocked", "compaction_error")
+                    except Exception:
+                        pass
+                    thread.emit_event("compaction_failed", reason="exception",
+                                      error=f"{type(exc).__name__}: {exc}"[:300],
+                                      auto_reason="auto", stage="prepare")
+                    compacted = False
+                if compacted:
+                    compactions += 1
             self._check_context_warning(thread)
 
-            messages = self.build_messages(thread)
-            if self.config.get("context_image_offload", True):
-                messages, image_report = prepare_messages_for_provider(
-                    messages, self.provider, self.config)
-                if image_report.get("offloaded"):
-                    thread.emit_event("image_offload", **image_report)
-            estimated_prompt = self._estimate_prompt_tokens(thread)
-            schemas = self.pipeline.registry.schemas(
-                toolsets=self.config.get("toolsets"), denied=self.config.get("denied_tools"))
-            thread.emit_event("step_started", step=steps)
+            try:
+                messages = self.build_messages(thread)
+                if self.config.get("context_image_offload", True):
+                    messages, image_report = prepare_messages_for_provider(
+                        messages, self.provider, self.config)
+                    if image_report.get("offloaded"):
+                        thread.emit_event("image_offload", **image_report)
+                estimated_prompt = self._estimate_prompt_tokens(thread)
+                schemas = self.pipeline.registry.schemas(
+                    toolsets=self.config.get("toolsets"), denied=self.config.get("denied_tools"))
+                thread.emit_event("step_started", step=steps)
+            except Exception as exc:
+                thread.emit_event("error", message=f"{type(exc).__name__}: {exc}"[:500])
+                thread.emit_event("turn_aborted", reason="step_error")
+                return
             try:
                 if self.config.get("stream_responses") and hasattr(self.provider, "complete_stream"):
                     def _on_delta(delta):
@@ -217,11 +282,21 @@ class AgentLoop:
                         if delta:
                             thread.emit_event("reasoning_delta", text=str(delta))
 
-                    response = self.provider.complete_stream(
+                    provider_call = lambda: self.provider.complete_stream(
                         messages, schemas, model=self.config.get("model"),
                         on_delta=_on_delta, on_reasoning=_on_reasoning)
                 else:
-                    response = self.provider.complete(messages, schemas, model=self.config.get("model"))
+                    provider_call = lambda: self.provider.complete(
+                        messages, schemas, model=self.config.get("model"))
+                response = _run_interruptible(thread, provider_call)
+            except _Interrupted:
+                thread.clear_interrupt()
+                try:
+                    setattr(thread, "_abort_emitted", True)
+                except Exception:
+                    pass
+                thread.emit_event("turn_aborted", reason="interrupt")
+                return
             except Exception as exc:
                 error_text = f"{type(exc).__name__}: {exc}"
                 if (self.config.get("context_engine") == "staged"
@@ -255,6 +330,11 @@ class AgentLoop:
                 "assistant_message", text=getattr(response, "text", "") or "",
                 tool_calls=[{"id": c.id, "name": c.name, "arguments": c.arguments} for c in calls])
             if not calls:
+                pending_steer = thread.take_steering()
+                if pending_steer:
+                    for steer_text in pending_steer:
+                        thread.emit_event("user_message", text=steer_text)
+                    continue
                 reason = "completed"
                 if self.hooks is not None:
                     result = self.hooks.run("stop", {"text": getattr(response, "text", "") or "",
@@ -271,6 +351,10 @@ class AgentLoop:
                                   is_error=outcome.is_error)
             if thread.interrupted:
                 thread.clear_interrupt()
+                try:
+                    setattr(thread, "_abort_emitted", True)
+                except Exception:
+                    pass
                 thread.emit_event("turn_aborted", reason="interrupt")
                 return
             if (self.config.get("context_engine") == "staged"
@@ -340,17 +424,41 @@ class AgentLoop:
     def _estimate_prompt_tokens(self, thread) -> int:
         history = thread.log.messages() if getattr(thread, "log", None) is not None else []
         prompt_text = self.prompt_builder.render(self.variables)
+        schemas = None
+        try:
+            schemas = self.pipeline.registry.schemas(
+                toolsets=self.config.get("toolsets"), denied=self.config.get("denied_tools"))
+        except Exception:
+            schemas = None
         if self.config.get("context_meter_v2", False):
             try:
                 meter = ContextMeter(self.config)
                 measured = meter.measure(
-                    history, prompt_text=prompt_text,
+                    history, prompt_text=prompt_text, tools=schemas,
                     provider=str(self.config.get("provider") or type(self.provider).__name__),
                     model=str(self.config.get("model") or ""))
                 return int(measured.get("current_tokens") or 0)
             except Exception:
                 pass
         return estimate_tokens(history) + len(prompt_text) // 4
+
+    def _measure_history_tokens(self, history, prompt_text: str = "", tools=None) -> int:
+        if self.config.get("context_meter_v2", False):
+            try:
+                meter = ContextMeter(self.config)
+                measured = meter.measure(
+                    history, prompt_text=prompt_text, tools=tools,
+                    provider=str(self.config.get("provider") or type(self.provider).__name__),
+                    model=str(self.config.get("model") or ""))
+                return int(measured.get("current_tokens") or 0)
+            except Exception:
+                pass
+        return estimate_tokens(history) + len(prompt_text or "") // 4
+
+    def _route_budget(self) -> dict:
+        provider_name = str(self.config.get("provider") or type(self.provider).__name__)
+        return resolve_compaction_budget(self.config, provider_name,
+                                         str(self.config.get("model") or ""))
 
     def _current_tokens(self, thread) -> int:
         estimate = self._estimate_prompt_tokens(thread)
@@ -362,7 +470,7 @@ class AgentLoop:
         thresholds = self.config.get("context_warning_thresholds") or []
         if not thresholds:
             return
-        window = ContextPolicy.from_config(self.config).context_window
+        window = int(self._route_budget().get("context_window") or 0)
         if window <= 0:
             return
         tokens = self._current_tokens(thread)
@@ -405,10 +513,9 @@ class AgentLoop:
         if log is None or not log.messages():
             return None
         provider_name = str(self.config.get("provider") or type(self.provider).__name__)
-        route = resolve_route_policy(self.config, provider_name,
-                                     str(self.config.get("model") or ""))
-        threshold = resolve_threshold_tokens(
-            route, route.get("context_window"), route.get("output_reserve_tokens"))
+        budget = resolve_compaction_budget(self.config, provider_name,
+                                           str(self.config.get("model") or ""))
+        threshold = int(budget.get("threshold_tokens") or 0)
         if self._estimate_prompt_tokens(thread) < threshold:
             return None
         return self.do_compact(
@@ -425,7 +532,8 @@ class AgentLoop:
         seq = getattr(message, "seq", None)
         name = "".join(ch if ch.isalnum() or ch in ("-", "_", ".") else "_"
                        for ch in str(getattr(message, "name", "tool") or "tool"))
-        path = base / f"{seq if seq is not None else 'x'}-{name}.txt"
+        stem = f"{seq}" if seq is not None else f"x-{uuid.uuid4().hex[:8]}"
+        path = base / f"{stem}-{name}.txt"
         try:
             content = str(getattr(message, "content", "") or "")
             path.write_text(content, encoding="utf-8")
@@ -440,7 +548,7 @@ class AgentLoop:
             except OSError:
                 pass
             try:
-                prune_tree(pathlib.Path(home) / "artifacts", keep_files=0,
+                prune_tree(pathlib.Path(home) / "artifacts" / session_id, keep_files=0,
                            max_age_seconds=float(self.config.get(
                                "artifact_retention_seconds", 0.0) or 0.0),
                            max_total_bytes=int(self.config.get(
@@ -457,11 +565,8 @@ class AgentLoop:
         cooldown_until = self._thrash_cooldown_until(thread)
         if cooldown_until and time.time() < cooldown_until:
             return False
-        provider_name = str(self.config.get("provider") or type(self.provider).__name__)
-        route = resolve_route_policy(self.config, provider_name,
-                                     str(self.config.get("model") or ""))
-        window = int(route.get("context_window") or 128000)
-        threshold = resolve_threshold_tokens(route, window, route.get("output_reserve_tokens", 0))
+        budget = self._route_budget()
+        threshold = int(budget.get("threshold_tokens") or 0)
         tokens = self._current_tokens(thread)
         if tokens >= threshold:
             event = self.do_compact(thread, auto_reason="auto")
@@ -479,7 +584,7 @@ class AgentLoop:
         if gap < idle_seconds:
             return False
         policy = ContextPolicy.from_config(self.config)
-        window = int(policy.context_window or 0)
+        window = int(self._route_budget().get("context_window") or 0)
         if window <= 0:
             return False
         tokens = self._current_tokens(thread)
@@ -491,7 +596,7 @@ class AgentLoop:
 
     def _maybe_post_tool_prune(self, thread) -> bool:
         policy = ContextPolicy.from_config(self.config)
-        window = int(policy.context_window or 0)
+        window = int(self._route_budget().get("context_window") or 0)
         if window <= 0:
             return False
         tokens = self._current_tokens(thread)
@@ -525,8 +630,11 @@ class AgentLoop:
                                      "name": old.name or "tool"})
         if not replacements:
             return False
-        tokens_after = estimate_tokens(pruned_history) + len(
-            self.prompt_builder.render(self.variables)) // 4
+        try:
+            prompt_text = self.prompt_builder.render(self.variables)
+        except Exception:
+            prompt_text = ""
+        tokens_after = self._measure_history_tokens(pruned_history, prompt_text)
         thread.emit_event("tool_prune", kind="post_tool", pruned=pruned,
                           replacements=replacements,
                           archived_tool_outputs=archived,
@@ -534,6 +642,10 @@ class AgentLoop:
         tracker = self._tracker(thread)
         tracker.reset_after_compaction(tokens_after)
         self._persist_usage(thread)
+        try:
+            setattr(thread, "_context_warning_hits", set())
+        except Exception:
+            pass
         return True
 
     def _merged_instructions(self, instructions: str) -> str:
@@ -646,6 +758,11 @@ class AgentLoop:
                 ledger = ContextFactLedger.from_dict(json.loads(path.read_text(encoding="utf-8")))
             except Exception:
                 ledger = None
+                try:
+                    if path.is_file():
+                        path.replace(path.with_name(path.name + ".corrupt"))
+                except Exception:
+                    pass
         if ledger is None:
             ledger = ContextFactLedger()
         ledger.ingest(history)
@@ -668,18 +785,69 @@ class AgentLoop:
             return
         try:
             path = pathlib.Path(home) / "context_ledgers" / f"{session_id}.json"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(ledger.to_dict(), ensure_ascii=False, indent=2),
-                            encoding="utf-8")
-            os.chmod(path, 0o600)
-        except OSError:
+            ledger.save_atomic(path)
+        except Exception:
             pass
 
     def do_compact(self, thread, instructions: str = "", force: bool = False,
                    auto_reason: str = "manual"):
+        """Transactional wrapper around the compaction body.
+
+        Any exception raised after ``compaction/start`` was written must close
+        the transaction with ``compaction/end(error=...)`` so the session is
+        never left permanently busy.
+        """
+        log = getattr(thread, "log", None)
+        before_ids = set()
+        if log is not None and hasattr(log, "active_compaction_start"):
+            try:
+                active = log.active_compaction_start()
+                if active is not None:
+                    before_ids.add(str(active.data.get("compaction_id")
+                                       or f"seq-{active.seq}"))
+            except Exception:
+                pass
+        try:
+            return self._do_compact_inner(thread, instructions, force=force,
+                                          auto_reason=auto_reason)
+        except Exception as exc:
+            message = f"{type(exc).__name__}: {exc}"[:300]
+            if log is not None and hasattr(log, "active_compaction_start"):
+                try:
+                    active = log.active_compaction_start()
+                except Exception:
+                    active = None
+                if active is not None:
+                    active_id = str(active.data.get("compaction_id") or f"seq-{active.seq}")
+                    if active_id not in before_ids:
+                        try:
+                            thread.emit_event(
+                                "compaction/end", compaction_id=active_id,
+                                trigger="manual" if auto_reason == "manual" else auto_reason,
+                                error={"code": "exception", "message": message,
+                                       "stage": "commit"})
+                        except Exception:
+                            pass
+                        try:
+                            setattr(thread, "_context_compaction_blocked", "exception")
+                        except Exception:
+                            pass
+                        try:
+                            return thread.emit_event(
+                                "compaction_blocked", reason="exception",
+                                message=message, auto_reason=auto_reason,
+                                compaction_id=active_id, stage="commit",
+                                remediation="retry compaction; the session is no longer busy")
+                        except Exception:
+                            pass
+            raise
+
+    def _do_compact_inner(self, thread, instructions: str = "", force: bool = False,
+                          auto_reason: str = "manual"):
         instructions = self._merged_instructions(instructions)
         session_id = getattr(thread, "session_id", None) or ""
         home = self._home()
+        compaction_id = ""
         trigger = {"auto": "pressure", "overflow": "context_overflow",
                    "idle": "idle", "manual": "manual"}.get(auto_reason, auto_reason or "manual")
         lock = None
@@ -712,18 +880,22 @@ class AgentLoop:
             staged = self.config.get("context_engine") == "staged"
             policy = ContextPolicy.from_config(self.config) if staged else None
             tail_override = None
-            if staged:
+            staged_tail_budget = None
+            if staged and policy is not None:
+                route_budget = self._route_budget()
+                try:
+                    policy.context_window = int(route_budget.get("context_window")
+                                                or policy.context_window)
+                except Exception:
+                    pass
                 if force:
                     before = estimate_tokens(history)
                     ratio = float(self.config.get("compact_force_tail_ratio", 0.3) or 0.3)
                     tail_override = max(32, int(before * ratio))
-                provider_name = str(self.config.get("provider") or type(self.provider).__name__)
-                route = resolve_route_policy(self.config, provider_name,
-                                             str(self.config.get("model") or ""))
-                route_budget = max(64, int(route.get("retain_tokens") or 0))
-                budget = (tail_override if tail_override is not None
-                          else (route_budget or policy.tail_budget_tokens()))
-                older, _tail = split_tail(history, budget, policy.min_tail_messages)
+                retain_tokens = max(64, int(route_budget.get("retain_tokens") or 0))
+                staged_tail_budget = (tail_override if tail_override is not None
+                                      else retain_tokens)
+                older, _tail = split_tail(history, staged_tail_budget, policy.min_tail_messages)
                 if not older or all(message.content.startswith("[compaction summary]") for message in older):
                     try:
                         setattr(thread, "_context_compaction_blocked", "no_compactable_range")
@@ -761,6 +933,10 @@ class AgentLoop:
                         pass
                 except Exception as exc:
                     if self.config.get("context_checkpoint_required", False):
+                        try:
+                            setattr(thread, "_context_compaction_blocked", "checkpoint_failed")
+                        except Exception:
+                            pass
                         return thread.emit_event(
                             "compaction_failed", reason="checkpoint_failed",
                             error=f"{type(exc).__name__}: {exc}"[:300],
@@ -771,6 +947,7 @@ class AgentLoop:
                                if log is not None and hasattr(log, "surface_generation") else 0)
             base_seq = log.events[-1].seq if log is not None and log.events else 0
             compaction_id = uuid.uuid4().hex
+            register_compaction(compaction_id)
             start_event = thread.emit_event(
                 "compaction/start", compaction_id=compaction_id, trigger=trigger,
                 auto_reason=auto_reason, base_generation=base_generation,
@@ -821,7 +998,8 @@ class AgentLoop:
                     tools=schemas,
                     cache_aligned_summary=bool(self.config.get("cache_aligned_summary", False)),
                     archive=lambda message: self._archive_tool_output(thread, message),
-                    ledger=self._session_ledger(thread, history))
+                    ledger=ledger,
+                    tail_budget_tokens=staged_tail_budget)
                 summary = outcome.summary or ""
                 error_code = ""
                 error_message = ""
@@ -936,10 +1114,14 @@ class AgentLoop:
                     self.hooks.run("post_compact", {"session_id": thread.session_id, "summary": summary,
                                                     "tokens_before": outcome.tokens_before,
                                                     "tokens_after": outcome.tokens_after})
+                try:
+                    setattr(thread, "_context_warning_hits", set())
+                except Exception:
+                    pass
                 return event
 
             # Legacy non-staged compaction remains supported under the same transaction bracket.
-            result = compact(history, provider=provider, keep_recent=0, instructions=instructions)
+            result = compact(history, provider=provider, keep_recent=1, instructions=instructions)
             if surface_changed():
                 return self._fail_compaction(
                     thread, compaction_id=compaction_id, auto_reason=auto_reason,
@@ -947,6 +1129,13 @@ class AgentLoop:
                     message="session surface changed while summarization was pending",
                     stage="commit")
             summary = result.summary or "No prior context."
+            legacy_projection = [Message(role="user", content="[compaction summary]\n" + summary)]
+            legacy_projection.extend(result.kept or [])
+            if estimate_tokens(legacy_projection) >= estimate_tokens(history):
+                return self._fail_compaction(
+                    thread, compaction_id=compaction_id, auto_reason=auto_reason,
+                    trigger=trigger, code="summary_not_smaller",
+                    message="legacy compaction did not reduce context size", stage="summary")
             shadowed_seqs = [message.seq for message in history
                              if getattr(message, "seq", None) is not None]
             shadowed_range = ({"start": shadowed_seqs[0], "end": shadowed_seqs[-1]}
@@ -976,7 +1165,13 @@ class AgentLoop:
                     pass
             if self.hooks is not None:
                 self.hooks.run("post_compact", {"session_id": thread.session_id, "summary": summary})
+            try:
+                setattr(thread, "_context_warning_hits", set())
+            except Exception:
+                pass
             return event
         finally:
+            if compaction_id:
+                unregister_compaction(compaction_id)
             if lock is not None:
                 lock.release(session_id)

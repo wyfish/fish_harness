@@ -101,52 +101,5 @@ class DirectTerminalSourceTests(unittest.TestCase):
         self.surface = surface_path.read_text(encoding="utf-8") if surface_path.exists() else ""
         self.build = (ROOT / "scripts" / "build_desktop_app.sh").read_text(encoding="utf-8")
         self.terminals = (ROOT / "src" / "fish_harness" / "terminals.py").read_text(encoding="utf-8")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_window_title_hidden_like_hermes(self):
-        for text in ["window.titleVisibility = .hidden", "window.titlebarAppearsTransparent = true",
-                     'window.title = ""']:
-            self.assertIn(text, self.app)
-        self.assertIn('.navigationTitle("")', self.shell)
-        # The sidebar brand (logo + name) remains; only the top window title is removed.
-        self.assertIn('Text("Fish Harness")', self.shell)
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_direct_terminal_surface_keyboard_and_paste(self):
-        for text in ["enum TerminalKeyEncoder", "final class TerminalKeyTextView: NSTextView",
-                     "override func keyDown(with event: NSEvent)", "override func paste(_ sender: Any?)",
-                     "NSPasteboard.general.string(forType: .string)",
-                     "case 36, 76: return \"\\r\"", "case 51: return option ?",
-                     "case 48: return shift ?", "case 53: return \"\\u{1b}\"",
-                     "case 123:", "case 126:", "if control {", "String(UnicodeScalar(value - 96)!)",
-                     "TerminalSurfaceRepresentable", "NSScrollView", "NSFont.monospacedSystemFont",
-                     "textView.isEditable = false", "struct TerminalSurface: View",
-                     "final class TerminalFocusState: ObservableObject",
-                     "let onSend: (String) -> Void",
-                     "终端已就绪 · 点击此处后直接输入命令"]:
-            self.assertIn(text, self.surface, f"TerminalSurfaceView missing {text}")
-        self.assertIn('"$ROOT/desktop/TerminalSurfaceView.swift"', self.build)
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_terminal_pane_types_directly_no_bottom_input(self):
-        for text in ["TerminalSurface(", "onSend: { keys in model.sendTerminalKeys(keys, tabId: id) }",
-                     "resizeTerminal(tabId: id, cols: cols, rows: rows)", "GeometryReader { geo in",
-                     "model.activeTerminalTitle", "关闭终端"]:
-            self.assertIn(text, self.panel, f"WorkspacePanelViews missing {text}")
-        for forbidden in ['TextField("输入命令…"', 'Button("发送")', "发送终端输入", "terminalInputBinding("]:
-            self.assertNotIn(forbidden, self.panel)
-        for text in ["func sendTerminalKeys(_ text: String, tabId: String)",
-                     "private var terminalWriteTasks: [String: Task<Void, Never>] = [:]",
-                     "let previous = terminalWriteTasks[tabId]", "try await client.terminalInput(tabId, text: text)",
-                     "func resizeTerminal(tabId: String, cols: Int, rows: Int) async",
-                     "try? await client.resizeTerminal(tabId, cols: cols, rows: rows)",
-                     "Task.sleep(nanoseconds: 100_000_000)"]:
-            self.assertIn(text, self.app, f"FishHarnessApp missing {text}")
-        self.assertIn("if ch == \"\\r\":", self.terminals)
-
-
 if __name__ == "__main__":
     unittest.main()

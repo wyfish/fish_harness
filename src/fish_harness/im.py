@@ -169,12 +169,18 @@ class FileQueueAdapter(BaseAdapter):
 
 
 class WebhookAdapter(BaseAdapter):
-    """HTTP webhook adapter: POST /webhook -> synchronous agent reply; GET /health."""
+    """HTTP webhook adapter: POST /webhook -> synchronous agent reply; GET /health.
+
+    Requests must present the configured ``auth_key`` (``X-Webhook-Key`` header
+    or ``Authorization: Bearer <key>``).  Without a configured key every POST
+    is rejected (fail-closed).
+    """
 
     platform = "webhook"
 
-    def __init__(self, platform: str | None = None):
+    def __init__(self, platform: str | None = None, auth_key: str = ""):
         super().__init__(platform)
+        self.auth_key = str(auth_key or "")
         self.server = None
         self.thread = None
         self.port = 0
@@ -204,11 +210,29 @@ class WebhookAdapter(BaseAdapter):
                 if self.path != "/webhook":
                     self._json(404, {"error": "not found"})
                     return
+                if not adapter.auth_key:
+                    self._json(401, {"error": "webhook auth key is not configured"})
+                    return
+                supplied = self.headers.get("X-Webhook-Key") or ""
+                if not supplied:
+                    auth = self.headers.get("Authorization") or ""
+                    if auth.lower().startswith("bearer "):
+                        supplied = auth[7:].strip()
+                if not supplied or not hmac.compare_digest(supplied, adapter.auth_key):
+                    self._json(401, {"error": "unauthorized webhook request"})
+                    return
+                content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+                if content_type and content_type != "application/json":
+                    self._json(415, {"error": "Content-Type must be application/json"})
+                    return
                 try:
                     length = int(self.headers.get("Content-Length") or 0)
                     payload = json.loads(self.rfile.read(min(length, 1_000_000)) or b"{}")
                 except ValueError:
                     self._json(400, {"error": "invalid json"})
+                    return
+                if not isinstance(payload, dict):
+                    self._json(400, {"error": "payload must be a JSON object"})
                     return
                 message = Message(
                     platform=adapter.platform, chat_id=str(payload.get("chat_id", "web-chat")),
@@ -449,19 +473,32 @@ class PairingStore:
         return {key: entry for key, entry in pending.items()
                 if float(entry.get("expires_at", 0)) >= now}
 
+    @staticmethod
+    def _safe_platform(platform: str) -> str:
+        value = str(platform or "")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", value):
+            raise ValueError(f"invalid platform: {platform!r}")
+        return value
+
+    def _pending_path(self, platform: str) -> pathlib.Path:
+        return self.root / f"{self._safe_platform(platform)}-pending.json"
+
+    def _approved_path(self, platform: str) -> pathlib.Path:
+        return self.root / f"{self._safe_platform(platform)}-approved.json"
+
     def generate_code(self, platform: str, user_id: str, user_name: str = "") -> str:
         code = f"{secrets.randbelow(1_000_000):06d}"
         salt = secrets.token_hex(8)
-        pending = self._prune_expired(self._load(self.root / f"{platform}-pending.json"), time.time())
+        pending = self._prune_expired(self._load(self._pending_path(platform)), time.time())
         digest = self._digest(salt, code)
         pending[digest] = {"salt": salt, "user_id": str(user_id), "user_name": str(user_name or ""),
                            "request_id": uuid.uuid4().hex[:10], "attempts": 0,
                            "created_at": _now(), "expires_at": time.time() + self.ttl}
-        self._save(self.root / f"{platform}-pending.json", pending)
+        self._save(self._pending_path(platform), pending)
         return code
 
     def verify(self, platform: str, code: str, user_id: str | None = None) -> bool:
-        pending_path = self.root / f"{platform}-pending.json"
+        pending_path = self._pending_path(platform)
         now = time.time()
         pending = self._prune_expired(self._load(pending_path), now)
         matched_key = None
@@ -484,7 +521,7 @@ class PairingStore:
             return False
         entry = pending.pop(matched_key)
         self._save(pending_path, pending)
-        approved_path = self.root / f"{platform}-approved.json"
+        approved_path = self._approved_path(platform)
         approved = self._load(approved_path)
         approved[str(entry.get("user_id"))] = {
             "approved_at": _now(), "user_name": entry.get("user_name") or "",
@@ -495,7 +532,7 @@ class PairingStore:
 
     def approve_user(self, platform: str, user_id: str) -> bool:
         """Approve a pending request directly by user id (desktop pairing action)."""
-        pending_path = self.root / f"{platform}-pending.json"
+        pending_path = self._pending_path(platform)
         pending = self._load(pending_path)
         matched = [key for key, entry in pending.items()
                    if str(entry.get("user_id")) == str(user_id)]
@@ -505,7 +542,7 @@ class PairingStore:
         for key in matched[1:]:
             pending.pop(key, None)
         self._save(pending_path, pending)
-        approved_path = self.root / f"{platform}-approved.json"
+        approved_path = self._approved_path(platform)
         approved = self._load(approved_path)
         approved[str(user_id)] = {
             "approved_at": _now(), "user_name": entry.get("user_name") or "",
@@ -515,17 +552,17 @@ class PairingStore:
         return True
 
     def list_approved(self, platform: str) -> list[dict]:
-        approved = self._load(self.root / f"{platform}-approved.json")
+        approved = self._load(self._approved_path(platform))
         return [{"user_id": str(user_id), "user_name": entry.get("user_name") or "",
                  "approved_at": entry.get("approved_at") or ""}
                 for user_id, entry in approved.items() if isinstance(entry, dict)]
 
     def is_approved(self, platform: str, user_id: str) -> bool:
-        approved = self._load(self.root / f"{platform}-approved.json")
+        approved = self._load(self._approved_path(platform))
         return str(user_id) in approved
 
     def revoke(self, platform: str, user_id: str) -> bool:
-        path = self.root / f"{platform}-approved.json"
+        path = self._approved_path(platform)
         approved = self._load(path)
         removed = approved.pop(str(user_id), None) is not None
         if removed:
@@ -533,7 +570,7 @@ class PairingStore:
         return removed
 
     def list_pending(self, platform: str) -> list[dict]:
-        pending = self._load(self.root / f"{platform}-pending.json")
+        pending = self._load(self._pending_path(platform))
         return [{"user_id": entry.get("user_id"), "user_name": entry.get("user_name") or "",
                  "request_id": entry.get("request_id") or "",
                  "attempts": entry.get("attempts", 0),

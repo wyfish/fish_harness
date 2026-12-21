@@ -225,47 +225,5 @@ class RoutinesLibrarySourceTests(unittest.TestCase):
         self.api = (ROOT / "src/fish_harness/desktop_api.py").read_text(encoding="utf-8")
         self.routines = (ROOT / "src/fish_harness/routines.py").read_text(encoding="utf-8")
         self.scheduler = (ROOT / "src/fish_harness/scheduler.py").read_text(encoding="utf-8")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_routines_backend_and_ui_wiring(self):
-        for text in ["TEMPLATES = [", "def list_templates", "def get_template",
-                     "def create_from_template", "daily-brief", "weekly-review", "repo-health"]:
-            self.assertTrue(text in self.routines, f"routines missing {text}")
-        for text in ["def _cron", 'segs[1] == "templates"', 'segs[1] == "from-template"',
-                     "create_from_template", "unknown template:", "sched.log(job_id, segs[3])"]:
-            self.assertTrue(text in self.api, f"desktop_api missing {text}")
-        for text in ["def _execution_dict", "duration_ms", "def log(self, job_id: str, execution_id: str)"]:
-            self.assertTrue(text in self.scheduler, f"scheduler missing {text}")
-        for text in ["struct CronTemplate", "struct CronTemplateListResponse", "var duration_ms: Int?"]:
-            self.assertTrue(text in self.models, f"Models missing {text}")
-        for text in ["func cronTemplates", "func createCronFromTemplate", "func cronLogDetail",
-                     "/cron/templates", "/cron/from-template"]:
-            self.assertTrue(text in self.client, f"APIClient missing {text}")
-        for text in ["cronTemplates: [CronTemplate]", "func loadCronTemplates"]:
-            self.assertTrue(text in self.app, f"AppModel missing {text}")
-        for text in ["从模板开始", "使用模板", "立即创建", "templateCard", "applyTemplate",
-                     "createFromTemplate", "查看完整输出", "收起输出", "执行详情", "耗时",
-                     "退出码", "loadCronTemplates", "已填入模板：", "已从模板创建："]:
-            self.assertTrue(text in self.views, f"CronView missing {text}")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_library_backend_and_ui_wiring(self):
-        for text in ['action == "preview"', '_workspace_relative(base, rel)', "too_large",
-                     '"kind": "image"', "truncated = len(raw) > _WORKSPACE_MAX_PREVIEW",
-                     "match(item)", '"query": q', '"total": len(images)', "not a directory"]:
-            self.assertTrue(text in self.api, f"desktop_api missing {text}")
-        for text in ["struct LibraryPreview", "var query: String?", "var total: Int?"]:
-            self.assertTrue(text in self.models, f"Models missing {text}")
-        for text in ["func libraryPreview", "/library/preview?path="]:
-            self.assertTrue(text in self.client, f"APIClient missing {text}")
-        for text in ["preview: LibraryPreview?", "previewLoading", "LibraryPreviewSheet",
-                     "openPreview", "预览图片", "预览文件", "匹配 \\(allImages.count",
-                     "文件过大，无法预览。", "二进制文件，无法以文本预览。",
-                     "内容已截断，仅显示前 200 KB。", ".sheet(item: $state.preview)"]:
-            self.assertTrue(text in self.pages, f"LibraryView missing {text}")
-
-
 if __name__ == "__main__":
     unittest.main()

@@ -11,9 +11,11 @@ fetching.
 from __future__ import annotations
 
 import ipaddress
+import itertools
 import pathlib
 import re
 import socket
+import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
@@ -23,6 +25,7 @@ _DENY_DIRS = {".ssh", ".aws", ".gnupg", ".kube", ".git"}
 _DENY_NAMES = {
     ".netrc", "id_rsa", "id_ed25519", "id_ecdsa", "credentials",
     "credentials.json", "secrets.json", "cookie", "cookies.txt",
+    ".env", "app_credentials.json", "messaging_credentials.json",
 }
 _DENY_SUFFIXES = {".pem", ".key", ".p12", ".pfx", ".jks", ".keystore"}
 _LIST_SKIP = {".git", "node_modules", ".venv", "venv", "__pycache__", ".hermes",
@@ -40,6 +43,14 @@ def _is_sensitive(path: pathlib.Path) -> bool:
     parts = [part.lower() for part in path.parts]
     if any(part in _DENY_DIRS for part in parts):
         return True
+    # Reuse the permission engine's hard-guard list so @file/@image cannot read
+    # credential stores the tool layer already refuses.
+    try:
+        from .permissions import is_sensitive_path
+        if is_sensitive_path(path):
+            return True
+    except Exception:
+        pass
     name = path.name.lower()
     if name in _DENY_NAMES or name == ".env" or name.startswith(".env."):
         return True
@@ -90,9 +101,26 @@ def _is_private_host(host: str) -> bool:
     return False
 
 
+class _ValidatingRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Follow redirects only after re-applying the scheme/private-host guard."""
+
+    max_redirections = 3
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urllib.parse.urlparse(newurl)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname \
+                or _is_private_host(parsed.hostname):
+            raise urllib.error.HTTPError(newurl, code,
+                                         "redirect target blocked by link policy",
+                                         headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _default_fetcher(url: str) -> tuple[str, str]:
     request = urllib.request.Request(url, headers={"User-Agent": "fish-harness/0.2"})
-    with urllib.request.urlopen(request, timeout=10) as response:
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),
+                                         _ValidatingRedirectHandler())
+    with opener.open(request, timeout=10) as response:
         content_type = response.headers.get("Content-Type", "")
         raw = response.read(200_000)
     encoding = "utf-8"
@@ -122,7 +150,13 @@ def _expand_file(target: str, root: pathlib.Path, max_inline_chars: int) -> tupl
                 {"kind": "file", "target": target, "status": "skipped", "chars": 0,
                  "reason": "sensitive_path"})
     try:
-        raw = path.read_bytes()
+        size = path.stat().st_size
+    except OSError:
+        size = 0
+    max_read = max(1, int(max_inline_chars or 0) * 4 + 4096)
+    try:
+        with path.open("rb") as handle:
+            raw = handle.read(max(0, min(size, max_read)))
     except OSError:
         return (f"[context reference skipped: @file:{target} unreadable]",
                 {"kind": "file", "target": target, "status": "skipped", "chars": 0,
@@ -132,12 +166,16 @@ def _expand_file(target: str, root: pathlib.Path, max_inline_chars: int) -> tupl
                 {"kind": "file", "target": target, "status": "skipped", "chars": 0,
                  "reason": "binary"})
     try:
-        text = raw.decode("utf-8")
+        text = raw.decode("utf-8", errors="replace")
     except UnicodeDecodeError:
         return (f"[context reference skipped: @file:{target} is not UTF-8 text]",
                 {"kind": "file", "target": target, "status": "skipped", "chars": 0,
                  "reason": "binary"})
+    if size > len(raw):
+        text = text[:max(0, int(max_inline_chars or 0) * 4)] if max_inline_chars else text
     text, truncated = _truncate(text, max_inline_chars)
+    if size > len(raw):
+        truncated = True
     numbered = "\n".join(f"{index:>4}| {line}" for index, line in enumerate(text.splitlines(), 1))
     block = f"[Context reference @file:{target}]\n{numbered}\n[End @file:{target}]"
     return block, {"kind": "file", "target": target,
@@ -153,12 +191,14 @@ def _expand_folder(target: str, root: pathlib.Path, max_inline_chars: int) -> tu
                  "reason": "outside_workspace_or_missing"})
     entries = []
     try:
-        for child in sorted(path.rglob("*")):
+        for child in itertools.islice(path.rglob("*"), 4000):
             if len(entries) >= 200:
                 break
             if any(part in _LIST_SKIP or part.startswith(".") for part in child.relative_to(path).parts):
                 continue
             if not child.is_file():
+                continue
+            if _is_sensitive(child):
                 continue
             rel = child.relative_to(root).as_posix()
             try:
@@ -248,21 +288,24 @@ def expand_context_references(text: str, cwd: str | pathlib.Path, *,
             continue
         kind, target = match.group(1), match.group(2).strip()
         out.append(line)
-        if spent >= max_total_chars:
+        remaining = max(0, int(max_total_chars or 0) - spent)
+        if remaining <= 0:
             block = f"[context reference skipped: @{kind}:{target} total budget exhausted]"
             meta = {"kind": kind, "target": target, "status": "skipped", "chars": 0,
                     "reason": "total_budget_exhausted"}
-        elif kind == "file":
-            block, meta = _expand_file(target, root, max_inline_chars)
-        elif kind == "folder":
-            block, meta = _expand_folder(target, root, max_inline_chars)
-        elif kind == "image":
-            block, meta = _expand_image(target, root, max_inline_chars)
         else:
-            block, meta = _expand_link(target, max_inline_chars, fetcher=fetcher)
+            limit = min(int(max_inline_chars or 0), remaining)
+            if kind == "file":
+                block, meta = _expand_file(target, root, limit)
+            elif kind == "folder":
+                block, meta = _expand_folder(target, root, limit)
+            elif kind == "image":
+                block, meta = _expand_image(target, root, limit)
+            else:
+                block, meta = _expand_link(target, limit, fetcher=fetcher)
         out.append(block)
         references.append(meta)
         if meta.get("status") in ("skipped", "truncated"):
             skipped.append(meta)
-        spent += max(0, int(meta.get("chars") or 0))
+        spent += len(block)
     return ContextExpansion(expanded="\n".join(out), references=references, skipped=skipped)

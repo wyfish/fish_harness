@@ -19,6 +19,8 @@ def apply_section_budgets(sections, config: dict | None = None) -> dict:
     ``sections`` is a list of (name, text) or (priority, name, text) or dicts.
     Returns {"sections": [...], "trimmed": [...], "dropped": [...], "tokens_saved": int}.
     """
+    aliases = {"skills": "skills_index", "project_instructions": "project",
+               "persona": "identity"}
     cfg = config or {}
     budgets = dict(DEFAULT_BUDGETS)
     custom = cfg.get("section_budgets") or {}
@@ -33,17 +35,22 @@ def apply_section_budgets(sections, config: dict | None = None) -> dict:
             _priority, name, text = section
         else:
             name, text = section
-        rows.append({"name": str(name), "text": str(text)})
+        rows.append({"name": str(name), "key": aliases.get(str(name), str(name)),
+                     "text": str(text)})
 
     def token_estimate(text: str) -> int:
-        return max(1, (len(text) + 3) // 4)
+        try:
+            from .context_meter import estimate_text_tokens
+            return estimate_text_tokens(text)
+        except Exception:
+            return max(1, (len(text) + 3) // 4)
 
     trimmed, dropped, out = [], [], []
     total_budget = int(cfg.get("sections_total_budget_chars") or 0)
     total_chars = sum(len(row["text"]) for row in rows)
     for row in rows:
         name = row["name"]
-        limit = int(budgets.get(name, cfg.get("section_default_budget_chars", 8000)))
+        limit = int(budgets.get(row["key"], cfg.get("section_default_budget_chars", 8000)))
         text = row["text"]
         if limit <= 0:
             dropped.append(name)
@@ -60,9 +67,9 @@ def apply_section_budgets(sections, config: dict | None = None) -> dict:
             if current_total() <= total_budget:
                 break
             for row in out:
-                if row["name"] == name and row["text"]:
-                    if name not in dropped:
-                        dropped.append(name)
+                if aliases.get(row["name"], row["name"]) == name and row["text"]:
+                    if row["name"] not in dropped:
+                        dropped.append(row["name"])
                     row["text"] = ""
                     break
     before_chars = total_chars

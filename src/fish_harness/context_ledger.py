@@ -10,6 +10,8 @@ import hashlib
 import re
 from dataclasses import dataclass, field, asdict
 
+from .context_retention import redact_text
+
 _PATH_RE = re.compile(r"(?<![\w/.:-])(?:~?/)?(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+"
                       r"(?:\.[A-Za-z0-9]{1,8})?")
 _FILE_RE = re.compile(r"(?<![\w/.-])[A-Za-z0-9_-]+\.(?:py|md|json|toml|ya?ml|sh|ts|tsx|js|sql|txt)")
@@ -22,6 +24,15 @@ _SENTENCE_SPLIT = re.compile(r"[。；;\n]+")
 
 def _fact_id(kind: str, key: str, text: str) -> str:
     return hashlib.sha256(f"{kind}\x00{key}\x00{text}".encode("utf-8")).hexdigest()[:16]
+
+
+def _norm_text(value) -> str:
+    return " ".join(str(value or "").split())
+
+
+def _visible_text(fact: "ContextFact") -> str:
+    """Redacted fact text that is safe to re-inject into a summary."""
+    return redact_text(fact.text)[0]
 
 
 @dataclass
@@ -122,23 +133,43 @@ class ContextFactLedger:
             self._facts = {k: v for k, v in self._facts.items() if k in kept}
             facts = list(self._facts.values())
         while len(facts) > 1 and sum(len(f.text) for f in facts) > self.max_chars:
+            # Non-pinned facts are evicted first; when every remaining fact is
+            # pinned the lowest-confidence pinned fact is dropped so the hard
+            # character budget still holds.
             victim = sorted(facts, key=lambda f: (f.pinned, f.confidence))[0]
-            if victim.pinned and all(f.pinned for f in facts):
-                break
             self._facts.pop(victim.fact_id, None)
             facts = list(self._facts.values())
 
     def verify_summary(self, summary: str) -> list[ContextFact]:
-        text = str(summary or "")
-        return [f for f in self.pinned() if f.text not in text]
+        text = _norm_text(summary)
+        return [f for f in self.pinned() if _norm_text(_visible_text(f)) not in text]
 
-    def ensure_pinned(self, summary: str, *, limit: int = 40) -> str:
+    def ensure_pinned(self, summary: str, *, limit: int = 40,
+                      max_extra_chars: int | None = None) -> str:
         missing = self.verify_summary(summary)
         if not missing:
             return str(summary or "")
-        lines = [f"- {f.text}" for f in missing[:limit]]
-        block = "\n\nVerified facts (pinned ledger):\n" + "\n".join(lines)
-        return (str(summary or "") + block).strip()
+        base = str(summary or "")
+        header = "\n\nVerified facts (pinned ledger):\n"
+        budget = None if max_extra_chars is None else max(0, int(max_extra_chars))
+        used = len(header)
+        lines: list[str] = []
+        for fact in missing[:limit]:
+            line = f"- {_visible_text(fact)}"
+            cost = len(line) + 1
+            if budget is not None:
+                room = budget - used - 1
+                if room <= 0:
+                    break
+                if cost > room:
+                    if not lines and room > 24:
+                        lines.append(line[:room])
+                    break
+            lines.append(line)
+            used += cost
+        if not lines:
+            return base
+        return (base + header + "\n".join(lines)).strip()
 
     def to_dict(self) -> dict:
         return {"facts": [f.to_dict() for f in self._facts.values()],
@@ -147,12 +178,38 @@ class ContextFactLedger:
     @classmethod
     def from_dict(cls, data: dict | None) -> "ContextFactLedger":
         data = data if isinstance(data, dict) else {}
-        ledger = cls(max_facts=int(data.get("max_facts") or 200),
-                     max_chars=int(data.get("max_chars") or 20000))
+        try:
+            max_facts = int(data.get("max_facts") or 200)
+        except (TypeError, ValueError):
+            max_facts = 200
+        try:
+            max_chars = int(data.get("max_chars") or 20000)
+        except (TypeError, ValueError):
+            max_chars = 20000
+        ledger = cls(max_facts=max(1, min(max_facts, 5000)),
+                     max_chars=max(200, min(max_chars, 500000)))
         for row in data.get("facts") or []:
             if isinstance(row, dict):
-                ledger.add(ContextFact(**{k: v for k, v in row.items()
-                                          if k in ContextFact.__dataclass_fields__}))
+                if not isinstance(row.get("kind"), str) or not isinstance(row.get("key"), str) \
+                        or not isinstance(row.get("text"), str):
+                    continue
+                provenance = row.get("provenance")
+                if not isinstance(provenance, (list, tuple)):
+                    provenance = []
+                provenance = [item for item in provenance if isinstance(item, int)]
+                try:
+                    confidence = float(row.get("confidence", 1.0))
+                except (TypeError, ValueError):
+                    confidence = 1.0
+                conflict = row.get("conflict_with")
+                if not isinstance(conflict, (list, tuple)):
+                    conflict = []
+                ledger.add(ContextFact(
+                    kind=row["kind"], key=row["key"], text=row["text"],
+                    provenance=provenance, pinned=bool(row.get("pinned", False)),
+                    confidence=confidence, source_kind=str(row.get("source_kind") or "deterministic"),
+                    conflict_with=[str(item) for item in conflict],
+                    fact_id=str(row.get("fact_id") or "")))
         return ledger
 
     def drift_report(self, summary: str | None = None) -> dict:
@@ -170,7 +227,7 @@ class ContextFactLedger:
             seq = getattr(event, "seq", None)
             if isinstance(seq, int):
                 data = getattr(event, "data", {}) or {}
-                haystack = " ".join(str(data.get(k, "")) for k in ("text", "content"))
+                haystack = _norm_text(" ".join(str(data.get(k, "")) for k in ("text", "content")))
                 by_seq[seq] = haystack
         invalid = []
         valid = []
@@ -179,12 +236,12 @@ class ContextFactLedger:
                 invalid.append(fact.fact_id)
                 continue
             ok = True
+            probe = _norm_text(fact.text)
             for seq in fact.provenance:
                 haystack = by_seq.get(seq)
                 if haystack is None:
                     ok = False
                     break
-                probe = fact.text[:40]
                 if probe and probe not in haystack:
                     ok = False
                     break
@@ -199,3 +256,28 @@ class ContextFactLedger:
             if self._facts.pop(fact_id, None) is not None:
                 removed += 1
         return removed
+
+    def save_atomic(self, path) -> None:
+        """Atomically persist the ledger (0600, tmp + fsync + replace)."""
+        import json
+        import os
+        import pathlib
+        import uuid
+        target = pathlib.Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_name(f".{target.name}.{uuid.uuid4().hex[:8]}.tmp")
+        payload = json.dumps(self.to_dict(), ensure_ascii=False, indent=2)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(payload)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, target)
+        except Exception:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise

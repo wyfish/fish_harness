@@ -65,7 +65,11 @@ def apply_patch_tool(tc, args):
 
 def shell(tc, args):
     command = args["command"]
-    timeout = int(args.get("timeout") or 30)
+    try:
+        timeout = int(args.get("timeout") or 30)
+    except (TypeError, ValueError):
+        timeout = 30
+    timeout = max(1, min(timeout, 600))
     cwd = str(pathlib.Path(tc.cwd).resolve())
     home = pathlib.Path.home()
     policy = SandboxPolicy(

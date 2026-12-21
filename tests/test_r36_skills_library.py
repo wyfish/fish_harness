@@ -117,19 +117,6 @@ class DesktopSkillAuthoringAPITests(unittest.TestCase):
         self.assertIn("already", err["error"])
         status, err = self.call("POST", "/skills", {"name": "bad name", "description": "x", "content": "y"})
         self.assertEqual(status, 400)
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_desktop_ui_exposes_new_edit_and_full_text_controls(self):
-        views = (DESKTOP / "Views2.swift").read_text(encoding="utf-8")
-        client = (DESKTOP / "APIClient.swift").read_text(encoding="utf-8")
-        for text in ["Button(\"新建技能\")", "新增技能", "新建技能", "editDraft", "保存修改",
-                     "搜索已安装技能与技能源（名称、描述、全文）…"]:
-            self.assertIn(text, views, f"Views2 missing {text}")
-        for text in ["func createSkill(", "func updateSkillContent("]:
-            self.assertIn(text, client, f"APIClient missing {text}")
-
-
 class LibrarySemanticSearchTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

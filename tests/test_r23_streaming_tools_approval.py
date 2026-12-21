@@ -289,49 +289,5 @@ class StreamingUIDesktopSourceTests(unittest.TestCase):
         self.loop = (ROOT / "src/fish_harness/loop.py").read_text(encoding="utf-8")
         self.jobs = (ROOT / "src/fish_harness/stream_jobs.py").read_text(encoding="utf-8")
         self.api = (ROOT / "src/fish_harness/desktop_api.py").read_text(encoding="utf-8")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_stream_models_client_and_app_wiring(self):
-        for text in ["struct ChatToolCall", "var reasoning: String?", "var toolCalls: [ChatToolCall]",
-                     "var streaming: Bool", "struct RunHandle", "struct RunApproval",
-                     "struct RunStatusResponse", "var boolValue: Bool?", "var objectValue:"]:
-            self.assertIn(text, self.models)
-        for text in ["startSessionChatStream", "runStatus", "runApproval", "interruptRun", "steerRun",
-                     "/chat/stream", "/runs/", "/approvals/", "/interrupt", "/steer"]:
-            self.assertIn(text, self.client)
-        for text in ["activeRunId", "runApprovals", "applyStreamEvent", "applyToolResult", "parsedToolCalls",
-                     "stopChat", "decideApproval", "startSessionChatStream", "streamRunEvents",
-                     "assistant_delta", "reasoning_delta", "assistant_message", "tool_result",
-                     "正在停止生成…", "已允许工具调用", "已拒绝工具调用"]:
-            self.assertIn(text, self.app, f"FishHarnessApp missing {text}")
-        for text in ["def complete_stream", '"stream": True', "reasoning_content",
-                     "calls_by_index", "on_delta", "on_reasoning"]:
-            self.assertIn(text, self.providers, f"providers.py missing {text}")
-        for text in ["stream_responses", "assistant_delta", "reasoning_delta", "complete_stream"]:
-            self.assertIn(text, self.loop, f"loop.py missing {text}")
-        for text in ["class TurnJobManager", "approval_handler", "approval_request", "def decide",
-                     "def interrupt", "def steer", "pending_approvals", "stream_responses"]:
-            self.assertIn(text, self.jobs, f"stream_jobs.py missing {text}")
-        for text in ["_TURN_JOBS", 'segs[3] == "stream"', '"runs"',
-                     'segs[2] == "approvals"', 'segs[2] == "interrupt"', 'segs[2] == "steer"']:
-            self.assertTrue(text in self.api, f"desktop_api.py missing {text}")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_stream_ui_tool_cards_approval_and_stop(self):
-        for text in ["struct ApprovalCard", "struct ToolCallCard", "需要审批", "允许", "拒绝",
-                     "允许工具调用", "拒绝工具调用", "运行中…", "失败", "完成", "思考过程"]:
-            if text == "思考过程":
-                continue
-            self.assertIn(text, self.composer, f"ComposerExtras missing {text}")
-        for text in ["struct MessageBubble", "思考过程", "ToolCallCard(call: call)", "正在生成…",
-                     ".font(FishFont.body)", "message.toolCalls"]:
-            self.assertIn(text, self.views, f"Views missing {text}")
-        for text in ["ApprovalCard(approval: approval)", "decideApproval(approval, allow: allow)",
-                     "model.stopChat()", "停止生成", "停止生成", "model.runApprovals", "stop.fill"]:
-            self.assertIn(text, self.shell, f"ShellViews missing {text}")
-
-
 if __name__ == "__main__":
     unittest.main()

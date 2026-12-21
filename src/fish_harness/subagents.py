@@ -44,6 +44,8 @@ class BackgroundHandle:
         self._thread.join(timeout)
         if "error" in self._holder:
             raise self._holder["error"]
+        if self._thread.is_alive() and "result" not in self._holder:
+            return SubagentResult(status="timeout")
         return self._holder.get("result", SubagentResult(status="failed"))
 
 
@@ -101,6 +103,21 @@ class SubagentManager:
         if hooks is not None:
             hooks.run("subagent_start", {"goal": goal, "role": role, "depth": self.depth + 1})
         child_kernel = self.runtime.kernel.child(f"subagent:{role}")
+        try:
+            # Detach from the parent's child list so long-running processes do
+            # not accumulate dead child contexts; dispose it when the run ends.
+            self.runtime.kernel._children.remove(child_kernel)
+        except (AttributeError, ValueError):
+            pass
+        try:
+            from .kernel import StopPropagation
+
+            def _block_bubble(event=None):
+                raise StopPropagation()
+
+            child_kernel.on("thread/event", _block_bubble)
+        except Exception:
+            pass
         registry = ToolRegistry()
         for name in names:
             tool = self.runtime.registry.get(name)
@@ -116,6 +133,8 @@ class SubagentManager:
             parent_id = parent_log.session_id
             self.runtime.session_id = parent_id
         session = child.sessions.create(cwd=str(child.cwd), model=model, parent_id=parent_id)
+        child.session_id = session.session_id
+        child._fact_ledger = None
 
         builder = PromptBuilder()
         for section in default_sections(cwd=str(child.cwd), model=model):
@@ -137,6 +156,10 @@ class SubagentManager:
             finished = thread.wait_idle(timeout=float(child.config.get("subagent_timeout", 30)))
         finally:
             thread.stop(timeout=3)
+            try:
+                child_kernel.dispose()
+            except Exception:
+                pass
         summary = session.last_assistant_text()
         status = "completed" if finished else "timeout"
         if hooks is not None:

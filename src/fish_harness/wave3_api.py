@@ -17,7 +17,6 @@ from datetime import datetime, timezone
 
 from . import settings
 
-
 def _git_cmd(args, cwd, timeout=20.0):
     return subprocess.run(["git"] + args, cwd=str(cwd), capture_output=True,
                           text=True, timeout=timeout)
@@ -356,10 +355,11 @@ def _creator(console, home, query, method, segs, body):
         files["SKILL.md"] = render_skill(name, description,
             "# " + name + "\n\n" + instructions + "\n")
     elif kind == "plugin":
-        files["plugin.yaml"] = (f"name: {name}\nversion: 1.0.0\ndescription: {description}\n"
+        quoted = json.dumps(description, ensure_ascii=False)
+        files["plugin.yaml"] = (f"name: {name}\nversion: 1.0.0\ndescription: {quoted}\n"
                                 "kind: standalone\n")
         files["__init__.py"] = ("def register(ctx):\n"
-                                f"    \"\"\"{description}\"\"\"\n"
+                                f"    {quoted}\n"
                                 "    return None\n")
     else:
         return 400, {"error": "kind must be skill or plugin"}

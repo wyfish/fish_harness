@@ -461,14 +461,28 @@ def _sessions(console, home, query, method, segs, body):
             except Exception:
                 pass
         index.sync()
-        data = next((event.data for event in reversed(events) if event.type == "compaction"), {}) or {}
-        return 200, {"ok": True, "session_id": sid, "engine": data.get("engine", "legacy"),
-                     "summary": data.get("summary", ""),
-                     "tokens_before": data.get("tokens_before"),
-                     "tokens_after": data.get("tokens_after"),
-                     "summarized_messages": data.get("summarized_messages"),
-                     "pruned_tool_results": data.get("pruned_tool_results"),
-                     "forgotten_seqs": data.get("forgotten_seqs", [])}
+        final_event = events[-1] if events else None
+        compaction_event = next((event for event in reversed(events)
+                                 if event.type == "compaction"), None)
+        failure_event = next((event for event in reversed(events)
+                              if event.type in ("compaction_blocked", "compaction_failed",
+                                                "compaction_skipped")), None)
+        data = (compaction_event.data if compaction_event is not None else {}) or {}
+        ok = compaction_event is not None
+        response = {"ok": ok, "session_id": sid, "engine": data.get("engine", "legacy"),
+                    "summary": data.get("summary", ""),
+                    "tokens_before": data.get("tokens_before"),
+                    "tokens_after": data.get("tokens_after"),
+                    "summarized_messages": data.get("summarized_messages"),
+                    "pruned_tool_results": data.get("pruned_tool_results"),
+                    "forgotten_seqs": data.get("forgotten_seqs", [])}
+        if not ok:
+            failure_data = (failure_event.data if failure_event is not None else {}) or {}
+            response["reason"] = str(failure_data.get("reason") or "no_compaction_event")
+            response["message"] = str(failure_data.get("message") or "")
+            response["stage"] = str(failure_data.get("stage") or "")
+            response["remediation"] = str(failure_data.get("remediation") or "")
+        return 200, response
     return None
 
 
@@ -1085,6 +1099,10 @@ def _enrich_provider(home, name: str, entry: dict, cfg: dict) -> dict:
     from . import hermes_catalog
 
     enriched = dict(entry)
+    # Never echo inline secrets; expose only presence + key status.
+    if "api_key" in enriched:
+        enriched.pop("api_key", None)
+        enriched["has_inline_api_key"] = True
     base = str(entry.get("base_url") or entry.get("api") or "")
     if base:
         enriched["base_url"] = base
@@ -1122,10 +1140,23 @@ def _providers(console, home, query, method, segs, body):
         base_url = str(body.get("base_url") or body.get("api") or "").strip()
         if not name or not base_url:
             return 400, {"error": "name and base_url are required"}
+        from .permissions import validate_outbound_url
+        try:
+            validate_outbound_url(base_url)
+        except ValueError as exc:
+            return 400, {"error": f"invalid base_url: {exc}"}
         key_env = str(body.get("key_env") or "").strip()
         api_key = str(body.get("api_key") or "").strip()
         if api_key and not key_env:
             key_env = "".join(ch if ch.isalnum() else "_" for ch in name.upper()) + "_API_KEY"
+        if key_env:
+            if not re.fullmatch(r"[A-Z][A-Z0-9_]*", key_env):
+                return 400, {"error": "key_env must be an upper-case env var name"}
+            existing = settings.load_home_config(home).get("providers") or {}
+            if not api_key and any(isinstance(item, dict)
+                                   and str(item.get("key_env") or "") == key_env
+                                   for item in existing.values()):
+                return 400, {"error": "key_env is already used by another provider"}
         entry = models.add_provider(home, name, base_url=base_url, key_env=key_env,
                                     default_model=str(body.get("default_model") or ""),
                                     models=body.get("models"), api_mode=str(body.get("api_mode") or ""))
@@ -1133,11 +1164,47 @@ def _providers(console, home, query, method, segs, body):
             settings.set_dotenv_value(home, key_env, api_key)
         return 201, _enrich_provider(home, name, entry, cfg)
     if len(segs) == 2 and method == "PUT":
+        from .permissions import validate_outbound_url
+        all_providers = settings.load_home_config(home).get("providers") or {}
+        before = all_providers.get(segs[1]) or {}
         fields = {key: body.get(key) for key in ("base_url", "api", "key_env", "default_model",
                                                  "model", "api_mode", "name") if body.get(key) not in (None, "")}
         if "models" in body and body["models"] is not None:
             fields["models"] = body["models"]
+        new_url = str(fields.get("base_url") or fields.get("api") or "").strip()
+        if new_url:
+            try:
+                validate_outbound_url(new_url)
+            except ValueError as exc:
+                return 400, {"error": f"invalid base_url: {exc}"}
+        old_base = str(before.get("base_url") or before.get("api") or "")
+        endpoint_changed = bool(new_url and old_base and new_url != old_base)
+        new_key_env = str(fields.get("key_env") or "").strip()
+        if new_key_env:
+            if not re.fullmatch(r"[A-Z][A-Z0-9_]*", new_key_env):
+                return 400, {"error": "key_env must be an upper-case env var name"}
+            if endpoint_changed and new_key_env != str(before.get("key_env") or ""):
+                return 400, {"error": "cannot change base_url and key_env in the same request"}
+            if any(name != segs[1] and isinstance(item, dict)
+                   and str(item.get("key_env") or "") == new_key_env
+                   for name, item in all_providers.items()):
+                return 400, {"error": "key_env is already used by another provider"}
         entry = models.update_provider(home, segs[1], fields)
+        new_base = str(entry.get("base_url") or entry.get("api") or "")
+        if endpoint_changed or (old_base and new_base and old_base != new_base):
+            # A changed endpoint must not inherit the previously stored key.
+            key_env = str(before.get("key_env") or "").strip()
+            shared = any(name != segs[1] and isinstance(item, dict)
+                         and str(item.get("key_env") or "") == key_env
+                         for name, item in all_providers.items())
+            if key_env and not shared:
+                settings.delete_dotenv_value(home, key_env)
+            data = settings.load_home_config(home)
+            providers = data.get("providers") or {}
+            if isinstance(providers.get(segs[1]), dict):
+                providers[segs[1]].pop("api_key", None)
+                settings.save_home_config(home, data)
+                entry = providers[segs[1]]
         return 200, {"entry": _enrich_provider(home, segs[1], entry, cfg)}
     if len(segs) == 3 and method == "POST" and segs[2] == "models":
         if isinstance(body.get("models"), list) and body.get("models"):
@@ -1239,20 +1306,81 @@ def _profiles(console, home, query, method, segs, body):
     return None
 
 
+def _is_secret_key(name: str) -> bool:
+    norm = str(name or "").strip().lower().replace("-", "_")
+    if not norm:
+        return False
+    if norm in ("key_env", "api_key_env", "token_env", "token_budget", "max_tokens"):
+        return False
+    if norm.endswith("_env"):
+        return False
+    if norm in ("auth", "authorization", "api_key", "apikey", "api_key_env", "token", "secret",
+                "password", "passwd", "client_secret", "auth_key", "bearer", "cookie"):
+        return True
+    return any(part in norm for part in ("api_key", "apikey", "client_secret", "secret",
+                                         "password", "passwd", "token", "authorization",
+                                         "auth_key", "bearer")) or norm.endswith("_key")
+
+
+def _redact_config(value, key: str = ""):
+    """Redact credential-shaped values before returning config over HTTP."""
+    if isinstance(value, dict):
+        return {str(k): _redact_config(v, str(k)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_redact_config(item, key) for item in value]
+    if isinstance(value, str) and value and _is_secret_key(key):
+        return "***"
+    return value
+
+
+_SECRET_KEYS = ("api_key", "apikey", "token", "secret", "password", "authorization",
+                "auth", "headers", "env", "client_secret")
+
+
+def _merge_masked(new, old):
+    """Keep existing secret values when the client echoes back the '***' mask."""
+    if new == "***":
+        return old if old is not None else new
+    if isinstance(new, dict):
+        old_dict = old if isinstance(old, dict) else {}
+        return {str(k): _merge_masked(v, old_dict.get(k) if isinstance(old_dict, dict) else None)
+                for k, v in new.items()}
+    if isinstance(new, list):
+        old_list = old if isinstance(old, list) else []
+        merged = []
+        for index, item in enumerate(new):
+            previous = old_list[index] if index < len(old_list) else None
+            merged.append(_merge_masked(item, previous))
+        return merged
+    return new
+
+
+def _nested_current(current, key: str):
+    node = current
+    for part in str(key or "").split("."):
+        if isinstance(node, dict) and part in node:
+            node = node[part]
+        else:
+            return None
+    return node
+
+
 def _config(console, home, query, method, segs, body):
     if method == "GET" and len(segs) == 1:
-        return 200, settings.load_home_config(home)
+        return 200, _redact_config(settings.load_home_config(home))
     if method == "GET" and len(segs) == 2 and segs[1] == "schema":
         from .configschema import build_config_schema
 
         raw = settings.load_home_config(home)
         effective = load_config(console.cwd, home=str(home), env=dict(os.environ))
-        return 200, build_config_schema(raw, effective)
+        return 200, build_config_schema(_redact_config(raw), effective)
     if method == "POST" and segs[1] == "set":
         key = body.get("key")
         if not key:
             return 400, {"error": "key is required"}
-        settings.set_config_value(home, str(key), body.get("value"))
+        current = settings.load_home_config(home)
+        value = _merge_masked(body.get("value"), _nested_current(current, str(key)))
+        settings.set_config_value(home, str(key), value)
         return 200, {"ok": True}
     if method == "POST" and segs[1] == "unset":
         key = body.get("key")

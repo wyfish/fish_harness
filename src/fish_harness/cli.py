@@ -769,17 +769,25 @@ def cmd_desktop_backend(args) -> int:
 
 
 def cmd_desktop(args) -> int:
+    import secrets
     from .webui import ConsoleServer
     config, cwd, home = _resolve(args)
+    token = getattr(args, "token", None) or os.environ.get("FISH_CONSOLE_TOKEN")
+    generated = False
+    if not token:
+        token = secrets.token_urlsafe(32)
+        generated = True
     console = ConsoleServer(home, cwd, config=config,
                             host=getattr(args, "host", None) or "127.0.0.1",
                             port=int(getattr(args, "port", 8765) or 8765),
-                            token=getattr(args, "token", None) or os.environ.get("FISH_CONSOLE_TOKEN"))
+                            token=token, require_auth=True)
     if getattr(args, "overview", False):
         print(json.dumps(console.overview(), ensure_ascii=False, indent=2))
         return 0
     port = console.start()
     print(f"fish_harness console listening on http://{console.host}:{port}")
+    if generated:
+        print(f"console token (use ?token=... or X-Fish-Token): {console.token}")
     try:
         if console.thread is not None:
             console.thread.join()
@@ -969,8 +977,10 @@ def cmd_gateway(args) -> int:
             if kind in ("filequeue", "file"):
                 gateway.register_adapter(FileQueueAdapter(home, name))
             elif kind == "webhook":
-                adapter = WebhookAdapter(name)
-                adapter.start(str((spec or {}).get("host", "127.0.0.1")), int((spec or {}).get("port", 0)))
+                spec_dict = spec if isinstance(spec, dict) else {}
+                auth_key = str(spec_dict.get("auth_key") or os.environ.get("FISH_WEBHOOK_AUTH_KEY") or "")
+                adapter = WebhookAdapter(name, auth_key=auth_key)
+                adapter.start(str(spec_dict.get("host", "127.0.0.1")), int(spec_dict.get("port", 0)))
                 gateway.register_adapter(adapter)
             elif kind == "memory":
                 gateway.register_adapter(MemoryAdapter(name))

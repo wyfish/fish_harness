@@ -198,12 +198,18 @@ class TransactionProtocolTests(unittest.TestCase):
             base = pathlib.Path(tmp)
 
             def setup(log):
+                from fish_harness.context_runtime import boot_id, register_compaction
                 log.append("compaction/start", compaction_id="active-1", trigger="manual",
                            base_generation=0, base_seq=log.events[-1].seq,
-                           owner={"pid": os.getpid(), "boot_id": "current"})
+                           owner={"pid": os.getpid(), "boot_id": boot_id()})
+                register_compaction("active-1")
 
-            result = _run_compact(base, MockProvider([{"text": "SHOULD-NOT-COMMIT"}]),
-                                  log_setup=setup)
+            try:
+                result = _run_compact(base, MockProvider([{"text": "SHOULD-NOT-COMMIT"}]),
+                                      log_setup=setup)
+            finally:
+                from fish_harness.context_runtime import unregister_compaction
+                unregister_compaction("active-1")
             events = result["events"]
             self.assertFalse([e for e in events if e.type == "compaction"])
             skipped = [e for e in events if e.type == "compaction_skipped"]

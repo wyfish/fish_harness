@@ -126,18 +126,5 @@ class TelegramAdapterTests(unittest.TestCase):
         self.assertIn("not found", result.error.lower())
 
 
-class SnapshotCapabilitySourceTests(unittest.TestCase):
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_in_app_snapshot_hook_and_telegram_cli_wiring(self):
-        app = (DESKTOP / "FishHarnessApp.swift").read_text(encoding="utf-8")
-        for text in ["FISH_SNAPSHOT_PATH", "bitmapImageRepForCachingDisplay",
-                     "cacheDisplay(in:", "representation(using: .png", "captureSnapshotIfRequested"]:
-            self.assertIn(text, app, f"FishHarnessApp missing {text}")
-        cli = (ROOT / "src" / "fish_harness" / "cli.py").read_text(encoding="utf-8")
-        for text in ["TelegramAdapter", 'kind == "telegram"', "TELEGRAM_BOT_TOKEN"]:
-            self.assertIn(text, cli, f"cli missing {text}")
-
-
 if __name__ == "__main__":
     unittest.main()

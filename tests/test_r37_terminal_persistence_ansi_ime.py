@@ -98,45 +98,5 @@ class TerminalPersistenceAndSurfaceSourceTests(unittest.TestCase):
         self.panel = (DESKTOP / "WorkspacePanelViews.swift").read_text(encoding="utf-8")
         self.surface = (DESKTOP / "TerminalSurfaceView.swift").read_text(encoding="utf-8")
         self.terminals = (ROOT / "src" / "fish_harness" / "terminals.py").read_text(encoding="utf-8")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_layout_is_persisted_restored_and_cleared_on_empty(self):
-        for text in ["struct TerminalLayoutEntry", "struct TerminalLayoutState",
-                     "fish.layout.terminalLayout", "func saveTerminalLayout()",
-                     "func restoreTerminalLayoutIfNeeded() async", "didRestoreTerminalLayout",
-                     "await restoreTerminalLayoutIfNeeded()", "TerminalLayoutState(entries:",
-                     "activeIndex:", "splitIndex:"]:
-            self.assertIn(text, self.models + "\n" + self.app, f"missing {text}")
-        for call in ["await startTerminal()", "func closeTerminalTab("]:
-            self.assertIn(call, self.app)
-        self.assertIn("saveTerminalLayout()", self.app)
-        self.assertIn("if terminalTabs.isEmpty {\n            activeTerminalId = nil", self.app)
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_styled_stream_is_wired_end_to_end(self):
-        for text in ['"styled"', '"styled_cursor"', "styledSince"]:
-            self.assertIn(text, self.client + "\n" + self.app + "\n" + self.terminals)
-        for text in ["var styled: String = \"\"", "var styledCursor: Int = 0",
-                     "var styled: String?", "var styled_cursor: Int?"]:
-            self.assertIn(text, self.models, f"Models missing {text}")
-        for text in ["styled: tab.styled", "styled: styled", "AnsiTextRenderer",
-                     "parseSGR", "NSAttributedString", "textView.textStorage?.setAttributedString",
-                     "NSFontManager.shared.convert"]:
-            self.assertIn(text, self.surface + "\n" + self.panel, f"surface missing {text}")
-
-    @unittest.skip("r57: legacy Swift desktop retired; Electron migration covers this UI")
-    @_guarded
-    def test_ime_composition_and_key_routing(self):
-        for text in ["override func insertText(_ string: Any, replacementRange: NSRange)",
-                     "override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange)",
-                     "override func unmarkText()", "override func hasMarkedText() -> Bool",
-                     "override func markedRange() -> NSRange", "override func selectedRange() -> NSRange",
-                     "override func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect",
-                     "interpretKeyEvents([event])", "markedText", "NSNotFound"]:
-            self.assertIn(text, self.surface, f"TerminalSurfaceView missing {text}")
-
-
 if __name__ == "__main__":
     unittest.main()
