@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DesktopConfig, FishAPI } from './api'
 import RightPanel, { type RightTab } from './RightPanel'
 import Markdown from './Markdown'
+import { filterCommands, formatHelp, parseSlash, type CommandDef } from './slash'
 import { Badge, Empty, PageHeader, Pre, confirmDanger, promptText, short, useLocalState, type Notify } from './ui'
 
 type Message = {
@@ -100,6 +101,8 @@ export default function Chat(props: ChatProps) {
   const [mode, setMode] = useState('standard')
   const [modelsInfo, setModelsInfo] = useState<any>(null)
   const [agents, setAgents] = useState<any[]>([])
+  const [commands, setCommands] = useState<CommandDef[]>([])
+  const [reasoningLevels, setReasoningLevels] = useState<string[]>([])
   const [schema, setSchema] = useState<any>(null)
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [showPlus, setShowPlus] = useState(false)
@@ -133,6 +136,9 @@ export default function Chat(props: ChatProps) {
     } catch (err: any) { setError(err.message) }
   }
   useEffect(() => { void load() }, [])
+  useEffect(() => {
+    api.commands().then((res) => { setCommands(res?.commands || []); setReasoningLevels(res?.reasoning_levels || []) }).catch(() => {})
+  }, [])
 
   useEffect(() => {
     if (!openSessionRequest) return
@@ -327,24 +333,139 @@ export default function Chat(props: ChatProps) {
     localStorage.removeItem('fish.currentSession')
   }
 
+  const pushSystem = (text: string) => setMessages((prev) => [...prev, { role: 'system', text }])
+
+  const runCommand = async (def: CommandDef, arg: string) => {
+    const name = def.name
+    if (name === '/help') { pushSystem(formatHelp(commands)); return }
+    if (name === '/new') { newChat(); return }
+    if (name === '/side') { setRightVisible(true); setRightTab('side'); return }
+    if (name === '/compact') {
+      if (!sessionId) { notify('当前没有会话可压缩'); return }
+      try {
+        const res = await api.compactSession(sessionId, arg)
+        const line = res.ok === false
+          ? `压缩未执行：${res.reason || res.message || '未知原因'}`
+          : `已压缩：${res.tokens_before ?? '?'} → ${res.tokens_after ?? '?'} tokens`
+        notify(line); pushSystem(line)
+        await reloadDetail(sessionId)
+      } catch (err: any) { setError(err.message) }
+      return
+    }
+    if (name === '/title') {
+      if (!sessionId) { notify('当前没有会话'); return }
+      if (!arg) {
+        const row = sessions.find((item) => item.id === sessionId)
+        pushSystem(`title: ${row?.title || ''}`)
+        return
+      }
+      try {
+        await api.renameSession(sessionId, arg)
+        notify(`标题已设为：${arg}`); pushSystem(`title -> ${arg}`)
+        await refreshAll()
+      } catch (err: any) { setError(err.message) }
+      return
+    }
+    if (name === '/fork') {
+      if (!sessionId) { notify('当前没有会话'); return }
+      try {
+        const child = await api.forkSession(sessionId)
+        notify('已分叉会话')
+        await refreshAll()
+        setSessionId(child.id)
+      } catch (err: any) { setError(err.message) }
+      return
+    }
+    if (name === '/skills') {
+      try {
+        const entries = await api.skills(arg)
+        const rows = (entries || []).slice(0, 30).map((entry: any) => `${entry.name}: ${entry.description || ''}`)
+        const total = (entries || []).length
+        pushSystem(rows.length ? [`技能 (${total})：`, ...rows, ...(total > rows.length ? [`… 其余 ${total - rows.length} 个`] : [])].join('\n') : '没有匹配的技能')
+      } catch (err: any) { setError(err.message) }
+      return
+    }
+    if (name === '/model') {
+      if (!arg) { pushSystem(`model: ${model || '默认'} (provider: ${provider || '默认'})`); return }
+      setModel(arg)
+      try {
+        if (sessionId) await api.updateSessionSettings(sessionId, { model: arg })
+        pushSystem(`model -> ${arg}`)
+        notify(`模型：${arg}`)
+      } catch (err: any) { setError(err.message) }
+      return
+    }
+    if (name === '/reasoning') {
+      const allowed = reasoningLevels.length ? reasoningLevels : ['default', 'none', 'minimal', 'low', 'medium', 'high', 'xhigh']
+      if (!arg) { pushSystem(`reasoning: ${reasoningEffort || 'default'}`); return }
+      const level = arg.toLowerCase()
+      if (!allowed.includes(level)) { notify(`无效推理强度：${arg}（可用：${allowed.join('|')}）`); return }
+      const value = level === 'default' ? '' : level
+      setReasoningEffort(value)
+      try {
+        if (sessionId) await api.updateSessionSettings(sessionId, { reasoning_effort: value })
+        pushSystem(`reasoning -> ${level}`)
+      } catch (err: any) { setError(err.message) }
+      return
+    }
+    if (name === '/status') {
+      const row = sessions.find((item) => item.id === sessionId)
+      const messageCount = row?.message_count ?? messages.filter((item) => item.role === 'user' || item.role === 'assistant').length
+      pushSystem([
+        `session: ${sessionId || '—'}`,
+        `title: ${row?.title || '—'}`,
+        `model: ${model || '默认'}  provider: ${provider || '默认'}`,
+        `reasoning: ${reasoningEffort || 'default'}`,
+        `agent: ${agent || '默认'}  工作区: ${workspace || '当前目录'}`,
+        `messages: ${messageCount}`,
+      ].join('\n'))
+      return
+    }
+    if (name === '/usage') {
+      if (!sessionId) { notify('当前没有会话'); return }
+      try {
+        const report = await api.contextReport(sessionId)
+        const usage = report.usage || {}
+        const lines = [
+          `context: ${report.total_tokens ?? '?'} / ${report.context_window ?? '?'} tokens (ratio ${report.ratio ?? '?'})`,
+          `history: ${report.history_messages ?? '?'} msgs / ${report.history_tokens ?? '?'} tokens`,
+          ...(usage.total_tokens != null ? [`provider usage: ${usage.total_tokens} tokens`] : []),
+          ...(report.last_compaction ? [`last compaction: ${report.last_compaction.tokens_before} -> ${report.last_compaction.tokens_after}`] : []),
+        ]
+        pushSystem(lines.join('\n'))
+      } catch (err: any) { setError(err.message) }
+      return
+    }
+    if (name === '/export') {
+      if (!sessionId) { notify('当前没有会话'); return }
+      try {
+        const payload = await api.exportSession(sessionId)
+        const blob = new Blob([payload.markdown || ''], { type: 'text/markdown;charset=utf-8' })
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(blob); link.download = payload.filename || `${sessionId}.md`; link.click()
+        URL.revokeObjectURL(link.href)
+        notify('已导出会话'); pushSystem(`exported ${payload.filename || `${sessionId}.md`}`)
+      } catch (err: any) { setError(err.message) }
+      return
+    }
+    notify(`未知命令：${def.name}`)
+  }
+
   const send = async () => {
     const raw = input.trim()
     if ((!raw && !attachments.length) || busy) return
     if (raw.startsWith('/') && !attachments.length) {
-      const [command, ...rest] = raw.split(/\s+/)
-      if (command === '/new') { newChat(); setInput(''); return }
-      if (command === '/compact') {
-        setInput('')
-        if (!sessionId) { notify('当前没有会话可压缩'); return }
+      let defs = commands
+      if (!defs.length) {
         try {
-          const res = await api.compactSession(sessionId, rest.join(' '))
-          notify(`已压缩：${res.tokens_before ?? '?'} → ${res.tokens_after ?? '?'} tokens`)
-          await reloadDetail(sessionId)
-        } catch (err: any) { setError(err.message) }
-        return
+          const res = await api.commands()
+          defs = res?.commands || []
+          setCommands(defs)
+          setReasoningLevels(res?.reasoning_levels || [])
+        } catch { /* fall through to plain message */ }
       }
-      if (command === '/side') { setInput(''); setRightVisible(true); setRightTab('side'); return }
-      if (command === '/help') { setInput(''); notify('可用命令：/new 新对话，/compact [聚焦指令] 压缩上下文，/side 打开侧栏对话'); return }
+      const parsed = parseSlash(raw, defs)
+      if (parsed) { setInput(''); await runCommand(parsed.def, parsed.arg); return }
     }
     const outgoing = composeText(raw, attachments)
     if (raw) {
@@ -452,6 +573,11 @@ export default function Chat(props: ChatProps) {
   }
 
   const modelOptions: any[] = modelsInfo?.models_by_provider?.[provider] || []
+  const slashMatches = useMemo(() => {
+    if (attachments.length) return []
+    if (!/^\/\S*$/.test(input.trim())) return []
+    return filterCommands(commands, input)
+  }, [input, commands, attachments])
   const providerNames: string[] = Array.from(new Set([
     ...(modelsInfo?.providers || []).map((item: any) => String(item).replace(/^custom:/, '')),
     ...Object.keys(modelsInfo?.models_by_provider || {}).map((item: string) => item.replace(/^custom:/, '')),
@@ -532,8 +658,19 @@ export default function Chat(props: ChatProps) {
                 ))}
               </div>
             )}
+            {slashMatches.length > 0 && (
+              <div className="slash-menu" role="listbox" aria-label="斜杠命令">
+                {slashMatches.map((command) => (
+                  <button key={command.name} type="button" role="option" className="slash-item"
+                    onMouseDown={(e) => { e.preventDefault(); setInput(`${command.name} `) }}>
+                    <span className="slash-name">{command.name}{command.args ? ` ${command.args}` : ''}</span>
+                    <span className="muted small">{command.aliases?.length ? `${command.aliases.join(' ')} · ` : ''}{command.description}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="composer">
-              <textarea aria-label="消息输入" value={input} placeholder="给 Fish 发消息…（Enter 发送，Shift+Enter 换行，/compact 压缩）"
+              <textarea aria-label="消息输入" value={input} placeholder="给 Fish 发消息…（Enter 发送，Shift+Enter 换行，/help 查看命令）"
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send() }

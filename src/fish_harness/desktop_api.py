@@ -2256,6 +2256,14 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
             return 200, overview
         if head == "doctor" and method == "GET":
             return 200, _doctor(console, home, query)
+        if head == "commands":
+            if method != "GET":
+                return 405, {"error": "method not allowed"}
+            from . import commands as slash_commands
+            surface = _first(query, "surface")
+            if surface not in (None, "", "cli", "desktop"):
+                return 400, {"error": f"unknown surface: {surface}"}
+            return 200, slash_commands.payload(surface or None)
         if head == "chat" and method == "POST":
             text = str(body.get("text", ""))
             if not text:

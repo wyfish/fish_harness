@@ -64,6 +64,29 @@ OPENAI_BASE_URL=https://api.example.com/v1 OPENAI_API_KEY=... \
   ./fish run "summarize README.md" --provider openai --model your-model --cwd .
 ```
 
+## Slash commands (CLI REPL + desktop composer)
+
+One registry (`src/fish_harness/commands.py`, served to the desktop via `GET /api/v1/commands`)
+drives `/help`, the CLI REPL and the desktop composer autocomplete (`/` prefix menu):
+
+| Command | Aliases | CLI | Desktop | What it does |
+|---|---|---|---|---|
+| `/help` | | ✓ | ✓ | 列出当前端可用命令 |
+| `/new` | `/reset` | ✓ | ✓ | 新建对话（新会话） |
+| `/compact [指令]` | | ✓ | ✓ | 压缩上下文，可带聚焦指令 |
+| `/title [标题]` | | ✓ | ✓ | 查看或设置当前会话标题 |
+| `/fork` | `/branch` | ✓ | ✓ | 分叉当前会话并切换过去 |
+| `/skills [关键词]` | | ✓ | ✓ | 列出或搜索已安装技能 |
+| `/model [模型名]` | | ✓ | ✓ | 查看或设置当前模型 |
+| `/reasoning [档位]` | | ✓ | ✓ | 查看或设置推理强度（`default`/`none`/`minimal`/`low`/`medium`/`high`/`xhigh`） |
+| `/status` | | ✓ | ✓ | 会话、模型、推理、智能体、消息数 |
+| `/usage` | | ✓ | ✓ | 上下文占用与历史/提供商用量的报告 |
+| `/export` | | ✓ | ✓ | 导出当前会话为 Markdown（CLI 写入当前目录；桌面下载文件） |
+| `/side` | | | ✓ | 打开右侧栏“侧栏对话” |
+| `/quit` | `/exit` `/q` | ✓ | | 退出 REPL |
+
+未识别的 `/...` 输入照常作为普通消息发送；CLI 中 `/export` 写入当前工作目录，桌面端触发浏览器下载。
+
 ## Example: programmatic use
 
 ```python
@@ -887,6 +910,7 @@ src/fish_harness/
   learning.py             skill standards, usage ledger, curator, /learn prompt, learning journal/graph
   desktop_api.py          /api/v1 REST router used by the desktop app
   desktop_backend.py      desktop backend entry (prints FISH_CONSOLE_PORT=)
+  commands.py             slash-command registry shared by CLI REPL + desktop composer
   settings.py models.py profiles.py workspaces.py agents.py conversations.py
   gateway.py im.py scheduler.py skillhub.py pluginsys.py webui.py
 apps/desktop/             Electron + React/TypeScript desktop (唯一桌面主线; electron-builder mac/win/linux)

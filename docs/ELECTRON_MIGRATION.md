@@ -10,7 +10,7 @@
 | `ShellViews.swift` 侧栏、窄窗、状态条 | `src/App.tsx` + `src/styles.css`：主导航（对话/智能体/连接/技能与插件/资源库/例行任务）、工作区浏览器（主导航下方，8px 间距）、底部固定设置、<1024px overlay 侧栏、底部状态条 |
 | `CommandPaletteView.swift` | `src/App.tsx` ⌘K 命令面板：页面跳转、新建对话、添加工作区、切换主题、刷新；⌘N 新对话、⌘, 设置、Esc 关闭 |
 | `AppearanceSettingsView.swift` | 设置 → 外观与键位：深色/浅色、字体缩放 0.85–1.3x、快捷键说明 |
-| `Models.swift` `ChatView` 对话 | `src/Chat.tsx`：流式事件（poll runStatus）、工具调用折叠卡片、审批 allow/deny、停止、排队 steer、压缩、斜杠命令 /new /compact /side /help、输入历史、模式/模型/provider/推理强度/智能体/工作区选择器 |
+| `Models.swift` `ChatView` 对话 | `src/Chat.tsx`：流式事件（poll runStatus）、工具调用折叠卡片、审批 allow/deny、停止、排队 steer、压缩、斜杠命令（共享注册表 `/help /new /compact /title /fork /skills /model /reasoning /status /usage /export` + 桌面专属 `/side`，`/` 前缀自动补全）、输入历史、模式/模型/provider/推理强度/智能体/工作区选择器 |
 | 思考过程显示/`show_reasoning` | `src/Chat.tsx` 仅当 `configSchema.values.show_reasoning === true` 时渲染 reasoning；配置页可切换，默认 false |
 | 附件 + 菜单（文件和照片/链接/文件夹） | `src/Chat.tsx` 附件 chips、@file/@image/@folder/@link 组合文本；`window.fishDesktop.selectFiles/selectDirectory` 原生对话框（preload + IPC） |
 | `SessionMenuViews.swift` / `ChatSessionSidebar` | `src/Chat.tsx` 会话搜索与分组（工作区/当前目录），菜单：重命名、分叉、置顶、未读/已读、归档、复制 ID、移动工作区、删除 |

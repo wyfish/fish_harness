@@ -67,7 +67,7 @@ npm run smoke
 ## r57 全功能迁移与 Swift 移除
 
 - Electron 侧栏：对话 / 智能体 / 连接 / 技能与插件 / 资源库 / 例行任务 + 工作区浏览器（位于主导航下方）+ 固定设置入口；二级页面：概览 / 会话 / 工作区管理 / 模型 / 配置 / 网关 / MCP / 设置（配置档案、外观与键位、项目信任、诊断）。
-- Chat：SSE/轮询流式事件、工具调用卡片、审批 allow/deny、停止、steer 排队、压缩、斜杠命令（/new /compact /side /help）、推理过程默认隐藏（配置 `show_reasoning` 可开启）、附件（文件/照片/链接/文件夹，原生 dialog IPC）、会话分组与菜单（重命名/分叉/置顶/未读/归档/复制 ID/移动工作区/删除）、右侧栏（概览/文件/变更/终端/浏览器/侧栏对话）。
+- Chat：SSE/轮询流式事件、工具调用卡片、审批 allow/deny、停止、steer 排队、压缩、斜杠命令（共享注册表 `/help /new /compact /title /fork /skills /model /reasoning /status /usage /export` + 桌面专属 `/side`，`/` 前缀补全菜单）、推理过程默认隐藏（配置 `show_reasoning` 可开启）、附件（文件/照片/链接/文件夹，原生 dialog IPC）、会话分组与菜单（重命名/分叉/置顶/未读/归档/复制 ID/移动工作区/删除）、右侧栏（概览/文件/变更/终端/浏览器/侧栏对话）。
 - 页面：Agents（分区、人格、模型、工具集、技能、工作区）、Workspaces（目录、附加文件夹、当前工作区、路径解析）、Market（技能安装/编辑/审计/Taps；插件内置/CUA/语音/发现/创造模式/已安装）、MCP（stdio/HTTP、trust、include/exclude、测试、日志、导入）、Connections（应用账号、消息平台、连接器 OAuth）、Gateway（状态/路由/配对/远程设备/消息）、Models（当前模型、模型列表、Providers CRUD、密钥只写、测试、同步、目录搜索、Hermes 导入）、Config（类型化 schema + Raw）、Library（图片/文件/链接预览）、Settings（配置档案、外观/字体缩放、键位、项目信任、诊断）、Sessions/Overview。
 - 删除：`desktop/` 全部 Swift 源、`desktop/Core` SwiftPM、`scripts/build_desktop_app.sh`、`scripts/test_desktop.sh`、`scripts/sign_notarize.sh`、Swift 快照 E2E 脚本与 `dist/FishHarness.app`。
 - CI：Python job 移除 Swift 测试/构建步骤；桌面 matrix 保留 typecheck、vitest、renderer build、stage backend 与 macOS Electron smoke。Electron smoke 实跑：窄窗 400×620 布局、宽窗主导航/工作区区域/右侧 6 标签、14 个页面渲染、`show_reasoning` schema 默认 false、backend overview/chat。

@@ -70,6 +70,7 @@ export class FishAPI {
   // ---- overview / doctor ----
   overview() { return this.get('/overview') }
   doctor() { return this.get('/doctor') }
+  commands(surface = 'desktop') { return this.get('/commands?surface=' + encodePath(surface)) }
 
   // ---- chat / runs ----
   chat(text: string, options: { sessionId?: string; model?: string; provider?: string; agent?: string; workspace?: string; reasoning_effort?: string; attachments?: string[] } = {}) {
