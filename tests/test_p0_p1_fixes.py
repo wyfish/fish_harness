@@ -354,7 +354,7 @@ class ProviderProtocolTests(unittest.TestCase):
              {"role": "tool", "tool_call_id": "t1", "content": "file body"}],
             [{"name": "read_file", "description": "read", "parameters": {"type": "object"}}],
             model="claude-x")
-        self.assertEqual(captured["path"], "/messages")
+        self.assertEqual(captured["path"], "/v1/messages")
         self.assertEqual(captured["headers"].get("x-api-key"), "sk-ant-test")
         self.assertEqual(captured["headers"].get("anthropic-version"), "2023-06-01")
         body = captured["body"]

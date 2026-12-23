@@ -72,6 +72,11 @@ class AppServer:
             return {"thread_id": thread_id, "session_id": thread.session_id}
         if method == "thread/resume":
             session = self.runtime.sessions.open(params["session_id"])
+            existing = self.threads.get(session.session_id)
+            if existing is not None and getattr(existing, "is_alive", lambda: False)():
+                # Never create a second concurrent thread on one session.
+                return {"thread_id": session.session_id, "session_id": session.session_id,
+                        "reused": True}
             thread = self.runtime.create_thread(session=session)
             thread_id = self._register(thread)
             return {"thread_id": thread_id, "session_id": session.session_id}

@@ -199,36 +199,39 @@ class ConsoleServer:
         }
 
     def chat(self, text: str, session_id: str | None = None) -> dict:
-        from .agent import FishRuntime
+        from . import runtime_cache
+        from .platform_utils import file_lock
         from .types import UserInput
 
         config = copy.deepcopy(self.config)
         conversations = ConversationIndex(self.home)
-        runtime = FishRuntime(self.cwd, config=config, home=self.home, provider=None)
-        try:
-            if session_id:
-                session = runtime.sessions.open(session_id)
-            else:
-                row = conversations.create(source="desktop", title=(text or "")[:40],
-                                           cwd=str(self.cwd),
-                                           model=str(config.get("model", "mock-model")),
-                                           provider=str(config.get("provider", "mock")))
-                session = runtime.sessions.open(row["id"])
+        if session_id:
+            sid = str(session_id)
+        else:
+            row = conversations.create(source="desktop", title=(text or "")[:40],
+                                       cwd=str(self.cwd),
+                                       model=str(config.get("model", "mock-model")),
+                                       provider=str(config.get("provider", "mock")))
+            sid = row["id"]
+        lock_path = self.home / "turn_locks" / f"{sid}.lock"
+        with file_lock(lock_path, blocking=False) as locked:
+            if not locked:
+                raise RuntimeError("session busy: another turn is running")
+            runtime, _reused = runtime_cache.get_runtime(
+                session_id=sid, home=self.home, cwd=self.cwd, cfg=config)
+            session = runtime.sessions.open(sid)
             thread = runtime.create_thread(session=session)
             thread.start()
             try:
                 thread.submit(UserInput(text=str(text or "")))
-                thread.wait_idle(timeout=60)
+                idle = thread.wait_idle(timeout=60)
+                if not idle:
+                    raise RuntimeError("turn timed out")
                 reply = thread.log.last_assistant_text()
             finally:
                 thread.stop(timeout=3)
-            conversations.sync()
-            return {"reply": reply, "session_id": thread.log.session_id}
-        finally:
-            try:
-                runtime.mcp.close_all()
-            except Exception:
-                pass
+        conversations.sync()
+        return {"reply": reply, "session_id": thread.log.session_id}
 
     # -- HTTP -------------------------------------------------------------
     def _handler(self):
@@ -345,8 +348,10 @@ class ConsoleServer:
 
             def _body(self) -> dict:
                 length = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(min(length, 2_000_000)) if length > 0 else b""
+                self._raw_body = raw
                 try:
-                    data = json.loads(self.rfile.read(min(length, 2_000_000)) or b"{}")
+                    data = json.loads(raw or b"{}")
                 except ValueError:
                     return {}
                 return data if isinstance(data, dict) else {}
@@ -470,6 +475,31 @@ class ConsoleServer:
                 if path.startswith("/webhook/inbound/"):
                     from .im import Gateway
                     platform = path[len("/webhook/inbound/"):].strip("/")
+                    if platform == "feishu":
+                        if payload.get("encrypt"):
+                            self._json(400, {"error": "encrypted feishu webhook payloads are not supported"})
+                            return
+                        _gw = (console.config.get("gateway") or {}).get("platforms") or {}
+                        _fc = _gw.get("feishu") if isinstance(_gw.get("feishu"), dict) else {}
+                        _encrypt_key = str(_fc.get("encrypt_key") or "")
+                        if _encrypt_key:
+                            _ts = self.headers.get("X-Lark-Timestamp") or ""
+                            _nonce = self.headers.get("X-Lark-Nonce") or ""
+                            _sig = self.headers.get("X-Lark-Signature") or ""
+                            _raw = getattr(self, "_raw_body", b"") or b""
+                            _raw_text = _raw.decode("utf-8", "replace") if isinstance(_raw, (bytes, bytearray)) else str(_raw)
+                            _expected = hashlib.sha256(
+                                (_ts + _nonce + _encrypt_key + _raw_text).encode("utf-8")).hexdigest()
+                            if not _sig or not hmac.compare_digest(_sig, _expected):
+                                try:
+                                    console.audit.record(user=f"webhook:{platform}", role="webhook",
+                                                         method="POST", path=path, status=401,
+                                                         action="webhook_inbound",
+                                                         detail="invalid feishu signature")
+                                except Exception:
+                                    pass
+                                self._json(401, {"error": "invalid feishu signature"})
+                                return
                     _hdr = payload.get("header")
                     header = _hdr if isinstance(_hdr, dict) else {}
                     auth_header = self.headers.get("Authorization") or ""

@@ -315,6 +315,69 @@ class SchedulerFixTests(unittest.TestCase):
             thread.join(2.0)
 
 
+class AnthropicBaseUrlTests(unittest.TestCase):
+    def test_bare_anthropic_base_url_gets_v1_prefix(self):
+        from fish_harness.providers import OpenAICompatProvider
+
+        p = OpenAICompatProvider("https://api.anthropic.com", "sk", "claude",
+                                 api_mode="anthropic_messages")
+        self.assertEqual(p.base_url, "https://api.anthropic.com/v1")
+        p2 = OpenAICompatProvider("https://api.anthropic.com/v1/", "sk", "claude",
+                                  api_mode="anthropic_messages")
+        self.assertEqual(p2.base_url, "https://api.anthropic.com/v1")
+        p3 = OpenAICompatProvider("https://proxy.example/custom", "sk", "claude",
+                                  api_mode="anthropic_messages")
+        self.assertEqual(p3.base_url, "https://proxy.example/custom")
+        p4 = OpenAICompatProvider("https://api.openai.com/v1", "sk", "gpt",
+                                  api_mode="chat_completions")
+        self.assertEqual(p4.base_url, "https://api.openai.com/v1")
+
+
+class FeishuSignatureTests(unittest.TestCase):
+    def _http(self, url, payload, headers=None):
+        import urllib.error
+        import urllib.request
+        data = json.dumps(payload).encode("utf-8")
+        request = urllib.request.Request(url, data=data, method="POST", headers={
+            "Content-Type": "application/json", **(headers or {})})
+        try:
+            with urllib.request.urlopen(request, timeout=5) as resp:
+                return int(resp.status), resp.read().decode("utf-8")
+        except urllib.error.HTTPError as exc:
+            return int(exc.code), exc.read().decode("utf-8")
+
+    def test_feishu_signature_verification(self):
+        import hashlib
+        from fish_harness.webui import ConsoleServer
+
+        with tempfile.TemporaryDirectory() as td:
+            console = ConsoleServer(td, td, config={
+                "provider": "echo", "model": "echo",
+                "gateway": {"platforms": {"feishu": {
+                    "webhook_token": "vt-1", "encrypt_key": "enc-secret"}}}},
+                token=None, require_auth=False)
+            port = console.start("127.0.0.1", 0)
+            base = f"http://127.0.0.1:{port}"
+            try:
+                payload = {"type": "url_verification", "challenge": "sig-ok"}
+                ts, nonce = "1700000000", "nonce-1"
+                sig = hashlib.sha256((ts + nonce + "enc-secret" +
+                                      json.dumps(payload)).encode("utf-8")).hexdigest()
+                code, raw = self._http(base + "/webhook/inbound/feishu", payload,
+                                       {"X-Webhook-Token": "vt-1"})
+                self.assertEqual(code, 401, raw)
+                code, raw = self._http(base + "/webhook/inbound/feishu", payload, {
+                    "X-Webhook-Token": "vt-1", "X-Lark-Timestamp": ts,
+                    "X-Lark-Nonce": nonce, "X-Lark-Signature": sig})
+                self.assertEqual(code, 200, raw)
+                self.assertEqual(json.loads(raw)["challenge"], "sig-ok")
+                code, raw = self._http(base + "/webhook/inbound/feishu",
+                                       {"encrypt": "abc"}, {"X-Webhook-Token": "vt-1"})
+                self.assertEqual(code, 400, raw)
+            finally:
+                console.stop()
+
+
 class CostLedgerLockTests(unittest.TestCase):
     def test_concurrent_adds_do_not_lose_updates(self):
         from fish_harness.costs import CostLedger

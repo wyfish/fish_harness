@@ -56,6 +56,8 @@ DEFAULTS: dict[str, Any] = {
     "context_checkpoint_before_compress": True,
     "context_checkpoint_required": False,
     "context_degraded_fallback": False,
+    "context_degraded_fallback_on_overflow": False,
+    "injected_plan_max_chars": 4000,
     "context_checkpoint_keep": 20,
     "compression_lock_stale_seconds": 600.0,
     "dynamic_token_accounting": True,

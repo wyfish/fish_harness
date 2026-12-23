@@ -1609,6 +1609,7 @@ def run_event_stream(job_id: str, since: int = 0, home=None):
             payload = {
                 "job_id": job_id,
                 "session_id": snapshot.get("session_id"),
+                "trace_id": snapshot.get("trace_id") or "",
                 "status": snapshot.get("status"),
                 "reply": snapshot.get("reply") or "",
                 "error": snapshot.get("error") or "",

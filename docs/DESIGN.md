@@ -779,3 +779,4 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 调度/成本/评测/CI：desktop_backend 启动 cron 周期 tick 线程；agent 模式 cron 超时/中止判失败；`notify_url` 走 `validate_outbound_url`；成本账本跨进程文件锁 + 唯一临时文件名；recall.recovery 改为真实关键词检索并加负对照；CI desktop matrix 增加 macos-latest 使 Electron smoke 生效。
 - 桌面：`streamRunEvents` 客户端按 seq 合并增量帧；运行中输入改为 steer；`/cancel|/interrupt|/stop` 在输入框直接生效。
 - 测试：`tests/test_r80_audit_fixes.py` 17 项；全量 722 tests OK；E2E/E2E 桌面 smoke 全绿。
+- r80 补丁：Anthropic base_url 缺路径时自动补 /v1；tool_result 事件带 duration_ms；turn job 记录 trace_id 且 journal 只写持久事件（delta 仅内存供 SSE）；legacy /api/chat 与 /compact 使用跨进程 turn lock + runtime_cache；app_server thread/resume 复用活跃线程；`context_degraded_fallback_on_overflow` 可选开启溢出降级摘要；`injected_plan_max_chars` 限制 plan/goal 注入；Feishu 入站配置 encrypt_key 时校验 X-Lark-Signature 并显式拒绝加密体。测试 724。

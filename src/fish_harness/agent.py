@@ -105,10 +105,16 @@ class RuntimePromptBuilder:
     def render(self, variables: dict) -> str:
         text = self._builder.render(variables or {})
         try:
+            cap = int(self.runtime.config.get("injected_plan_max_chars", 4000) or 4000)
+        except (TypeError, ValueError):
+            cap = 4000
+        try:
             goal_text = self.runtime.goal_store.read(self.session_id or "default")
         except Exception:
             goal_text = ""
         if goal_text:
+            if len(goal_text) > cap:
+                goal_text = goal_text[:cap] + "\n...[truncated]"
             text = (text + "\n\n## Persistent goal and tasks (kept across compaction)\n"
                     + goal_text)
         try:
@@ -116,6 +122,8 @@ class RuntimePromptBuilder:
         except Exception:
             plan_text = ""
         if plan_text:
+            if len(plan_text) > cap:
+                plan_text = plan_text[:cap] + "\n...[truncated]"
             text = (text + "\n\n## Structured plan (status/dependencies, kept across compaction)\n"
                     + plan_text)
         return text

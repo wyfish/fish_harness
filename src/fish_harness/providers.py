@@ -499,7 +499,8 @@ class OpenAICompatProvider:
                  retry_backoff: float = 0.5, prompt_cache: bool = False,
                  prompt_cache_key: str = "", proxy: str = "",
                  thinking_budget_tokens: int = 0):
-        self.base_url = str(base_url or "").rstrip("/")
+        self.api_mode = normalize_api_mode(api_mode)
+        self.base_url = self._normalize_base_url(str(base_url or "").rstrip("/"), self.api_mode)
         self.api_key = api_key
         self.model = model
         self.timeout = timeout
@@ -507,7 +508,6 @@ class OpenAICompatProvider:
         self.native_compaction = bool(native_compaction)
         self.native_compaction_threshold = (int(native_compaction_threshold)
                                             if native_compaction_threshold else None)
-        self.api_mode = normalize_api_mode(api_mode)
         self.max_tokens = int(max_tokens) if max_tokens else None
         self.max_retries = max(0, int(max_retries if max_retries is not None else 2))
         self.retry_backoff = max(0.0, float(retry_backoff if retry_backoff is not None else 0.5))
@@ -519,6 +519,21 @@ class OpenAICompatProvider:
         except (TypeError, ValueError):
             self.thinking_budget_tokens = 0
         self._transport = HttpTransport(timeout=timeout, proxy=proxy or None)
+
+    @staticmethod
+    def _normalize_base_url(url: str, api_mode: str) -> str:
+        """Anthropic SDK-style base URLs (``https://api.anthropic.com``) have no
+        ``/v1`` suffix, while our request paths are ``/messages`` etc.; add the
+        missing prefix when the URL carries no path at all."""
+        if api_mode != "anthropic_messages" or not url:
+            return url
+        try:
+            from urllib.parse import urlsplit
+            if urlsplit(url).path in ("", "/"):
+                return url + "/v1"
+        except ValueError:
+            return url
+        return url
 
     def close(self) -> None:
         try:

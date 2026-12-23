@@ -383,13 +383,17 @@ class TurnJobManager:
                 record = event.to_dict()
             except Exception:
                 return
+            # Transient events (seq == 0: token deltas, reasoning deltas) stay in
+            # memory for SSE live view; only persistent events go to the journal.
+            transient = int(record.get("seq") or 0) == 0
             with job["cond"]:
                 # Job-local monotonic sequence: transient deltas and persisted
                 # log events share one cursor without touching the session log.
                 job["event_counter"] += 1
                 record["seq"] = job["event_counter"]
                 job["events"].append(record)
-                self._append_job_event(job, record)
+                if not transient:
+                    self._append_job_event(job, record)
                 job["cond"].notify_all()
 
         def worker():
@@ -407,6 +411,7 @@ class TurnJobManager:
                 session = runtime.sessions.open(session_id)
                 thread = runtime.create_thread(session=session)
                 job["thread"] = thread
+                job["trace_id"] = getattr(thread, "trace_id", "") or ""
                 thread.start()
                 thread.submit(UserInput(text=text))
                 finished = thread.wait_idle(timeout=float(run_cfg.get("turn_timeout_seconds", 300) or 300))
@@ -508,6 +513,7 @@ class TurnJobManager:
             return {
                 "job_id": job_id,
                 "session_id": job["session_id"],
+                "trace_id": job.get("trace_id") or "",
                 "status": job["status"],
                 "reply": job["reply"],
                 "error": job["error"],

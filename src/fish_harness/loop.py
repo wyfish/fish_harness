@@ -60,6 +60,8 @@ DEFAULT_CONFIG = {
     "context_checkpoint_before_compress": True,
     "context_checkpoint_required": False,
     "context_degraded_fallback": False,
+    "context_degraded_fallback_on_overflow": False,
+    "injected_plan_max_chars": 4000,
     "model_switch_compaction": False,
     "route_policies": [],
     "cache_aligned_summary": False,
@@ -394,7 +396,9 @@ class AgentLoop:
                     thread.emit_event("context_overflow_recovery", error=error_text[:300])
                     outcome_event = self.do_compact(
                         thread, instructions="provider reported context overflow; "
-                                             "compact aggressively", auto_reason="overflow")
+                                             "compact aggressively", auto_reason="overflow",
+                        allow_degraded=bool(self.config.get(
+                            "context_degraded_fallback_on_overflow", False)))
                     if outcome_event is not None and getattr(outcome_event, "type", "") == "compaction":
                         continue
                     thread.emit_event(
@@ -1201,7 +1205,8 @@ class AgentLoop:
             pass
 
     def do_compact(self, thread, instructions: str = "", force: bool = False,
-                   auto_reason: str = "manual", cancel_event=None):
+                   auto_reason: str = "manual", cancel_event=None,
+                   allow_degraded: bool = False):
         """Transactional wrapper around the compaction body.
 
         Any exception raised after ``compaction/start`` was written must close
@@ -1222,7 +1227,8 @@ class AgentLoop:
                 pass
         try:
             return self._do_compact_inner(thread, instructions, force=force,
-                                          auto_reason=auto_reason, cancel_event=cancel_event)
+                                          auto_reason=auto_reason, cancel_event=cancel_event,
+                                          allow_degraded=allow_degraded)
         except Exception as exc:
             message = f"{type(exc).__name__}: {exc}"[:300]
             if log is not None and hasattr(log, "active_compaction_start"):
@@ -1256,7 +1262,8 @@ class AgentLoop:
             raise
 
     def _do_compact_inner(self, thread, instructions: str = "", force: bool = False,
-                          auto_reason: str = "manual", cancel_event=None):
+                          auto_reason: str = "manual", cancel_event=None,
+                          allow_degraded: bool = False):
         instructions = self._merged_instructions(instructions)
         session_id = getattr(thread, "session_id", None) or ""
         home = self._home()
@@ -1425,7 +1432,7 @@ class AgentLoop:
             tokens_source = tracker.source if self.config.get("dynamic_token_accounting", True) else "estimate"
             usage_store = self._usage_store()
             usage_file = f"{session_id}.json" if usage_store and session_id else ""
-            degraded_allowed = bool(self.config.get("context_degraded_fallback", False))
+            degraded_allowed = bool(self.config.get("context_degraded_fallback", False)) or bool(allow_degraded)
 
             if staged:
                 ledger = self._session_ledger(thread, history)
