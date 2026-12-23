@@ -305,6 +305,11 @@ def _sessions(console, home, query, method, segs, body):
                 count += 1
         return 200, {"ok": True, "archived": count}
     sid = segs[1]
+    if method == "GET" and len(segs) == 3 and segs[2] == "active-run":
+        if index.get(sid) is None:
+            raise KeyError(f"unknown session: {sid}")
+        snapshot = _TURN_JOBS.latest_for_session(sid, home=home)
+        return 200, ({"job": snapshot} if snapshot else {"job": None})
     if len(segs) == 2:
         if method == "GET":
             row = index.get(sid)
@@ -1598,6 +1603,7 @@ def run_event_stream(job_id: str, since: int = 0, home=None):
     snapshot = _TURN_JOBS.get(job_id, since, home=home)
     if snapshot is None:
         raise KeyError(f"unknown run: {job_id}")
+    yield "retry: 1000\n\n"
     last_seq = max(0, int(since or 0))
     last_signature = None
     while True:
@@ -1616,7 +1622,10 @@ def run_event_stream(job_id: str, since: int = 0, home=None):
                 "events": snapshot.get("events") or [],
                 "pending_approvals": snapshot.get("pending_approvals") or [],
             }
-            yield "event: update\ndata: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
+            update_seq = max([last_seq] + [int(item.get("seq") or 0) for item in payload["events"]
+                                           if str(item.get("seq") or "").isdigit()] or [0])
+            yield ("event: update\ndata: " + json.dumps(payload, ensure_ascii=False)
+                   + f"\nid: {update_seq}\n\n")
             for item in payload["events"]:
                 try:
                     last_seq = max(last_seq, int(item.get("seq") or 0))
@@ -1634,7 +1643,8 @@ def run_event_stream(job_id: str, since: int = 0, home=None):
                 "error": snapshot.get("error") or "",
                 "trace_id": snapshot.get("trace_id") or "",
             }
-            yield "event: done\ndata: " + json.dumps(done_payload, ensure_ascii=False) + "\n\n"
+            yield ("event: done\ndata: " + json.dumps(done_payload, ensure_ascii=False)
+                   + f"\nid: {last_seq}\n\n")
             break
         if _TURN_JOBS.wait(job_id, last_seq, last_signature, timeout=1.0, home=home) is not None:
             continue

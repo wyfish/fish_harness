@@ -64,7 +64,7 @@ DEFAULTS: dict[str, Any] = {
     "model_switch_compaction": False,
     "route_policies": [],
     "context_meter_v2": True,
-    "use_model_catalog": False,
+    "use_model_catalog": True,
     "cache_aligned_summary": False,
     "summary_schema_required": False,
     "summary_required_sections": [],

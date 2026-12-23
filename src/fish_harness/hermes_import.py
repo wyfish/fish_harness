@@ -150,6 +150,7 @@ def _normalize_provider(name: str, spec: dict) -> dict:
         # OpenAI-compatible client; fall back to chat_completions and keep the
         # original transport for transparency instead of failing at chat time.
         api_mode = "chat_completions"
+        entry["transport_unsupported"] = True
     entry["api_mode"] = str(api_mode)
     if spec.get("transport"):
         entry["transport"] = str(spec["transport"])

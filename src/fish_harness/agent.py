@@ -720,6 +720,7 @@ class FishRuntime:
                 store = CollabStore(runtime.home)
                 action = str(args.get("action") or "board").strip().lower()
                 identity = str(runtime.agent_name or "parent")
+                requested_identity = str(args.get("to") or "").strip()
                 if action == "post":
                     row = store.post(str(args.get("board") or "general"),
                                      str(args.get("text") or ""), author=identity)
@@ -733,9 +734,12 @@ class FishRuntime:
                                      sender=identity)
                     return json.dumps({"sent": row}, ensure_ascii=False)
                 if action == "inbox":
-                    rows = store.inbox(str(args.get("to") or identity),
-                                       mark_read=not bool(args.get("include_read")),
-                                       include_read=bool(args.get("include_read")),
+                    if requested_identity and requested_identity not in (identity, "all", "*"):
+                        raise ValueError("agent_bus inbox can only be read for your own identity")
+                    rows = store.inbox(identity,
+                                       mark_read=(not bool(args.get("include_read")))
+                                                  and bool(args.get("mark_read", True)),
+                                       include_read=bool(args.get("include_read", False)),
                                        limit=int(args.get("limit") or 50))
                     return json.dumps({"inbox": rows}, ensure_ascii=False)
                 raise ValueError(f"unknown agent_bus action: {action}")
@@ -844,6 +848,27 @@ class FishRuntime:
                          variables={"cwd": str(self.cwd), "model": model},
                          before_turn=self.ensure_mcp_ready)
         thread = Thread(self.kernel, log=session, engine=loop, cwd=str(self.cwd))
+
+        def _before_turn_with_mcp_events() -> None:
+            self.ensure_mcp_ready()
+            emitted = getattr(thread, "_mcp_errors_emitted", None)
+            if emitted is None:
+                emitted = set()
+                try:
+                    setattr(thread, "_mcp_errors_emitted", emitted)
+                except Exception:
+                    return
+            for server, message in sorted(getattr(self.mcp, "errors", {}).items()):
+                key = (server, str(message))
+                if key in emitted:
+                    continue
+                emitted.add(key)
+                try:
+                    thread.emit_event("mcp_error", server=server, message=str(message)[:400])
+                except Exception:
+                    pass
+
+        loop.before_turn = _before_turn_with_mcp_events
         thread_ctx.thread = thread
         self.thread = thread
         self.tool_ctx.thread = thread

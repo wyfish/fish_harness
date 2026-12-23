@@ -33,6 +33,7 @@ class Thread:
         self._thread: threading.Thread | None = None
         self._op_counter = 0
         self._event_counter = 0
+        self._end_seed_done = False
         self.session_id = log.session_id if log else None
         from .tracing import new_trace_id
         self.trace_id = str(trace_id or new_trace_id())
@@ -69,9 +70,10 @@ class Thread:
                     self._busy = True
                 self._cond.notify_all()
             self._thread.join(timeout)
-        if self.log is not None and not self.is_alive():
+        if self.log is not None and not self.is_alive() and not self._end_seed_done:
             try:
                 self.log.append_end_seed(reason="thread_stopped")
+                self._end_seed_done = True
             except Exception:
                 pass
 

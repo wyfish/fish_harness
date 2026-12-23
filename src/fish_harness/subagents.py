@@ -311,6 +311,19 @@ class SubagentManager:
             raise RuntimeError(f"git worktree add failed: {(proc.stderr or proc.stdout).strip()[:300]}")
         return str(path), branch
 
+    def _cleanup_worktree(self, worktree_path: str, branch: str) -> None:
+        """Remove a temporary isolation worktree and its branch (opt-in)."""
+        if not worktree_path:
+            return
+        try:
+            subprocess.run(["git", "-C", str(self.runtime.cwd), "worktree", "remove",
+                            "--force", worktree_path], capture_output=True, text=True, timeout=30)
+            if branch:
+                subprocess.run(["git", "-C", str(self.runtime.cwd), "branch", "-D", branch],
+                               capture_output=True, text=True, timeout=30)
+        except Exception:
+            pass
+
     @staticmethod
     def _valid_structured(parsed: dict, role: str) -> bool:
         if not isinstance(parsed, dict) or not parsed:
@@ -327,7 +340,10 @@ class SubagentManager:
             if tool is None:
                 continue
             if role in ("scout", "reviewer") and not tool.read_only:
-                continue
+                cooperative = {"plan", "goal", "agent_bus"}
+                allowed_ro = {"shell"} if role == "reviewer" else set()
+                if name not in cooperative and name not in allowed_ro:
+                    continue
             if allowed is not None and name not in set(allowed):
                 continue
             if name == "ask_user":
@@ -477,8 +493,38 @@ class SubagentManager:
         self._write_job(job_id, job_row)
 
         builder = PromptBuilder()
-        for section in default_sections(cwd=str(child.cwd), model=model):
+        inherited_skills = ""
+        try:
+            inherited_skills = self.runtime.skills.index_text()
+        except Exception:
+            inherited_skills = ""
+        inherited_memory = ""
+        try:
+            inherited_memory = self.runtime.memory.snapshot() if self.runtime.memory else ""
+        except Exception:
+            inherited_memory = ""
+        inherited_instructions = ""
+        try:
+            from .prompt import project_instructions
+            inherited_instructions = project_instructions(self.runtime.cwd)
+        except Exception:
+            inherited_instructions = ""
+        for section in default_sections(cwd=str(child.cwd), model=model,
+                                        memory_snapshot=inherited_memory,
+                                        skills_index=inherited_skills,
+                                        project_instructions=inherited_instructions):
             builder.add(section.name, section.content, section.priority)
+        inherited_plan = ""
+        try:
+            plan_session = parent_session_id or getattr(self.runtime, "session_id", "") or ""
+            if plan_session:
+                goal_text = self.runtime.goal_store.read(plan_session) or ""
+                plan_text = self.runtime.plan_store.read(plan_session) or ""
+                inherited_plan = "\n".join(part for part in (goal_text, plan_text) if part)
+        except Exception:
+            inherited_plan = ""
+        if inherited_plan:
+            builder.add("inherited_plan", inherited_plan, priority=24)
         builder.add("subagent_role", ROLE_PERSONAS.get(role, ROLE_PERSONAS["worker"]), priority=25)
         builder.add("subagent_result_contract", _RESULT_CONTRACT, priority=26)
 
@@ -539,6 +585,9 @@ class SubagentManager:
                 child_kernel.dispose()
             except Exception:
                 pass
+            if worktree_path and (spec.get("cleanup_worktree")
+                                  or self.runtime.config.get("subagent_cleanup_worktree")):
+                self._cleanup_worktree(worktree_path, branch)
 
         if failed_error:
             status = "failed"

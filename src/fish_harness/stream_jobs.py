@@ -204,8 +204,17 @@ class TurnJobManager:
             "agent": meta.get("agent") or "",
             "persisted": True,
         }
+        try:
+            job["disk_mtime"] = path.stat().st_mtime_ns
+        except OSError:
+            job["disk_mtime"] = 0
         if recovered:
             self._persist_job(job)
+            try:
+                if events:
+                    self._append_job_event(job, events[-1])
+            except Exception:
+                pass
             try:
                 from .session import SessionStore
                 store = SessionStore(pathlib.Path(home) / "sessions")
@@ -496,6 +505,20 @@ class TurnJobManager:
                         self._jobs[job_id] = loaded
                     job = loaded
                     break
+        if job is not None and job.get("persisted") and job.get("thread") is None:
+            disk = pathlib.Path(str(job.get("disk_path") or self._job_file(job.get("home") or home, job_id)))
+            try:
+                mtime = disk.stat().st_mtime_ns
+            except OSError:
+                mtime = 0
+            stale = bool(mtime) and (mtime != job.get("disk_mtime")
+                                     or str(job.get("status")) == "running")
+            if stale:
+                reloaded = self._load_persisted_job(job.get("home") or home, job_id)
+                if reloaded is not None:
+                    with self._lock:
+                        self._jobs[job_id] = reloaded
+                    job = reloaded
         if job is None:
             return None
         with self._lock:
@@ -520,6 +543,52 @@ class TurnJobManager:
                 "events": events,
                 "pending_approvals": pending,
             }
+
+    def latest_for_session(self, session_id: str, home=None) -> dict | None:
+        """Snapshot of the newest running job for a session (desktop reattach)."""
+        sid = str(session_id or "")
+        if not sid:
+            return None
+        candidates: list[tuple[float, str, object]] = []
+        with self._lock:
+            for job_id, job in self._jobs.items():
+                if str(job.get("session_id") or "") == sid and job.get("thread") is not None:
+                    candidates.append((float(job.get("created_at") or 0), job_id,
+                                       job.get("home") or home))
+        homes: list = []
+        if home is not None:
+            homes.append(pathlib.Path(home))
+        with self._lock:
+            homes.extend(self._homes)
+        homes.append(pathlib.Path.home() / ".fish_harness")
+        seen = set()
+        for candidate_home in homes:
+            key = str(candidate_home)
+            if key in seen:
+                continue
+            seen.add(key)
+            directory = self._job_dir(candidate_home)
+            if not directory.is_dir():
+                continue
+            try:
+                files = sorted(directory.glob("*.json"),
+                               key=lambda p: p.stat().st_mtime, reverse=True)[:20]
+            except OSError:
+                continue
+            for path in files:
+                try:
+                    meta = json.loads(path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if isinstance(meta, dict) and str(meta.get("session_id") or "") == sid:
+                    candidates.append((float(meta.get("created_at") or 0),
+                                       str(meta.get("id") or ""), candidate_home))
+                    break
+        for _created, job_id, job_home in sorted(candidates, key=lambda item: item[0], reverse=True):
+            snapshot = self.get(job_id, 0, home=job_home)
+            if snapshot and snapshot.get("status") == "running":
+                return snapshot
+        return None
 
     def wait(self, job_id: str, since: int, last_signature, timeout: float = 1.0, home=None):
         """Block until the job produces a new event/state change, or timeout.

@@ -33,6 +33,11 @@ def classify_error(error) -> dict:
         status = None
     text = f"{name} {technical}".strip()
     lowered = text.lower()
+    try:
+        from .tools import redact as _redact
+        technical = _redact(technical)
+    except Exception:
+        pass
     if status is not None:
         try:
             code = int(status)

@@ -30,6 +30,10 @@ jobs:
         run: python -B scripts/prompt_eval.py
       - name: Supply-chain license check
         run: python -B scripts/supply_chain_check.py --check
+      - name: Project skills verify (hashes)
+        run: python -B scripts/manage_skills.py verify --hashes
+      - name: SBOM
+        run: python -B scripts/sbom.py --output sbom.json
       - name: Unit and integration tests
         run: python -B -m unittest discover -s tests -p 'test_*.py'
 

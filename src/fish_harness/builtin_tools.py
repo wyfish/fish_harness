@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import re
+import signal
 import subprocess
 
 from .patch import apply_patch
@@ -13,6 +15,33 @@ from .sandbox import SandboxPolicy, build_sandbox_command, sandbox_available
 from .tools import ToolRegistry
 
 MAX_RESULTS = 200
+DEFAULT_READ_MAX_CHARS = 200_000
+DEFAULT_SHELL_MAX_OUTPUT_CHARS = 100_000
+
+
+def _limit(tc, key: str, default: int) -> int:
+    config = getattr(tc, "config", None)
+    if isinstance(config, dict):
+        try:
+            value = int(config.get(key) or default)
+            if value > 0:
+                return value
+        except (TypeError, ValueError):
+            pass
+    return default
+
+
+def _atomic_write(path: pathlib.Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as handle:
+        handle.write(content)
+        handle.flush()
+        try:
+            os.fsync(handle.fileno())
+        except OSError:
+            pass
+    os.replace(tmp, path)
 
 
 def _resolve(tc, path: str) -> pathlib.Path:
@@ -39,14 +68,17 @@ def read_file(tc, args):
     lines = text.splitlines()
     start = int(args.get("start_line") or 1)
     end = int(args.get("end_line") or len(lines))
-    return "\n".join(f"{i}|{line}" for i, line in enumerate(lines, 1) if start <= i <= end)
+    out = "\n".join(f"{i}|{line}" for i, line in enumerate(lines, 1) if start <= i <= end)
+    limit = _limit(tc, "read_file_max_chars", DEFAULT_READ_MAX_CHARS)
+    if len(out) > limit:
+        out = out[:limit] + f"\n...[truncated {len(out) - limit} chars; pass start_line/end_line]"
+    return out
 
 
 def write_file(tc, args):
     target = _resolve(tc, args["path"])
-    target.parent.mkdir(parents=True, exist_ok=True)
     content = args.get("content", "")
-    target.write_text(content, encoding="utf-8")
+    _atomic_write(target, content)
     return f"wrote {len(content)} chars to {args['path']}"
 
 
@@ -59,19 +91,40 @@ def edit_file(tc, args):
         raise ValueError("old_string not found")
     if count > 1:
         raise ValueError("old_string is not unique; provide more context")
-    target.write_text(text.replace(old, new, 1), encoding="utf-8")
+    _atomic_write(target, text.replace(old, new, 1))
     return f"edited {args['path']}"
 
 
 def apply_patch_tool(tc, args):
     from .patch import _parse
     permissions = getattr(tc, "permissions", None)
+    ops = _parse(args["patch"])
+    snapshots: list[tuple[pathlib.Path, bytes | None]] = []
+    for op in ops:
+        target = pathlib.Path(tc.cwd) / op["path"]
+        try:
+            snapshots.append((target, target.read_bytes() if target.is_file() else None))
+        except OSError:
+            snapshots.append((target, None))
     if permissions is not None:
-        for op in _parse(args["patch"]):
+        for op in ops:
             verdict = permissions.check_path(op["path"], write=True)
             if verdict.action != "allow":
                 raise PermissionError(verdict.reason or "patch path denied")
-    result = apply_patch(pathlib.Path(tc.cwd), args["patch"])
+    try:
+        result = apply_patch(pathlib.Path(tc.cwd), args["patch"])
+    except Exception:
+        for target, original in snapshots:
+            try:
+                if original is None:
+                    if target.exists():
+                        target.unlink()
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(original)
+            except OSError:
+                pass
+        raise
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -103,15 +156,40 @@ def shell(tc, args):
     if proc_argv is None:
         # Windows: pass the command string through shell=True so embedded
         # quotes survive cmd.exe invocation.
-        proc = run_shell(command, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        try:
+            proc = run_shell(command, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+            stdout, stderr, returncode = proc.stdout, proc.stderr, proc.returncode
+        except subprocess.TimeoutExpired as exc:
+            return (f"{(exc.stdout or '')}{(exc.stderr or '')}\n[timeout after {timeout}s]"), True
     else:
-        proc = subprocess.run(proc_argv, cwd=cwd, capture_output=True, text=True, timeout=timeout)
-    output = (proc.stdout or "") + (proc.stderr or "")
-    if proc.returncode != 0:
-        output += f"\n[exit code {proc.returncode}]"
+        popen = subprocess.Popen(proc_argv, cwd=cwd, stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, text=True,
+                                 start_new_session=(os.name != "nt"))
+        try:
+            stdout, stderr = popen.communicate(timeout=timeout)
+            returncode = popen.returncode
+        except subprocess.TimeoutExpired:
+            if os.name != "nt":
+                try:
+                    os.killpg(os.getpgid(popen.pid), signal.SIGKILL)
+                except OSError:
+                    popen.kill()
+            else:
+                popen.kill()
+            try:
+                stdout, stderr = popen.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                stdout, stderr = "", ""
+            return (f"{(stdout or '')}{(stderr or '')}\n[timeout after {timeout}s]"), True
+    output = (stdout or "") + (stderr or "")
+    if returncode != 0:
+        output += f"\n[exit code {returncode}]"
+    out_limit = _limit(tc, "shell_max_output_chars", DEFAULT_SHELL_MAX_OUTPUT_CHARS)
+    if len(output) > out_limit:
+        output = output[:out_limit] + f"\n...[truncated {len(output) - out_limit} chars]"
     if not enforced and mode != "danger-full-access" and not sandbox_available():
         output += "\n[sandbox: OS sandbox unavailable on this platform; policy gates only]"
-    return output, proc.returncode != 0
+    return output, returncode != 0
 
 
 def glob_tool(tc, args):

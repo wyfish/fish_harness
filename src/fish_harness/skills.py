@@ -162,11 +162,35 @@ class SkillLibrary:
             return False
 
     def index_text(self, max_chars: int = 2000) -> str:
-        entries = self.list()
-        if not entries:
+        skills = self._scan()
+        if not skills:
             return ""
+        entries = sorted(skills.values(), key=lambda skill: skill.name)
+        standalone: list[Skill] = []
+        packed: dict[str, list[Skill]] = {}
+        pack_desc: dict[str, str] = {}
+        for skill in entries:
+            try:
+                rel_parts = skill.path.relative_to(skill.root).parts if skill.root else ()
+            except ValueError:
+                rel_parts = ()
+            # Nested skill inside a pack directory that has its own SKILL.md
+            if len(rel_parts) >= 3 and (skill.path.parent.parent / "SKILL.md").is_file():
+                pack_dir = skill.path.parent.parent
+                pack_skill = next((item for item in entries if item.path.parent == pack_dir), None)
+                pack_name = pack_skill.name if pack_skill else pack_dir.name
+                if pack_skill is not None:
+                    pack_desc[pack_name] = pack_skill.description
+                packed.setdefault(pack_name, []).append(skill)
+                continue
+            standalone.append(skill)
         lines = ["Available skills (load with skill_view):"]
-        for entry in entries:
-            lines.append(f"- {entry['name']}: {entry['description']}")
+        for skill in standalone:
+            lines.append(f"- {skill.name}: {skill.description}")
+        for pack_name in sorted(packed):
+            members = sorted(packed[pack_name], key=lambda item: item.name)
+            names = ", ".join(item.name for item in members)
+            desc = pack_desc.get(pack_name, "")
+            lines.append(f"- {pack_name} (pack, {len(members)} skills): {desc} — {names}")
         text = "\n".join(lines)
         return text[:max_chars]

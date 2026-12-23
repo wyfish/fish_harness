@@ -103,7 +103,7 @@ GROUPS = [
             ("permission_mode", "权限模式", "默认写入权限策略。", "select",
              "workspace-write", ["read-only", "workspace-write", "danger-full-access"]),
             ("approval_policy", "审批策略", "何时需要人工审批。", "select",
-             "on-request", ["on-request", "never"]),
+             "on-request", ["on-request", "auto", "never"]),
             ("max_steps", "最大步数", "单个回合内模型最多执行的步数。", "number", 50),
             ("max_output_chars", "输出最大字符数", "工具输出硬截断上限。", "number", 12000),
             ("spill_tool_outputs", "大输出落盘", "将较大的成功输出写入 artifact 文件。",

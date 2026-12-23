@@ -232,7 +232,7 @@ class ProjectSkillManager:
                 "skills": sum(1 for v in registry["skills"].values() if v.get("pack") == name)}
 
     # -- verification / index --------------------------------------------
-    def verify(self) -> dict:
+    def verify(self, hashes: bool = False) -> dict:
         issues: list[dict] = []
         registry = self._load_registry()
         seen: dict[str, str] = {}
@@ -276,6 +276,19 @@ class ProjectSkillManager:
             target = self.skills_dir / str(info.get("path", ""))
             if not target.is_file():
                 issues.append({"path": str(info.get("path", name)), "issue": "registry entry missing on disk"})
+                continue
+            expected = str(info.get("sha256") or "")
+            if hashes and expected and _file_sha256(target) != expected:
+                issues.append({"path": str(info.get("path", name)), "issue": "sha256 mismatch"})
+        if hashes:
+            for pack_name, pack in sorted((registry.get("packs") or {}).items()):
+                target = self.skills_dir / str(pack.get("path", pack_name))
+                if not target.is_dir():
+                    continue
+                _files, tree_hash = _hash_tree(target)
+                if pack.get("tree_sha256") and tree_hash != pack.get("tree_sha256"):
+                    issues.append({"path": str(pack.get("path", pack_name)),
+                                   "issue": "pack tree sha256 mismatch"})
         for name in sorted(seen):
             if name not in (registry.get("skills") or {}):
                 unregistered.append(name)

@@ -106,6 +106,9 @@ export class FishAPI {
   streamRun(jobId: string, since = 0) {
     return this.get(`/runs/${encodePath(jobId)}/stream?since=${since}`)
   }
+  activeRun(sessionId: string) {
+    return this.get(`/sessions/${encodePath(sessionId)}/active-run`)
+  }
   async streamRunEvents(jobId: string, since: number, onUpdate: (snapshot: any) => void, signal?: AbortSignal) {
     const headers: Record<string, string> = {}
     if (this.token) headers['X-Fish-Token'] = this.token

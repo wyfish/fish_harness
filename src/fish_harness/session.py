@@ -190,29 +190,33 @@ class SessionLog:
             if self.path is not None:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
             with _cross_process_lock(self.path):
-                if self._key:
-                    self._sync_from_disk_locked()
-                local_last = self.events[-1].seq if self.events else 0
-                tail = int(_PATH_TAIL.get(self._key, 0)) if self._key else 0
-                seq = max(local_last, tail) + 1
-                event = Event(seq=seq, ts=now_iso(), type=type, data=data)
-                self.events.append(event)
-                if self.path is not None:
-                    with self.path.open("a", encoding="utf-8") as fh:
-                        fh.write(json.dumps(event.to_dict(), ensure_ascii=False) + "\n")
-                        fh.flush()
-                        try:
-                            os.fsync(fh.fileno())
-                        except OSError:
-                            pass
-                    if self._key:
-                        try:
-                            _PATH_SIZE[self._key] = int(self.path.stat().st_size)
-                        except OSError:
-                            pass
-                if self._key:
-                    _PATH_TAIL[self._key] = seq
-                return event
+                return self._append_locked(type, data)
+
+    def _append_locked(self, type: str, data: dict) -> Event:
+        """Append while the caller already holds both the RLock and file lock."""
+        if self._key:
+            self._sync_from_disk_locked()
+        local_last = self.events[-1].seq if self.events else 0
+        tail = int(_PATH_TAIL.get(self._key, 0)) if self._key else 0
+        seq = max(local_last, tail) + 1
+        event = Event(seq=seq, ts=now_iso(), type=type, data=data)
+        self.events.append(event)
+        if self.path is not None:
+            with self.path.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(event.to_dict(), ensure_ascii=False) + "\n")
+                fh.flush()
+                try:
+                    os.fsync(fh.fileno())
+                except OSError:
+                    pass
+            if self._key:
+                try:
+                    _PATH_SIZE[self._key] = int(self.path.stat().st_size)
+                except OSError:
+                    pass
+        if self._key:
+            _PATH_TAIL[self._key] = seq
+        return event
 
     # -- reading ----------------------------------------------------------
     SURFACE_REPLACEMENT_EVENTS = ("compaction", "tool_prune", "checkpoint/restore")
@@ -285,6 +289,13 @@ class SessionLog:
         with compaction/end(error=orphan_start) so future compactions are not
         permanently blocked; raw history remains untouched.
         """
+        with self._lock:
+            with _cross_process_lock(self.path):
+                return self._recover_orphan_compaction_locked(current_pid)
+
+    def _recover_orphan_compaction_locked(self, current_pid: int | None = None):
+        if self._key:
+            self._sync_from_disk_locked()
         current_pid = os.getpid() if current_pid is None else int(current_pid)
         start = self.active_compaction_start()
         if start is None:
@@ -312,11 +323,12 @@ class SessionLog:
             if pid_alive(pid):
                 return None
         compaction_id = str(start.data.get("compaction_id") or f"seq-{start.seq}")
-        return self.append(
-            "compaction/end", compaction_id=compaction_id,
-            error={"code": "orphan_start",
-                   "message": "unmatched compaction/start recovered on open"},
-            recovered=True)
+        return self._append_locked(
+            "compaction/end",
+            {"compaction_id": compaction_id,
+             "error": {"code": "orphan_start",
+                       "message": "unmatched compaction/start recovered on open"},
+             "recovered": True})
 
     def recover_unfinished_turn(self, reason: str = "crash_recovered") -> Event | None:
         """Append a terminal ``turn_aborted`` when a prior turn crashed mid-way.
@@ -453,13 +465,13 @@ class SessionStore:
         with _cross_process_lock(path):
             raw = path.read_text(encoding="utf-8", errors="replace")
             events, damaged = _parse_events(raw)
-            if damaged and events:
+            if damaged and (events or not raw.endswith("\n")):
                 self._repair_log(path, raw, events)
-        parent_id = None
-        if events and events[0].type == "session_created":
-            parent_id = events[0].data.get("parent_id")
-        log = SessionLog(path, session_id, parent_id, events)
-        log.recover_orphan_compaction()
+            parent_id = None
+            if events and events[0].type == "session_created":
+                parent_id = events[0].data.get("parent_id")
+            log = SessionLog(path, session_id, parent_id, events)
+            log._recover_orphan_compaction_locked()
         return log
 
     @staticmethod
@@ -473,7 +485,20 @@ class SessionStore:
         tmp = path.with_name(path.name + ".tmp")
         lines = [json.dumps(event.to_dict(), ensure_ascii=False) for event in events]
         body = ("\n".join(lines) + "\n") if lines else ""
-        tmp.write_text(body, encoding="utf-8")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(body)
+                handle.flush()
+                try:
+                    os.fsync(handle.fileno())
+                except OSError:
+                    pass
+        finally:
+            try:
+                os.chmod(tmp, 0o600)
+            except OSError:
+                pass
         os.replace(tmp, path)
         key = _path_key(path)
         try:

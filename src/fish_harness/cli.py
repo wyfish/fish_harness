@@ -674,7 +674,7 @@ def cmd_skills(args) -> int:
         from .skill_manager import ProjectSkillManager
         manager = ProjectSkillManager(cwd, home=home)
         if action == "verify":
-            report = manager.verify()
+            report = manager.verify(hashes=bool(getattr(args, "hashes", False)))
             print(json.dumps(report, ensure_ascii=False))
             return 0 if report["ok"] else 1
         print(str(manager.index()))
@@ -1881,6 +1881,8 @@ def build_parser() -> argparse.ArgumentParser:
     skills_p.add_argument("--from-file", dest="from_file", default=None, help="read markdown body from file")
     skills_p.add_argument("--project", action="store_true",
                           help="target the project-level <cwd>/skills directory (create/install/list/verify/index)")
+    skills_p.add_argument("--hashes", action="store_true",
+                          help="with `verify`: also compare registry sha256 / pack tree hashes")
     common(skills_p)
     skills_p.set_defaults(func=cmd_skills)
 

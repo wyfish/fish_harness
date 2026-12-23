@@ -39,6 +39,7 @@ class HookRunner:
         policy = str(self.config.get("hook_failure_policy") or "warn").lower()
         self.failure_policy = policy if policy in ("warn", "ignore", "block") else "warn"
         self._handlers: dict[str, list] = {}
+        self.matcher_errors: list[str] = []
         self.specs: list[dict] = []
         for spec in self.config.get("hooks") or []:
             if isinstance(spec, dict):
@@ -96,7 +97,8 @@ class HookRunner:
                         return False
                 return True
             return bool(re.search(str(matcher), self._matcher_text(data)))
-        except re.error:
+        except re.error as exc:
+            self.matcher_errors.append(f"invalid hook matcher {matcher!r}: {exc}")
             return False
 
     def _on_failure(self, spec: dict, message: str, result: "HookResult",
@@ -120,7 +122,11 @@ class HookRunner:
             try:
                 outcome = handler(data)
             except Exception as exc:
-                reasons.append(f"handler error: {exc}")
+                policy = str(self.failure_policy or "warn").lower()
+                if policy != "ignore":
+                    reasons.append(f"handler error: {exc}")
+                    if policy == "block":
+                        result.blocked = True
                 continue
             if isinstance(outcome, HookResult):
                 self._merge(result, outcome, reasons, contexts)
@@ -130,7 +136,11 @@ class HookRunner:
                 continue
             if not self._matches(spec, data):
                 continue
-            timeout = float(spec.get("timeout", 10))
+            try:
+                timeout = float(spec.get("timeout", 10))
+            except (TypeError, ValueError):
+                timeout = 10.0
+            timeout = max(1.0, min(timeout, 300.0))
             try:
                 proc = run_shell(str(spec["command"]),
                                  input=json.dumps(data, ensure_ascii=False),

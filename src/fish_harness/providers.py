@@ -485,6 +485,27 @@ def _iter_sse_data(response):
             yield value
 
 
+def _raise_stream_error(chunk: dict) -> None:
+    """Surface provider SSE error frames instead of silently ending the turn."""
+    if not isinstance(chunk, dict):
+        return
+    err = chunk.get("error")
+    if str(chunk.get("type") or "") == "error" or err:
+        if isinstance(err, dict):
+            message = str(err.get("message") or err.get("code") or err.get("type") or "")
+        else:
+            message = str(err or chunk.get("message") or "")
+        raise RuntimeError(f"provider stream error: {(message or 'unknown error')[:400]}")
+
+
+def _redact_error_text(text: str) -> str:
+    try:
+        from .tools import redact
+        return redact(text)
+    except Exception:
+        return text
+
+
 class OpenAICompatProvider:
     """HTTP provider for chat_completions / responses / anthropic_messages."""
 
@@ -563,7 +584,7 @@ class OpenAICompatProvider:
             delay = self.retry_backoff * (2 ** attempt)
             if self.retry_backoff > 0:
                 delay += random.uniform(0, min(0.25, self.retry_backoff))
-        time.sleep(min(10.0, delay))
+        time.sleep(min(60.0, delay))
 
     def _post_json(self, path: str, payload: dict, headers: dict, cancel_event=None):
         url = f"{self.base_url}{path}"
@@ -584,8 +605,9 @@ class OpenAICompatProvider:
                     self._sleep_before_retry(attempt, retry_after)
                     attempt += 1
                     continue
+                body_text = _redact_error_text(str(exc.body or f"HTTP {exc.status}"))[:500]
                 raise RuntimeError(
-                    f"provider HTTP {exc.status} for {path}: {exc.body or f'HTTP {exc.status}'}") from exc
+                    f"provider HTTP {exc.status} for {path}: {body_text}") from exc
             except (ProviderTransportError, OSError) as exc:
                 if cancel_event is not None and cancel_event.is_set():
                     raise RuntimeError("request cancelled")
@@ -593,7 +615,7 @@ class OpenAICompatProvider:
                     self._sleep_before_retry(attempt)
                     attempt += 1
                     continue
-                raise RuntimeError(f"provider request failed: {exc}") from exc
+                raise RuntimeError(f"provider request failed: {_redact_error_text(str(exc))[:400]}") from exc
 
     def _open_stream(self, path: str, payload: dict, headers: dict, cancel_event=None):
         url = f"{self.base_url}{path}"
@@ -612,8 +634,9 @@ class OpenAICompatProvider:
                     self._sleep_before_retry(attempt, retry_after)
                     attempt += 1
                     continue
+                body_text = _redact_error_text(str(exc.body or f"HTTP {exc.status}"))[:500]
                 raise RuntimeError(
-                    f"provider HTTP {exc.status} for {path}: {exc.body or f'HTTP {exc.status}'}") from exc
+                    f"provider HTTP {exc.status} for {path}: {body_text}") from exc
             except (ProviderTransportError, OSError) as exc:
                 if cancel_event is not None and cancel_event.is_set():
                     raise RuntimeError("request cancelled")
@@ -621,7 +644,7 @@ class OpenAICompatProvider:
                     self._sleep_before_retry(attempt)
                     attempt += 1
                     continue
-                raise RuntimeError(f"provider request failed: {exc}") from exc
+                raise RuntimeError(f"provider request failed: {_redact_error_text(str(exc))[:400]}") from exc
 
     def _apply_native_compaction(self, payload: dict) -> dict:
         if (self.api_mode == "chat_completions" and self.native_compaction
@@ -630,6 +653,15 @@ class OpenAICompatProvider:
                 "type": "compaction",
                 "compact_threshold": int(self.native_compaction_threshold),
             }]
+        return payload
+
+    def _apply_max_tokens(self, payload: dict) -> dict:
+        """Honour configured max_tokens for every api_mode (not only Anthropic)."""
+        if self.max_tokens and "max_tokens" not in payload:
+            if self.api_mode == "responses":
+                payload["max_output_tokens"] = int(self.max_tokens)
+            else:
+                payload["max_tokens"] = int(self.max_tokens)
         return payload
 
     def _effort_or_empty(self) -> str:
@@ -650,6 +682,7 @@ class OpenAICompatProvider:
 
     def _complete_chat(self, messages, tools, model=None, cancel_event=None) -> ProviderResponse:
         payload = {"model": model or self.model, "messages": _chat_messages(messages)}
+        self._apply_max_tokens(payload)
         effort = self._effort_or_empty()
         if effort:
             payload["reasoning_effort"] = effort
@@ -674,6 +707,7 @@ class OpenAICompatProvider:
     def _complete_responses(self, messages, tools, model=None, cancel_event=None) -> ProviderResponse:
         instructions, items = _responses_input(messages)
         payload = {"model": model or self.model, "input": items}
+        self._apply_max_tokens(payload)
         if instructions:
             payload["instructions"] = instructions
         if tools:
@@ -761,6 +795,7 @@ class OpenAICompatProvider:
     def _stream_chat(self, messages, tools, model, on_delta, on_reasoning, cancel_event):
         payload = {"model": model or self.model, "messages": _chat_messages(messages),
                    "stream": True, "stream_options": {"include_usage": True}}
+        self._apply_max_tokens(payload)
         effort = self._effort_or_empty()
         if effort:
             payload["reasoning_effort"] = effort
@@ -786,6 +821,7 @@ class OpenAICompatProvider:
                         chunk = json.loads(data_str)
                     except ValueError:
                         continue
+                    _raise_stream_error(chunk)
                     if isinstance(chunk.get("usage"), dict) and chunk.get("usage"):
                         usage = dict(chunk["usage"])
                     choices = chunk.get("choices") or []
@@ -849,6 +885,7 @@ class OpenAICompatProvider:
             payload["reasoning"] = {"effort": {"xhigh": "high"}.get(effort, effort)}
         if self.prompt_cache and self.prompt_cache_key:
             payload["prompt_cache_key"] = self.prompt_cache_key
+        self._apply_max_tokens(payload)
         headers = self._headers(accept="text/event-stream")
         text_parts: list[str] = []
         reasoning_parts: list[str] = []
@@ -869,6 +906,7 @@ class OpenAICompatProvider:
                         chunk = json.loads(data_str)
                     except ValueError:
                         continue
+                    _raise_stream_error(chunk)
                     ctype = str(chunk.get("type") or "")
                     if isinstance(chunk.get("usage"), dict) and chunk.get("usage"):
                         usage = _responses_usage(chunk["usage"])
@@ -971,6 +1009,7 @@ class OpenAICompatProvider:
                         chunk = json.loads(data_str)
                     except ValueError:
                         continue
+                    _raise_stream_error(chunk)
                     ctype = str(chunk.get("type") or "")
                     if ctype == "message_start":
                         u = (chunk.get("message") or {}).get("usage") or {}

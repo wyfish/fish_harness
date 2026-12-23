@@ -48,7 +48,9 @@ def main() -> int:
     sync.add_argument("name")
     sync.add_argument("--source-label", default="")
     sync.add_argument("--force", action="store_true")
-    sub.add_parser("verify", help="validate SKILL.md/registry/safety")
+    verify_p = sub.add_parser("verify", help="validate SKILL.md/registry/safety")
+    verify_p.add_argument("--hashes", action="store_true",
+                          help="also verify registry sha256 and pack tree sha256")
     sub.add_parser("index", help="regenerate skills/INDEX.md")
 
     args = parser.parse_args()
@@ -87,7 +89,7 @@ def main() -> int:
             print(json.dumps(record, ensure_ascii=False, indent=2))
             return 0
         if args.cmd == "verify":
-            report = manager.verify()
+            report = manager.verify(hashes=bool(getattr(args, "hashes", False)))
             print(json.dumps(report, ensure_ascii=False, indent=2))
             return 0 if report["ok"] else 1
         if args.cmd == "index":

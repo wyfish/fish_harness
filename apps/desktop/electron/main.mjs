@@ -620,7 +620,8 @@ async function runSmoke() {
     }
     try { await reader.cancel() } catch (_) { /* already closed */ }
     let doneData = {}
-    try { doneData = JSON.parse((doneFrame.split('\ndata: ')[1] || '{}').trim()) } catch (_) { doneData = {} }
+    const doneDataLine = doneFrame.split('\n').find((line) => line.startsWith('data:'))
+    try { doneData = JSON.parse((doneDataLine || '').slice(5).trim() || '{}') } catch (_) { doneData = {} }
     const stream = {
       job_id: started.job_id,
       updates: updateFrames,

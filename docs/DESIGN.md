@@ -800,3 +800,14 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 运行时：SkillLibrary 根顺序 cwd/skills → cwd/.fish_harness/skills → home/skills；项目 skills 存在时 save 默认落项目目录；SkillHub.library() 优先级修正并与运行时一致，支持 skills_root。
 - 迁移：`skills/software-development/` 为 Hermes `~/.hermes/skills/software-development`（v3.13.4）移植，567 文件 / 69 技能，排除 .git/.hermes/.state；tree sha256 记入 registry。
 - 测试 748。
+
+## v0.83 综合加固（r83）
+
+- Skills：verify --hashes、eval_gate 技能校验、index_text 按 pack 分组全量可见。
+- 持久化：仅撕裂尾修复（完整旧行不破坏）、fsync、orphan 恢复与 append 同锁、Thread.stop end-seed 幂等、磁盘 job 缓存 mtime/status 刷新、崩溃恢复事件落盘。
+- 工具：cd 跟踪的敏感路径检测、原子写、apply_patch 回滚、read_file/shell 输出上限、shell 超时杀进程组、hooks 失败策略/matcher 错误/timeout 容错。
+- 错误：approval_policy auto/never、requires_approval 生效、loop error 统一分类+脱敏、provider 错误脱敏、SSE error 帧抛错、mcp_error 事件。
+- 多 Agent：子代理继承 instructions/memory/skills/goal+plan；reviewer 工具集扩展；worktree 可选清理；agent_bus 文件锁+inbox 身份约束。
+- 模型：max_tokens 全 api_mode、Retry-After ≤60s、use_model_catalog 默认 True、Hermes transport_unsupported 标记。
+- 桌面/发布：SSE id/retry + active-run 重附着；CI skills verify + SBOM；scripts/sbom.py；README 拆分 docs/CHANGELOG.md。
+- 测试 767。

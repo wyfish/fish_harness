@@ -45,10 +45,12 @@ class CollabStore:
                "board": _safe(board or "general"), "author": str(author or ""),
                "text": text[:4000]}
         path = self._board_path(row["board"])
+        from .platform_utils import file_lock
         with _LOCK:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+            with file_lock(self.root / ".collab.lock"):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("a", encoding="utf-8") as handle:
+                    handle.write(json.dumps(row, ensure_ascii=False) + "\n")
         return row
 
     def board(self, board: str = "general", limit: int = 50) -> list[dict]:
@@ -81,10 +83,12 @@ class CollabStore:
         row = {"id": uuid.uuid4().hex[:12], "ts": time.time(),
                "from": str(sender or ""), "to": target, "text": text[:4000]}
         path = self._messages_path()
+        from .platform_utils import file_lock
         with _LOCK:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+            with file_lock(self.root / ".collab.lock"):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with path.open("a", encoding="utf-8") as handle:
+                    handle.write(json.dumps(row, ensure_ascii=False) + "\n")
         return row
 
     def _load_reads(self, agent: str) -> set[str]:
@@ -99,10 +103,12 @@ class CollabStore:
 
     def _save_reads(self, agent: str, ids: set[str]) -> None:
         path = self._read_path(agent)
+        from .platform_utils import file_lock
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps({"ids": sorted(ids)[-2000:]}) + "\n", encoding="utf-8")
-        os.replace(tmp, path)
+        with file_lock(self.root / ".collab.lock"):
+            tmp = path.with_suffix(f".{os.getpid()}.json.tmp")
+            tmp.write_text(json.dumps({"ids": sorted(ids)[-2000:]}) + "\n", encoding="utf-8")
+            os.replace(tmp, path)
 
     def inbox(self, agent: str, *, mark_read: bool = True, include_read: bool = False,
               limit: int = 50) -> list[dict]:

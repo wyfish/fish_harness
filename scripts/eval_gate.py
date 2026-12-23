@@ -96,9 +96,23 @@ def run_gate(baseline_path: pathlib.Path) -> dict:
         for item in external_result.get("checks", []):
             check(item["name"], bool(item["ok"]), item.get("detail", ""))
         passed = all(item["ok"] for item in checks)
+    skill_summary: dict = {}
+    try:
+        import tempfile as _tempfile
+        from fish_harness.skill_manager import ProjectSkillManager
+        with _tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as _td:
+            skill_report = ProjectSkillManager(ROOT, home=_td).verify(hashes=True)
+        skill_summary = {"ok": bool(skill_report.get("ok")), "skills": skill_report.get("skills"),
+                         "issues": (skill_report.get("issues") or [])[:10]}
+        check("skills.project_verify", bool(skill_report.get("ok")),
+              json.dumps(skill_summary, ensure_ascii=False)[:800])
+        passed = all(item["ok"] for item in checks)
+    except Exception as exc:  # noqa: BLE001 - gate failure is data
+        check("skills.project_verify", False, f"{type(exc).__name__}: {exc}")
+        passed = False
     return {"passed": passed, "baseline": str(baseline_path),
             "checks": checks, "context": context, "bench": bench_result,
-            "external": external_result}
+            "external": external_result, "skills": skill_summary}
 
 
 def main() -> int:

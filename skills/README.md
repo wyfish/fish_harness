@@ -33,3 +33,7 @@ python3.11 scripts/manage_skills.py remove my-skill [--force]
 - 安装（install）复用 `SkillHub` 安全校验：拒绝路径穿越/符号链接/私钥材料/超大文件（单文件 ≤2MB、总计 ≤5MB、≤200 文件）。
 - `verify` 检查：非法 name、缺少 description、重名、符号链接、`.env`/`.pem`/`.key`/`.p12`、私钥块、注册表指向缺失文件。
 - 删除 pack 根目录或 pack 内子技能需 `--force`。
+
+## 追加（r83）
+
+- `verify --hashes`：同时比对 registry 中每个 skill 的 SKILL.md sha256 与 pack tree sha256（`python3.11 scripts/manage_skills.py verify --hashes` / `fish skills --project verify --hashes`）；eval_gate 已内置该检查。

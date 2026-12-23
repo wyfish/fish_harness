@@ -230,7 +230,9 @@ class AgentLoop:
                     try:
                         self.do_compact(thread, op.instructions, force=bool(getattr(op, "force", False)))
                     except Exception as exc:
-                        thread.emit_event("error", message=f"{type(exc).__name__}: {exc}"[:500])
+                        info = classify_error(exc)
+                        info["message"] = info.get("technical") or f"{type(exc).__name__}: {exc}"[:500]
+                        thread.emit_event("error", **info)
                 thread.mark_idle()
         finally:
             thread.mark_idle()
@@ -404,11 +406,14 @@ class AgentLoop:
                     thread.emit_event(
                         "context_overflow_unrecoverable", error=error_text[:300],
                         reason=getattr(outcome_event, "data", {}).get("reason", "compaction_failed"))
-                    thread.emit_event("error", message=error_text)
+                    info = classify_error(exc)
+                    info["message"] = info.get("technical") or error_text[:500]
+                    thread.emit_event("error", **info)
                     thread.emit_event("turn_aborted", reason="provider_error")
                     return
-                thread.emit_event("error", message=error_text,
-                                  **classify_error(exc))
+                info = classify_error(exc)
+                info["message"] = info.get("technical") or error_text[:500]
+                thread.emit_event("error", **info)
                 thread.emit_event("turn_aborted", reason="provider_error")
                 return
 

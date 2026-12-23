@@ -162,6 +162,8 @@ class ToolPipeline:
             verdict = self.permissions.decide(call.name, args, mutating=not tool.read_only)
         else:
             verdict = Verdict("allow")
+        if verdict.action == "allow" and getattr(tool, "requires_approval", False):
+            verdict = Verdict("ask", f"tool '{call.name}' requires approval")
         if verdict.action != "allow":
             gate = ApprovalGate(tc.approve)
             approval = gate.check(call.name, args, verdict)

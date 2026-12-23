@@ -184,6 +184,15 @@ export default function Chat(props: ChatProps) {
       const message = String(err?.message || err || '')
       if (!clearStaleSession(message)) setError(message)
     })
+    api.activeRun(sessionId).then((res: any) => {
+      const job = res?.job
+      if (job && job.job_id && job.status === 'running') {
+        setBusy(true)
+        setRunId(job.job_id)
+        void applySnapshot(job, sessionId)
+        void startStream(job.job_id, sessionId)
+      }
+    }).catch(() => { /* no active run */ })
   }, [sessionId])
 
   useEffect(() => () => { stopRef.current = true; streamAbortRef.current?.abort(); if (pollRef.current) window.clearInterval(pollRef.current) }, [])

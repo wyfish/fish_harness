@@ -266,35 +266,46 @@ def shell_touches_sensitive(command: str, home: pathlib.Path | None = None,
     for variant in _expand_braces(normalized):
         if any(marker in variant.replace("\\", "/") for marker in SENSITIVE_SHELL_MARKERS):
             return True
-        try:
-            tokens = shlex.split(variant)
-        except ValueError:
-            tokens = variant.split()
-        for token in tokens:
-            for part in re.split(r"[=:,]", token):
-                if not part or part.startswith("-"):
-                    continue
-                expanded = _expand_home_token(part, home)
-                has_glob = any(ch in expanded for ch in "*?[")
-                if has_glob:
-                    if "**" in expanded or expanded.rstrip("/") in ("", "/", "/*"):
-                        return True  # recursive/root glob: fail closed (DoS-safe)
-                    absolute = expanded if os.path.isabs(expanded) else str(workdir / expanded)
-                    try:
-                        matches = globlib.glob(absolute, recursive=True)
-                    except (OSError, re.error):
-                        matches = []
-                    for match in matches:
-                        if is_sensitive_path(pathlib.Path(match), home):
-                            return True
-                    if any(fnmatch.fnmatch(probe, absolute) for probe in probes):
-                        return True
+        segment_dir = workdir
+        for segment in re.split(r"&&|\|\||[;|]", variant):
+            try:
+                tokens = shlex.split(segment)
+            except ValueError:
+                tokens = segment.split()
+            if not tokens:
+                continue
+            if tokens[0] == "cd":
+                raw_target = _expand_home_token(tokens[1] if len(tokens) > 1 else "~", home)
+                if os.path.isabs(raw_target):
+                    segment_dir = pathlib.Path(raw_target)
                 else:
-                    target = pathlib.Path(expanded)
-                    if not target.is_absolute():
-                        target = workdir / target
-                    if is_sensitive_path(target, home):
-                        return True
+                    segment_dir = pathlib.Path(os.path.normpath(str(segment_dir / raw_target)))
+                continue
+            for token in tokens:
+                for part in re.split(r"[=:,]", token):
+                    if not part or part.startswith("-"):
+                        continue
+                    expanded = _expand_home_token(part, home)
+                    has_glob = any(ch in expanded for ch in "*?[")
+                    if has_glob:
+                        if "**" in expanded or expanded.rstrip("/") in ("", "/", "/*"):
+                            return True  # recursive/root glob: fail closed (DoS-safe)
+                        absolute = expanded if os.path.isabs(expanded) else str(segment_dir / expanded)
+                        try:
+                            matches = globlib.glob(absolute, recursive=True)
+                        except (OSError, re.error):
+                            matches = []
+                        for match in matches:
+                            if is_sensitive_path(pathlib.Path(match), home):
+                                return True
+                        if any(fnmatch.fnmatch(probe, absolute) for probe in probes):
+                            return True
+                    else:
+                        target = pathlib.Path(expanded)
+                        if not target.is_absolute():
+                            target = segment_dir / target
+                        if is_sensitive_path(target, home):
+                            return True
     return False
 
 
@@ -406,9 +417,13 @@ class PermissionEngine:
             return hard
         rule_verdict = self._match_rules(tool_name, args)
         verdict = rule_verdict if rule_verdict is not None else self._soft_baseline(tool_name, args)
-        if verdict.action == "ask" and self.approval_policy == "auto":
-            guardian = self.guardian.review(tool_name, args)
-            return guardian if guardian.action == "deny" else Verdict("allow", "auto-approved by guardian")
+        if verdict.action == "ask":
+            if self.approval_policy == "auto":
+                guardian = self.guardian.review(tool_name, args)
+                return guardian if guardian.action == "deny" else Verdict("allow", "auto-approved by guardian")
+            if self.approval_policy == "never":
+                return Verdict("deny",
+                               f"approval policy 'never': {verdict.reason or 'approval required'}")
         return verdict
 
     def _hard_guards(self, tool: str, args: dict, mutating: bool) -> Verdict | None:
