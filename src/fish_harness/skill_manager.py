@@ -134,9 +134,17 @@ class ProjectSkillManager:
         record = self.hub.install(source, name=name, force=force)
         registry = self._load_registry()
         chosen = str(record.get("name", ""))
+        source_path = ""
+        try:
+            candidate = pathlib.Path(str(source)).expanduser()
+            if candidate.exists():
+                source_path = str(candidate.resolve())
+        except OSError:
+            source_path = ""
         registry["skills"][chosen] = {
             "name": chosen, "path": f"{chosen}/SKILL.md", "pack": "",
-            "source": str(record.get("source") or source), "version": str(record.get("version", "")),
+            "source": str(record.get("source") or source), "source_path": source_path,
+            "version": str(record.get("version", "")),
             "sha256": _file_sha256(self.skills_dir / chosen / "SKILL.md"),
             "installed_at": record.get("installed_at") or _now(),
             "updated_at": _now(),
@@ -176,8 +184,72 @@ class ProjectSkillManager:
         self._save_registry(registry)
         return True
 
+    def _pack_files(self, root: pathlib.Path, excludes: set[str]) -> dict[str, str]:
+        files: dict[str, str] = {}
+        if not root.is_dir():
+            return files
+        for base, dirs, names in os.walk(root, followlinks=False):
+            dirs[:] = sorted(d for d in dirs if d not in excludes)
+            p = pathlib.Path(base)
+            for entry in list(dirs) + list(names):
+                if (p / entry).is_symlink():
+                    raise ValueError(f"symlink not allowed in pack source: {entry}")
+            for fname in sorted(names):
+                if fname in excludes:
+                    continue
+                path = p / fname
+                files[path.relative_to(root).as_posix()] = _file_sha256(path)
+        return files
+
+    def diff_pack(self, source, name: str, excludes: set[str] | None = None) -> dict:
+        """Compare a pack source directory against the installed ``skills/<name>``."""
+        source_dir = pathlib.Path(source).expanduser().resolve()
+        if not source_dir.is_dir():
+            raise ValueError(f"pack source is not a directory: {source_dir}")
+        if not _NAME_RE.match(name):
+            raise ValueError(f"invalid pack name: {name!r}")
+        skip = set(PACK_EXCLUDES) | set(excludes or ())
+        src = self._pack_files(source_dir, skip)
+        target = self.skills_dir / name
+        dst = self._pack_files(target, skip) if target.is_dir() else {}
+        added = sorted(rel for rel in src if rel not in dst)
+        removed = sorted(rel for rel in dst if rel not in src)
+        changed = sorted(rel for rel in src if rel in dst and src[rel] != dst[rel])
+        unchanged = sum(1 for rel in src if rel in dst and src[rel] == dst[rel])
+        return {
+            "added": added[:50], "removed": removed[:50], "changed": changed[:50],
+            "counts": {"added": len(added), "removed": len(removed),
+                       "changed": len(changed), "unchanged": unchanged},
+        }
+
+    def update(self, name: str) -> dict:
+        """Re-sync a pack or re-install a skill from its recorded source."""
+        registry = self._load_registry()
+        packs = registry.get("packs") or {}
+        if name in packs:
+            pack = packs[name]
+            source = str(pack.get("source_path") or "")
+            if not source or not pathlib.Path(source).expanduser().is_dir():
+                raise ValueError(f"pack '{name}' has no local source path to update from")
+            record = self.sync_pack(source, name, source_label=str(pack.get("source") or source),
+                                    force=True)
+            self.index()
+            return {"kind": "pack", **record}
+        info = (registry.get("skills") or {}).get(name)
+        if not info:
+            raise KeyError(f"unknown skill: {name}")
+        source = str(info.get("source") or "")
+        if not source or source == "created":
+            raise ValueError(f"skill '{name}' has no update source (created locally)")
+        source_path = str(info.get("source_path") or "")
+        candidate = source_path if source_path and pathlib.Path(source_path).exists() else source
+        record = self.install(candidate, name=name, force=True)
+        self.index()
+        return {"kind": "skill", **record}
+
     def sync_pack(self, source, name: str, source_label: str = "",
-                  excludes: set[str] | None = None, force: bool = False) -> dict:
+                  excludes: set[str] | None = None, force: bool = False,
+                  dry_run: bool = False) -> dict:
         """Copy a whole skill pack directory into ``skills/<name>`` and register it."""
         source_dir = pathlib.Path(source).expanduser().resolve()
         if not source_dir.is_dir():
@@ -190,13 +262,10 @@ class ProjectSkillManager:
         if target.exists() and not force:
             raise FileExistsError(f"pack already exists: {name} (pass force=True to sync)")
         skip = set(PACK_EXCLUDES) | set(excludes or ())
-        for base, dirs, files in os.walk(source_dir, followlinks=False):
-            dirs[:] = [d for d in dirs if d not in skip]
-            files = [f for f in files if f not in skip]
-            p = pathlib.Path(base)
-            for entry in list(dirs) + list(files):
-                if (p / entry).is_symlink():
-                    raise ValueError(f"symlink not allowed in pack source: {entry}")
+        diff = self.diff_pack(source_dir, name, excludes=excludes)
+        if dry_run:
+            return {"dry_run": True, "name": name, "path": str(target),
+                    "exists": target.exists(), "diff": diff}
         staging = self.skills_dir / f".{name}.staging"
         if staging.exists():
             shutil.rmtree(staging)
@@ -211,6 +280,7 @@ class ProjectSkillManager:
         registry = self._load_registry()
         registry["packs"][name] = {
             "name": name, "path": name, "source": source_label or str(source_dir),
+            "source_path": str(source_dir),
             "version": str(meta.get("version", "")), "files": len(files),
             "tree_sha256": tree_hash, "synced_at": _now(),
         }
@@ -229,10 +299,11 @@ class ProjectSkillManager:
         self._save_registry(registry)
         return {"name": name, "path": str(target), "files": len(files),
                 "tree_sha256": tree_hash, "version": str(meta.get("version", "")),
+                "diff": diff,
                 "skills": sum(1 for v in registry["skills"].values() if v.get("pack") == name)}
 
     # -- verification / index --------------------------------------------
-    def verify(self, hashes: bool = False) -> dict:
+    def verify(self, hashes: bool = False, strict: bool = False) -> dict:
         issues: list[dict] = []
         registry = self._load_registry()
         seen: dict[str, str] = {}
@@ -292,6 +363,9 @@ class ProjectSkillManager:
         for name in sorted(seen):
             if name not in (registry.get("skills") or {}):
                 unregistered.append(name)
+                if strict:
+                    issues.append({"path": name,
+                                   "issue": "unregistered skill (present on disk, missing from registry)"})
         return {"ok": not issues, "skills": count, "issues": issues,
                 "unregistered": unregistered}
 

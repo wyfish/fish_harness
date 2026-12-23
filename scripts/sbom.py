@@ -59,6 +59,7 @@ def _node_deps(lock_path: pathlib.Path | None = None) -> list[dict]:
         for name, version in (data.get(key) or {}).items():
             declared[name] = str(version)
     resolved = {}
+    transitive: dict[tuple[str, str], bool] = {}
     lock = lock_path or (ROOT / "apps" / "desktop" / "package-lock.json")
     if lock.is_file():
         try:
@@ -68,11 +69,32 @@ def _node_deps(lock_path: pathlib.Path | None = None) -> list[dict]:
                 info = packages.get(f"node_modules/{name}") or {}
                 if info.get("version"):
                     resolved[name] = str(info["version"])
+            for key, info in packages.items():
+                if not isinstance(info, dict):
+                    continue
+                if not (key.startswith("node_modules/") or "/node_modules/" in key):
+                    continue
+                name = key.split("node_modules/")[-1]
+                version = str(info.get("version") or "")
+                if not name or not version:
+                    continue
+                if name in declared:
+                    resolved[name] = resolved.get(name) or version
+                else:
+                    transitive[(name, version)] = True
         except (OSError, ValueError):
             pass
     components = []
+    seen: set[tuple[str, str]] = set()
     for name in sorted(declared):
         version = resolved.get(name) or declared[name]
+        seen.add((name, version))
+        components.append({"type": "library", "name": name, "version": version,
+                           "purl": f"pkg:npm/{name.replace('@', '%40')}@{version}"})
+    for name, version in sorted(transitive):
+        if (name, version) in seen:
+            continue
+        seen.add((name, version))
         components.append({"type": "library", "name": name, "version": version,
                            "purl": f"pkg:npm/{name.replace('@', '%40')}@{version}"})
     return components

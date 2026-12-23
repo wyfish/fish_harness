@@ -184,13 +184,51 @@ class SkillLibrary:
                 packed.setdefault(pack_name, []).append(skill)
                 continue
             standalone.append(skill)
-        lines = ["Available skills (load with skill_view):"]
+        head = ["Available skills (load with skill_view):"]
         for skill in standalone:
-            lines.append(f"- {skill.name}: {skill.description}")
+            head.append(f"- {skill.name}: {skill.description}")
+        packs: list[tuple[str, str, list[str]]] = []
         for pack_name in sorted(packed):
             members = sorted(packed[pack_name], key=lambda item: item.name)
-            names = ", ".join(item.name for item in members)
-            desc = pack_desc.get(pack_name, "")
-            lines.append(f"- {pack_name} (pack, {len(members)} skills): {desc} — {names}")
-        text = "\n".join(lines)
-        return text[:max_chars]
+            packs.append((pack_name, pack_desc.get(pack_name, ""), [item.name for item in members]))
+        full_lines = [f"- {p} (pack, {len(names)} skills): {desc} — {', '.join(names)}"
+                      for p, desc, names in packs]
+        text = "\n".join(head + full_lines)
+        if len(text) <= max_chars:
+            return text
+        # Over budget: keep every pack visible and compact descriptions/member
+        # lists instead of silently cutting off later packs.
+        avail = max(80, max_chars - sum(len(line) + 1 for line in head))
+        share = max(56, avail // max(1, len(packs)))
+        lines = list(head)
+        for pack_name, desc, names in packs:
+            prefix = f"- {pack_name} (pack, {len(names)} skills)"
+            names_room = max(len(prefix) + len(names[0]) + 10 if names else 0, share)
+            line = prefix
+            if desc:
+                desc_cap = max(0, names_room // 3 - len(prefix))
+                if desc_cap > 4:
+                    line += f": {desc[:desc_cap].rstrip()}"
+            line += " — "
+            shown = 0
+            for index, item_name in enumerate(names):
+                remainder = len(names) - index - 1
+                suffix = f", +{remainder} more" if remainder else ""
+                candidate = (", " if shown else "") + item_name
+                if shown and len(line) + len(candidate) + len(suffix) > names_room:
+                    line += f", +{len(names) - index} more"
+                    break
+                line += candidate
+                shown += 1
+            else:
+                line = line.rstrip()
+            if shown == 0 and names:
+                tail = f", +{len(names)} more"
+                keep = max(len(prefix) + 3, names_room - len(tail))
+                line = line[:keep].rstrip() + tail
+            lines.append(line)
+        result = "\n".join(lines)
+        if len(result) <= max_chars:
+            return result
+        marker = "\n…(truncated)"
+        return result[:max_chars - len(marker)] + marker

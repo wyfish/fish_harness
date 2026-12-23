@@ -24,6 +24,16 @@ declare global {
   }
 }
 
+export type SseFrame = { event: string; data: string; id: string }
+
+export function parseSseFrame(frame: string): SseFrame {
+  const lines = frame.split(/\r?\n/)
+  const event = lines.find((line) => line.startsWith('event:'))?.slice(6).trim() || 'message'
+  const id = lines.find((line) => line.startsWith('id:'))?.slice(3).trim() || ''
+  const data = lines.filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim()).join('\n')
+  return { event, data, id }
+}
+
 export function encodePath(value: string) {
   return encodeURIComponent(value)
 }
@@ -106,57 +116,84 @@ export class FishAPI {
   streamRun(jobId: string, since = 0) {
     return this.get(`/runs/${encodePath(jobId)}/stream?since=${since}`)
   }
-  activeRun(sessionId: string) {
-    return this.get(`/sessions/${encodePath(sessionId)}/active-run`)
+  activeRun(sessionId: string, signal?: AbortSignal) {
+    return this.request(`/sessions/${encodePath(sessionId)}/active-run`, { signal })
   }
   async streamRunEvents(jobId: string, since: number, onUpdate: (snapshot: any) => void, signal?: AbortSignal) {
     const headers: Record<string, string> = {}
     if (this.token) headers['X-Fish-Token'] = this.token
-    const response = await fetch(this.baseUrl + `/runs/${encodePath(jobId)}/stream?since=${since}`, { headers, signal })
-    if (!response.ok || !response.body) throw new Error(`stream HTTP ${response.status}`)
-    const reader = response.body.getReader()
-    const decoder = new TextDecoder()
-    let buffer = ''
     // The server streams *incremental* events (seq > cursor) per frame; merge
     // them here so consumers always receive the full event list accumulated
-    // so far (the Chat bubble rebuilds its text from this list).
+    // so far (the Chat bubble rebuilds its text from this list). Reconnect from
+    // the last seen `id:`/event seq when the stream drops before `done`.
     const merged: any[] = []
     const seen = new Set<number>()
+    const startSince = Math.max(0, Number(since) || 0)
+    let cursor = startSince
+    let sawDone = false
+    const maxAttempts = 3
     const consume = (frame: string) => {
-      const lines = frame.split(/\r?\n/)
-      const eventName = lines.find((line) => line.startsWith('event:'))?.slice(6).trim() || 'message'
-      const data = lines.filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim()).join('\n')
+      const { event: eventName, data, id } = parseSseFrame(frame)
+      if (id) {
+        const numeric = Number(id)
+        if (Number.isFinite(numeric) && numeric > cursor) cursor = numeric
+      }
       if (!data) return
       try {
         const parsed = JSON.parse(data)
+        if (eventName === 'done') sawDone = true
         if (Array.isArray(parsed.events)) {
           for (const ev of parsed.events) {
             const seq = typeof ev?.seq === 'number' ? ev.seq : undefined
             if (seq !== undefined) {
               if (seen.has(seq)) continue
               seen.add(seq)
+              if (seq > cursor) cursor = seq
             }
             merged.push(ev)
           }
           merged.sort((a, b) => (Number(a?.seq) || 0) - (Number(b?.seq) || 0))
-          onUpdate({ ...parsed, events: merged.slice(), _sse_event: eventName })
+          onUpdate({ ...parsed, events: merged.slice(), _sse_event: eventName, _sse_id: id || String(cursor) })
         } else {
-          onUpdate({ ...parsed, _sse_event: eventName })
+          onUpdate({ ...parsed, _sse_event: eventName, _sse_id: id || String(cursor) })
         }
       } catch { /* ignore malformed frame */ }
     }
-    while (true) {
-      const { value, done } = await reader.read()
-      if (done) break
-      buffer += decoder.decode(value, { stream: true })
-      let index = buffer.indexOf('\n\n')
-      while (index >= 0) {
-        consume(buffer.slice(0, index))
-        buffer = buffer.slice(index + 2)
-        index = buffer.indexOf('\n\n')
+    let lastError: any = null
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      if (signal?.aborted || sawDone) break
+      try {
+        const response = await fetch(this.baseUrl + `/runs/${encodePath(jobId)}/stream?since=${cursor}`, { headers, signal })
+        if (!response.ok || !response.body) throw new Error(`stream HTTP ${response.status}`)
+        const reader = response.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+        while (true) {
+          const { value, done } = await reader.read()
+          if (done) break
+          buffer += decoder.decode(value, { stream: true })
+          let index = buffer.indexOf('\n\n')
+          while (index >= 0) {
+            consume(buffer.slice(0, index))
+            buffer = buffer.slice(index + 2)
+            index = buffer.indexOf('\n\n')
+          }
+        }
+        if (buffer.trim()) consume(buffer)
+        if (sawDone) return
+        if (attempt + 1 < maxAttempts && cursor > startSince) {
+          lastError = new Error('stream ended before done frame')
+          continue
+        }
+        return
+      } catch (err) {
+        if (signal?.aborted) throw err
+        lastError = err
+        if (attempt + 1 >= maxAttempts) throw err
+        await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)))
       }
     }
-    if (buffer.trim()) consume(buffer)
+    if (lastError && !sawDone && !signal?.aborted) throw lastError
   }
 
   // ---- sessions ----

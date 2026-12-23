@@ -7,7 +7,9 @@ Examples:
   python3.11 scripts/manage_skills.py install ./my-skill.zip
   python3.11 scripts/manage_skills.py install https://example.com/skill.zip --force
   python3.11 scripts/manage_skills.py sync-pack ~/some-pack software-development --force
-  python3.11 scripts/manage_skills.py verify
+  python3.11 scripts/manage_skills.py sync-pack ~/some-pack software-development --dry-run
+  python3.11 scripts/manage_skills.py update software-development
+  python3.11 scripts/manage_skills.py verify --hashes --strict
   python3.11 scripts/manage_skills.py index
   python3.11 scripts/manage_skills.py remove demo
 """
@@ -48,9 +50,14 @@ def main() -> int:
     sync.add_argument("name")
     sync.add_argument("--source-label", default="")
     sync.add_argument("--force", action="store_true")
+    sync.add_argument("--dry-run", action="store_true", help="show add/remove/change diff only")
+    update_p = sub.add_parser("update", help="re-sync a pack or re-install a skill from its source")
+    update_p.add_argument("name")
     verify_p = sub.add_parser("verify", help="validate SKILL.md/registry/safety")
     verify_p.add_argument("--hashes", action="store_true",
                           help="also verify registry sha256 and pack tree sha256")
+    verify_p.add_argument("--strict", action="store_true",
+                          help="treat unregistered on-disk skills as failures")
     sub.add_parser("index", help="regenerate skills/INDEX.md")
 
     args = parser.parse_args()
@@ -84,12 +91,19 @@ def main() -> int:
             return 0 if ok else 1
         if args.cmd == "sync-pack":
             record = manager.sync_pack(args.source, args.name,
-                                       source_label=args.source_label, force=args.force)
-            manager.index()
+                                       source_label=args.source_label, force=args.force,
+                                       dry_run=bool(args.dry_run))
+            if not record.get("dry_run"):
+                manager.index()
+            print(json.dumps(record, ensure_ascii=False, indent=2))
+            return 0
+        if args.cmd == "update":
+            record = manager.update(args.name)
             print(json.dumps(record, ensure_ascii=False, indent=2))
             return 0
         if args.cmd == "verify":
-            report = manager.verify(hashes=bool(getattr(args, "hashes", False)))
+            report = manager.verify(hashes=bool(getattr(args, "hashes", False)),
+                                    strict=bool(getattr(args, "strict", False)))
             print(json.dumps(report, ensure_ascii=False, indent=2))
             return 0 if report["ok"] else 1
         if args.cmd == "index":

@@ -213,7 +213,12 @@ class AgentLoop:
                         except Exception:
                             info = {}
                         payload = dict(info)
-                        payload["message"] = f"{type(exc).__name__}: {exc}"[:500]
+                        try:
+                            from .errors import redact_text
+                            raw_message = redact_text(f"{type(exc).__name__}: {exc}", 500)
+                        except Exception:
+                            raw_message = f"{type(exc).__name__}: {exc}"[:500]
+                        payload["message"] = raw_message
                         payload.setdefault("code", "unknown_error")
                         payload.setdefault("category", "internal")
                         payload.setdefault("retryable", False)
@@ -352,8 +357,8 @@ class AgentLoop:
                     toolsets=self.config.get("toolsets"), denied=self.config.get("denied_tools"))
                 thread.emit_event("step_started", step=steps)
             except Exception as exc:
-                thread.emit_event("error", message=f"{type(exc).__name__}: {exc}"[:500],
-                                  **classify_error(exc))
+                info = classify_error(exc)
+                thread.emit_event("error", message=info.get("technical", "")[:500], **info)
                 thread.emit_event("turn_aborted", reason="step_error")
                 return
             try:
@@ -391,11 +396,13 @@ class AgentLoop:
                 return
             except Exception as exc:
                 error_text = f"{type(exc).__name__}: {exc}"
+                from .errors import redact_text as _redact_text
+                safe_error = _redact_text(error_text, 300)
                 if (self.config.get("context_engine") == "staged"
                         and overflow_retries < max_overflow_retries
                         and is_context_overflow(error_text)):
                     overflow_retries += 1
-                    thread.emit_event("context_overflow_recovery", error=error_text[:300])
+                    thread.emit_event("context_overflow_recovery", error=safe_error)
                     outcome_event = self.do_compact(
                         thread, instructions="provider reported context overflow; "
                                              "compact aggressively", auto_reason="overflow",
@@ -404,7 +411,7 @@ class AgentLoop:
                     if outcome_event is not None and getattr(outcome_event, "type", "") == "compaction":
                         continue
                     thread.emit_event(
-                        "context_overflow_unrecoverable", error=error_text[:300],
+                        "context_overflow_unrecoverable", error=safe_error,
                         reason=getattr(outcome_event, "data", {}).get("reason", "compaction_failed"))
                     info = classify_error(exc)
                     info["message"] = info.get("technical") or error_text[:500]

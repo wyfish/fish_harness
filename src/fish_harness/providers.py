@@ -607,7 +607,7 @@ class OpenAICompatProvider:
                     continue
                 body_text = _redact_error_text(str(exc.body or f"HTTP {exc.status}"))[:500]
                 raise RuntimeError(
-                    f"provider HTTP {exc.status} for {path}: {body_text}") from exc
+                    f"provider HTTP {exc.status} for {path}: {body_text}") from None
             except (ProviderTransportError, OSError) as exc:
                 if cancel_event is not None and cancel_event.is_set():
                     raise RuntimeError("request cancelled")
@@ -615,7 +615,7 @@ class OpenAICompatProvider:
                     self._sleep_before_retry(attempt)
                     attempt += 1
                     continue
-                raise RuntimeError(f"provider request failed: {_redact_error_text(str(exc))[:400]}") from exc
+                raise RuntimeError(f"provider request failed: {_redact_error_text(str(exc))[:400]}") from None
 
     def _open_stream(self, path: str, payload: dict, headers: dict, cancel_event=None):
         url = f"{self.base_url}{path}"
@@ -636,7 +636,7 @@ class OpenAICompatProvider:
                     continue
                 body_text = _redact_error_text(str(exc.body or f"HTTP {exc.status}"))[:500]
                 raise RuntimeError(
-                    f"provider HTTP {exc.status} for {path}: {body_text}") from exc
+                    f"provider HTTP {exc.status} for {path}: {body_text}") from None
             except (ProviderTransportError, OSError) as exc:
                 if cancel_event is not None and cancel_event.is_set():
                     raise RuntimeError("request cancelled")
@@ -644,7 +644,7 @@ class OpenAICompatProvider:
                     self._sleep_before_retry(attempt)
                     attempt += 1
                     continue
-                raise RuntimeError(f"provider request failed: {_redact_error_text(str(exc))[:400]}") from exc
+                raise RuntimeError(f"provider request failed: {_redact_error_text(str(exc))[:400]}") from None
 
     def _apply_native_compaction(self, payload: dict) -> dict:
         if (self.api_mode == "chat_completions" and self.native_compaction

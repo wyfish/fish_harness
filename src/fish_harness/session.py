@@ -13,6 +13,7 @@ import os
 import pathlib
 import re
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 
@@ -205,10 +206,11 @@ class SessionLog:
             with self.path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(event.to_dict(), ensure_ascii=False) + "\n")
                 fh.flush()
-                try:
-                    os.fsync(fh.fileno())
-                except OSError:
-                    pass
+                if os.environ.get("FISH_SESSION_FSYNC", "1") != "0":
+                    try:
+                        os.fsync(fh.fileno())
+                    except OSError:
+                        pass
             if self._key:
                 try:
                     _PATH_SIZE[self._key] = int(self.path.stat().st_size)
@@ -451,6 +453,21 @@ class SessionStore:
                 data[key] = value
         log.append("session_created", **data)
         return log
+
+    def cleanup_corrupt(self, max_age_days: float = 30.0) -> list[str]:
+        """Remove stale `.jsonl.corrupt` backups older than ``max_age_days``."""
+        removed: list[str] = []
+        if not self.root.is_dir():
+            return removed
+        cutoff = time.time() - max(0.0, float(max_age_days)) * 86400.0
+        for path in self.root.glob("*.jsonl.corrupt"):
+            try:
+                if path.stat().st_mtime <= cutoff:
+                    path.unlink()
+                    removed.append(path.name)
+            except OSError:
+                continue
+        return removed
 
     def open(self, session_id: str) -> SessionLog:
         """Replay a session log, recovering safely from a torn/corrupt tail.

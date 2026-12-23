@@ -37,3 +37,9 @@ python3.11 scripts/manage_skills.py remove my-skill [--force]
 ## 追加（r83）
 
 - `verify --hashes`：同时比对 registry 中每个 skill 的 SKILL.md sha256 与 pack tree sha256（`python3.11 scripts/manage_skills.py verify --hashes` / `fish skills --project verify --hashes`）；eval_gate 已内置该检查。
+
+## 追加（r84）
+
+- `verify --strict`：未登记（磁盘存在但 registry 缺失）的技能也判失败。
+- `sync-pack --dry-run` / `diff_pack`：先看 added/removed/changed/unchanged 差异再写入；`update <pack|skill>` 按 registry 的 `source_path` 重新同步/重装。
+- `index_text` 在字符预算内压缩 pack 成员列表并以 `+N more` 标注，不再把后面的技能直接截掉。

@@ -691,3 +691,49 @@ the fish Desktop shell was restructured to follow the same information architect
 - 开发/构建：`cd apps/desktop && npm install && npm run build && npm start`；`npm run smoke` 启动隐藏 Electron 窗口并验证 renderer + 后端；`npm run dist:mac|dist:win|dist:linux` 打包；CI 增加 macos-14 / ubuntu-latest / windows-latest 桌面矩阵（typecheck、test、build、stage、macOS Electron smoke）。
 
 See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping table.
+
+---
+
+# 近期轮次（r80–r83）
+
+## r80 — core audit P0/P1 fixes
+
+- Security: RBAC authorization now decodes/normalizes the request path (`%75sers` == `users`) before role checks in both `auth.authorize` and `desktop_api.dispatch`; operator writes restricted to admin-only prefixes (`mcp`, `cron`, `trusted`, `import`, `connections`, `webhooks`, `gateway`, ...); untrusted project config can no longer set `connector_endpoints`/`connector_write_enabled`/`trust_project_*`; connector HTTP calls refuse redirects (no token forwarding); console session cookies use a persisted random 0600 secret instead of a hard-coded fallback; `/webhook/inbound` accepts Feishu `header.token` and QQ `Authorization: Bearer`.
+- Reliability: `Thread.next_op` no longer exits the engine on spurious wakeups; `kernel.emit` isolates listener exceptions; `Thread.stop()` interrupts in-flight provider calls; cancel-watch threads exit when the response closes; background subagent results are projected into model-visible messages; `delegate_task` exposes per-task `timeout`/`fork`/`isolation`/`require_structured` with a bounded background pool; fallback chains use each provider's own model; `pid_alive` uses Windows-safe `OpenProcess`; `TurnJobManager` only marks a foreign running job interrupted when its owner PID is dead.
+- Cron/costs/evals/CI: desktop backend runs a periodic cron ticker (was manual-only); agent-mode cron reports timeout/aborted turns as errors; dead-letter `notify_url` validated against private/link-local hosts; cost ledger writes use a cross-process file lock + unique temp names; recall recovery eval performs real keyword search over raw events with a negative control; desktop matrix adds macOS so the Electron smoke actually runs.
+- Desktop: SSE event stream merges incremental frames client-side (streaming text no longer overwritten per frame); typing while busy steers instead of being dropped; `/cancel|/interrupt|/stop` handled in the desktop composer.
+- Tests: `tests/test_r80_audit_fixes.py` (17 tests); full suite 722 tests OK; E2E core 8/8, CLI 18/18, API 15/15; desktop typecheck + 28 vitest + smoke.
+- r80 follow-up: Anthropic base URLs without a path get `/v1` appended; tool_result events carry `duration_ms`; durable jobs persist `trace_id` and only journal persistent events (deltas stay in-memory for SSE); legacy `/api/chat` + `/compact` take the cross-process turn lock and share the runtime cache; app-server `thread/resume` reuses a live thread instead of spawning a duplicate; `context_degraded_fallback_on_overflow` opt-in lets overflow recovery use a deterministic digest; plan/goal prompt injection is capped by `injected_plan_max_chars`; Feishu inbound verifies `X-Lark-Signature` when `encrypt_key` is configured and rejects encrypted payloads explicitly. Tests: 724.
+
+## r81 — ROI 八项加固
+
+- Memory: `MemoryStore.apply` serialized with a file lock (concurrent sessions no longer lose entries); memory/meta files written 0600 with unique temp names; entry separator `\n§\n` escaped so content cannot forge entries.
+- SQLite: `configure_sqlite()` enables WAL + `busy_timeout=5000` + `synchronous=NORMAL` on sessions.db, projects.db and cron executions.db.
+- MCP trust: default trust is now `prompt` (approval-required) instead of `full`; unknown values fail closed to `prompt`.
+- Guardian: safe-command allowlist matches whole command tokens (no more `ls` matching `lsof`), rejects shell redirection and `find -exec/-delete`; permission rule patterns require exact token/dir-prefix boundaries.
+- Sensitive paths: `is_sensitive_path` now covers `/etc/shadow|gshadow|sudoers` (incl. macOS `/private` alias) and sensitive directory components anywhere; `read_file`/`grep` enforce the same checks and skip sensitive files.
+- Prompt snapshots: recorded on every actual prompt build when the rendered hash changes (after compaction rebuild, goal/plan change), not only at turn start.
+- Plan/goal: reads memoized by file mtime/size (stable prompt across steps) and share the `injected_plan_max_chars` budget.
+- Benchmarks: `scripts/external_bench.py` + `scripts/bench_tasks/external_smoke.jsonl` (5 tool-use tasks) with `scripts/external_baseline.json` (deepseek-flash pass@1 = 1.0, min 0.8); `eval_gate.py` verifies baseline presence, dataset hash and pass rate. Desktop Electron smoke now also starts a streaming run, consumes SSE `event: update`/`done` frames and asserts completion.
+- Tests: `tests/test_r81_roi.py` (13 tests); full suite 737 tests OK.
+
+## r82 — 项目级 skills 管理机制 + Hermes 软件开发技能套件移植
+
+- 新增项目根目录 `skills/`（Hermes 兼容 SKILL.md 格式）：独立技能 `skills/<name>/SKILL.md`、技能包 `skills/<pack>/<skill>/SKILL.md`、`registry.json`（pack/skill 来源、版本、sha256、文件数）、`INDEX.md`（自动生成索引）、`README.md`（约定与命令）、`.hub/lock.json`（安装账本）。
+- 新增 `src/fish_harness/skill_manager.py`（`ProjectSkillManager`）：list / create / install（本地目录、zip、git URL、http(s) zip 或 SKILL.md，复用 SkillHub 防穿越/符号链接/私钥/大小校验）/ remove（包根与包内技能需 force）/ sync_pack（排除 .git/.hermes/.state 等）/ verify（name/description/重名/敏感文件/注册表一致性）/ index。
+- 新增 CLI：`scripts/manage_skills.py`；`fish skills --project <action>` 也支持 list/create/install/uninstall/audit/verify/index。
+- 运行时集成：`SkillLibrary` 根顺序 `<cwd>/skills` → `<cwd>/.fish_harness/skills` → `<home>/skills`（项目遮蔽用户）；项目 `skills/` 存在时 `save()` 默认写入项目目录；`SkillHub.library()` 优先级同步对齐并支持 `skills_root` 指向项目目录。
+- 移植：`skills/software-development/`（来自 `~/.hermes/skills/software-development`，v3.13.4，567 文件，69 个技能，tree sha256 `c3fd0720…`），含全部子技能、`references/`、`workflow-shared-references/`、`scripts/`、文档；排除 `.git`/`.hermes`/`.state`。
+- 测试：`tests/test_r82_skill_management.py`（11 项）；全量 748 tests OK；`manage_skills.py verify` ok=true（69 skills）。
+
+## r83 — 综合加固（skills 校验/持久化/工具安全/错误语义/多 Agent/模型层/桌面/发布）
+
+- Skills：`verify --hashes` 校验 registry sha256 与 pack tree sha256；eval_gate 内置 `skills.project_verify`；`SkillLibrary.index_text` 按 pack 分组列出全部子技能（69 技能不再被 2000 字符截断）。
+- 持久化：`SessionLog.open` 在损坏且无有效事件时也修复（仅末尾无换行撕裂时截断，完整旧格式行保留不误删），修复写入 fsync；orphan compaction 恢复与 append 同锁原子执行；`Thread.stop` 只写一次 end-seed；磁盘加载的 turn job 缓存按 mtime/status 刷新，崩溃恢复事件落盘。
+- 工具安全：`shell_touches_sensitive` 跟踪 `cd` 切换工作目录（拦截 `cd ~ && cat .ss?/id_rsa`）；`write_file`/`edit_file` 原子写 + fsync；`apply_patch` 失败回滚全部已改文件；`read_file`/`shell` 输出上限（read_file_max_chars=200k, shell_max_output_chars=100k）；shell 超时杀进程组；hooks in-process 异常遵守 failure policy、非法 matcher 记入 matcher_errors、timeout 容错限幅。
+- 错误语义：`approval_policy` 支持 on-request/auto/never（never 拒绝 ask）；`Tool.requires_approval` 生效；loop 的 error 事件统一走 `classify_error`（含 retryable/user_message，技术字段脱敏）；provider 错误体/请求失败消息脱敏；SSE 错误帧（chat/responses/anthropic）显式抛错；MCP 启动失败通过 `mcp_error` 事件可见。
+- 多 Agent/协作：子代理继承项目指令/记忆/技能索引/父会话 goal+plan；reviewer 可用 shell/plan/goal/agent_bus，scout 可用 plan/goal/agent_bus；worktree 可选清理（`cleanup_worktree` / `subagent_cleanup_worktree`）；agent_bus 跨进程文件锁 + inbox 仅限本人身份。
+- 模型层：max_tokens 对 chat/responses 生效（responses 用 max_output_tokens）；Retry-After 上限 60s；`use_model_catalog` 默认 True（运行时 context window 读取模型目录）；Hermes 未知 transport 标记 `transport_unsupported`。
+- 桌面：SSE 帧带 `retry: 1000` 与 `id: <seq>`；新增 `GET /api/v1/sessions/{id}/active-run`，刷新/切换会话自动重附着运行中的流。
+- 发布：CI 增加 skills verify --hashes 与 SBOM 步骤；新增 `scripts/sbom.py`（CycloneDX 1.5，Python+Node 直接依赖）；README 巨型历史章节拆至 `docs/CHANGELOG.md`（README 978→295 行）。
+- 测试：`tests/test_r83_execution.py`（19 项）；全量 767 tests OK；E2E 18/15/8；eval_gate passed（含 skills.project_verify）；桌面 typecheck/vitest 28/smoke 通过。

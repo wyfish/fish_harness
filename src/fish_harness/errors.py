@@ -21,6 +21,20 @@ _PATTERNS = (
 )
 
 
+def redact_text(text, limit: int = 500) -> str:
+    """Redact credentials from free-form error text (bounded length)."""
+    cleaned = str(text or "")
+    try:
+        from .tools import redact as _redact
+        cleaned = _redact(cleaned)
+    except Exception:
+        pass
+    cleaned = re.sub(r"(?i)\b(bearer)\s+[A-Za-z0-9._\-]{8,}", r"\1 REDACTED", cleaned)
+    cleaned = re.sub(r"(?i)(api[_-]?key|token|secret|password)\s*[=:]\s*['\"]?[A-Za-z0-9._\-]{8,}",
+                     r"\1=REDACTED", cleaned)
+    return cleaned[:limit]
+
+
 def classify_error(error) -> dict:
     """Classify an exception or error string into a stable error taxonomy row."""
     if isinstance(error, BaseException):

@@ -674,11 +674,40 @@ def cmd_skills(args) -> int:
         from .skill_manager import ProjectSkillManager
         manager = ProjectSkillManager(cwd, home=home)
         if action == "verify":
-            report = manager.verify(hashes=bool(getattr(args, "hashes", False)))
+            report = manager.verify(hashes=bool(getattr(args, "hashes", False)),
+                                    strict=bool(getattr(args, "strict", False)))
             print(json.dumps(report, ensure_ascii=False))
             return 0 if report["ok"] else 1
         print(str(manager.index()))
         return 0
+    if project_mode and action == "update":
+        from .skill_manager import ProjectSkillManager
+        manager = ProjectSkillManager(cwd, home=home)
+        if not name:
+            print("skill name required", file=sys.stderr)
+            return 2
+        try:
+            record = manager.update(name)
+        except (ValueError, FileExistsError, KeyError, OSError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(record, ensure_ascii=False) if as_json else record.get("name", name))
+        return 0
+    if project_mode and action == "remove":
+        from .skill_manager import ProjectSkillManager
+        manager = ProjectSkillManager(cwd, home=home)
+        if not name:
+            print("skill name required", file=sys.stderr)
+            return 2
+        try:
+            removed = manager.remove(name, force=bool(getattr(args, "force", False)))
+        except (ValueError, OSError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        if removed:
+            manager.index()
+        print(json.dumps({"removed": removed, "name": name}, ensure_ascii=False))
+        return 0 if removed else 1
     if action == "list" and project_mode:
         from .skill_manager import ProjectSkillManager
         manager = ProjectSkillManager(cwd, home=home)
@@ -1883,6 +1912,8 @@ def build_parser() -> argparse.ArgumentParser:
                           help="target the project-level <cwd>/skills directory (create/install/list/verify/index)")
     skills_p.add_argument("--hashes", action="store_true",
                           help="with `verify`: also compare registry sha256 / pack tree hashes")
+    skills_p.add_argument("--strict", action="store_true",
+                          help="with `verify`: treat unregistered on-disk skills as failures")
     common(skills_p)
     skills_p.set_defaults(func=cmd_skills)
 

@@ -811,3 +811,12 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 模型：max_tokens 全 api_mode、Retry-After ≤60s、use_model_catalog 默认 True、Hermes transport_unsupported 标记。
 - 桌面/发布：SSE id/retry + active-run 重附着；CI skills verify + SBOM；scripts/sbom.py；README 拆分 docs/CHANGELOG.md。
 - 测试 767。
+
+## v0.84 桌面续传与发布/skills/错误闭环（r84）
+
+- 桌面：parseSseFrame；SSE id/seq 游标断线续传（最多 3 次）；activeRun AbortSignal + 会话切换竞态守卫。
+- 发布：scripts/release.py（check/bump/prepare/tag）；CI release check；SBOM 传递依赖；README r80–r83 迁入 docs/CHANGELOG.md。
+- Skills：verify --strict；diff_pack / sync-pack --dry-run；registry source_path + update；index_text 预算压缩 + "+N more"。
+- 错误：redact_text（Bearer/api_key/token/secret/password）；loop 全错误事件脱敏；provider 错误 from None 断链。
+- 持久化：FISH_SESSION_FSYNC 开关；cleanup_corrupt；latest_for_session 扫 200 job 选运行中。
+- 测试 780。

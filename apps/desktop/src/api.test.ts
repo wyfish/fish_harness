@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { FishAPI, getDesktopConfig } from './api'
+import { FishAPI, getDesktopConfig, parseSseFrame } from './api'
 
 describe('FishAPI', () => {
   it('adds X-Fish-Token and parses JSON', async () => {
@@ -59,6 +59,52 @@ describe('FishAPI', () => {
     expect(seen.map((item) => item._sse_event)).toEqual(['update', 'done'])
     expect(seen[0].events[0].data.text).toBe('hi')
     expect(seen[1].reply).toBe('hi there')
+  })
+
+  it('parses SSE frames with id and reconnects from the last cursor', async () => {
+    expect(parseSseFrame('event: update\nid: 7\ndata: {"status":"running"}')).toEqual({
+      event: 'update', data: '{"status":"running"}', id: '7',
+    })
+    const encoder = new TextEncoder()
+    let sent = false
+    const firstBody = new ReadableStream({
+      pull(controller) {
+        if (!sent) {
+          sent = true
+          controller.enqueue(encoder.encode(
+            'event: update\nid: 5\ndata: {"status":"running","events":[{"seq":5,"type":"assistant_delta","data":{"text":"he"}}]}\n\n',
+          ))
+          return
+        }
+        controller.error(new Error('connection dropped'))
+      },
+    })
+    const secondBody = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(
+          'event: update\nid: 6\ndata: {"status":"running","events":[{"seq":6,"type":"assistant_delta","data":{"text":"llo"}}]}\n\n',
+        ))
+        controller.enqueue(encoder.encode(
+          'event: done\nid: 6\ndata: {"status":"completed","reply":"hello","error":""}\n\n',
+        ))
+        controller.close()
+      },
+    })
+    const fetchMock: any = vi.fn()
+      .mockImplementationOnce(async () => new Response(firstBody, { status: 200 }))
+      .mockImplementationOnce(async () => new Response(secondBody, { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const api = new FishAPI('http://127.0.0.1:9999/api/v1', 'tok-resume')
+    const seen: any[] = []
+    await api.streamRunEvents('job2', 0, (snapshot) => seen.push(snapshot))
+    expect(fetchMock.mock.calls[0][0]).toContain('/runs/job2/stream?since=0')
+    expect(fetchMock.mock.calls[1][0]).toContain('/runs/job2/stream?since=5')
+    const done = seen[seen.length - 1]
+    expect(done._sse_event).toBe('done')
+    const latestEvents = [...seen].reverse().find((item) => Array.isArray(item.events))
+    expect(latestEvents.events.map((ev: any) => ev.seq)).toEqual([5, 6])
+    expect(latestEvents.events.map((ev: any) => ev.data.text).join('')).toBe('hello')
+    expect(seen[0]._sse_id).toBe('5')
   })
 
   it('posts context restore mode and payload', async () => {

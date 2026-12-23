@@ -571,19 +571,23 @@ class TurnJobManager:
             if not directory.is_dir():
                 continue
             try:
-                files = sorted(directory.glob("*.json"),
-                               key=lambda p: p.stat().st_mtime, reverse=True)[:20]
+                files = sorted(directory.glob("*.json"), key=lambda p: p.stat().st_mtime,
+                               reverse=True)[:200]
             except OSError:
                 continue
+            seen_jobs = {job_id for _c, job_id, _h in candidates}
             for path in files:
                 try:
                     meta = json.loads(path.read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     continue
-                if isinstance(meta, dict) and str(meta.get("session_id") or "") == sid:
-                    candidates.append((float(meta.get("created_at") or 0),
-                                       str(meta.get("id") or ""), candidate_home))
-                    break
+                if not isinstance(meta, dict) or str(meta.get("session_id") or "") != sid:
+                    continue
+                meta_id = str(meta.get("id") or "")
+                if not meta_id or meta_id in seen_jobs:
+                    continue
+                seen_jobs.add(meta_id)
+                candidates.append((float(meta.get("created_at") or 0), meta_id, candidate_home))
         for _created, job_id, job_home in sorted(candidates, key=lambda item: item[0], reverse=True):
             snapshot = self.get(job_id, 0, home=job_home)
             if snapshot and snapshot.get("status") == "running":

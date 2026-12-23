@@ -120,6 +120,7 @@ export default function Chat(props: ChatProps) {
   const [rightWidth, setRightWidth] = useLocalState<number>('fish.rightWidth', 430)
   const pollRef = useRef<number | null>(null)
   const streamAbortRef = useRef<AbortController | null>(null)
+  const activeRunAbortRef = useRef<AbortController | null>(null)
   const stopRef = useRef(false)
   const inputHistoryRef = useRef<string[]>([])
 
@@ -171,8 +172,13 @@ export default function Chat(props: ChatProps) {
   useEffect(() => {
     if (!sessionId) { setMessages([]); return }
     stopRef.current = false
+    activeRunAbortRef.current?.abort()
+    const activeController = new AbortController()
+    activeRunAbortRef.current = activeController
+    let cancelled = false
     localStorage.setItem('fish.currentSession', sessionId)
     api.sessionDetail(sessionId).then((detail) => {
+      if (cancelled) return
       setMessages(eventsToMessages(detail.events || []))
       const row = detail.session || {}
       if (row.workspace_id) setWorkspace((prev) => prev || row.workspace_id)
@@ -181,10 +187,12 @@ export default function Chat(props: ChatProps) {
       if (row.agent) setAgent(row.agent)
       if (row.reasoning_effort !== undefined) setReasoningEffort(row.reasoning_effort || '')
     }).catch((err: any) => {
+      if (cancelled) return
       const message = String(err?.message || err || '')
       if (!clearStaleSession(message)) setError(message)
     })
-    api.activeRun(sessionId).then((res: any) => {
+    api.activeRun(sessionId, activeController.signal).then((res: any) => {
+      if (cancelled || activeController.signal.aborted) return
       const job = res?.job
       if (job && job.job_id && job.status === 'running') {
         setBusy(true)
@@ -193,9 +201,18 @@ export default function Chat(props: ChatProps) {
         void startStream(job.job_id, sessionId)
       }
     }).catch(() => { /* no active run */ })
+    return () => {
+      cancelled = true
+      activeController.abort()
+    }
   }, [sessionId])
 
-  useEffect(() => () => { stopRef.current = true; streamAbortRef.current?.abort(); if (pollRef.current) window.clearInterval(pollRef.current) }, [])
+  useEffect(() => () => {
+    stopRef.current = true
+    streamAbortRef.current?.abort()
+    activeRunAbortRef.current?.abort()
+    if (pollRef.current) window.clearInterval(pollRef.current)
+  }, [])
 
   const activeSessions = useMemo(() => {
     const needle = sessionQuery.trim().toLowerCase()
