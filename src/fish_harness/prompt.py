@@ -32,20 +32,23 @@ class PromptSection:
     name: str
     content: str
     priority: int = 50
+    resolve: bool = True
 
 
 class PromptBuilder:
     def __init__(self):
         self._sections: list[PromptSection] = []
 
-    def add(self, name: str, content: str, priority: int = 50) -> PromptSection:
-        section = PromptSection(name, content, priority)
+    def add(self, name: str, content: str, priority: int = 50,
+            resolve: bool = True) -> PromptSection:
+        section = PromptSection(name, content, priority, resolve)
         self._sections.append(section)
         return section
 
     def render(self, variables: dict) -> str:
         ordered = sorted(enumerate(self._sections), key=lambda pair: (pair[1].priority, pair[0]))
-        parts = [resolve_variables(section.content, variables) for _, section in ordered if section.content]
+        parts = [resolve_variables(section.content, variables) if section.resolve else section.content
+                 for _, section in ordered if section.content]
         return "\n\n".join(parts)
 
 
@@ -89,16 +92,18 @@ def default_sections(cwd: str = ".", model: str = "", memory_snapshot: str = "",
         PromptSection("environment", f"Working directory: {cwd}\nModel: {model}", 20),
         PromptSection("guidelines", prompt_text("guidelines"), 30),
     ]
+    # Repository/user-provided content is NOT a template: resolve=False keeps
+    # literal ``{{...}}`` text (docs, code samples) from failing the turn.
     if goal:
-        sections.append(PromptSection("goal", goal, 15))
+        sections.append(PromptSection("goal", goal, 15, resolve=False))
     if git_status:
-        sections.append(PromptSection("git_status", git_status, 35))
+        sections.append(PromptSection("git_status", git_status, 35, resolve=False))
     if repo_map:
-        sections.append(PromptSection("repo_map", repo_map, 37))
+        sections.append(PromptSection("repo_map", repo_map, 37, resolve=False))
     if memory_snapshot:
-        sections.append(PromptSection("memory", memory_snapshot, 40))
+        sections.append(PromptSection("memory", memory_snapshot, 40, resolve=False))
     if skills_index:
-        sections.append(PromptSection("skills", skills_index, 50))
+        sections.append(PromptSection("skills", skills_index, 50, resolve=False))
     if project_instructions:
-        sections.append(PromptSection("project_instructions", project_instructions, 60))
+        sections.append(PromptSection("project_instructions", project_instructions, 60, resolve=False))
     return sections

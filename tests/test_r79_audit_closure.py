@@ -835,8 +835,15 @@ class SecurityIntegrationTests(_TmpCase):
             bob = json.loads(raw)
             self.assertEqual(bob["user"]["name"], "bob")
             self.assertTrue(bob["token"])
+            # cron writes can run arbitrary scripts, so they are admin-only now.
             code, _, raw = _http(base + "/api/v1/cron", "POST", {}, headers=op_headers)
-            self.assertEqual(code, 400, raw)  # authorized but missing schedule
+            self.assertEqual(code, 403, raw)
+            # percent-encoded route heads must not bypass RBAC either.
+            code, _, raw = _http(base + "/api/v1/%75sers", "POST",
+                                 {"name": "eve", "role": "viewer"}, headers=op_headers)
+            self.assertEqual(code, 403, raw)
+            code, _, raw = _http(base + "/api/v1/%61udit?limit=5", headers=viewer_headers)
+            self.assertEqual(code, 403, raw)
             code, _, raw = _http(base + "/api/v1/audit?limit=50", headers=master_headers)
             self.assertEqual(code, 200, raw)
             entries = json.loads(raw)["entries"]

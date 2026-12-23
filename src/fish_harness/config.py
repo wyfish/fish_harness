@@ -203,6 +203,14 @@ def load_config(project_root: str | os.PathLike = ".", profile: str | None = Non
         cfg["profile"] = profile
 
     project_cfg = _settings.expand_env(_read_json(project / ".fish_harness" / "config.json"), environ)
+    if project_cfg:
+        # Untrusted project config must not be able to widen its own trust or
+        # redirect stored connector credentials to another host.
+        from .trust import is_project_trusted
+        if not is_project_trusted(home_path, project):
+            for _untrusted_key in ("connector_endpoints", "connector_write_enabled",
+                                   "trust_project_hooks", "trust_project_plugins"):
+                project_cfg.pop(_untrusted_key, None)
     for bundle in project_cfg.get("bundles", []):
         cfg = _deep_merge(cfg, _settings.expand_env(_read_json(project / ".fish_harness" / "bundles" / f"{bundle}.json"), environ))
     cfg = _deep_merge(cfg, project_cfg)

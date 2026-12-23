@@ -167,16 +167,24 @@ class TurnJobManager:
         error = str(meta.get("error") or "")
         recovered = False
         if status == "running":
-            # The process that owned this job is gone (or the request arrived
-            # after a restart): fail closed, surface the interruption and clean
-            # the half-open turn in the session log.
-            status = "interrupted"
-            error = "backend restarted during turn"
-            recovered = True
-            seq = max([int(item.get("seq") or 0) for item in events] + [int(meta.get("event_counter") or 0)]) + 1
-            events.append({"seq": seq, "ts": _utc_iso(), "type": "turn_aborted",
-                           "data": {"reason": "crash_recovered"}})
-            meta["event_counter"] = seq
+            # Only treat the job as crashed when its owning process is gone;
+            # another backend sharing this home may still be running it.
+            owner_pid = meta.get("pid")
+            owner_alive = False
+            if isinstance(owner_pid, int) and owner_pid > 0 and owner_pid != os.getpid():
+                try:
+                    from .platform_utils import pid_alive
+                    owner_alive = pid_alive(owner_pid)
+                except Exception:
+                    owner_alive = False
+            if not owner_alive:
+                status = "interrupted"
+                error = "backend restarted during turn"
+                recovered = True
+                seq = max([int(item.get("seq") or 0) for item in events] + [int(meta.get("event_counter") or 0)]) + 1
+                events.append({"seq": seq, "ts": _utc_iso(), "type": "turn_aborted",
+                               "data": {"reason": "crash_recovered"}})
+                meta["event_counter"] = seq
         job: dict = {
             "id": job_id,
             "session_id": meta.get("session_id") or "",

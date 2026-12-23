@@ -9,6 +9,7 @@ and the JSON-RPC app-server all read the same stream).
 from __future__ import annotations
 
 import threading
+import time
 from collections import deque
 
 from .session import SessionLog, now_iso
@@ -59,6 +60,9 @@ class Thread:
     def stop(self, timeout: float = 2.0) -> None:
         if self._thread is not None and self._thread.is_alive():
             with self._cond:
+                # Interrupt any in-flight provider/tool call so stop() actually
+                # ends the turn instead of queueing a Shutdown behind it.
+                self._interrupt = True
                 if not any(isinstance(op, Shutdown) for _, op in self._ops):
                     self._op_counter += 1
                     self._ops.append((f"op-{self._op_counter}", Shutdown()))
@@ -89,11 +93,19 @@ class Thread:
         return op_id
 
     def next_op(self, timeout: float | None = None):
+        deadline = None if timeout is None else time.monotonic() + max(0.0, float(timeout))
         with self._cond:
-            if not self._ops:
-                self._cond.wait(timeout)
-            if not self._ops:
-                return None
+            # Spurious wakeups (e.g. emit_event notifying the same Condition
+            # from a background subagent) must NOT make the engine exit: keep
+            # waiting until an op arrives or an explicit timeout elapses.
+            while not self._ops:
+                if deadline is None:
+                    self._cond.wait()
+                    continue
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return None
+                self._cond.wait(remaining)
             _, op = self._ops.popleft()
             return op
 

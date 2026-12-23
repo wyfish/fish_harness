@@ -297,6 +297,11 @@ def _post_dead_letter_alert(url: str, payload: dict) -> dict:
     import json
     import urllib.error
     import urllib.request
+    from .permissions import validate_outbound_url
+    try:
+        url = validate_outbound_url(url, allow_loopback_http=True)
+    except ValueError as exc:
+        return {"ok": False, "error": f"invalid notify_url: {exc}"[:300]}
 
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     request = urllib.request.Request(url, data=data, method="POST",
@@ -373,8 +378,28 @@ class Scheduler:
             thread.start()
             try:
                 thread.submit(UserInput(text=str(job.get("prompt") or "")))
-                thread.wait_idle(timeout=60)
+                try:
+                    timeout = float((self.config or {}).get("cron_agent_timeout", 60) or 60)
+                except (TypeError, ValueError):
+                    timeout = 60.0
+                timeout = max(5.0, min(3600.0, timeout))
+                idle = thread.wait_idle(timeout=timeout)
                 reply = thread.log.last_assistant_text()
+                abort_reason = ""
+                if not idle:
+                    abort_reason = f"agent turn timed out after {int(timeout)}s"
+                else:
+                    events = list(getattr(thread.log, "events", []) or [])
+                    for item in reversed(events):
+                        etype = getattr(item, "type", "")
+                        if etype == "turn_started":
+                            break
+                        if etype == "turn_aborted":
+                            data = getattr(item, "data", {}) or {}
+                            abort_reason = str(data.get("reason") or "aborted")
+                            break
+                if abort_reason:
+                    return "error", reply, 1, f"agent turn failed: {abort_reason}"
             finally:
                 thread.stop(timeout=3)
             return "ok", reply, 0, None
@@ -539,3 +564,30 @@ class Scheduler:
                 "SELECT * FROM executions WHERE job_id=? AND id=?",
                 (job_id, str(execution_id))).fetchone()
         return self._execution_dict(row) if row is not None else None
+
+
+def start_tick_thread(scheduler, interval: float = 15.0):
+    """Run ``scheduler.tick()`` periodically on a daemon thread.
+
+    The desktop backend has no external cron driver; without this, scheduled
+    jobs would never fire. Returns ``(stop_event, thread)``.
+    """
+    import threading
+
+    stop = threading.Event()
+    try:
+        period = max(1.0, float(interval or 15.0))
+    except (TypeError, ValueError):
+        period = 15.0
+
+    def _loop():
+        while not stop.is_set():
+            try:
+                scheduler.tick()
+            except Exception:
+                pass
+            stop.wait(period)
+
+    thread = threading.Thread(target=_loop, name="fish-cron-tick", daemon=True)
+    thread.start()
+    return stop, thread

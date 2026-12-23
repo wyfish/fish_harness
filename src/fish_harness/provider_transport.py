@@ -159,9 +159,26 @@ class _UrllibResponse:
 
 
 def start_cancel_watch(cancel_event, response):
-    """Abort ``response`` from a daemon thread as soon as ``cancel_event`` fires."""
+    """Abort ``response`` from a daemon thread as soon as ``cancel_event`` fires.
+
+    The watcher also exits once the response is closed, so normal (non-cancelled)
+    requests do not leak one polling thread each.
+    """
     if cancel_event is None or response is None:
         return None
+
+    def _closed() -> bool:
+        try:
+            if getattr(response, "_closed", False) or getattr(response, "closed", False):
+                return True
+            raw = getattr(response, "_raw", response)
+            if getattr(raw, "_closed", False) or getattr(raw, "closed", False):
+                return True
+            if getattr(raw, "fp", 1) is None:
+                return True
+        except Exception:
+            return True
+        return False
 
     def _watch():
         while True:
@@ -174,6 +191,8 @@ def start_cancel_watch(cancel_event, response):
                         response.close()
                 except Exception:
                     pass
+                return
+            if _closed():
                 return
 
     thread = threading.Thread(target=_watch, name="fish-provider-cancel", daemon=True)

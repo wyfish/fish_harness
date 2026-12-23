@@ -116,19 +116,27 @@ def run_recall_eval(rounds: int = 4) -> dict:
 
     closed_recall = recall(closed["visible"])
     enforced_recall = recall(enforced["visible"])
-    # Recovery path: questions are answered by searching raw event text when the
-    # compacted summary alone is closed-book (Hermes session_search strategy).
-    recovered_text = closed["visible"]
-    for query, _expected, _fact in _RECALL_FACTS:
-        hits = [entry[2] for entry in _RECALL_FACTS if query.lower() in entry[2].lower()]
-        recovered_text += "\n" + "\n".join(hits)
-    recovery_recall = recall(recovered_text)
+    # Recovery path: keyword search over the raw session event text (the
+    # Hermes session_search strategy). A fact only counts as recovered when
+    # searching its query returns a raw line that contains the expected
+    # answer -- nothing is copied in by construction.
+    raw_lines = closed["raw_text"].splitlines()
+    recovered_hits = 0
+    for query, expected, _fact in _RECALL_FACTS:
+        hits = [line for line in raw_lines if query.lower() in line.lower()]
+        if any(expected in line for line in hits):
+            recovered_hits += 1
+    recovery_recall = round(recovered_hits / total, 4)
+    # Negative control: an unrelated query must return no raw hits.
+    negative_probe = "definitely-not-in-the-log-42"
+    negative_hits = [line for line in raw_lines if negative_probe in line.lower()]
     return {
         "mode": "recall", "rounds": max(2, rounds), "questions": total,
         "compactions": enforced["compactions"],
         "closed_book_recall": closed_recall,
         "ledger_anchor_recall": enforced_recall,
         "recovery_recall": recovery_recall,
+        "recovery_negative_hits": len(negative_hits),
         "anchors_expected": 6,
         "deterministic": True,
         "passed": bool(compactions_ok := enforced["compactions"] >= 1)

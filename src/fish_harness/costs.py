@@ -33,7 +33,10 @@ def _lock_for(path: str) -> threading.RLock:
 
 def _atomic_write(path: pathlib.Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    # Unique temp name per writer: two processes sharing a home must never
+    # interleave writes into the same tmp file and produce corrupt JSON.
+    tmp = path.with_name(
+        f"{path.name}.{os.getpid()}.{threading.get_ident()}.{int(time.time() * 1000)}.tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -141,9 +144,11 @@ class CostLedger:
 
     def add(self, session_id: str, usage: dict | None, model: str,
             config: dict | None = None, agent: str = "") -> dict:
+        from .platform_utils import file_lock
+
         computed = compute_cost_usd(usage, model, config)
         path = self._path(session_id)
-        with _lock_for(str(path)):
+        with file_lock(str(path) + ".lock"), _lock_for(str(path)):
             row = self.get(session_id)
             if not row.get("session_id"):
                 row["session_id"] = str(session_id or "")
@@ -161,7 +166,7 @@ class CostLedger:
                 row["unpriced_calls"] = int(row.get("unpriced_calls", 0)) + 1
             row["updated_at"] = time.time()
             _atomic_write(path, row)
-        with _lock_for(str(self._daily_path())):
+        with file_lock(str(self._daily_path()) + ".lock"), _lock_for(str(self._daily_path())):
             daily_path = self._daily_path()
             daily: dict = {}
             if daily_path.is_file():

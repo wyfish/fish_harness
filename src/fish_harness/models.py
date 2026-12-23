@@ -187,6 +187,17 @@ class FallbackProvider:
             self._skipped = [0] * len(self.providers)
 
     # -- calls ------------------------------------------------------------
+    def _model_for(self, index: int, model):
+        """Use a fallback provider's own model when the caller passed the
+        primary model (heterogeneous fallback chains: deepseek -> claude)."""
+        own = getattr(self.providers[index], "model", None)
+        if not own:
+            return model
+        primary_own = getattr(self.providers[0], "model", None)
+        if model is None or (index > 0 and primary_own and model == primary_own):
+            return own
+        return model
+
     def complete(self, messages, tools, model=None, cancel_event=None):
         last_exc = None
         skipped = 0
@@ -197,7 +208,7 @@ class FallbackProvider:
                 skipped += 1
                 continue
             try:
-                kwargs = _call_kwargs(provider, "complete", model=model,
+                kwargs = _call_kwargs(provider, "complete", model=self._model_for(index, model),
                                       cancel_event=cancel_event)
                 response = provider.complete(messages, tools, **kwargs)
             except Exception as exc:  # fall through to the next provider
@@ -237,7 +248,7 @@ class FallbackProvider:
                     on_reasoning(text)
 
             try:
-                kwargs = _call_kwargs(provider, "complete_stream", model=model,
+                kwargs = _call_kwargs(provider, "complete_stream", model=self._model_for(index, model),
                                       cancel_event=cancel_event,
                                       extra={"on_delta": _delta, "on_reasoning": _reasoning})
                 response = provider.complete_stream(messages, tools, **kwargs)

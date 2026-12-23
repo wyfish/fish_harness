@@ -2380,7 +2380,9 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
         return 404, {"error": "not found"}
     if user is not None:
         from .auth import authorize
-        allowed, reason = authorize(user, method, path)
+        # Authorize the decoded path the router actually dispatches on, so
+        # percent-encoded segments (%75sers) cannot slip past the role check.
+        allowed, reason = authorize(user, method, "/".join(parts))
         if not allowed:
             return 403, {"error": reason}
     home, _profile = effective_home(console)

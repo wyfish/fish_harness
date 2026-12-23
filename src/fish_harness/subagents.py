@@ -140,6 +140,36 @@ class BackgroundHandle:
         return self._holder.get("result", SubagentResult(status="failed"))
 
 
+class _FutureThread:
+    """Thread-like adapter over a concurrent.futures.Future for BackgroundHandle."""
+
+    def __init__(self, future):
+        self._future = future
+
+    def is_alive(self) -> bool:
+        return not self._future.done()
+
+    def join(self, timeout=None) -> None:
+        try:
+            self._future.result(timeout)
+        except Exception:
+            pass
+
+
+_BG_POOL = None
+_BG_POOL_LOCK = threading.Lock()
+
+
+def _background_pool():
+    global _BG_POOL
+    if _BG_POOL is None:
+        with _BG_POOL_LOCK:
+            if _BG_POOL is None:
+                _BG_POOL = ThreadPoolExecutor(max_workers=8,
+                                              thread_name_prefix="fish-subagent-bg")
+    return _BG_POOL
+
+
 class SubagentManager:
     def __init__(self, runtime, depth: int | None = None):
         self.runtime = runtime
@@ -182,17 +212,8 @@ class SubagentManager:
 
     @staticmethod
     def _pid_alive(pid) -> bool:
-        try:
-            value = int(pid)
-        except (TypeError, ValueError):
-            return False
-        if value <= 0:
-            return False
-        try:
-            os.kill(value, 0)
-        except OSError as exc:
-            return getattr(exc, "errno", None) == errno.EPERM
-        return True
+        from .platform_utils import pid_alive
+        return pid_alive(pid)
 
     def list_jobs(self, parent_session_id: str | None = None) -> list[dict]:
         if not self.jobs_dir.is_dir():
@@ -571,9 +592,10 @@ class SubagentManager:
             except Exception as exc:  # propagate to result()
                 holder["error"] = exc
 
-        thread = threading.Thread(target=_target, name="fish-subagent", daemon=True)
-        thread.start()
-        return BackgroundHandle(thread, holder, cancel=cancel_event.set)
+        # Bounded pool: background subagents share the same concurrency ceiling
+        # as inline ones instead of spawning one unbounded thread per task.
+        future = _background_pool().submit(_target)
+        return BackgroundHandle(_FutureThread(future), holder, cancel=cancel_event.set)
 
     def max_concurrency(self) -> int:
         try:

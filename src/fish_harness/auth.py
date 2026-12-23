@@ -17,9 +17,34 @@ import os
 import pathlib
 import secrets
 import time
+import urllib.parse
 
 ROLES = ("admin", "operator", "viewer")
-_ADMIN_WRITE_PREFIXES = ("users", "config", "profiles", "plugins", "remote")
+# Writes to these route heads can execute code, spawn processes, mint
+# credentials or widen trust, so they are admin-only even though they are
+# "normal" mutations from an operator's point of view.
+_ADMIN_WRITE_PREFIXES = (
+    "users", "config", "profiles", "plugins", "remote",
+    "mcp", "cron", "trusted", "trusted-projects", "import",
+    "connections", "connectors", "webhooks", "gateway",
+)
+
+def _normalize_path(path: str) -> str:
+    """Decode percent-encoding (repeatedly) and canonicalise a request path.
+
+    Authorization must look at the same path the router will dispatch on:
+    ``%75sers`` and ``users`` are the same endpoint after ``unquote``.
+    """
+    raw = str(path or "").replace("\\", "/")
+    for _ in range(3):
+        decoded = urllib.parse.unquote(raw)
+        if decoded == raw:
+            break
+        raw = decoded
+    parts = [part for part in raw.strip("/").split("/") if part not in ("", ".", "..")]
+    if len(parts) >= 2 and parts[0].lower() == "api" and parts[1].lower() == "v1":
+        parts = parts[2:]
+    return "/".join(parts)
 
 
 def _hash_token(token: str) -> str:
@@ -154,10 +179,8 @@ def authorize(user: dict | None, method: str, path: str) -> tuple[bool, str]:
         return False, "unauthorized"
     role = str(user.get("role") or "viewer").lower()
     method = str(method or "GET").upper()
-    clean = str(path or "").strip("/")
-    if clean.startswith("api/v1/"):
-        clean = clean[len("api/v1/"):]
-    head = clean.split("/", 1)[0]
+    clean = _normalize_path(path)
+    head = clean.split("/", 1)[0].lower()
     if role != "admin" and head in ("users", "audit"):
         return False, f"forbidden: {head} requires admin role"
     if role == "admin":

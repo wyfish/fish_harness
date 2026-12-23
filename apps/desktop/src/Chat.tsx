@@ -453,7 +453,27 @@ export default function Chat(props: ChatProps) {
 
   const send = async () => {
     const raw = input.trim()
-    if ((!raw && !attachments.length) || busy) return
+    if (!raw && !attachments.length) return
+    // /cancel semantics are shared with the CLI; handled locally so they work
+    // without being in the slash-command registry.
+    if (raw && /^\/(cancel|interrupt|stop)$/i.test(raw)) {
+      setInput('')
+      if (busy) await stop()
+      else notify('当前没有正在生成的回复')
+      return
+    }
+    if (busy) {
+      // Running turn: typed input is queued as steering (never silently dropped).
+      if (!runId) { notify('当前没有正在运行的回合'); return }
+      const outgoingBusy = composeText(raw, attachments)
+      setInput(''); setAttachments([]); setShowPlus(false)
+      try {
+        await api.steerRun(runId, outgoingBusy)
+        setMessages((prev) => [...prev, { role: 'user', text: outgoingBusy }])
+        notify('已排队，将在下一步生效')
+      } catch (err: any) { setError(err.message) }
+      return
+    }
     if (raw.startsWith('/') && !attachments.length) {
       let defs = commands
       if (!defs.length) {
@@ -489,9 +509,6 @@ export default function Chat(props: ChatProps) {
         sid = row.id
         setSessionId(sid)
         await refreshAll()
-      }
-      if (busy) {
-        if (runId) { await api.steerRun(runId, outgoing); notify('已排队，将在下一步生效'); setMessages((prev) => [...prev, { role: 'user', text: outgoing }]); return }
       }
       setMessages((prev) => [...prev, { role: 'user', text: outgoing }])
       setBusy(true)

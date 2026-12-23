@@ -97,7 +97,10 @@ def connector_request(runtime, args: dict) -> str:
     except (TypeError, ValueError):
         timeout = 15.0
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        # Never follow redirects: urllib would forward the Authorization header
+        # to the redirect target, leaking a stored connector token.
+        opener = urllib.request.build_opener(_BlockRedirect())
+        with opener.open(request, timeout=timeout) as response:
             raw = response.read(200_000).decode("utf-8", "replace")
             status = int(getattr(response, "status", 200) or 200)
     except urllib.error.HTTPError as exc:
@@ -118,3 +121,9 @@ def connector_request(runtime, args: dict) -> str:
     return json.dumps({"ok": 200 <= status < 300, "status": status,
                        "connection": account.get("alias") or account.get("slug"),
                        "body": body_json}, ensure_ascii=False)
+
+
+class _BlockRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, int(code),
+                                     f"redirect blocked: {code}", headers, fp)

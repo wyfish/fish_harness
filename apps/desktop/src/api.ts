@@ -114,6 +114,11 @@ export class FishAPI {
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
+    // The server streams *incremental* events (seq > cursor) per frame; merge
+    // them here so consumers always receive the full event list accumulated
+    // so far (the Chat bubble rebuilds its text from this list).
+    const merged: any[] = []
+    const seen = new Set<number>()
     const consume = (frame: string) => {
       const lines = frame.split(/\r?\n/)
       const eventName = lines.find((line) => line.startsWith('event:'))?.slice(6).trim() || 'message'
@@ -121,7 +126,20 @@ export class FishAPI {
       if (!data) return
       try {
         const parsed = JSON.parse(data)
-        onUpdate({ ...parsed, _sse_event: eventName })
+        if (Array.isArray(parsed.events)) {
+          for (const ev of parsed.events) {
+            const seq = typeof ev?.seq === 'number' ? ev.seq : undefined
+            if (seq !== undefined) {
+              if (seen.has(seq)) continue
+              seen.add(seq)
+            }
+            merged.push(ev)
+          }
+          merged.sort((a, b) => (Number(a?.seq) || 0) - (Number(b?.seq) || 0))
+          onUpdate({ ...parsed, events: merged.slice(), _sse_event: eventName })
+        } else {
+          onUpdate({ ...parsed, _sse_event: eventName })
+        }
       } catch { /* ignore malformed frame */ }
     }
     while (true) {

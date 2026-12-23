@@ -515,24 +515,27 @@ class EngineFixTests(unittest.TestCase):
             agent.close()
 
     def test_prompt_render_error_is_isolated(self):
+        from unittest import mock
         from fish_harness.agent import FishAgent
+        from fish_harness.prompt import PromptBuilder
         from fish_harness.providers import MockProvider
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            (pathlib.Path(tmp) / "AGENTS.md").write_text("template {{unknown_var}} here\n",
-                                                          encoding="utf-8")
             agent = FishAgent.create(cwd=tmp, config={"provider": "mock", "model": "mock"},
                                      home=str(pathlib.Path(tmp) / "home"),
                                      provider=MockProvider([{"text": "ok"}]))
             try:
-                agent.run("hello", timeout=10)
-            except TimeoutError:
-                self.fail("turn hung")
-            events = agent.thread.log.events
-            types = [e.type for e in events]
-            self.assertIn("error", types)
-            self.assertIn("turn_aborted", types)
-            self.assertTrue(agent.thread.is_alive(), "engine thread must stay alive")
-            agent.close()
+                # Dynamic repo content (e.g. AGENTS.md {{...}}) no longer raises;
+                # force a render failure to keep testing engine-level isolation.
+                with mock.patch.object(PromptBuilder, "render",
+                                       side_effect=RuntimeError("prompt boom")):
+                    agent.run("hello", timeout=10)
+                events = agent.thread.log.events
+                types = [e.type for e in events]
+                self.assertIn("error", types)
+                self.assertIn("turn_aborted", types)
+                self.assertTrue(agent.thread.is_alive(), "engine thread must stay alive")
+            finally:
+                agent.close()
 
     def test_interrupt_aborts_inflight_provider_call_once(self):
         from fish_harness.agent import FishAgent

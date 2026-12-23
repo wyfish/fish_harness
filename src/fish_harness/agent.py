@@ -98,7 +98,8 @@ class RuntimePromptBuilder:
             except Exception:
                 pass
         for section in sections:
-            builder.add(section.name, section.content, section.priority)
+            builder.add(section.name, section.content, section.priority,
+                        resolve=getattr(section, "resolve", True))
         self._builder = builder
 
     def render(self, variables: dict) -> str:
@@ -771,7 +772,12 @@ class FishRuntime:
                 "parameters": {"type": "object", "required": ["tasks"], "properties": {
                     "tasks": {"type": "array", "items": {"type": "object", "required": ["goal"],
                               "properties": {"goal": {"type": "string"}, "context": {"type": "string"},
-                                             "role": {"type": "string"}, "tools": {"type": "array"}}}},
+                                             "role": {"type": "string"}, "tools": {"type": "array"},
+                                             "timeout": {"type": "number"},
+                                             "fork": {"type": "boolean"},
+                                             "isolation": {"type": "string",
+                                                           "enum": ["", "worktree"]},
+                                             "require_structured": {"type": "boolean"}}}},
                     "background": {"type": "boolean"}}},
                 "handler": delegate_handler})
 

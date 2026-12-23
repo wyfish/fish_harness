@@ -57,7 +57,23 @@ def serve(args) -> int:
     print(f"fish_harness desktop backend on http://{console.host}:{port} "
           f"(home={console.home} cwd={console.cwd})", flush=True)
 
+    tick_stop = None
+    try:
+        if console.config.get("cron_auto_tick", True) is not False:
+            from .scheduler import Scheduler, start_tick_thread
+            interval = float(console.config.get("cron_tick_interval", 15) or 15)
+            tick_stop, _tick_thread = start_tick_thread(
+                Scheduler(console.home, config=console.config), interval=interval)
+            print(f"fish cron ticker started (interval={interval:g}s)", flush=True)
+    except Exception as exc:  # never block the backend from serving
+        print(f"fish cron ticker disabled: {type(exc).__name__}: {exc}", flush=True)
+
     def _stop(*_args):
+        if tick_stop is not None:
+            try:
+                tick_stop.set()
+            except Exception:
+                pass
         try:
             console.stop()
         finally:

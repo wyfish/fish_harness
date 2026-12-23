@@ -386,7 +386,8 @@ class PermissionEngine:
 
     def _hard_guards(self, tool: str, args: dict, mutating: bool) -> Verdict | None:
         writes = mutating or tool in WRITE_TOOLS
-        if "path" in args:
+        # connector_request's "path" is a URL path, not a filesystem path.
+        if "path" in args and tool != "connector_request":
             target = self._resolve(str(args["path"]))
             sensitive = self._sensitive_check(target)
             if sensitive:

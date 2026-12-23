@@ -5,7 +5,9 @@ import copy
 import hashlib
 import hmac
 import json
+import os
 import pathlib
+import secrets
 import threading
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -143,6 +145,29 @@ class ConsoleServer:
         self.audit = AuditLog(self.home)
         self.httpd = None
         self.thread = None
+
+    def session_secret(self) -> str:
+        """HMAC key for session cookies: the console token, else a random
+        per-home secret persisted 0600 (never a hard-coded constant)."""
+        if self.token:
+            return str(self.token)
+        path = self.home / "console" / "session.key"
+        try:
+            existing = path.read_text(encoding="utf-8").strip()
+            if existing:
+                return existing
+        except OSError:
+            pass
+        secret = secrets.token_hex(32)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(secret)
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+        return secret
 
     # -- data -------------------------------------------------------------
     def overview(self) -> dict:
@@ -284,7 +309,7 @@ class ConsoleServer:
                     morsel = cookie.get("fish_console_session") if cookie is not None else None
                     value = morsel.value if morsel is not None else ""
                     if value:
-                        secret = str(console.token or "fish-console-local")
+                        secret = console.session_secret()
                         username = verify_session_cookie(secret, str(value))
                         if username == "console" and console.token and hmac.compare_digest(
                                 str(value), str(console.session_value)):
@@ -445,8 +470,14 @@ class ConsoleServer:
                 if path.startswith("/webhook/inbound/"):
                     from .im import Gateway
                     platform = path[len("/webhook/inbound/"):].strip("/")
+                    _hdr = payload.get("header")
+                    header = _hdr if isinstance(_hdr, dict) else {}
+                    auth_header = self.headers.get("Authorization") or ""
+                    bearer = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
                     token = (self.headers.get("X-Webhook-Token")
-                             or str(payload.get("token") or ""))
+                             or str(payload.get("token") or "")
+                             or str(header.get("token") or "")
+                             or bearer)
                     try:
                         gateway = Gateway(console.home, config=console.config, cwd=str(console.cwd))
                         result = gateway.ingest_webhook(platform, payload, token=token)
@@ -488,7 +519,7 @@ class ConsoleServer:
                             pass
                         self._json(401, {"error": "unauthorized"})
                         return
-                    secret = str(console.token or "fish-console-local")
+                    secret = console.session_secret()
                     cookie_value = make_session_cookie(secret, str(identity["name"]))
                     cookie = (f"fish_console_session={cookie_value}; "
                               "HttpOnly; SameSite=Strict; Path=/")

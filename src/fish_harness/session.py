@@ -308,13 +308,8 @@ class SessionLog:
             # (crash/exception) — treat as an orphan instead of blocking forever.
             pid = None
         if isinstance(pid, int) and pid > 0:
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
-                pass
-            except PermissionError:
-                return None
-            else:
+            from .platform_utils import pid_alive
+            if pid_alive(pid):
                 return None
         compaction_id = str(start.data.get("compaction_id") or f"seq-{start.seq}")
         return self.append(
@@ -385,6 +380,15 @@ class SessionLog:
             elif event.type == "checkpoint/restore":
                 out = [Message.from_dict(item) for item in event.data.get("messages") or []
                        if isinstance(item, dict)]
+            elif event.type == "subagent_result":
+                # Background subagent results are delivered as an event; project
+                # them into the model-visible history so the next turn sees them.
+                try:
+                    summary = json.dumps(event.data, ensure_ascii=False, default=str)
+                except (TypeError, ValueError):
+                    summary = str(event.data)
+                out.append(Message(role="user", seq=event.seq,
+                                   content="[subagent result]\n" + summary))
         return out
 
     SETTING_KEYS = ("model", "provider", "reasoning_effort")

@@ -29,6 +29,50 @@ def is_windows(platform_name: str | None = None) -> bool:
     return name in ("nt", "windows", "win32")
 
 
+def pid_alive(pid, *, platform_name: str | None = None, os_name: str | None = None) -> bool:
+    """Cross-platform liveness probe for a PID.
+
+    On Windows ``os.kill(pid, 0)`` calls ``TerminateProcess`` and KILLS the
+    target, so use ``OpenProcess``/``GetExitCodeProcess`` there instead.
+    """
+    try:
+        value = int(pid)
+    except (TypeError, ValueError):
+        return False
+    if value <= 0:
+        return False
+    effective_os = os_name if os_name is not None else ("nt" if is_windows(platform_name) else os.name)
+    if str(effective_os).lower() == "nt":
+        try:
+            import ctypes
+            from ctypes import wintypes
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            STILL_ACTIVE = 259
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, value)
+            if not handle:
+                # Access denied (5) means the process exists but is protected.
+                return int(ctypes.get_last_error()) == 5
+            try:
+                code = wintypes.DWORD()
+                if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                    return False
+                return int(code.value) == STILL_ACTIVE
+            finally:
+                kernel32.CloseHandle(handle)
+        except Exception:
+            return False
+    try:
+        os.kill(value, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
 def remove_tree(path, attempts: int = 6, delay: float = 0.15) -> None:
     """Remove a directory tree, retrying transient locks and clearing read-only bits."""
     import gc

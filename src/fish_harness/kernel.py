@@ -120,11 +120,14 @@ class Context:
 
     def emit(self, event_name: str, **payload) -> list:
         results = []
-        try:
-            for handler in self._local(event_name):
+        for handler in self._local(event_name):
+            try:
                 results.append(handler(**payload))
-        except StopPropagation:
-            return results
+            except StopPropagation:
+                return results
+            except Exception:
+                # One broken listener must not kill the emitting thread/engine.
+                continue
         if self.parent is not None:
             results.extend(self.parent.emit(event_name, **payload))
         return results

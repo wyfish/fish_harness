@@ -771,3 +771,11 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 多代理：子代理 durable job + 背景结果 outbox 下次父线程投递、stale 恢复、worktree 隔离（权限/工具 root 重绑）、reviewer contract 重试与 contract_failed、agent_bus 黑板/收件箱、trace 字段。
 - 业务安全：auth.py 多用户 token（admin/operator/viewer RBAC）、audit.jsonl、CLI users/audit、/api/v1/users|audit；connector_request（白名单 base_url、token 注入、相对路径、默认禁写）；Feishu/QQ 入站解析 + /webhook/inbound/<platform>；webhook send_url 双向；supply_chain_check.py 许可清单与签名 manifest。
 - 测试：tests/test_r79_audit_closure.py 31 项；全量 705 通过；E2E 全通过；live eval/token eval 实测通过。
+
+## v0.80 核心审计 P0/P1 修复（r80）
+
+- 安全：`auth.authorize` 与 `desktop_api.dispatch` 在角色检查前统一解码/规范化路径（防 `%75sers` 绕过）；`_ADMIN_WRITE_PREFIXES` 扩展至 mcp/cron/trusted/import/connections/webhooks/gateway；未信任项目配置忽略 connector_endpoints/connector_write_enabled/trust_project_*；connector_request 拒绝重定向；console cookie 密钥改为 home 下 0600 随机持久密钥；入站 webhook 支持 Feishu header.token 与 QQ Bearer。
+- 引擎/协作：`Thread.next_op` 忽略空唤醒；`kernel.emit` 逐监听器隔离异常；`Thread.stop` 置 interrupt 以取消在飞 provider；cancel watch 在响应关闭后退出；`SessionLog.messages` 投影 subagent_result；`delegate_task` 暴露 timeout/fork/isolation/require_structured 且有界后台线程池；FallbackProvider 按回退 provider 自身模型名请求。
+- 调度/成本/评测/CI：desktop_backend 启动 cron 周期 tick 线程；agent 模式 cron 超时/中止判失败；`notify_url` 走 `validate_outbound_url`；成本账本跨进程文件锁 + 唯一临时文件名；recall.recovery 改为真实关键词检索并加负对照；CI desktop matrix 增加 macos-latest 使 Electron smoke 生效。
+- 桌面：`streamRunEvents` 客户端按 seq 合并增量帧；运行中输入改为 steer；`/cancel|/interrupt|/stop` 在输入框直接生效。
+- 测试：`tests/test_r80_audit_fixes.py` 17 项；全量 722 tests OK；E2E/E2E 桌面 smoke 全绿。
