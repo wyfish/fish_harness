@@ -49,6 +49,15 @@ jobs:
       - name: Stage backend payload
         working-directory: apps/desktop
         run: npm run stage:backend
+      - uses: actions/setup-python@v5
+        if: runner.os == 'Windows'
+        with:
+          python-version: "3.11"
+      - name: Backend import smoke (Windows)
+        if: runner.os == 'Windows'
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+        run: python -c "import fish_harness.webui, fish_harness.desktop_api, fish_harness.scheduler, fish_harness.terminals; print('BACKEND_IMPORT_OK')"
       - name: Electron smoke
         if: runner.os == 'macOS'
         working-directory: apps/desktop

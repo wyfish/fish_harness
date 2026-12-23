@@ -991,6 +991,7 @@ class ResidualFixTests(unittest.TestCase):
             work = base / "work"
             work.mkdir()
             rt = FishRuntime(cwd=str(work), config={"provider": "mock", "model": "mock",
+                                                    "context_meter_v2": False,
                                                     "home": str(home)},
                              home=str(home), provider=MockProvider([{"text": "ok"}]))
             th = rt.create_thread()
@@ -1008,7 +1009,8 @@ class ResidualFixTests(unittest.TestCase):
             self.assertEqual(refreshed.source, "estimate")
             self.assertEqual(refreshed.prompt_tokens, 0,
                              "live thread must drop stale provider anchor after inline restore")
-            self.assertLess(th.engine._current_tokens(th), 1000)
+            # Baseline now includes system prompt + tool schemas (~1.2k tokens).
+            self.assertLess(th.engine._current_tokens(th), 5000)
 
     def test_context_report_history_tokens_use_cjk_meter(self):
         from fish_harness.context import ContextPolicy, context_report

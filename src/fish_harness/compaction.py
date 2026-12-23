@@ -19,11 +19,21 @@ class CompactionResult:
 
 
 def estimate_tokens(messages) -> int:
+    """Deterministic token estimate (CJK-aware, includes tool-call arguments)."""
+    try:
+        from .context_meter import estimate_text_tokens as _est
+    except Exception:  # pragma: no cover - defensive
+        def _est(text):
+            return max(1, len(str(text or "")) // 4)
     total = 0
     for message in messages:
-        total += max(1, len(message.content) // 4) + 4
+        total += max(1, _est(message.content)) + 4
         for call in message.tool_calls:
-            total += (len(json.dumps(call.arguments, ensure_ascii=False)) + len(call.name)) // 4
+            total += _est(json.dumps(call.arguments, ensure_ascii=False) + call.name)
+        if isinstance(getattr(message, "content", None), list):
+            for block in message.content:
+                if isinstance(block, dict) and block.get("type") == "image":
+                    total += 765
     return total
 
 

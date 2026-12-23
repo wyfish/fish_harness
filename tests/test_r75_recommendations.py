@@ -336,7 +336,7 @@ class ProviderAndMeterTests(unittest.TestCase):
             provider = OpenAICompatProvider(f"http://127.0.0.1:{port}/v1", "k", "m",
                                             native_compaction=True,
                                             native_compaction_threshold=12345,
-                                            api_mode="codex_responses")
+                                            api_mode="chat_completions")
             response = provider.complete([{"role": "user", "content": "hi"}], [])
             self.assertEqual(response.text, "ok")
             self.assertEqual(captured["body"]["context_management"],

@@ -1,0 +1,100 @@
+"""Small cross-platform helpers: advisory file locks and shell argv.
+
+The harness runs on macOS, Linux and Windows. ``fcntl``/``pty``/``termios`` are
+POSIX-only, so importing them at module top level breaks the desktop backend on
+Windows. These helpers keep the platform branching in one place.
+"""
+from __future__ import annotations
+
+import contextlib
+import importlib
+import os
+import pathlib
+
+try:  # pragma: no cover - POSIX
+    _fcntl = importlib.import_module("fcntl")
+except ImportError:  # pragma: no cover - Windows
+    _fcntl = None
+
+_msvcrt = None
+if os.name == "nt":  # pragma: no cover - Windows only
+    try:
+        _msvcrt = importlib.import_module("msvcrt")
+    except ImportError:
+        _msvcrt = None
+
+
+def is_windows(platform_name: str | None = None) -> bool:
+    name = str(platform_name if platform_name is not None else os.name).lower()
+    return name in ("nt", "windows", "win32")
+
+
+@contextlib.contextmanager
+def file_lock(path, blocking: bool = True):
+    """Advisory machine-wide lock on a sidecar file.
+
+    Yields ``True`` when the lock was acquired. Falls back to an unlocked,
+    in-process-only mode when neither ``fcntl`` nor ``msvcrt`` is available.
+    """
+    lock_path = pathlib.Path(path)
+    fd = None
+    locked = False
+    try:
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
+    except OSError:
+        yield False
+        return
+    try:
+        if _fcntl is not None:
+            flags = _fcntl.LOCK_EX | (0 if blocking else _fcntl.LOCK_NB)
+            try:
+                _fcntl.flock(fd, flags)
+                locked = True
+            except OSError:
+                locked = False
+        elif _msvcrt is not None:
+            try:
+                if os.fstat(fd).st_size == 0:
+                    os.write(fd, b"\0")
+                os.lseek(fd, 0, os.SEEK_SET)
+                getattr(_msvcrt, "locking")(
+                    fd, getattr(_msvcrt, "LK_LOCK" if blocking else "LK_NBLCK"), 1)
+                locked = True
+            except OSError:
+                locked = False
+        else:
+            locked = True
+        yield locked
+    finally:
+        if locked:
+            try:
+                if _fcntl is not None:
+                    _fcntl.flock(fd, _fcntl.LOCK_UN)
+                elif _msvcrt is not None:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    getattr(_msvcrt, "locking")(fd, getattr(_msvcrt, "LK_UNLCK"), 1)
+            except OSError:
+                pass
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+
+
+def shell_argv(command: str, platform_name: str | None = None) -> list[str]:
+    """Return an argv that runs ``command`` through the platform shell."""
+    if is_windows(platform_name):
+        comspec = os.environ.get("COMSPEC") or "cmd.exe"
+        return [comspec, "/d", "/s", "/c", str(command)]
+    return ["/bin/sh", "-c", str(command)]
+
+
+def default_shell(platform_name: str | None = None) -> str:
+    """Best available interactive shell path for the current platform."""
+    if is_windows(platform_name):
+        return os.environ.get("COMSPEC") or "cmd.exe"
+    for candidate in ("/bin/zsh", "/bin/bash", "/bin/sh"):
+        if pathlib.Path(candidate).exists():
+            return candidate
+    return "/bin/sh"

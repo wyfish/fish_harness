@@ -7,22 +7,36 @@ SwiftUI panel can poll for new bytes without losing scrollback.
 from __future__ import annotations
 
 import codecs
-import fcntl
 import os
 import pathlib
-import pty
 import signal
 import struct
 import subprocess
-import termios
 import threading
 import time
 import uuid
 
+from .platform_utils import default_shell, is_windows
+
+try:  # POSIX only: Windows has no pty/termios/fcntl modules.
+    import fcntl as _fcntl
+    import pty as _pty
+    import termios as _termios
+    PTY_SUPPORTED = True
+except ImportError:  # pragma: no cover - Windows
+    _fcntl = None
+    _pty = None
+    _termios = None
+    PTY_SUPPORTED = False
+
 MAX_BUFFER_CHARS = 200_000
 DEFAULT_MAX_SESSIONS = 16
 MAX_SESSIONS = DEFAULT_MAX_SESSIONS
-ALLOWED_SHELLS = ("/bin/zsh", "/bin/bash", "/bin/sh")
+if is_windows():
+    ALLOWED_SHELLS = tuple(dict.fromkeys(filter(None, (
+        os.environ.get("COMSPEC") or "cmd.exe", "cmd.exe", "powershell.exe", "pwsh.exe"))))
+else:
+    ALLOWED_SHELLS = ("/bin/zsh", "/bin/bash", "/bin/sh")
 
 
 def max_sessions() -> int:
@@ -155,6 +169,8 @@ def _terminal_env(extra: dict | None = None) -> dict:
 class TerminalSession:
     def __init__(self, session_id: str, cwd: str, shell: str,
                  env: dict | None = None, cols: int = 100, rows: int = 30):
+        if not PTY_SUPPORTED or _pty is None:
+            raise ValueError("PTY terminals are not supported on this platform")
         self.id = session_id
         self.cwd = str(cwd)
         self.shell = shell
@@ -172,7 +188,7 @@ class TerminalSession:
         self._alive = True
         self._exit_code: int | None = None
         self._closed = False
-        master_fd, slave_fd = pty.openpty()
+        master_fd, slave_fd = _pty.openpty()
         self._master_fd = master_fd
         try:
             self._resize_locked(self.cols, self.rows)
@@ -204,10 +220,10 @@ class TerminalSession:
         self._reader.start()
 
     def _resize_locked(self, cols: int, rows: int) -> None:
-        if self._master_fd is None:
+        if self._master_fd is None or _fcntl is None or _termios is None:
             return
-        fcntl.ioctl(self._master_fd, termios.TIOCSWINSZ,
-                    struct.pack("HHHH", int(rows), int(cols), 0, 0))
+        _fcntl.ioctl(self._master_fd, _termios.TIOCSWINSZ,
+                     struct.pack("HHHH", int(rows), int(cols), 0, 0))
 
     def _feed_locked(self, text: str) -> None:
         if not text:
@@ -348,7 +364,10 @@ class TerminalSession:
         if proc is not None:
             try:
                 if proc.poll() is None:
-                    os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+                    if hasattr(os, "killpg") and hasattr(os, "getpgid"):
+                        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+                    else:  # pragma: no cover - Windows
+                        proc.terminate()
             except (OSError, ProcessLookupError):
                 try:
                     proc.terminate()
@@ -400,6 +419,8 @@ class TerminalManager:
     def create(self, base_cwd: str | pathlib.Path, cwd: str | None = None,
                shell: str | None = None, cols: int = 100, rows: int = 30,
                env: dict | None = None) -> dict:
+        if not PTY_SUPPORTED:
+            raise ValueError("PTY terminals are not supported on this platform")
         base = pathlib.Path(base_cwd).resolve()
         target = base
         if cwd:
@@ -414,7 +435,7 @@ class TerminalManager:
                 raise ValueError("terminal cwd escapes workspace")
             if not target.is_dir():
                 raise ValueError("terminal cwd does not exist")
-        chosen = shell or ("/bin/zsh" if pathlib.Path("/bin/zsh").exists() else "/bin/sh")
+        chosen = shell or default_shell()
         if chosen not in ALLOWED_SHELLS or not pathlib.Path(chosen).exists():
             raise ValueError(f"unsupported shell: {chosen}")
         with self._lock:

@@ -7,7 +7,6 @@ never double-fires a job.
 from __future__ import annotations
 
 import copy
-import fcntl
 import json
 import os
 import pathlib
@@ -18,6 +17,8 @@ import subprocess
 import threading
 from contextlib import contextmanager
 from datetime import datetime, time, timedelta, timezone
+
+from .platform_utils import file_lock, shell_argv
 
 
 def _iso(dt: datetime) -> str:
@@ -200,19 +201,8 @@ class CronStore:
     @contextmanager
     def _locked(self):
         with self._lock:
-            handle = open(self.lock_path, "a+")
-            try:
-                try:
-                    fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
-                except OSError:
-                    pass
+            with file_lock(self.lock_path, blocking=True):
                 yield
-            finally:
-                try:
-                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-                except OSError:
-                    pass
-                handle.close()
 
     def load(self) -> dict:
         if not self.path.is_file():
@@ -321,22 +311,8 @@ class Scheduler:
     @contextmanager
     def _tick_lock(self):
         self.lock_path.parent.mkdir(parents=True, exist_ok=True)
-        handle = open(self.lock_path, "a+")
-        locked = False
-        try:
-            try:
-                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                locked = True
-            except OSError:
-                locked = False
+        with file_lock(self.lock_path, blocking=False) as locked:
             yield locked
-        finally:
-            if locked:
-                try:
-                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-                except OSError:
-                    pass
-            handle.close()
 
     def _record(self, job_id: str, started_at: str, status: str, exit_code: int,
                 output: str, error: str | None) -> str:
@@ -394,7 +370,7 @@ class Scheduler:
         if job.get("script"):
             cwd = str(job.get("workdir") or self.home)
             try:
-                proc = subprocess.run(["/bin/sh", "-c", str(job["script"])], cwd=cwd,
+                proc = subprocess.run(shell_argv(str(job["script"])), cwd=cwd,
                                       capture_output=True, text=True, timeout=60)
                 output = (proc.stdout or "") + (proc.stderr or "")
                 exit_code = proc.returncode

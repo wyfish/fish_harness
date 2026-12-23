@@ -8,7 +8,7 @@
 
 - `apps/desktop/electron/main.mjs`：Electron 主进程；启动并管理 Python 后端；生成/传递 `FISH_CONSOLE_TOKEN`；解析 `FISH_CONSOLE_PORT=`；创建 BrowserWindow（contextIsolation=true、nodeIntegration=false）；实现 `--smoke`。
 - `apps/desktop/electron/backend.mjs`：跨平台后端进程管理：`process.platform` 候选 Python（`FISH_PYTHON`、`Resources/python/bin/python3`、`python.exe`、`python3.11`/`python3`/`python`）；`PYTHONPATH` 指向打包 backend 或开发 src；Windows `taskkill` 清理；stdout 协议解析。
-- `apps/desktop/electron/preload.mjs`：`contextBridge.exposeInMainWorld('fishDesktop', ...)` 仅暴露配置读取 IPC。
+- `apps/desktop/electron/preload.cjs`：`contextBridge.exposeInMainWorld('fishDesktop', ...)` 仅暴露配置读取 IPC。
 - `apps/desktop/src/`：React 18 + TypeScript + Vite 渲染层；`api.ts` 统一 `/api/v1` 客户端与 `X-Fish-Token`/`X-Fish-Device-Token` 头；`App.tsx` 提供概览、对话（流式 + 工具审批）、会话、智能体、工作区、定时任务、技能、插件（内置/CUA/语音/发现/创造模式）、MCP、连接器 OAuth、网关/远程设备/远程消息、模型、配置、资源库、收件箱、审阅、设置。
 - `apps/desktop/electron-builder.config.cjs`：mac（dmg/zip）、win（nsis）、linux（AppImage/deb）目标与 `extraResources` backend/python。
 - `apps/desktop/scripts/stage-backend.mjs`：复制 `src/fish_harness` 到 `resources/backend/src/fish_harness`；设置 `FISH_EMBED_PYTHON` 时复制独立 Python 运行时到 `resources/python`。

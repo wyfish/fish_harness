@@ -62,7 +62,7 @@ DEFAULT_CONFIG = {
     "model_switch_compaction": False,
     "route_policies": [],
     "cache_aligned_summary": False,
-    "context_meter_v2": False,
+    "context_meter_v2": True,
     "summary_schema_required": False,
     "summary_required_sections": [],
     "summary_use_answered_route": True,
@@ -86,6 +86,7 @@ DEFAULT_CONFIG = {
     "native_compaction_margin": 8192,
     "context_index_enabled": True,
     "context_meter_cache": True,
+    "context_image_blocks": True,
 }
 
 def _config_int(value, default: int = 0) -> int:
@@ -304,11 +305,11 @@ class AgentLoop:
                 if self.config.get("stream_responses") and hasattr(self.provider, "complete_stream"):
                     def _on_delta(delta):
                         if delta:
-                            thread.emit_event("assistant_delta", text=str(delta))
+                            thread.emit_event("assistant_delta", persist=False, text=str(delta))
 
                     def _on_reasoning(delta):
                         if delta:
-                            thread.emit_event("reasoning_delta", text=str(delta))
+                            thread.emit_event("reasoning_delta", persist=False, text=str(delta))
 
                     provider_call = lambda: self.provider.complete_stream(
                         messages, schemas, model=self.config.get("model"),
@@ -394,6 +395,13 @@ class AgentLoop:
         system = self.prompt_builder.render(self.variables)
         messages = [{"role": "system", "content": system}]
         messages.extend(message.to_dict() for message in history)
+        try:
+            from .context_images import attach_image_references
+            cwd = (getattr(thread, "cwd", None)
+                   or getattr(self.tool_ctx, "cwd", None) or ".")
+            messages = attach_image_references(messages, cwd, self.config)
+        except Exception:
+            pass
         return messages
 
     # -- usage accounting -------------------------------------------------
@@ -494,7 +502,13 @@ class AgentLoop:
                 return int(measured.get("current_tokens") or 0)
             except Exception:
                 pass
-        return estimate_tokens(history) + len(prompt_text) // 4
+        try:
+            from .context_meter import estimate_dict_tokens, estimate_text_tokens
+            schema_tokens = estimate_dict_tokens(schemas) if schemas else 0
+            return (estimate_tokens(history) + estimate_text_tokens(prompt_text)
+                    + schema_tokens)
+        except Exception:
+            return estimate_tokens(history) + len(prompt_text) // 4
 
     def _measure_meter(self, history, *, prompt_text: str = "", tools=None,
                        session_id: str = "") -> dict:
@@ -640,6 +654,27 @@ class AgentLoop:
         except OSError:
             return ""
 
+    def _has_compactable_range(self, thread) -> bool:
+        """True when tail protection leaves an older range worth summarizing."""
+        log = getattr(thread, "log", None)
+        if log is None:
+            return False
+        history = log.messages()
+        if not history:
+            return False
+        if self.config.get("context_engine") != "staged":
+            return len(history) > 1
+        policy = ContextPolicy.from_config(self.config)
+        try:
+            budget = self._route_budget()
+            retain = max(64, int(budget.get("retain_tokens") or 0))
+        except Exception:
+            retain = policy.tail_budget_tokens()
+        older, _tail = split_tail(history, retain, policy.min_tail_messages)
+        if not older:
+            return False
+        return not all(m.content.startswith("[compaction summary]") for m in older)
+
     def _maybe_auto_compact(self, thread) -> bool:
         if getattr(thread, "_context_compaction_blocked", None):
             return False
@@ -650,6 +685,11 @@ class AgentLoop:
         threshold = int(budget.get("threshold_tokens") or 0)
         tokens = self._current_tokens(thread)
         if tokens >= threshold:
+            # Tail protection may leave nothing to compact (e.g. a single long
+            # first message). Skip silently instead of emitting a failed
+            # compaction attempt on every step.
+            if not self._has_compactable_range(thread):
+                return False
             event = self.do_compact(thread, auto_reason="auto")
             return bool(event is not None and getattr(event, "type", "") == "compaction")
         return False
@@ -1066,12 +1106,19 @@ class AgentLoop:
                         older, tail = split_tail(history, staged_tail_budget,
                                                  policy.min_tail_messages)
                 if not older or all(message.content.startswith("[compaction summary]") for message in older):
-                    try:
-                        setattr(thread, "_context_compaction_blocked", "no_compactable_range")
-                    except Exception:
-                        pass
+                    # Routine auto/idle compaction with nothing compactable yet
+                    # (tail protection kept every message) is a skip, not a
+                    # failure and must not latch. Overflow/manual/force calls
+                    # still fail closed because a reduction is required.
+                    strict = bool(force) or auto_reason in ("overflow", "manual")
+                    if strict:
+                        try:
+                            setattr(thread, "_context_compaction_blocked", "no_compactable_range")
+                        except Exception:
+                            pass
                     return thread.emit_event(
-                        "compaction_blocked", reason="no_compactable_range",
+                        "compaction_blocked" if strict else "compaction_skipped",
+                        reason="no_compactable_range",
                         message="no older history can be compacted safely",
                         auto_reason=auto_reason, trigger=trigger, stage="validate",
                         remediation="send more history or adjust context_tail_ratio/force")

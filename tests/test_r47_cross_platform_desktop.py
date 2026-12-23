@@ -37,15 +37,15 @@ class CrossPlatformDesktopTests(unittest.TestCase):
         main = (APPS / "electron" / "main.mjs").read_text(encoding="utf-8")
         for needle in ["BrowserWindow", "contextIsolation: true", "nodeIntegration: false",
                        "FISH_CONSOLE_TOKEN", "FISH_CONSOLE_PORT", "--smoke",
-                       "ELECTRON_SMOKE_OK", "startBackend", "preload.mjs"]:
+                       "ELECTRON_SMOKE_OK", "startBackend", "preload.cjs"]:
             self.assertIn(needle, main, f"main.mjs missing {needle}")
         backend = (APPS / "electron" / "backend.mjs").read_text(encoding="utf-8")
         for needle in ["process.platform", "python.exe", "Resources", "PYTHONPATH",
                        "desktop_backend", "spawn", "FISH_CONSOLE_PORT", "FISH_CONSOLE_TOKEN"]:
             self.assertIn(needle, backend, f"backend.mjs missing {needle}")
-        preload = (APPS / "electron" / "preload.mjs").read_text(encoding="utf-8")
+        preload = (APPS / "electron" / "preload.cjs").read_text(encoding="utf-8")
         for needle in ["contextBridge", "exposeInMainWorld", "fishDesktop", "ipcRenderer.invoke"]:
-            self.assertIn(needle, preload, f"preload.mjs missing {needle}")
+            self.assertIn(needle, preload, f"preload.cjs missing {needle}")
 
     @_guarded
     def test_web_renderer_pages_and_api_client(self):

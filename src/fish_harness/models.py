@@ -54,10 +54,11 @@ def resolve_provider(config: dict, env: dict | None = None) -> ProviderSpec:
         pc = config.get("provider_config") or {}
         base = pc.get("base_url") or environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
         key = pc.get("api_key") or environ.get("OPENAI_API_KEY", "")
+        from .providers import normalize_api_mode
         return ProviderSpec(name="openai", kind="openai-compatible",
                             model=str(model or pc.get("default_model", "")),
                             base_url=str(base), api_key=str(key),
-                            api_mode=str(pc.get("api_mode", "chat_completions")),
+                            api_mode=normalize_api_mode(pc.get("api_mode", "chat_completions")),
                             timeout=int(pc.get("timeout", 120)), raw=dict(pc))
 
     name = provider.split(":", 1)[1] if provider.startswith("custom:") else provider
@@ -70,9 +71,10 @@ def resolve_provider(config: dict, env: dict | None = None) -> ProviderSpec:
     if not base:
         raise ValueError(f"provider '{name}' has no base_url")
     chosen_model = str(model or spec.get("default_model") or spec.get("model") or "")
+    from .providers import normalize_api_mode
     return ProviderSpec(name=name, kind="openai-compatible", model=chosen_model,
                         base_url=base, api_key=_key_from(spec, environ),
-                        api_mode=str(spec.get("api_mode") or "chat_completions"),
+                        api_mode=normalize_api_mode(spec.get("api_mode") or "chat_completions"),
                         timeout=int(spec.get("timeout", 120)), raw=dict(spec))
 
 
@@ -406,7 +408,8 @@ def add_provider(home, name: str, *, base_url: str = "", key_env: str = "", mode
             models = [item.strip() for item in models.split(",") if item.strip()]
         entry["models"] = [str(item) for item in models]
     if api_mode:
-        entry["api_mode"] = api_mode
+        from .providers import normalize_api_mode
+        entry["api_mode"] = normalize_api_mode(api_mode)
     if base_url:
         entry.pop("api", None)
     settings.save_home_config(home, data)
@@ -423,7 +426,11 @@ def update_provider(home, name: str, fields: dict) -> dict:
                            ("default_model", "default_model"), ("model", "model"),
                            ("api_mode", "api_mode"), ("name", "name")):
         if fields.get(source) not in (None, ""):
-            entry[target] = str(fields[source])
+            if source == "api_mode":
+                from .providers import normalize_api_mode
+                entry[target] = normalize_api_mode(fields[source])
+            else:
+                entry[target] = str(fields[source])
     if "models" in fields and fields["models"] is not None:
         models = fields["models"]
         if isinstance(models, str):
@@ -471,7 +478,11 @@ def test_provider(home, name: str, config: dict | None = None, timeout: float = 
     url = spec.base_url.rstrip("/") + "/models"
     headers = {"Accept": "application/json"}
     if spec.api_key:
-        headers["Authorization"] = f"Bearer {spec.api_key}"
+        if spec.api_mode == "anthropic_messages":
+            headers["x-api-key"] = spec.api_key
+            headers["anthropic-version"] = "2023-06-01"
+        else:
+            headers["Authorization"] = f"Bearer {spec.api_key}"
     request = urllib.request.Request(url, headers=headers, method="GET")
     result = {"ok": False, "provider": name, "url": url, "status": None, "models": [], "error": ""}
     try:

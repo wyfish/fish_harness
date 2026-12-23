@@ -679,7 +679,8 @@ class PostToolPruneAndIdleTests(unittest.TestCase):
 
             loop = AgentLoop(kernel, MockProvider(script), pipeline, tool_ctx, builder,
                              config={"model": "mock", "home": str(home),
-                                     "context_window": 600, "auto_compact_threshold": 0.99,
+                                     "context_window": 4000, "auto_compact_threshold": 0.99,
+                                     "context_meter_v2": False,
                                      "post_tool_prune": True,
                                      "post_tool_prune_threshold": 0.15,
                                      "context_engine": "staged", "context_tail_ratio": 0.12,
@@ -740,7 +741,8 @@ class PostToolPruneAndIdleTests(unittest.TestCase):
 
             loop = AgentLoop(kernel, MockProvider(script), pipeline, tool_ctx, builder,
                              config={"model": "mock", "home": str(home),
-                                     "context_window": 600, "auto_compact_threshold": 0.99,
+                                     "context_window": 2000, "auto_compact_threshold": 0.99,
+                                     "context_meter_v2": False,
                                      "idle_compaction_seconds": 5,
                                      "context_engine": "staged", "context_tail_ratio": 0.15,
                                      "prune_tool_min_chars": 100,

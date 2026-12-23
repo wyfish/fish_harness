@@ -119,7 +119,9 @@ class StreamJobAPITests(unittest.TestCase):
         code, detail = self.call("GET", f"/sessions/{sid}")
         self.assertEqual(code, 200)
         persisted = [ev["type"] for ev in detail["events"]]
-        self.assertIn("assistant_delta", persisted)
+        # Token-level deltas are transient stream events and must not bloat
+        # the append-only session log; the final assistant_message is persisted.
+        self.assertNotIn("assistant_delta", persisted)
         self.assertIn("assistant_message", persisted)
 
         code, error = self.call("POST", f"/sessions/{sid}/chat/stream", {"text": "   "})

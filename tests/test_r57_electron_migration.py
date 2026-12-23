@@ -47,7 +47,7 @@ class ElectronMigrationTests(unittest.TestCase):
 
     def test_electron_shell_dialogs_and_smoke(self):
         main = (DESKTOP / "electron" / "main.mjs").read_text(encoding="utf-8")
-        preload = (DESKTOP / "electron" / "preload.mjs").read_text(encoding="utf-8")
+        preload = (DESKTOP / "electron" / "preload.cjs").read_text(encoding="utf-8")
         api = (SRC / "api.ts").read_text(encoding="utf-8")
         for needle in ["fish:select-directory", "fish:select-files", "fish:open-external", "dialog.showOpenDialog"]:
             self.assertIn(needle, main)

@@ -120,12 +120,18 @@ class Thread:
             return ok
 
     # -- event side -------------------------------------------------------
-    def emit_event(self, type: str, **data) -> Event:
-        if self.log is not None:
+    def emit_event(self, type: str, *, persist: bool = True, **data) -> Event:
+        """Append an event to the log (default) and broadcast it.
+
+        ``persist=False`` keeps high-frequency transient events (token-level
+        streaming deltas) out of the append-only session log while still
+        fanning them out to ``next_event`` / ``thread/event`` consumers.
+        """
+        if persist and self.log is not None:
             event = self.log.append(type, **data)
         else:
             self._event_counter += 1
-            event = Event(seq=self._event_counter, ts=now_iso(), type=type, data=dict(data))
+            event = Event(seq=0, ts=now_iso(), type=type, data=dict(data))
         with self._cond:
             self._events.append(event)
             self._cond.notify_all()

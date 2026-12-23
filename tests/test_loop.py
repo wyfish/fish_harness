@@ -156,6 +156,7 @@ class LoopTests(unittest.TestCase):
         builder.add("identity", "sys", priority=10)
         loop = AgentLoop(self.kernel, provider, self.pipeline, self.tool_ctx, builder,
                          config={"model": "mock", "context_window": 200,
+                                 "context_meter_v2": False,
                                  "auto_compact_threshold": 0.5},
                          variables={})
         thread = Thread(self.kernel, log=self.log, engine=loop, cwd=str(self.root))

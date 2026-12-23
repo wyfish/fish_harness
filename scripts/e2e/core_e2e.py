@@ -158,11 +158,16 @@ def t_approval_allow_and_deny():
 
 
 def t_compaction():
-    cfg = base_cfg(context_engine='staged', context_window=120, auto_compact_threshold=0.1,
+    # Two turns give tail protection an older range to summarize; a single
+    # oversized first message is correctly skipped (not compactable) by design.
+    cfg = base_cfg(context_engine='staged', context_window=400, auto_compact_threshold=0.5,
+                   min_tail_messages=1, context_tail_ratio=0.05,
                    max_compactions_per_turn=1, repo_map_tokens=0)
-    provider = MockProvider([{'text': 'E2E-SUMMARY'}, {'text': 'compacted final'}])
+    provider = MockProvider([{'text': 'first answer ' * 30}, {'text': 'E2E-SUMMARY'},
+                             {'text': 'compacted final'}])
     agent = FishAgent.create(cwd=str(WORK), config=cfg, home=str(HOME), provider=provider)
     try:
+        agent.run('seed context ' * 30)
         reply = agent.run('long context ' + ('word ' * 200))
         assert reply, reply
         compactions = [e for e in agent.events if e.type == 'compaction']

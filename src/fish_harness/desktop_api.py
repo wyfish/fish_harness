@@ -30,7 +30,7 @@ from .sandbox import sandbox_available
 from .scheduler import CronStore, Scheduler, parse_schedule
 from .skillhub import SkillHub
 from .routines import create_from_template, get_template, list_templates
-from .stream_jobs import TurnJobManager
+from .stream_jobs import SessionBusyError, TurnJobManager
 from .terminals import TerminalManager
 from .workspaces import WorkspaceStore
 
@@ -145,26 +145,21 @@ def _expand_references(home: pathlib.Path, cfg: dict, cwd, text: str) -> str:
 
 def _run_turn(console, home: pathlib.Path, cfg: dict, text: str, session_id: str,
               agent: str | None = None) -> str:
-    from .agent import FishRuntime
+    from . import runtime_cache
     from .types import UserInput
 
     text = _expand_references(home, cfg, console.cwd, text)
-    runtime = FishRuntime(console.cwd, config=cfg, home=home, provider=None, agent=agent)
+    runtime, _reused = runtime_cache.get_runtime(
+        session_id=session_id, home=home, cwd=console.cwd, cfg=cfg, agent=agent)
+    session = runtime.sessions.open(session_id)
+    thread = runtime.create_thread(session=session)
+    thread.start()
     try:
-        session = runtime.sessions.open(session_id)
-        thread = runtime.create_thread(session=session)
-        thread.start()
-        try:
-            thread.submit(UserInput(text=text))
-            thread.wait_idle(timeout=120)
-            return thread.log.last_assistant_text()
-        finally:
-            thread.stop(timeout=3)
+        thread.submit(UserInput(text=text))
+        thread.wait_idle(timeout=120)
+        return thread.log.last_assistant_text()
     finally:
-        try:
-            runtime.mcp.close_all()
-        except Exception:
-            pass
+        thread.stop(timeout=3)
 
 
 # ---------------------------------------------------------------------------
@@ -371,6 +366,8 @@ def _sessions(console, home, query, method, segs, body):
         row = index.get(sid)
         if row is None:
             raise KeyError(f"unknown session: {sid}")
+        if _TURN_JOBS.is_busy(sid):
+            return 409, {"error": "session busy: another turn is running"}
         text = str(body.get("text", ""))
         cfg = effective_config(console, home)
         overrides = _overrides_from_body(body, cfg)
@@ -379,8 +376,12 @@ def _sessions(console, home, query, method, segs, body):
         cfg = _apply_session_overrides(cfg, row)
         if "mode" in body and body.get("mode") is not None:
             cfg = _apply_composer_mode(cfg, body.get("mode"))
-        reply = _run_turn(console, home, cfg, text, sid, agent=row.get("agent"))
-        index.sync()
+        _TURN_JOBS.reserve(sid, owner="sync-chat")
+        try:
+            reply = _run_turn(console, home, cfg, text, sid, agent=row.get("agent"))
+            index.sync()
+        finally:
+            _TURN_JOBS.release(sid)
         return 200, {"reply": reply, "session_id": sid}
     if method == "POST" and action == "settings":
         row = index.get(sid)
@@ -440,27 +441,33 @@ def _sessions(console, home, query, method, segs, body):
     if method == "POST" and action == "compact":
         if index.get(sid) is None:
             raise KeyError(f"unknown session: {sid}")
+        if _TURN_JOBS.is_busy(sid):
+            return 409, {"error": "session busy: another turn is running"}
         from .agent import FishRuntime
         from .types import Compact
 
         cfg = _apply_session_overrides(effective_config(console, home), index.get(sid))
-        runtime = FishRuntime(console.cwd, config=cfg, home=home, provider=None)
+        _TURN_JOBS.reserve(sid, owner="compact")
         try:
-            session = runtime.sessions.open(sid)
-            thread = runtime.create_thread(session=session)
-            thread.start()
+            runtime = FishRuntime(console.cwd, config=cfg, home=home, provider=None)
             try:
-                thread.submit(Compact(instructions=str(body.get("instructions") or ""), force=True))
-                thread.wait_idle(timeout=60)
-                events = thread.drain_events()
+                session = runtime.sessions.open(sid)
+                thread = runtime.create_thread(session=session)
+                thread.start()
+                try:
+                    thread.submit(Compact(instructions=str(body.get("instructions") or ""), force=True))
+                    thread.wait_idle(timeout=60)
+                    events = thread.drain_events()
+                finally:
+                    thread.stop(timeout=3)
             finally:
-                thread.stop(timeout=3)
+                try:
+                    runtime.mcp.close_all()
+                except Exception:
+                    pass
+            index.sync()
         finally:
-            try:
-                runtime.mcp.close_all()
-            except Exception:
-                pass
-        index.sync()
+            _TURN_JOBS.release(sid)
         final_event = events[-1] if events else None
         compaction_event = next((event for event in reversed(events)
                                  if event.type == "compaction"), None)
@@ -1132,8 +1139,12 @@ def _enrich_provider(home, name: str, entry: dict, cfg: dict) -> dict:
     enriched["key_status"] = models.provider_key_status(home, name, cfg)
     transport = str(entry.get("api_mode") or entry.get("transport") or catalog.get("transport")
                     or "chat_completions")
-    if transport == "openai_chat":
-        transport = "chat_completions"
+    try:
+        from .providers import normalize_api_mode
+        transport = normalize_api_mode(transport)
+    except ValueError:
+        if transport == "openai_chat":
+            transport = "chat_completions"
     enriched["transport"] = transport
     enriched["doc"] = catalog.get("doc") or ""
     raw_models = entry.get("models")
@@ -1181,7 +1192,8 @@ def _providers(console, home, query, method, segs, body):
                 return 400, {"error": "key_env is already used by another provider"}
         entry = models.add_provider(home, name, base_url=base_url, key_env=key_env,
                                     default_model=str(body.get("default_model") or ""),
-                                    models=body.get("models"), api_mode=str(body.get("api_mode") or ""))
+                                    models=body.get("models"),
+                                    api_mode=str(body.get("api_mode") or ""))
         if api_key and key_env:
             settings.set_dotenv_value(home, key_env, api_key)
         return 201, _enrich_provider(home, name, entry, cfg)
@@ -1191,6 +1203,9 @@ def _providers(console, home, query, method, segs, body):
         before = all_providers.get(segs[1]) or {}
         fields = {key: body.get(key) for key in ("base_url", "api", "key_env", "default_model",
                                                  "model", "api_mode", "name") if body.get(key) not in (None, "")}
+        if fields.get("api_mode"):
+            from .providers import normalize_api_mode
+            fields["api_mode"] = normalize_api_mode(fields["api_mode"])
         if "models" in body and body["models"] is not None:
             fields["models"] = body["models"]
         new_url = str(fields.get("base_url") or fields.get("api") or "").strip()
@@ -2310,6 +2325,8 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
         return result
     except KeyError as exc:
         return 404, {"error": str(exc).strip("'\"")}
+    except SessionBusyError as exc:
+        return 409, {"error": str(exc)}
     except FileExistsError as exc:
         return 409, {"error": str(exc)}
     except ValueError as exc:

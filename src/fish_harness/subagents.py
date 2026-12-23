@@ -5,13 +5,15 @@ from __future__ import annotations
 
 import json
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 from .loop import AgentLoop
 from .prompt import PromptBuilder, default_sections
 from .thread import Thread
 from .tools import ToolRegistry
-from .types import UserInput
+from .types import Interrupt, UserInput
 
 ROLE_PERSONAS = {
     "worker": "You are a delegated worker. Complete the assigned task and reply with a concise result.",
@@ -33,12 +35,24 @@ class SubagentResult:
 
 
 class BackgroundHandle:
-    def __init__(self, thread: threading.Thread, holder: dict):
+    def __init__(self, thread: threading.Thread, holder: dict, cancel=None):
         self._thread = thread
         self._holder = holder
+        self._cancel = cancel
 
     def done(self) -> bool:
         return not self._thread.is_alive()
+
+    def cancel(self) -> bool:
+        """Request cooperative cancellation of the background subagent."""
+        cb = self._cancel or self._holder.get("cancel")
+        if cb is None:
+            return False
+        try:
+            cb()
+            return True
+        except Exception:
+            return False
 
     def result(self, timeout: float = 30.0) -> SubagentResult:
         self._thread.join(timeout)
@@ -89,7 +103,8 @@ class SubagentManager:
         except OSError:
             pass
 
-    def run_sync(self, spec: dict, parent_session_id: str | None = None) -> SubagentResult:
+    def run_sync(self, spec: dict, parent_session_id: str | None = None,
+                 cancel_event: threading.Event | None = None) -> SubagentResult:
         if self.depth >= self.max_depth:
             raise DepthLimitError(f"max_spawn_depth {self.max_depth} reached")
         goal = str(spec.get("goal", "")).strip()
@@ -98,6 +113,11 @@ class SubagentManager:
         role = str(spec.get("role") or "worker")
         allowed = spec.get("tools")
         names = self._filtered_names(role, allowed)
+        try:
+            timeout = float(spec.get("timeout") or self.runtime.config.get("subagent_timeout", 30) or 30)
+        except (TypeError, ValueError):
+            timeout = 30.0
+        timeout = max(1.0, min(3600.0, timeout))
 
         hooks = getattr(self.runtime, "hooks", None)
         if hooks is not None:
@@ -132,7 +152,16 @@ class SubagentManager:
             parent_log = self.runtime.sessions.create(cwd=str(self.runtime.cwd), model=model)
             parent_id = parent_log.session_id
             self.runtime.session_id = parent_id
-        session = child.sessions.create(cwd=str(child.cwd), model=model, parent_id=parent_id)
+        session = None
+        if spec.get("fork") and parent_id:
+            # Fork mode: inherit the parent transcript (shared cache prefix).
+            try:
+                session = child.sessions.fork(parent_id)
+            except Exception:
+                session = None
+        if session is None:
+            session = child.sessions.create(cwd=str(child.cwd), model=model,
+                                            parent_id=parent_id, extra={"source": "subagent"})
         child.session_id = session.session_id
         child._fact_ledger = None
 
@@ -148,12 +177,27 @@ class SubagentManager:
         child.tool_ctx.thread = thread
         thread.start()
         finished = False
+        cancelled = False
         try:
             prompt = goal
             if spec.get("context"):
                 prompt += "\n\nContext:\n" + str(spec["context"])
             thread.submit(UserInput(prompt))
-            finished = thread.wait_idle(timeout=float(child.config.get("subagent_timeout", 30)))
+            deadline = time.time() + timeout
+            while True:
+                if cancel_event is not None and cancel_event.is_set():
+                    cancelled = True
+                    try:
+                        thread.submit(Interrupt())
+                    except Exception:
+                        pass
+                    cancel_event = None  # interrupt once; wait for the abort
+                remaining = deadline - time.time()
+                if remaining <= 0:
+                    break
+                if thread.wait_idle(timeout=min(0.2, max(0.01, remaining))):
+                    finished = True
+                    break
         finally:
             thread.stop(timeout=3)
             try:
@@ -161,7 +205,12 @@ class SubagentManager:
             except Exception:
                 pass
         summary = session.last_assistant_text()
-        status = "completed" if finished else "timeout"
+        if cancelled:
+            status = "cancelled"
+        elif finished:
+            status = "completed"
+        else:
+            status = "timeout"
         if hooks is not None:
             hooks.run("subagent_stop", {"goal": goal, "role": role, "status": status})
         result = SubagentResult(id=session.session_id, status=status, summary=summary,
@@ -173,19 +222,34 @@ class SubagentManager:
 
     def spawn_async(self, spec: dict, parent_session_id: str | None = None) -> BackgroundHandle:
         holder: dict = {}
+        cancel_event = threading.Event()
 
         def _target():
             try:
-                holder["result"] = self.run_sync(spec, parent_session_id)
+                holder["result"] = self.run_sync(spec, parent_session_id,
+                                                 cancel_event=cancel_event)
             except Exception as exc:  # propagate to result()
                 holder["error"] = exc
 
         thread = threading.Thread(target=_target, name="fish-subagent", daemon=True)
         thread.start()
-        return BackgroundHandle(thread, holder)
+        return BackgroundHandle(thread, holder, cancel=cancel_event.set)
+
+    def max_concurrency(self) -> int:
+        try:
+            value = int(self.runtime.config.get("subagent_max_concurrency")
+                        or self.runtime.config.get("max_parallel_subagents") or 4)
+        except (TypeError, ValueError):
+            value = 4
+        return max(1, min(8, value))
 
     def delegate(self, tasks: list[dict], parent_session_id: str | None = None,
                  background: bool = False) -> list:
         if background:
             return [self.spawn_async(task, parent_session_id) for task in tasks]
-        return [self.run_sync(task, parent_session_id) for task in tasks]
+        if len(tasks) <= 1:
+            return [self.run_sync(task, parent_session_id) for task in tasks]
+        workers = min(self.max_concurrency(), len(tasks))
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="fish-subagent") as pool:
+            futures = [pool.submit(self.run_sync, task, parent_session_id) for task in tasks]
+            return [future.result() for future in futures]

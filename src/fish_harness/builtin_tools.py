@@ -8,6 +8,7 @@ import subprocess
 
 from .patch import apply_patch
 from .permissions import SENSITIVE_WRITE_DIRS
+from .platform_utils import shell_argv
 from .sandbox import SandboxPolicy, build_sandbox_command, sandbox_available
 from .tools import ToolRegistry
 
@@ -72,29 +73,43 @@ def shell(tc, args):
     timeout = max(1, min(timeout, 600))
     cwd = str(pathlib.Path(tc.cwd).resolve())
     home = pathlib.Path.home()
-    policy = SandboxPolicy(
-        writable=[cwd, "/private/tmp"],
-        readable=["/bin", "/usr", "/etc", "/System", "/Library", "/private/var", "/private/tmp",
-                  "/dev", cwd],
-        allow_network=False,
-        denied_reads=[str(home / name) for name in SENSITIVE_WRITE_DIRS],
-    )
-    argv, enforced = build_sandbox_command(["/bin/sh", "-c", command], policy, cwd)
+    permissions = getattr(tc, "permissions", None)
+    mode = str(getattr(permissions, "mode", "workspace-write") or "workspace-write")
+    base_argv = shell_argv(command)
+    if mode == "danger-full-access":
+        # Explicit full-access mode must not be silently constrained by the
+        # OS sandbox; the permission mode is the user's declared blast radius.
+        argv, enforced = base_argv, False
+    else:
+        policy = SandboxPolicy(
+            writable=[cwd, "/private/tmp", "/tmp"],
+            denied_reads=[str(home / name) for name in SENSITIVE_WRITE_DIRS],
+        )
+        argv, enforced = build_sandbox_command(base_argv, policy, cwd)
     proc = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=timeout)
     output = (proc.stdout or "") + (proc.stderr or "")
     if proc.returncode != 0:
         output += f"\n[exit code {proc.returncode}]"
-    if not enforced and not sandbox_available():
+    if not enforced and mode != "danger-full-access" and not sandbox_available():
         output += "\n[sandbox: OS sandbox unavailable on this platform; policy gates only]"
     return output, proc.returncode != 0
 
 
 def glob_tool(tc, args):
     root = pathlib.Path(tc.cwd).resolve()
+    pattern = str(args["pattern"])
+    pure = pathlib.PurePosixPath(pattern.replace("\\", "/"))
+    if pure.is_absolute() or ".." in pure.parts or pattern.startswith("~"):
+        raise ValueError("glob pattern must be relative and stay inside the workspace")
     matches = []
-    for path in sorted(root.glob(args["pattern"])):
-        if path.is_file():
-            matches.append(path.relative_to(root).as_posix())
+    for path in sorted(root.glob(pattern)):
+        try:
+            resolved = path.resolve()
+            resolved.relative_to(root)
+        except (OSError, ValueError):
+            continue
+        if resolved.is_file():
+            matches.append(resolved.relative_to(root).as_posix())
         if len(matches) >= MAX_RESULTS:
             break
     return "\n".join(matches) if matches else "(no matches)"
@@ -102,12 +117,20 @@ def glob_tool(tc, args):
 
 def grep_tool(tc, args):
     root = pathlib.Path(tc.cwd).resolve()
-    base = root / args.get("path", ".")
+    raw_path = str(args.get("path") or ".")
+    base = pathlib.Path(raw_path).expanduser()
+    if not base.is_absolute():
+        base = root / base
+    base = base.resolve()
     if base.is_file():
         files = [base]
-    else:
+    elif base.is_dir():
+        skip = {".git", "node_modules", ".venv", "__pycache__"}
         files = [p for p in sorted(base.rglob("*")) if p.is_file()
-                 and ".git" not in p.parts and p.stat().st_size < 2_000_000]
+                 and not any(part in skip for part in p.parts)
+                 and p.stat().st_size < 2_000_000]
+    else:
+        raise FileNotFoundError(f"grep path not found: {raw_path}")
     try:
         pattern = re.compile(args["pattern"])
     except re.error as exc:
@@ -120,7 +143,10 @@ def grep_tool(tc, args):
             continue
         for lineno, line in enumerate(text.splitlines(), 1):
             if pattern.search(line):
-                rel = path.relative_to(root).as_posix()
+                try:
+                    rel = path.resolve().relative_to(root).as_posix()
+                except ValueError:
+                    rel = str(path)
                 hits.append(f"{rel}:{lineno}: {line.strip()}")
                 if len(hits) >= MAX_RESULTS:
                     return "\n".join(hits)

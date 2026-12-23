@@ -4,6 +4,9 @@ Each job runs one agent turn on a worker thread, captures ``thread/event``
 events as they are emitted (assistant deltas, tool results, approval requests)
 and exposes them for polling through the desktop API. Approval requests block
 the tool pipeline until the desktop UI calls :meth:`TurnJobManager.decide`.
+
+Turns are serialized per session (one active turn at a time) and the
+underlying FishRuntime is reused across turns via :mod:`runtime_cache`.
 """
 from __future__ import annotations
 
@@ -11,9 +14,13 @@ import threading
 import time
 import uuid
 
-from .agent import FishRuntime
+from . import runtime_cache
 from .conversations import ConversationIndex
 from .types import Interrupt, Steer, UserInput
+
+
+class SessionBusyError(RuntimeError):
+    """Raised when a turn is already running for the target session."""
 
 
 def run_signature(snapshot: dict):
@@ -34,10 +41,30 @@ class TurnJobManager:
         self._lock = threading.RLock()
         self._jobs: dict[str, dict] = {}
         self._max_jobs = max_jobs
+        self._active_sessions: dict[str, str] = {}
+
+    # -- session serialization -------------------------------------------
+    def is_busy(self, session_id: str) -> bool:
+        with self._lock:
+            return str(session_id) in self._active_sessions
+
+    def reserve(self, session_id: str, owner: str = "sync") -> None:
+        with self._lock:
+            if str(session_id) in self._active_sessions:
+                raise SessionBusyError(
+                    f"session busy: another turn is running for {session_id}")
+            self._active_sessions[str(session_id)] = str(owner)
+
+    def release(self, session_id: str) -> None:
+        with self._lock:
+            self._active_sessions.pop(str(session_id), None)
 
     def start(self, console, home, cfg: dict, text: str, session_id: str,
               agent: str | None = None, provider=None) -> str:
         job_id = uuid.uuid4().hex[:12]
+        # Serialize turns per session: a concurrent turn raises SessionBusyError
+        # which the API layer maps to HTTP 409.
+        self.reserve(session_id, owner=job_id)
         job = {
             "id": job_id,
             "session_id": session_id,
@@ -45,6 +72,7 @@ class TurnJobManager:
             "reply": "",
             "error": "",
             "events": [],
+            "event_counter": 0,
             "approvals": {},
             "thread": None,
             "runtime": None,
@@ -102,19 +130,25 @@ class TurnJobManager:
             except Exception:
                 return
             with job["cond"]:
+                # Job-local monotonic sequence: transient deltas and persisted
+                # log events share one cursor without touching the session log.
+                job["event_counter"] += 1
+                record["seq"] = job["event_counter"]
                 job["events"].append(record)
                 job["cond"].notify_all()
 
         def worker():
             runtime = None
             thread = None
+            listener = None
             try:
                 run_cfg = dict(cfg)
                 run_cfg["stream_responses"] = True
-                runtime = FishRuntime(console.cwd, config=run_cfg, home=home, provider=provider,
-                                      agent=agent, approval_handler=approval_handler)
+                runtime, _reused = runtime_cache.get_runtime(
+                    session_id=session_id, home=home, cwd=console.cwd, cfg=run_cfg,
+                    agent=agent, provider=provider, approval_handler=approval_handler)
                 job["runtime"] = runtime
-                runtime.kernel.on("thread/event", on_event)
+                listener = runtime.kernel.on("thread/event", on_event)
                 session = runtime.sessions.open(session_id)
                 thread = runtime.create_thread(session=session)
                 job["thread"] = thread
@@ -141,22 +175,29 @@ class TurnJobManager:
                     job["status"] = "error"
                     job["error"] = f"{type(exc).__name__}: {exc}"
             finally:
+                if listener is not None:
+                    try:
+                        listener.dispose()
+                    except Exception:
+                        pass
                 if thread is not None:
                     try:
                         thread.stop(timeout=2)
                     except Exception:
                         pass
-                if runtime is not None:
-                    try:
-                        runtime.mcp.close_all()
-                    except Exception:
-                        pass
+                # The runtime is cached per session; its MCP clients stay open
+                # for the next turn and are closed on LRU eviction.
+                self.release(session_id)
                 with job["cond"]:
                     job["cond"].notify_all()
 
-        worker_thread = threading.Thread(target=worker, name=f"fish-turn-{job_id}", daemon=True)
-        job["worker"] = worker_thread
-        worker_thread.start()
+        try:
+            worker_thread = threading.Thread(target=worker, name=f"fish-turn-{job_id}", daemon=True)
+            job["worker"] = worker_thread
+            worker_thread.start()
+        except Exception:
+            self.release(session_id)
+            raise
         return job_id
 
     def get(self, job_id: str, since: int = 0) -> dict | None:
@@ -164,7 +205,8 @@ class TurnJobManager:
             job = self._jobs.get(job_id)
             if job is None:
                 return None
-            events = [item for item in list(job["events"]) if int(item.get("seq") or 0) > since]
+            events = [item for item in list(job["events"])
+                      if int(item.get("seq") or 0) > int(since or 0)]
             pending = []
             for request_id, info in job["approvals"].items():
                 if info.get("decision") is None:

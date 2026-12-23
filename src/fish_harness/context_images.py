@@ -7,6 +7,80 @@ placeholders.  This module is pure and does not mutate inputs.
 from __future__ import annotations
 
 import copy
+import pathlib
+import re
+
+_IMAGE_REF_RE = re.compile(r"(?m)^@image:(.+?)\s*$")
+_EXPANDED_IMAGE_NOTE_RE = re.compile(
+    r"(?m)^\[Context reference @image:[^\n]*binary image is not inlined as text\.\s*$")
+
+
+def _resolve_image_reference(target: str, cwd) -> pathlib.Path | None:
+    """Resolve a workspace-confined, non-sensitive image path (or None)."""
+    try:
+        root = pathlib.Path(cwd or ".").resolve()
+        candidate = pathlib.Path(str(target).strip()).expanduser()
+        if not candidate.is_absolute():
+            candidate = root / candidate
+        resolved = candidate.resolve()
+        resolved.relative_to(root)
+    except (OSError, ValueError):
+        return None
+    try:
+        from .context_refs import _is_sensitive
+        if _is_sensitive(resolved):
+            return None
+    except Exception:
+        pass
+    if not resolved.is_file():
+        return None
+    return resolved
+
+
+def attach_image_references(messages, cwd=".", config: dict | None = None) -> list:
+    """Turn ``@image:<path>`` lines in user messages into real image blocks.
+
+    The session log keeps the plain-text reference (model-visible means
+    logged); the multimodal content blocks are projected at request time and
+    later offloaded by :func:`prepare_messages_for_provider` when the provider
+    is text-only or exceeds its image budget.
+    """
+    cfg = config or {}
+    if cfg.get("context_image_blocks", True) is False:
+        return list(messages or [])
+    out = []
+    for message in messages or []:
+        if not isinstance(message, dict) or message.get("role") != "user":
+            out.append(message)
+            continue
+        content = message.get("content")
+        if not isinstance(content, str) or "@image:" not in content:
+            out.append(message)
+            continue
+        targets: list[str] = []
+        for match in _IMAGE_REF_RE.finditer(content):
+            target = str(match.group(1)).strip()
+            resolved = _resolve_image_reference(target, cwd)
+            if resolved is not None and target not in targets:
+                targets.append(target)
+                continue
+        if not targets:
+            out.append(message)
+            continue
+        text = _IMAGE_REF_RE.sub("", content)
+        text = _EXPANDED_IMAGE_NOTE_RE.sub("", text).strip()
+        blocks = []
+        if text:
+            blocks.append({"type": "text", "text": text})
+        for target in targets:
+            resolved = _resolve_image_reference(target, cwd)
+            if resolved is not None:
+                blocks.append({"type": "image", "path": str(resolved),
+                               "name": pathlib.Path(target).name})
+        updated = dict(message)
+        updated["content"] = blocks if blocks else content
+        out.append(updated)
+    return out
 
 
 def _blocks(message) -> list | None:

@@ -191,6 +191,11 @@ class ToolPipeline:
                 path.mkdir(parents=True, exist_ok=True)
                 artifact = path / f"{safe_id}.txt"
                 artifact.write_text(content, encoding="utf-8")
+                try:
+                    import os as _os
+                    _os.chmod(artifact, 0o600)
+                except OSError:
+                    pass
                 head_chars = max(0, int(self.config.get("artifact_head_chars", 1500) or 0))
                 head = content[:head_chars]
                 content = (head + f"\n[output saved to {artifact} ({len(content)} chars); "

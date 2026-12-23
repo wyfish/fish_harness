@@ -142,7 +142,13 @@ def _normalize_provider(name: str, spec: dict) -> dict:
     if models:
         entry["models"] = models
     api_mode = spec.get("api_mode") or spec.get("transport") or "chat_completions"
-    if api_mode == "openai_chat":
+    try:
+        from .providers import normalize_api_mode
+        api_mode = normalize_api_mode(str(api_mode))
+    except Exception:
+        # Unknown transports (e.g. bedrock_converse) cannot be dispatched by the
+        # OpenAI-compatible client; fall back to chat_completions and keep the
+        # original transport for transparency instead of failing at chat time.
         api_mode = "chat_completions"
     entry["api_mode"] = str(api_mode)
     if spec.get("transport"):

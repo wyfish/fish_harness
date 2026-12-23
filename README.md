@@ -836,7 +836,7 @@ the fish Desktop shell was restructured to follow the same information architect
 
 ### 跨平台桌面重构：Electron + Web Renderer（r47；r57 完成全功能迁移并移除 Swift）
 
-- 新的默认桌面实现：`apps/desktop`，架构对齐 Hermes Desktop：Electron 壳（`electron/main.mjs`、`preload.mjs`、`backend.mjs`）+ React/TypeScript/Vite Web 渲染层 + 本地 Python HTTP 后端（`desktop_backend`，127.0.0.1 随机端口，`X-Fish-Token` 认证，contextIsolation=true / nodeIntegration=false）。
+- 新的默认桌面实现：`apps/desktop`，架构对齐 Hermes Desktop：Electron 壳（`electron/main.mjs`、`preload.cjs`、`backend.mjs`）+ React/TypeScript/Vite Web 渲染层 + 本地 Python HTTP 后端（`desktop_backend`，127.0.0.1 随机端口，`X-Fish-Token` 认证，contextIsolation=true / nodeIntegration=false）。
 - 跨平台：`electron/backend.mjs` 按 `process.platform` 选择 `Resources/python/bin/python3`（macOS/Linux）或 `python.exe`（Windows），支持 `FISH_PYTHON`、打包内嵌运行时、`PYTHONPATH`、Windows `taskkill` 清理；`electron-builder.config.cjs` 提供 mac dmg/zip、Windows nsis、Linux AppImage/deb 目标，`scripts/stage-backend.mjs` 复制 Python 后端与可选独立运行时。
 - Renderer 功能：概览、流式对话（工具审批 allow/deny）、会话、智能体、工作区、定时任务、技能、插件（内置配置 / CUA 自动电脑操作 / 语音 provider / 插件发现 / 创造模式）、MCP、连接器 OAuth、网关与远程设备/消息、模型、配置、资源库、收件箱、审阅与设置；支持深色/浅色主题。
 - r57 起 SwiftUI 实现（`desktop/`、`scripts/build_desktop_app.sh`、`scripts/test_desktop.sh`、`dist/FishHarness.app`）已删除；Electron 为唯一桌面主线，功能迁移映射见 `docs/ELECTRON_MIGRATION.md`。

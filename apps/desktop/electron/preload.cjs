@@ -1,4 +1,6 @@
-import { contextBridge, ipcRenderer } from 'electron'
+// Sandboxed preload scripts must be CommonJS (no ESM imports) and may only
+// require the Electron renderer subset (`contextBridge`, `ipcRenderer`, ...).
+const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('fishDesktop', {
   getConfig: () => ipcRenderer.invoke('fish:config'),

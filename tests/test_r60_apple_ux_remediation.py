@@ -32,7 +32,7 @@ class AppleUxRemediationTests(unittest.TestCase):
 
     def test_native_macos_shell_menu_windows_and_confirm(self):
         main = (ELECTRON / "main.mjs").read_text(encoding="utf-8")
-        preload = (ELECTRON / "preload.mjs").read_text(encoding="utf-8")
+        preload = (ELECTRON / "preload.cjs").read_text(encoding="utf-8")
         for needle in ["titleBarStyle: 'hiddenInset'", "trafficLightPosition", "fish:confirm", "dialog.showMessageBox",
                        "nativeTheme.shouldUseDarkColors", "setAboutPanelOptions", "设置…", "CmdOrCtrl+,",
                        "loadWindowState", "saveWindowState", "window-state.json", "fish:menu", "显示/隐藏侧栏",
