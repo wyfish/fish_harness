@@ -1,0 +1,9 @@
+{
+  "schema_version": 2,
+  "canon_source": "references/route-contracts.json",
+  "generator": "scripts/generate_required_commands.py",
+  "projection": "Exact route, selected stage and legal mode resolved from the canonical manifest. Stage artifacts select entry checks; exit selects all canonical gates/checks. Named evidence checks are artifact adapters, not independent route policy.",
+  "defaults": "classification stage; fast normal, other routes standard",
+  "output": "commands remains a list of shell strings; selected_gates, selected_checks, controller_dispatch, mode_obligations and unresolved describe the projection",
+  "policy": "GENERATED / NOT_EXECUTED is not PASS. Resolve the real state/root, returned engagement nonce, targeted validation and controller-dispatched evidence before execution. No suite or review/final gates are added to fast."
+}

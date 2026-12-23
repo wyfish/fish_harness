@@ -1,0 +1,657 @@
+{
+  "schema_version": 3,
+  "description": "Canonical machine-readable route, gate, review, and verification contract.",
+  "evidence_classes": [
+    "grep",
+    "compile",
+    "logic",
+    "runtime"
+  ],
+  "review_roles": [
+    "independent",
+    "acceptance",
+    "quality"
+  ],
+  "review_evidence_by_role": {
+    "independent": [
+      "grep",
+      "compile",
+      "logic",
+      "runtime"
+    ],
+    "acceptance": [
+      "acceptance_matrix",
+      "independent_evidence_refs",
+      "gap_checks"
+    ],
+    "quality": [
+      "automated_checks_ref",
+      "manual_findings",
+      "risk_findings"
+    ]
+  },
+  "review_finding_policy": {
+    "schema_version": 1,
+    "blocking_classes": [
+      "acceptance_criterion_unsatisfied",
+      "high_risk_surface_defect",
+      "data_or_security_defect",
+      "out_of_scope_behavior_change"
+    ],
+    "nonblocking_classes": [
+      "style_and_readability",
+      "maintainability_suggestion",
+      "coverage_improvement",
+      "documentation_wording"
+    ],
+    "rule": "Only blocking findings may fail a review. Non-blocking findings are recorded as follow-ups and never restage the candidate or block the gate. Blocking findings must name an AC or a specific security/data constraint and provide evidence proving the gap; preference opinions that cite neither an AC nor a specific security/data constraint, or lack gap evidence, are non-blocking.",
+    "fields": [
+      "blocking_findings",
+      "nonblocking_findings"
+    ],
+    "enforcement": "gate_enforcer rejects a PASS review whose blocking_findings > 0; a review with non-blocking findings still PASSes"
+  },
+  "staleness_policy": {
+    "schema_version": 1,
+    "mode": "scope_scoped",
+    "review_fields": [
+      "covered_files",
+      "scope_fingerprint"
+    ],
+    "rule": "A review stays current while every file it reviewed is byte-identical. Whole-tree drift outside covered_files does not restage that review; drift inside it does.",
+    "whole_tree_required_at": "final-verification",
+    "warning": "Tolerated whole-tree drift is reported as a gate warning, never silently accepted",
+    "fingerprint_commands": {
+      "whole_tree": "gate_enforcer.py --fingerprint --candidate-root <root> --state-dir <state>",
+      "reviewed_scope": "gate_enforcer.py --fingerprint --scope-files <files...> --candidate-root <root>"
+    }
+  },
+  "review_boundary_contract": {
+    "schema_version": 1,
+    "allowed_routes": [
+      "lean",
+      "full"
+    ],
+    "registry_field": "plan.review_boundaries",
+    "max_covered_files": 15,
+    "max_material_criteria": 6,
+    "cardinality": "exact route cardinality per declared boundary; no superseded/revision filter can erase boundaries",
+    "scope": "complete covered_files union equals approved registry scope; material_ac_ids partition it exactly once; all current tasks map to retained boundary memberships",
+    "approval": "Optional approval_ref (APPROVED record binding plan_revision and registry SHA256). When absent, approval is derived from plan.approved_by, which must exist and differ from the implementer. Never self-signed, never platform attestation",
+    "review_binding": [
+      "boundary_id",
+      "review_boundary",
+      "task_ids",
+      "covered_files",
+      "material_ac_ids",
+      "plan_revision"
+    ],
+    "final_binding": [
+      "review_boundary_ids"
+    ],
+    "identities": "route reviewer_identity_rule: lean = implementer_distinct (one reviewer may hold every role of one packet), full = independent_distinct (two independent reviewers remain distinct from each other and implementer; acceptance/quality may reuse either identity, as may other approved boundaries); review ids remain globally unique, each boundary retains exact cardinality, approval authority and final verifier remain distinct from implementer and all reviewers",
+    "scope_assets": {
+      "optional": true,
+      "coverage_token": "asset:<asset_id>",
+      "fields": [
+        "asset_id",
+        "asset_type",
+        "origin_root",
+        "relative_path",
+        "exists",
+        "content_sha256"
+      ],
+      "asset_types": [
+        "external_source",
+        "deployment_support"
+      ],
+      "authorization": "registry origin_roots exactly equal approval.authorized_origin_roots; approval binds full registry SHA256 including every origin/path/hash/existence",
+      "validation": "canonical authorized roots and relative paths only; no symlink/traversal/unknown root/unhashed or missing asset; current exists=true and bytes SHA256 must match or STALE",
+      "candidate_binding": "pack canonical fingerprint unchanged; live external/deployment asset validation plus registry digest makes asset drift stale",
+      "budget": "all candidate and typed asset coverage tokens count toward each boundary's 15-file budget; root union is not a packet budget"
+    },
+    "replacement_ledger": {
+      "optional": true,
+      "path": "review-replacements.jsonl",
+      "schema_version": 1,
+      "entry_fields": [
+        "schema_version",
+        "replacement_id",
+        "old_review_ref",
+        "old_review_sha256",
+        "new_review_ref",
+        "new_review_sha256",
+        "boundary_id",
+        "review_type",
+        "candidate_fingerprint",
+        "plan_revision",
+        "review_registry_sha256",
+        "disposition",
+        "reason",
+        "authority_ref"
+      ],
+      "authority": "Explicit APPROVED independent controller record with action replace_registered_review, canonical entry replacement_sha256 and substantive user_authority; local record is not platform attestation",
+      "selection": "Append only; retain exact old PASS/FAIL review bytes and digest; new valid active independently identified current review covers exactly the same registered boundary and role. Every retained boundary and exact current role cardinality remains required. No implicit FAIL hiding or chains/cycles/duplicate endpoints.",
+      "history": "RESOLVED_RETESTED or INCONCLUSIVE plus substantive reason; current complete retest does not prove historical failure never existed. Historical candidate may differ, but old and new plan/registry/boundary/role/coverage bindings must match."
+    },
+    "compatibility": "No registry and no boundary review fields keeps single-boundary check_gates API, not an exemption from accepted plan AC/source/count completeness; registry root ACs cannot narrow the accepted plan; final real Green replay retained"
+  },
+  "green_levels": [
+    "L0",
+    "L1",
+    "L2",
+    "L3",
+    "L4"
+  ],
+  "routes": {
+    "fast": {
+      "entry": {
+        "max_diff_lines": 50,
+        "max_files": 3,
+        "forbidden_surfaces": [
+          "auth",
+          "payment",
+          "billing",
+          "pii",
+          "database/migration"
+        ]
+      },
+      "gates": [
+        "fast-path-execution"
+      ],
+      "required_artifacts": [],
+      "tasks_required": false,
+      "self_verification": true,
+      "ultra_small_ceremony": "classify -> record lane_event -> edit -> local validate -> self-verify (no spec/plan/review/dual-review/final-verification)",
+      "independent_review_count": 0,
+      "dual_review_roles": [],
+      "verification_level": "L1",
+      "verification_note": "inline self-verification at L1 (L0 for ultra-small); do NOT load final-verification skill",
+      "exit": "inline self-verification SATISFIED at L1+ (L0 for ultra-small trivial change)",
+      "final_verification_required": false,
+      "gate_checks": {
+        "fast-path-execution": [
+          "fast_verification"
+        ]
+      },
+      "stage_artifacts": {
+        "classification": [],
+        "implementation": [],
+        "release": [],
+        "exit": []
+      },
+      "slim_allowed": true
+    },
+    "exploratory": {
+      "entry": {
+        "time_box_hours": 2,
+        "requires_keep_discard": true,
+        "max_files": 10
+      },
+      "gates": [
+        "exploratory-spike-execution"
+      ],
+      "required_artifacts": [],
+      "tasks_required": false,
+      "independent_review_count": 0,
+      "dual_review_roles": [],
+      "verification_level": null,
+      "requires_exploratory_closeout": true,
+      "exit": "explicit keep/discard/next decision with evidence",
+      "final_verification_required": false,
+      "gate_checks": {
+        "exploratory-spike-execution": [
+          "exploratory_closeout"
+        ]
+      },
+      "stage_artifacts": {
+        "classification": [],
+        "implementation": [],
+        "release": [],
+        "exit": []
+      },
+      "slim_allowed": true
+    },
+    "investigation": {
+      "entry": {
+        "diagnosis_only": true,
+        "requires_handoff": true
+      },
+      "gates": [
+        "systematic-debugging"
+      ],
+      "required_artifacts": [
+        "investigation-closeout.json"
+      ],
+      "tasks_required": false,
+      "independent_review_count": 0,
+      "dual_review_roles": [],
+      "verification_level": null,
+      "requires_investigation_closeout": true,
+      "exit": "diagnosis closeout with evidence and explicit implementation handoff or no-change decision",
+      "final_verification_required": false,
+      "gate_checks": {
+        "systematic-debugging": [
+          "investigation_closeout"
+        ]
+      },
+      "stage_artifacts": {
+        "classification": [],
+        "implementation": [],
+        "release": [],
+        "exit": [
+          "investigation-closeout.json"
+        ]
+      },
+      "slim_allowed": true
+    },
+    "lean": {
+      "entry": {
+        "requires_spec_lite": true,
+        "requires_task_plan": true,
+        "max_files": 15
+      },
+      "gates": [
+        "spec",
+        "plan",
+        "independent-review",
+        "dual-review",
+        "final-verification"
+      ],
+      "required_artifacts": [
+        "spec-lite.md|spec.md",
+        "plan.json"
+      ],
+      "tasks_required": true,
+      "independent_review_count": 1,
+      "dual_review_roles": [
+        "acceptance",
+        "quality"
+      ],
+      "verification_level": "L2",
+      "reviewer_identity_rule": "implementer_distinct",
+      "review_packet_note": "One reviewer, one dispatch, three role verdicts in that packet; the reviewer identity must differ from the implementer",
+      "verification_modes_allowed": [
+        "independent-subagent",
+        "parent-script"
+      ],
+      "exit": "single-packet review PASS (independent + acceptance + quality) + final-verification SATISFIED at L2+",
+      "final_verification_required": true,
+      "gate_checks": {
+        "spec": [
+          "artifact:spec-lite.md|spec.md"
+        ],
+        "plan": [
+          "artifact:plan.json"
+        ],
+        "independent-review": [
+          "independent_reviews",
+          "review_integrity"
+        ],
+        "dual-review": [
+          "review:acceptance",
+          "review:quality",
+          "review_integrity"
+        ],
+        "final-verification": [
+          "verification"
+        ]
+      },
+      "stage_artifacts": {
+        "classification": [],
+        "implementation": [
+          "spec-lite.md|spec.md",
+          "plan.json"
+        ],
+        "release": [],
+        "exit": [
+          "spec-lite.md|spec.md",
+          "plan.json"
+        ]
+      },
+      "slim_allowed": false
+    },
+    "full": {
+      "entry": {
+        "requires_design_spec": true,
+        "requires_task_plan": true,
+        "requires_tdd": true
+      },
+      "gates": [
+        "design-spec",
+        "task-planning",
+        "independent-review",
+        "dual-review",
+        "final-verification"
+      ],
+      "required_artifacts": [
+        "spec.md",
+        "plan.json"
+      ],
+      "tasks_required": true,
+      "independent_review_count": 2,
+      "dual_review_roles": [
+        "acceptance",
+        "quality"
+      ],
+      "verification_level": "L3",
+      "reviewer_identity_rule": "independent_distinct",
+      "second_reviewer_note": "Reviewer 2 audits reviewer 1's evidence (replay, AC coverage gaps, fabricated output) instead of re-deriving the same surface. The two independent reviewers keep distinct identities and scopes; one of them may also issue the acceptance and quality verdicts instead of minting two more role identities.",
+      "verification_modes_allowed": [
+        "independent-subagent"
+      ],
+      "exit": "all gates PASS + final-verification SATISFIED at L3+",
+      "final_verification_required": true,
+      "gate_checks": {
+        "design-spec": [
+          "artifact:spec.md"
+        ],
+        "task-planning": [
+          "artifact:plan.json",
+          "tdd"
+        ],
+        "independent-review": [
+          "independent_reviews",
+          "review_integrity"
+        ],
+        "dual-review": [
+          "review:acceptance",
+          "review:quality",
+          "review_integrity"
+        ],
+        "final-verification": [
+          "verification"
+        ]
+      },
+      "stage_artifacts": {
+        "classification": [],
+        "implementation": [
+          "spec.md",
+          "plan.json"
+        ],
+        "release": [],
+        "exit": [
+          "spec.md",
+          "plan.json"
+        ]
+      },
+      "slim_allowed": false
+    },
+    "hotfix": {
+      "entry": {
+        "requires_incident_id": true,
+        "severity_minimum": "SEV1",
+        "waived_gates": [
+          "design-spec",
+          "task-planning"
+        ]
+      },
+      "gates": [
+        "incident-response",
+        "hotfix-execution",
+        "dual-review",
+        "final-verification"
+      ],
+      "required_artifacts": [
+        "incident-brief.md"
+      ],
+      "tasks_required": true,
+      "independent_review_count": 0,
+      "dual_review_roles": [
+        "acceptance",
+        "quality"
+      ],
+      "verification_level": "L2",
+      "deploy_verification_level": "L4",
+      "reviewer_identity_rule": "all_distinct",
+      "exit": "dual-review PASS + fix closed at L2 + deploy with L4 production verification or explicit deferred 24h obligation",
+      "final_verification_required": true,
+      "gate_checks": {
+        "incident-response": [
+          "incident_response"
+        ],
+        "hotfix-execution": [
+          "artifact:incident-brief.md",
+          "deployment",
+          "deploy_level",
+          "regression_obligation"
+        ],
+        "dual-review": [
+          "review:acceptance",
+          "review:quality",
+          "review_integrity"
+        ],
+        "final-verification": [
+          "verification"
+        ]
+      },
+      "stage_artifacts": {
+        "classification": [],
+        "implementation": [
+          "incident-brief.md"
+        ],
+        "release": [],
+        "exit": [
+          "incident-brief.md"
+        ]
+      },
+      "slim_allowed": false
+    },
+    "ai_release": {
+      "entry": {
+        "requires_llm_eval": true,
+        "requires_safety_gate": true,
+        "requires_data_quality": true
+      },
+      "gates": [
+        "llm-evaluation",
+        "safety-gate",
+        "data-quality-review",
+        "staged-rollout",
+        "final-verification"
+      ],
+      "required_artifacts": [
+        "evaluations/",
+        "safety-gate.md|safety-gate.json",
+        "data-quality.md|data-quality.json|release-packet.json"
+      ],
+      "tasks_required": true,
+      "independent_review_count": 0,
+      "dual_review_roles": [],
+      "review_notes": "dual-review (acceptance+quality) is embedded in safety-gate Phase 2 and data-quality-review Phase 3; not a separate gate load",
+      "verification_level": "L4",
+      "exit": "eval PASS + safety PASS + data quality PASS + rollout verified + final-verification SATISFIED at L4",
+      "final_verification_required": true,
+      "gate_checks": {
+        "llm-evaluation": [
+          "llm_evaluation"
+        ],
+        "safety-gate": [
+          "safety_gate"
+        ],
+        "data-quality-review": [
+          "data_quality"
+        ],
+        "staged-rollout": [
+          "staged_rollout"
+        ],
+        "final-verification": [
+          "verification"
+        ]
+      },
+      "stage_artifacts": {
+        "classification": [],
+        "implementation": [],
+        "release": [
+          "evaluations/",
+          "safety-gate.md|safety-gate.json",
+          "data-quality.md|data-quality.json|release-packet.json"
+        ],
+        "exit": [
+          "evaluations/",
+          "safety-gate.md|safety-gate.json",
+          "data-quality.md|data-quality.json|release-packet.json"
+        ]
+      },
+      "no_data_skip": {
+        "artifact": "release-packet.json",
+        "field": "data_quality",
+        "status": "SKIPPED",
+        "requires": [
+          "reason",
+          "no_data_artifacts_changed"
+        ]
+      },
+      "slim_allowed": false
+    },
+    "audit": {
+      "entry": {
+        "read_only": true,
+        "requires_report": true
+      },
+      "gates": [
+        "audit-report"
+      ],
+      "required_artifacts": [
+        "audit-report.md|audit-report.json"
+      ],
+      "tasks_required": false,
+      "independent_review_count": 0,
+      "dual_review_roles": [],
+      "verification_level": null,
+      "requires_audit_report": true,
+      "exit": "evidence-backed audit report with findings and handoff; no implementation authorization",
+      "final_verification_required": false,
+      "gate_checks": {
+        "audit-report": [
+          "audit_report"
+        ]
+      },
+      "stage_artifacts": {
+        "classification": [],
+        "implementation": [],
+        "release": [],
+        "exit": [
+          "audit-report.md|audit-report.json"
+        ]
+      },
+      "markdown_sections": [
+        "scope",
+        "evidence",
+        "findings",
+        "handoff"
+      ],
+      "slim_allowed": true
+    }
+  },
+  "stages": [
+    "classification",
+    "implementation",
+    "release",
+    "exit"
+  ],
+  "classification_policy": {
+    "precedence": [
+      "hotfix",
+      "ai_release",
+      "audit",
+      "investigation",
+      "exploratory",
+      "fast",
+      "lean",
+      "full"
+    ],
+    "incident_ai_overlay": "hotfix retains AI evaluation, safety, data and rollout gates when production AI behavior changes",
+    "resume": "all eight routes resume at earliest unresolved gate; never erase existing obligations"
+  },
+  "evidence_assurance": "Local artifacts validate structure and candidate binding, not platform identity authentication. Execution references must be resolved and checked. Green package_scope and cross_package_checks project accepted plan.verification_scope commands/cwd and independent collection/passing IDs; full workspace discovery stays at candidate root while declared package/cross cwd may be safely contained subprojects. L3 compares distinct earlier retained baseline execution identity and historical passing IDs, allowing disclosed historical dependency differences without rewriting history. Identical runner inputs replay once within an evaluation, every retained report is validated, and independent evaluate/final/archive invocations replay afresh; disk cache never authorizes acceptance.",
+  "modes": {
+    "standard": {
+      "kind": "primary"
+    },
+    "doc-only": {
+      "kind": "overlay",
+      "allowed_routes": [
+        "lean",
+        "full"
+      ],
+      "obligations": [
+        "spell check",
+        "link check",
+        "readability review",
+        "doc accuracy verification",
+        "compile/run included code examples"
+      ],
+      "tdd_skip_requires_structured_waiver": true,
+      "evidence_adaptation": "Ordinary and replacement reviews share compile adaptation: actual docs-only scope needs no invented build, but undeclared buildable source prevents exemption; runtime still requires executable evidence. No implicit PASS or erased review/final gates.",
+      "enforcement": "controller obligations; registry/projection does not automatically enforce domain evidence"
+    },
+    "ops-change": {
+      "kind": "overlay",
+      "allowed_routes": [
+        "lean",
+        "full"
+      ],
+      "obligations": [
+        "canary/gradual verification",
+        "monitoring baseline",
+        "rollback readiness",
+        "blast radius assessment"
+      ],
+      "tdd_skip_requires_structured_waiver": true,
+      "enforcement": "controller obligations; registry/projection does not automatically enforce domain evidence"
+    },
+    "perf-only": {
+      "kind": "overlay",
+      "allowed_routes": [
+        "lean",
+        "full"
+      ],
+      "obligations": [
+        "baseline capture",
+        "bottleneck identification",
+        "hypothesis",
+        "remeasure with same methodology",
+        "baseline/post-change compare; metric regression fails"
+      ],
+      "tdd_skip_requires_structured_waiver": true,
+      "enforcement": "controller obligations; registry/projection does not automatically enforce domain evidence"
+    },
+    "data-mutation": {
+      "kind": "overlay",
+      "allowed_routes": [
+        "lean",
+        "full"
+      ],
+      "obligations": [
+        "dry-run on copy/staging before production",
+        "verified backup/rollback",
+        "before/after data integrity check"
+      ],
+      "tdd_skip_requires_structured_waiver": true,
+      "enforcement": "controller obligations; registry/projection does not automatically enforce domain evidence"
+    },
+    "refactor": {
+      "behavior_preserving": true,
+      "no_api_change": true,
+      "tdd_skip_requires_structured_waiver": true
+    },
+    "normal": {
+      "route": "fast",
+      "minimum_level": "L1"
+    },
+    "ultra": {
+      "route": "fast",
+      "minimum_level": "L0",
+      "forbid_default_change": true,
+      "forbid_ops_signal": true
+    }
+  },
+  "review_business_fields": {
+    "independent": [
+      "per_ac_verdict",
+      "residual_risks"
+    ],
+    "note": "PASS requires the complete accepted plan AC/source basis (exact registered slices with full root aggregation), one substantive met verdict per applicable criterion, truthful counts and 1-3 concrete residual risks (or explicit none); assumptions are separate. Missing/duplicate/extra IDs, not_met/unknown or a narrowed registry cannot pass. These carry business judgement; grep/logic/runtime support it, and ordinary/replacement compile applies only when actual reviewed or undeclared changed source needs a build. Affected invariant counterexamples, whole-journey terminal readback/owner and UX observations are reviewer obligations, not new automatically enforced schema gates. Static coverage, local behavior and commercial delivery remain separate claims."
+  }
+}

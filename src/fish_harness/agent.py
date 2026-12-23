@@ -201,10 +201,15 @@ class FishRuntime:
         if self.agent_spec is not None and self.agent_spec.get("skills") is not None:
             allowed_skills = set(self.agent_spec["skills"] or [])
         self._plugin_skills: dict = {}
-        # Project skills shadow user skills (earlier root wins in SkillLibrary).
-        self.skills = SkillLibrary([self.cwd / ".fish_harness" / "skills", self.home / "skills"],
-                                   allowed=allowed_skills, extra=self._plugin_skills,
-                                   user_root=self.home / "skills")
+        # Project skills (`<cwd>/skills`, then legacy `.fish_harness/skills`)
+        # shadow user skills; created skills save into `<cwd>/skills` when it
+        # exists, otherwise the user library.
+        project_skills = self.cwd / "skills"
+        self.skills = SkillLibrary(
+            [project_skills, self.cwd / ".fish_harness" / "skills", self.home / "skills"],
+            allowed=allowed_skills, extra=self._plugin_skills,
+            user_root=self.home / "skills",
+            save_root=project_skills if project_skills.is_dir() else None)
         context_engine = self.config.get("context_engine", defaults_context_engine())
         self.config.setdefault("context_engine", context_engine)
         self.ledger = SkillLedger(self.home)

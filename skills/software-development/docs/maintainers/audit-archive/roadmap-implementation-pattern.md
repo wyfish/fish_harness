@@ -1,0 +1,5 @@
+# Roadmap Implementation Pattern
+
+When a user asks to implement an optimization roadmap for this pack, do not stop at recommendations. Apply the edits directly, prefer moving bulky onboarding/history/policy detail into `references/` or `templates/`, add one-line pointers from the governing SKILL.md, then run the pack audit before reporting completion. Treat short-term consistency fixes, mid-term context slimming, and long-term adoption/telemetry documents as one coherent restructuring pass unless the user explicitly narrows scope.
+
+After roadmap edits that change routing, output policy, gate semantics, or commercial evidence, update `references/last-known-acceptance-status.md` with precise freshness language: structural/hardening results may be current after the audit, but behavioral or live-eval results must be labeled as baselines unless they were actually rerun. Do not leave a stale all-green `status: PASS` snapshot after material methodology edits; say what passed now, what remains baseline evidence, and what external execution remains pending.

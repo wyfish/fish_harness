@@ -1,0 +1,638 @@
+{
+  "packs": {
+    "software-development": {
+      "files": 567,
+      "name": "software-development",
+      "path": "software-development",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "synced_at": "2026-12-23T11:44:23.919760+00:00",
+      "tree_sha256": "c3fd07201cc4cb852e84399439b4aaae75e9c6e81322a66bec15b0f2547625fa",
+      "version": "3.13.4"
+    }
+  },
+  "skills": {
+    "ai-product-release": {
+      "name": "ai-product-release",
+      "pack": "software-development",
+      "path": "software-development/ai-product-release/SKILL.md",
+      "sha256": "eb3cf1e2541f03e3993d1ff72a9f604e34f8cf9a6df21cf532dc2ff6d731ed04",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.923300+00:00",
+      "version": "3.13.4"
+    },
+    "api-design-standards": {
+      "name": "api-design-standards",
+      "pack": "software-development",
+      "path": "software-development/api-design-standards/SKILL.md",
+      "sha256": "6d40ee3bd7e09914ac9542953104a7a5304bfe0dd0de389aae939696c2e3b5a2",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.923374+00:00",
+      "version": "3.13.4"
+    },
+    "autonomous-multi-agent": {
+      "name": "autonomous-multi-agent",
+      "pack": "software-development",
+      "path": "software-development/autonomous-multi-agent/SKILL.md",
+      "sha256": "dcb5ffd16be672531740d919a1e84c73b1b6723be232728643fd525503896f19",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.923433+00:00",
+      "version": "3.13.4"
+    },
+    "browser-extension": {
+      "name": "browser-extension",
+      "pack": "software-development",
+      "path": "software-development/browser-extension/SKILL.md",
+      "sha256": "e72cb9764ab97b2904b9d51b97c899d3f7b216518b48eb803d45c6dcb94dd103",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.923503+00:00",
+      "version": "3.13.4"
+    },
+    "ci-cd-integration": {
+      "name": "ci-cd-integration",
+      "pack": "software-development",
+      "path": "software-development/ci-cd-integration/SKILL.md",
+      "sha256": "073e2c24aa31f6343cbfd83ba3222548c0cee472be5f3f7b6e0e6da2832fd882",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.923560+00:00",
+      "version": "3.13.4"
+    },
+    "claw-inspired-operator": {
+      "name": "claw-inspired-operator",
+      "pack": "software-development",
+      "path": "software-development/claw-inspired-operator/SKILL.md",
+      "sha256": "cae0d0e941d9005a0eb5f97b5828addd883140f47e7cf5baf282e31ae9f12155",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.923630+00:00",
+      "version": "3.13.4"
+    },
+    "cloud-infrastructure": {
+      "name": "cloud-infrastructure",
+      "pack": "software-development",
+      "path": "software-development/cloud-infrastructure/SKILL.md",
+      "sha256": "7814a77ac308057095141c0ad2b60983a4922ae7a9bea6b15aa45cf2123ef364",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.923694+00:00",
+      "version": "3.13.4"
+    },
+    "codebase-inspection": {
+      "name": "codebase-inspection",
+      "pack": "software-development",
+      "path": "software-development/codebase-inspection/SKILL.md",
+      "sha256": "2cd25b53e0af05080c2553a4e859c65d9023a8023c1a51726aae900bbef64ea2",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.923751+00:00",
+      "version": "3.13.4"
+    },
+    "compliance-audit": {
+      "name": "compliance-audit",
+      "pack": "software-development",
+      "path": "software-development/compliance-audit/SKILL.md",
+      "sha256": "d554fd42e4b9ffa1af698837b66655032bf42254b7e427003c329d261d9c6d1e",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.923812+00:00",
+      "version": "3.13.4"
+    },
+    "contract-testing": {
+      "name": "contract-testing",
+      "pack": "software-development",
+      "path": "software-development/contract-testing/SKILL.md",
+      "sha256": "afad06e02d300426a1be68183431fd7cb78b3f7a2f2a8c08ba2bf0cb41f371ae",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.923873+00:00",
+      "version": "3.13.4"
+    },
+    "data-engineering": {
+      "name": "data-engineering",
+      "pack": "software-development",
+      "path": "software-development/data-engineering/SKILL.md",
+      "sha256": "268630354b1aa5dd41451e59185f736a926eefa29e2337c5a9811abc2b254fea",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.923941+00:00",
+      "version": "3.13.4"
+    },
+    "data-quality-review": {
+      "name": "data-quality-review",
+      "pack": "software-development",
+      "path": "software-development/data-quality-review/SKILL.md",
+      "sha256": "b9633a0762ea0804d37c1ad90b767b7baea420aaeb70361371642e650bb432b1",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.923994+00:00",
+      "version": "3.13.4"
+    },
+    "database-migration": {
+      "name": "database-migration",
+      "pack": "software-development",
+      "path": "software-development/database-migration/SKILL.md",
+      "sha256": "3ba0e6eec84bf724e7a1a841261d11a0d8f70d8695022809eccdd5d9066e7928",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924062+00:00",
+      "version": "3.13.4"
+    },
+    "database-performance": {
+      "name": "database-performance",
+      "pack": "software-development",
+      "path": "software-development/database-performance/SKILL.md",
+      "sha256": "bc28e650dd8b3e1c2fc87ffe40398ceb55505afa65310d1dfe45809901950b6a",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924111+00:00",
+      "version": "3.13.4"
+    },
+    "dependency-migration": {
+      "name": "dependency-migration",
+      "pack": "software-development",
+      "path": "software-development/dependency-migration/SKILL.md",
+      "sha256": "5ee87c51d3273c16d793748d3681bfb03d9310428a56304968807ac17044cf02",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924163+00:00",
+      "version": "3.13.4"
+    },
+    "design-spec": {
+      "name": "design-spec",
+      "pack": "software-development",
+      "path": "software-development/design-spec/SKILL.md",
+      "sha256": "87886dedae721f6347b3d5a1e33bbfa5c928c5e81884e2aa03079825e3a77633",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924213+00:00",
+      "version": "3.13.4"
+    },
+    "desktop-development": {
+      "name": "desktop-development",
+      "pack": "software-development",
+      "path": "software-development/desktop-development/SKILL.md",
+      "sha256": "65b70e8350e94f3ac755e0fcab67648262b112cdc1078fa8bcba331a17973d94",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924263+00:00",
+      "version": "3.13.4"
+    },
+    "documentation-standards": {
+      "name": "documentation-standards",
+      "pack": "software-development",
+      "path": "software-development/documentation-standards/SKILL.md",
+      "sha256": "cf378100089fe3c8987156955e0062245c110ded4b8f6978fffc13d4d155e29c",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924332+00:00",
+      "version": "3.13.4"
+    },
+    "domain-modeling": {
+      "name": "domain-modeling",
+      "pack": "software-development",
+      "path": "software-development/domain-modeling/SKILL.md",
+      "sha256": "694b097c33cd4261064fe1affa38bb99bab09238a19d9c79b95a58bffe0f93b6",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924383+00:00",
+      "version": "3.13.4"
+    },
+    "dual-review": {
+      "name": "dual-review",
+      "pack": "software-development",
+      "path": "software-development/dual-review/SKILL.md",
+      "sha256": "f09d9db53ca1dadb0f13db29a4aa6165385bea50a266f9a5df71189a41479aa3",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924435+00:00",
+      "version": "3.13.4"
+    },
+    "e2e-testing": {
+      "name": "e2e-testing",
+      "pack": "software-development",
+      "path": "software-development/e2e-testing/SKILL.md",
+      "sha256": "50e37ecc2cff874452ea58a918d7eff398d538c8f4c2ab64d2079dd997692d5a",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924488+00:00",
+      "version": "3.13.4"
+    },
+    "embedded-iot": {
+      "name": "embedded-iot",
+      "pack": "software-development",
+      "path": "software-development/embedded-iot/SKILL.md",
+      "sha256": "df7ebf053086b4cd7ab254dc9b409cf99dc3df39330d8cbfda34a589fa26e4c5",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924554+00:00",
+      "version": "3.13.4"
+    },
+    "engineering-workflow-router": {
+      "name": "engineering-workflow-router",
+      "pack": "software-development",
+      "path": "software-development/engineering-workflow-router/SKILL.md",
+      "sha256": "61be73ca7a6cd2d4c07e2bb8512473d24ee3baf6e5858f072a3549434edbc3d7",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924621+00:00",
+      "version": "3.13.4"
+    },
+    "error-handling-patterns": {
+      "name": "error-handling-patterns",
+      "pack": "software-development",
+      "path": "software-development/error-handling-patterns/SKILL.md",
+      "sha256": "8be311f5a29fcf66c98576b8fcdb12501ba580befce159c87f366de4456fd6a2",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924679+00:00",
+      "version": "3.13.4"
+    },
+    "event-driven-systems": {
+      "name": "event-driven-systems",
+      "pack": "software-development",
+      "path": "software-development/event-driven-systems/SKILL.md",
+      "sha256": "d553e9f332d47316f53374e249a8779f0933c8de72d1dee75398b0583d4cfd5f",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924746+00:00",
+      "version": "3.13.4"
+    },
+    "exploratory-spike-execution": {
+      "name": "exploratory-spike-execution",
+      "pack": "software-development",
+      "path": "software-development/exploratory-spike-execution/SKILL.md",
+      "sha256": "a17464eefbef4c75c91bd9dc7bf98c5a468a7902a3392e96994856831531e533",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924802+00:00",
+      "version": "3.13.4"
+    },
+    "fast-path-execution": {
+      "name": "fast-path-execution",
+      "pack": "software-development",
+      "path": "software-development/fast-path-execution/SKILL.md",
+      "sha256": "690e4335803cad685a9bb405418ed093258a52db506e5c60ddee3df6b8772596",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924865+00:00",
+      "version": "3.13.4"
+    },
+    "feature-flags": {
+      "name": "feature-flags",
+      "pack": "software-development",
+      "path": "software-development/feature-flags/SKILL.md",
+      "sha256": "e7a538ef457b2a2dcff2a904c6510c1fc7d54bab7d96a9059a01e1db8402a158",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924928+00:00",
+      "version": "3.13.4"
+    },
+    "final-verification": {
+      "name": "final-verification",
+      "pack": "software-development",
+      "path": "software-development/final-verification/SKILL.md",
+      "sha256": "841cd49b855d7769338f64f4572195169451fa444966a9236fc5e1d0cbeb4301",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.924987+00:00",
+      "version": "3.13.4"
+    },
+    "frontend-standards": {
+      "name": "frontend-standards",
+      "pack": "software-development",
+      "path": "software-development/frontend-standards/SKILL.md",
+      "sha256": "682fe22d67f6872d13b845861edd514356f05110c22f21a4e5caa4473a4d4f29",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925056+00:00",
+      "version": "3.13.4"
+    },
+    "game-development": {
+      "name": "game-development",
+      "pack": "software-development",
+      "path": "software-development/game-development/SKILL.md",
+      "sha256": "6a0fedf6ce50d155e10fb119741a6741259add49c743bb8671199a51ecd715c9",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925107+00:00",
+      "version": "3.13.4"
+    },
+    "github": {
+      "name": "github",
+      "pack": "software-development",
+      "path": "software-development/github/SKILL.md",
+      "sha256": "dea116c43e07f71e0dd8c69a8fb6ae62482a3f3cf8e4b8c64c300fec2ccbc4da",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925173+00:00",
+      "version": "3.13.4"
+    },
+    "hotfix-execution": {
+      "name": "hotfix-execution",
+      "pack": "software-development",
+      "path": "software-development/hotfix-execution/SKILL.md",
+      "sha256": "731f3429009062e54c151dd3de8914bd0ba52ccf36665423a550974d2dc56d9e",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925237+00:00",
+      "version": "3.13.4"
+    },
+    "i18n-l10n": {
+      "name": "i18n-l10n",
+      "pack": "software-development",
+      "path": "software-development/i18n-l10n/SKILL.md",
+      "sha256": "bcdfbc23db0f6944afd35a0c0db4e2c13e117a3231064fa2d2847db3803bb73d",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925294+00:00",
+      "version": "3.13.4"
+    },
+    "incident-response": {
+      "name": "incident-response",
+      "pack": "software-development",
+      "path": "software-development/incident-response/SKILL.md",
+      "sha256": "a243ae9beeecfc0148aa295271fb7cd7e773c0c583f722a51314fe9fdca233d7",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925361+00:00",
+      "version": "3.13.4"
+    },
+    "independent-review": {
+      "name": "independent-review",
+      "pack": "software-development",
+      "path": "software-development/independent-review/SKILL.md",
+      "sha256": "d28e27e3f5337a14c99082540f2d60c38e1445d1b8ec25a7f8b2ff856a3397a7",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925420+00:00",
+      "version": "3.13.4"
+    },
+    "inspecting-hermes-desktop-dom": {
+      "name": "inspecting-hermes-desktop-dom",
+      "pack": "software-development",
+      "path": "software-development/inspecting-hermes-desktop-dom/SKILL.md",
+      "sha256": "51cda774cac4bb6fc63e04e52ac981aed48d033904373cb1730dd30495b63560",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925485+00:00",
+      "version": "3.13.4"
+    },
+    "java-ecosystem": {
+      "name": "java-ecosystem",
+      "pack": "software-development",
+      "path": "software-development/java-ecosystem/SKILL.md",
+      "sha256": "50c6253971da1841116af01ca5710c0698c56cf6c5b56fc886e7d330e0da11fa",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925552+00:00",
+      "version": "3.13.4"
+    },
+    "language-debuggers": {
+      "name": "language-debuggers",
+      "pack": "software-development",
+      "path": "software-development/language-debuggers/SKILL.md",
+      "sha256": "d430f92e3f924211449bb9aa398d5a8d38de53218f3c75d3c64ca5a1ebad26d6",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925607+00:00",
+      "version": "3.13.4"
+    },
+    "lean-disciplined-execution": {
+      "name": "lean-disciplined-execution",
+      "pack": "software-development",
+      "path": "software-development/lean-disciplined-execution/SKILL.md",
+      "sha256": "aa508f0fc89de3ea0f647bd8d79990019104f5dd774e999d65a20acef0967ee0",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925672+00:00",
+      "version": "3.13.4"
+    },
+    "llm-engineering": {
+      "name": "llm-engineering",
+      "pack": "software-development",
+      "path": "software-development/llm-engineering/SKILL.md",
+      "sha256": "6a9a68747d1d36ec9886e294447fd2bd750a4047ca9a40747cc6b647b0d63cf6",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925736+00:00",
+      "version": "3.13.4"
+    },
+    "llm-evaluation": {
+      "name": "llm-evaluation",
+      "pack": "software-development",
+      "path": "software-development/llm-evaluation/SKILL.md",
+      "sha256": "62205965bc7ccfb9d31ebd7b8526a3b72d6d1ae883822ac52a8185fb97d9cbca",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925794+00:00",
+      "version": "3.13.4"
+    },
+    "mobile-development": {
+      "name": "mobile-development",
+      "pack": "software-development",
+      "path": "software-development/mobile-development/SKILL.md",
+      "sha256": "40b2042108a5579e0a594696f83b5295d9da00c87f5dd5a47af7c25226aec110",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925861+00:00",
+      "version": "3.13.4"
+    },
+    "node-backend": {
+      "name": "node-backend",
+      "pack": "software-development",
+      "path": "software-development/node-backend/SKILL.md",
+      "sha256": "44d9e9ddcf60ad8a0f19d1cbfdd997019e2bc9e1445e32096b9246a9000a0d6d",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925915+00:00",
+      "version": "3.13.4"
+    },
+    "observability-standards": {
+      "name": "observability-standards",
+      "pack": "software-development",
+      "path": "software-development/observability-standards/SKILL.md",
+      "sha256": "54a1d85a6b92da7c11458d3b51fa0b6a21b98f9cbe0f13c47b83565f0a33e4b9",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.925970+00:00",
+      "version": "3.13.4"
+    },
+    "package-supply-chain": {
+      "name": "package-supply-chain",
+      "pack": "software-development",
+      "path": "software-development/package-supply-chain/SKILL.md",
+      "sha256": "3da763860d4c76d5b727da2120ac65b3be64476a17a95b01f64a16a195951753",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926032+00:00",
+      "version": "3.13.4"
+    },
+    "performance-testing": {
+      "name": "performance-testing",
+      "pack": "software-development",
+      "path": "software-development/performance-testing/SKILL.md",
+      "sha256": "0ec929f9314070fe570de937e431ebbee86e6ff7e64758b2495cd1e8a8865900",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926095+00:00",
+      "version": "3.13.4"
+    },
+    "portable-dev-methodology": {
+      "name": "portable-dev-methodology",
+      "pack": "software-development",
+      "path": "software-development/portable-dev-methodology/SKILL.md",
+      "sha256": "ad9839e5266428ca1e11721b8a3fa41cfbd0a4ec0b34fd7d4d5febd36dcfef99",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926151+00:00",
+      "version": "3.13.4"
+    },
+    "profile-skill-sync": {
+      "name": "profile-skill-sync",
+      "pack": "software-development",
+      "path": "software-development/profile-skill-sync/SKILL.md",
+      "sha256": "c75fd2abc2cf28b34baa68cddb255cefa8865dbbf1d4fe79f49356fb2e4dc78a",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926218+00:00",
+      "version": "3.13.4"
+    },
+    "project-bootstrap": {
+      "name": "project-bootstrap",
+      "pack": "software-development",
+      "path": "software-development/project-bootstrap/SKILL.md",
+      "sha256": "e6cb8aadc462141a3662bfc3b8a5798d5cdebf97ce567f679dae786cd3923951",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926270+00:00",
+      "version": "3.13.4"
+    },
+    "python-ecosystem": {
+      "name": "python-ecosystem",
+      "pack": "software-development",
+      "path": "software-development/python-ecosystem/SKILL.md",
+      "sha256": "121a80538cbaf6f6b394022e942747633ee7fa1f40b219bd0ac92c41be703b8a",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926321+00:00",
+      "version": "3.13.4"
+    },
+    "release-management": {
+      "name": "release-management",
+      "pack": "software-development",
+      "path": "software-development/release-management/SKILL.md",
+      "sha256": "96fa1eaf6de7bfebb17d8fb08ca704b2c81b92b5878b42a3b01a2b6c766567ac",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926385+00:00",
+      "version": "3.13.4"
+    },
+    "security-review": {
+      "name": "security-review",
+      "pack": "software-development",
+      "path": "software-development/security-review/SKILL.md",
+      "sha256": "8b481ec65d582145d5635090bc373d88217a1f7c88a68e8d0db11c2002a770a5",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926440+00:00",
+      "version": "3.13.4"
+    },
+    "six-role-native-verification": {
+      "name": "six-role-native-verification",
+      "pack": "software-development",
+      "path": "software-development/six-role-native-verification/SKILL.md",
+      "sha256": "2f52c99d6378b6da317a7af6189678cc8cf369b6284a1c96d534a31028c7a255",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926507+00:00",
+      "version": "3.13.4"
+    },
+    "software-development": {
+      "name": "software-development",
+      "pack": "software-development",
+      "path": "software-development/SKILL.md",
+      "sha256": "7e1b777481d1a031abb06145b5a57e537d06141448129b802601709f820e72a0",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926555+00:00",
+      "version": "3.13.4"
+    },
+    "software-migration-auditing": {
+      "name": "software-migration-auditing",
+      "pack": "software-development",
+      "path": "software-development/software-migration-auditing/SKILL.md",
+      "sha256": "831168929c9feeb553954f3c5ec2dfaef69ba2bd725b167b328ca748c5dd6255",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926623+00:00",
+      "version": "3.13.4"
+    },
+    "spring-cloud": {
+      "name": "spring-cloud",
+      "pack": "software-development",
+      "path": "software-development/spring-cloud/SKILL.md",
+      "sha256": "8f79f56c123b7aa985ef30fea5cf804f9b465ef2da34488433e43ccf475d4e78",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926687+00:00",
+      "version": "3.13.4"
+    },
+    "spring-data": {
+      "name": "spring-data",
+      "pack": "software-development",
+      "path": "software-development/spring-data/SKILL.md",
+      "sha256": "a2d3e807a751b9921208c7124c68b0e1ea3f52788e551bb4d46b43b3e86d4d70",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926742+00:00",
+      "version": "3.13.4"
+    },
+    "spring-framework": {
+      "name": "spring-framework",
+      "pack": "software-development",
+      "path": "software-development/spring-framework/SKILL.md",
+      "sha256": "0aab5fa845b3adfd9284420556c8058b4f29171f8027789050396b6c74415376",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926810+00:00",
+      "version": "3.13.4"
+    },
+    "spring-security": {
+      "name": "spring-security",
+      "pack": "software-development",
+      "path": "software-development/spring-security/SKILL.md",
+      "sha256": "f1a63403643aaf1495af622e10501943ef1cbb35cf698856620595f60a3d1a2f",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926864+00:00",
+      "version": "3.13.4"
+    },
+    "subagent-driven-development": {
+      "name": "subagent-driven-development",
+      "pack": "software-development",
+      "path": "software-development/subagent-driven-development/SKILL.md",
+      "sha256": "c0cf45632a843a4f4b1f4bcacdcf67af31a3fba73d88b1119288672bd458bdde",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926930+00:00",
+      "version": "3.13.4"
+    },
+    "systematic-debugging": {
+      "name": "systematic-debugging",
+      "pack": "software-development",
+      "path": "software-development/systematic-debugging/SKILL.md",
+      "sha256": "2f1961d6b000e5adb13cc56392bbdab321c297da6bc98fc6e8c6a6b8c2517961",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.926991+00:00",
+      "version": "3.13.4"
+    },
+    "task-planning": {
+      "name": "task-planning",
+      "pack": "software-development",
+      "path": "software-development/task-planning/SKILL.md",
+      "sha256": "c09a1f02d269139c92e91e059006b22e4833907fd4c1aa8604121acf0f54cc82",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.927050+00:00",
+      "version": "3.13.4"
+    },
+    "team-coordination": {
+      "name": "team-coordination",
+      "pack": "software-development",
+      "path": "software-development/team-coordination/SKILL.md",
+      "sha256": "0aef3fc6a842aef901f348d108f4aad6b0de47d745b774108083c0202f37dd1b",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.927119+00:00",
+      "version": "3.13.4"
+    },
+    "test-driven-development": {
+      "name": "test-driven-development",
+      "pack": "software-development",
+      "path": "software-development/test-driven-development/SKILL.md",
+      "sha256": "290ab6de691c7f1a747792e15246748821620ce370d27199f79b6b61c4e8618f",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.927172+00:00",
+      "version": "3.13.4"
+    },
+    "testing-strategy": {
+      "name": "testing-strategy",
+      "pack": "software-development",
+      "path": "software-development/testing-strategy/SKILL.md",
+      "sha256": "81e53537a571656a0b28ba137c12e22087f6b6c356ca72242da1e8f281383c07",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.927236+00:00",
+      "version": "3.13.4"
+    },
+    "threat-modeling": {
+      "name": "threat-modeling",
+      "pack": "software-development",
+      "path": "software-development/threat-modeling/SKILL.md",
+      "sha256": "60cd79a05732a39bb01505414df1f37bded28c7c4e6329771f2222127d7d4dbe",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.927297+00:00",
+      "version": "3.13.4"
+    },
+    "workflow-pack-acceptance-suite": {
+      "name": "workflow-pack-acceptance-suite",
+      "pack": "software-development",
+      "path": "software-development/workflow-pack-acceptance-suite/SKILL.md",
+      "sha256": "69883a19300770a7322063c67f832947ea71b681619ba6e5be6079538818aeb8",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.927355+00:00",
+      "version": "3.13.4"
+    },
+    "workflow-shared-references": {
+      "name": "workflow-shared-references",
+      "pack": "software-development",
+      "path": "software-development/workflow-shared-references/SKILL.md",
+      "sha256": "6cbcb58cdc399704a39cf941131a767d8a28ea130dc5d100c6cc33756fc49bbf",
+      "source": "hermes:~/.hermes/skills/software-development",
+      "updated_at": "2026-12-23T11:44:23.927424+00:00",
+      "version": "3.13.4"
+    }
+  },
+  "updated_at": "2026-12-23T11:44:23.927432+00:00",
+  "version": 1
+}

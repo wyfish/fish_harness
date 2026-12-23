@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "pack_version": "3.13.4",
+  "scope": "local parent-coordinated Hermes runtime and retained control plane",
+  "capabilities": [
+    {
+      "id": "local_parallel_fanout",
+      "status": "SUPPORTED",
+      "layer": "native_runtime",
+      "evidence": "delegate_task batch fan-out; live-E2E required"
+    },
+    {
+      "id": "dag_scheduling",
+      "status": "SUPPORTED",
+      "layer": "control_plane",
+      "evidence": "autonomous-multi-agent/scripts/dependency_resolver.py"
+    },
+    {
+      "id": "file_conflict_preflight",
+      "status": "SUPPORTED",
+      "layer": "control_plane",
+      "evidence": "pre_dispatch_validator.py"
+    },
+    {
+      "id": "parent_changed_files_recheck",
+      "status": "PROTOCOL_REQUIRED",
+      "layer": "documented_protocol",
+      "evidence": "live-e2e-acceptance.md"
+    },
+    {
+      "id": "live_delegate_task",
+      "status": "SUPPORTED_WITH_FRESH_EVIDENCE",
+      "layer": "native_runtime",
+      "evidence": "candidate-bound live-e2e verdict"
+    },
+    {
+      "id": "nested_spawn_depth_3",
+      "status": "SUPPORTED_WITH_CONFIG",
+      "layer": "native_runtime",
+      "evidence": "delegation.max_spawn_depth"
+    },
+    {
+      "id": "cross_machine_workers",
+      "status": "NOT_PROVIDED",
+      "layer": "runtime_boundary",
+      "evidence": "no remote worker adapter"
+    },
+    {
+      "id": "durable_queue",
+      "status": "NOT_PROVIDED",
+      "layer": "runtime_boundary",
+      "evidence": "parent-coordinated dispatch"
+    },
+    {
+      "id": "automatic_coordinator_failover",
+      "status": "NOT_PROVIDED",
+      "layer": "runtime_boundary",
+      "evidence": "recovery is human/cron triggered"
+    },
+    {
+      "id": "external_shared_state",
+      "status": "NOT_PROVIDED",
+      "layer": "runtime_boundary",
+      "evidence": "file-based durable-ish state only"
+    },
+    {
+      "id": "hard_token_budget",
+      "status": "PARTIAL",
+      "layer": "control_plane_protocol",
+      "evidence": "cost_budget and token aggregation are not provider hard limits"
+    },
+    {
+      "id": "automatic_heterogeneous_model_routing",
+      "status": "DOCUMENTED_ONLY",
+      "layer": "documented_protocol",
+      "evidence": "model-tier guidance without native router"
+    }
+  ]
+}

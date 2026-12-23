@@ -1,0 +1,45 @@
+{
+  "_schema": "prd-artifact-v1",
+  "_description": "Machine-consumable design artifact for the software-development workflow pack. Produced during full-route design-spec. Complements (does not replace) the human-readable design spec.",
+  "version": "1.0",
+  "metadata": {
+    "title": "<feature title>",
+    "objective": "<one-sentence objective>",
+    "route": "full",
+    "created_at": "<ISO timestamp>",
+    "authority_source": "<user / tech-lead / design-review>",
+    "approval_state": "pending | approved | stale | reapproval_required"
+  },
+  "stories": [
+    {
+      "id": "US-001",
+      "title": "<story title>",
+      "description": "<what the user/agent needs and why>",
+      "acceptance_criteria": [
+        "<criterion 1 — must be verifiable>",
+        "<criterion 2>"
+      ],
+      "priority": "P0 | P1 | P2",
+      "depends_on": [],
+      "evidence_type": "code | screenshot | runbook | operational | rehearsal"
+    }
+  ],
+  "non_goals": [
+    "<explicitly out of scope>"
+  ],
+  "constraints": [
+    "<constraint that materially limits implementation>"
+  ],
+  "risks": [
+    {
+      "risk": "<description>",
+      "severity": "low | medium | high",
+      "mitigation": "<how to mitigate>"
+    }
+  ],
+  "green_contract": {
+    "required_level": "L2 | L3 | L4",
+    "reason": "<why this level is appropriate>"
+  },
+  "verification_notes": "<only if verification shape is non-obvious>"
+}

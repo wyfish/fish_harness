@@ -121,11 +121,11 @@ def copy_local_safe(source: pathlib.Path, dest: pathlib.Path) -> None:
 
 
 class SkillHub:
-    def __init__(self, home, cwd="."):
+    def __init__(self, home, cwd=".", skills_root=None):
         self.home = pathlib.Path(home)
         self.home.mkdir(parents=True, exist_ok=True)
         self.cwd = pathlib.Path(cwd)
-        self.skills_root = self.home / "skills"
+        self.skills_root = pathlib.Path(skills_root) if skills_root is not None else self.home / "skills"
         self.skills_root.mkdir(parents=True, exist_ok=True)
         self.hub_dir = self.skills_root / ".hub"
         self.hub_dir.mkdir(parents=True, exist_ok=True)
@@ -156,7 +156,15 @@ class SkillHub:
         self._save(self.lock_path, data)
 
     def library(self) -> SkillLibrary:
-        return SkillLibrary([self.skills_root, self.cwd / ".fish_harness" / "skills"])
+        roots = []
+        for root in (self.cwd / "skills", self.cwd / ".fish_harness" / "skills", self.skills_root):
+            try:
+                resolved = root.resolve()
+            except OSError:
+                resolved = root
+            if resolved not in [pathlib.Path(item).resolve() for item in roots]:
+                roots.append(root)
+        return SkillLibrary(roots)
 
     def list_installed(self) -> list[dict]:
         installed = self._lock()["installed"]

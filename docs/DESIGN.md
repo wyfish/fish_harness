@@ -792,3 +792,11 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - Plan/goal：按文件 mtime+size 缓存（步内 prompt 稳定），两者共用 `injected_plan_max_chars` 预算。
 - Benchmark：`scripts/external_bench.py` + 5 个外部风格任务数据集，`external_baseline.json`（deepseek-flash 1.0，阈值 0.8）纳入 eval_gate（存在性、数据 hash、pass@1）；Electron smoke 新增真实流式 run + SSE 帧消费断言。
 - 测试：`tests/test_r81_roi.py` 13 项；全量 737 测试通过。
+
+## v0.82 项目级 Skill 管理（r82）
+
+- 目录：`<project>/skills/` 作为项目级技能库（`<skill>/SKILL.md` 或 `<pack>/<skill>/SKILL.md`），配 `registry.json`（来源/版本/sha256）、`INDEX.md`、`README.md`、`.hub/lock.json`。
+- 管理：`ProjectSkillManager`（skill_manager.py）提供 create/install/remove/sync_pack/verify/index；install 复用 SkillHub 安全检查；`scripts/manage_skills.py` 与 `fish skills --project ...` 为命令行入口。
+- 运行时：SkillLibrary 根顺序 cwd/skills → cwd/.fish_harness/skills → home/skills；项目 skills 存在时 save 默认落项目目录；SkillHub.library() 优先级修正并与运行时一致，支持 skills_root。
+- 迁移：`skills/software-development/` 为 Hermes `~/.hermes/skills/software-development`（v3.13.4）移植，567 文件 / 69 技能，排除 .git/.hermes/.state；tree sha256 记入 registry。
+- 测试 748。

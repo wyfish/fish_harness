@@ -967,3 +967,12 @@ docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 - Plan/goal: reads memoized by file mtime/size (stable prompt across steps) and share the `injected_plan_max_chars` budget.
 - Benchmarks: `scripts/external_bench.py` + `scripts/bench_tasks/external_smoke.jsonl` (5 tool-use tasks) with `scripts/external_baseline.json` (deepseek-flash pass@1 = 1.0, min 0.8); `eval_gate.py` verifies baseline presence, dataset hash and pass rate. Desktop Electron smoke now also starts a streaming run, consumes SSE `event: update`/`done` frames and asserts completion.
 - Tests: `tests/test_r81_roi.py` (13 tests); full suite 737 tests OK.
+
+## r82 — 项目级 skills 管理机制 + Hermes 软件开发技能套件移植
+
+- 新增项目根目录 `skills/`（Hermes 兼容 SKILL.md 格式）：独立技能 `skills/<name>/SKILL.md`、技能包 `skills/<pack>/<skill>/SKILL.md`、`registry.json`（pack/skill 来源、版本、sha256、文件数）、`INDEX.md`（自动生成索引）、`README.md`（约定与命令）、`.hub/lock.json`（安装账本）。
+- 新增 `src/fish_harness/skill_manager.py`（`ProjectSkillManager`）：list / create / install（本地目录、zip、git URL、http(s) zip 或 SKILL.md，复用 SkillHub 防穿越/符号链接/私钥/大小校验）/ remove（包根与包内技能需 force）/ sync_pack（排除 .git/.hermes/.state 等）/ verify（name/description/重名/敏感文件/注册表一致性）/ index。
+- 新增 CLI：`scripts/manage_skills.py`；`fish skills --project <action>` 也支持 list/create/install/uninstall/audit/verify/index。
+- 运行时集成：`SkillLibrary` 根顺序 `<cwd>/skills` → `<cwd>/.fish_harness/skills` → `<home>/skills`（项目遮蔽用户）；项目 `skills/` 存在时 `save()` 默认写入项目目录；`SkillHub.library()` 优先级同步对齐并支持 `skills_root` 指向项目目录。
+- 移植：`skills/software-development/`（来自 `~/.hermes/skills/software-development`，v3.13.4，567 文件，69 个技能，tree sha256 `c3fd0720…`），含全部子技能、`references/`、`workflow-shared-references/`、`scripts/`、文档；排除 `.git`/`.hermes`/`.state`。
+- 测试：`tests/test_r82_skill_management.py`（11 项）；全量 748 tests OK；`manage_skills.py verify` ok=true（69 skills）。

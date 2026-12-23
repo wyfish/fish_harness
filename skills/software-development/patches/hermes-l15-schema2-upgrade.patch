@@ -1,0 +1,220 @@
+diff --git a/model_tools.py b/model_tools.py
+index 5ce2a4da030ab6f8d029319762076ec29fa7d553..53667ab95e9609d56f07cd2390350ff82a564593 100644
+--- a/model_tools.py
++++ b/model_tools.py
+@@ -1299,30 +1299,33 @@
+
+ 
+ def _lane_event_signable_payload(data: dict) -> str:
+-    """Canonical payload for HMAC: the fields that must not be forgeable."""
+-    return "|".join(
+-        str(data.get(k, ""))
+-        for k in ("route", "task", "task_hash", "recorded_at", "project_root")
+-    )
++    """Schema 2 canonical JSON; all authorization fields are signed.
++
++    Legacy pipe-delimited signatures are intentionally not accepted. Re-issue
++    via engage -> record; do not auto-upgrade caller-controlled metadata.
++    """
++    import json as _json
++    return _json.dumps({k: data.get(k) for k in (
++        "version", "route", "task", "task_hash", "recorded_at",
++        "project_root", "router_engagement", "session_id",
++    )}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+ 
+ def _lane_event_signature_valid(data: dict, secret: bytes | None) -> bool:
+-    """Verify the HMAC-SHA256 signature on a lane_event token.
+-
+-    Returns True only when a secret is configured AND the token carries a
+-    matching `sig`.  Missing secret or missing/incorrect sig => False.
+-    """
+-    if not secret:
+-        return False
++    """Fail closed on legacy schema, unknown fields, bad types or invalid HMAC."""
+     import hmac as _hmac
+     import hashlib as _hashlib
+-    _sig = data.get("sig")
+-    if not isinstance(_sig, str) or len(_sig) < 32:
++    fields = {"version", "route", "task", "task_hash", "recorded_at",
++              "project_root", "router_engagement", "session_id", "sig"}
++    if not secret or not isinstance(data, dict) or set(data) != fields:
+         return False
+-    _expected = _hmac.new(
+-        secret, _lane_event_signable_payload(data).encode(), _hashlib.sha256
+-    ).hexdigest()
+-    return _hmac.compare_digest(_expected, _sig)
++    if data.get("version") != "2" or any(not isinstance(data[k], str) for k in fields):
++        return False
++    if len(data["sig"]) != 64:
++        return False
++    _expected = _hmac.new(secret, _lane_event_signable_payload(data).encode(),
++                          _hashlib.sha256).hexdigest()
++    return _hmac.compare_digest(_expected, data["sig"])
+
+ 
+ def _target_is_hermes_managed(target, hermes_home) -> bool:
+@@ -1344,101 +1347,73 @@
+
+ 
+ def _check_lane_event_token(token_path, project_root, guard_secret) -> dict | None:
+-    """Validate a lane_event token strictly (R3/R4/R5/R6).
+-
+-    Returns an error dict (the guard's block message) when the token is
+-    invalid, or None when it is valid and fresh.  Fail-closed: corrupt JSON,
+-    unparseable/future timestamp, unknown route, or missing/invalid HMAC all
+-    block.
++    """Validate schema, HMAC, engagement, project and TTL consistently.
++
++    An engagement proves a local engage API call, NOT platform skill-loading
++    attestation. Schema 1.x is fail-closed; migrate by fresh engage -> record.
+     """
+     import json as _json
++    import os as _os
++    import math as _math
++    import hashlib as _hashlib
+     from pathlib import Path as _Path
+     from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+-    try:
+-        _data = _json.loads(token_path.read_text())
+-    except (ValueError, OSError):
+-        return {
+-            "error": ("WORKFLOW GUARD BLOCKED — lane_event is corrupt/"
+-                      "unreadable. Re-load the entry controller to re-issue "
+-                      "a signed token."),
+-            "blocked_by": "lane_event_corrupt",
+-            "project_root": str(project_root),
+-        }
+-    _ts_str = _data.get("timestamp") or _data.get("recorded_at", "")
+-    _route = _data.get("route", "")
+-    if not _ts_str:
+-        return {
+-            "error": ("WORKFLOW GUARD BLOCKED — lane_event missing "
+-                      "timestamp. Re-load controller."),
+-            "blocked_by": "lane_event_invalid",
+-            "project_root": str(project_root),
+-        }
+-    try:
+-        _ts = _dt.fromisoformat(_ts_str)
+-    except ValueError:
+-        return {
+-            "error": ("WORKFLOW GUARD BLOCKED — lane_event timestamp "
+-                      "unparseable. Re-load controller."),
+-            "blocked_by": "lane_event_invalid",
+-            "project_root": str(project_root),
+-        }
+-    if _ts.tzinfo is None:
+-        _ts = _ts.replace(tzinfo=_tz.utc)
+-    _now = _dt.now(_tz.utc)
+-    # R4: reject future-dated tokens (permanent-open abuse)
+-    if _ts > _now + _td(minutes=5):
+-        return {
+-            "error": ("WORKFLOW GUARD BLOCKED — lane_event timestamp is in "
+-                      "the future. Re-load controller."),
+-            "blocked_by": "lane_event_future",
+-            "project_root": str(project_root),
+-        }
+-    # freshness: < 6h
+-    if _now - _ts > _td(hours=6):
+-        return {
+-            "error": ("WORKFLOW GUARD BLOCKED — lane_event stale (>6h). "
+-                      "Re-load controller."),
+-            "blocked_by": "lane_event_stale",
+-            "project_root": str(project_root),
+-        }
+-    # R5: route must be a known lane
+-    if _route not in _VALID_LANE_ROUTES:
+-        return {
+-            "error": ("WORKFLOW GUARD BLOCKED — lane_event route invalid. "
+-                      "Re-load controller."),
+-            "blocked_by": "lane_event_invalid_route",
+-            "project_root": str(project_root),
+-        }
+-    # Bind the token to the project whose files are being modified.
+-    _token_project_root = _data.get("project_root")
+-    if not _token_project_root:
+-        return {
+-            "error": "WORKFLOW GUARD BLOCKED — lane_event missing project_root.",
+-            "blocked_by": "lane_event_project_root_missing",
+-            "project_root": str(project_root),
+-        }
+-    try:
+-        if _Path(_token_project_root).resolve() != _Path(project_root).resolve():
+-            return {
+-                "error": "WORKFLOW GUARD BLOCKED — lane_event project_root mismatch.",
+-                "blocked_by": "lane_event_project_root_mismatch",
+-                "project_root": str(project_root),
+-            }
+-    except (OSError, ValueError):
+-        return {
+-            "error": "WORKFLOW GUARD BLOCKED — lane_event project_root invalid.",
+-            "blocked_by": "lane_event_project_root_mismatch",
+-            "project_root": str(project_root),
+-        }
+-    # R6: signature must match the signing secret
++
++    def blocked(reason, detail):
++        return {"error": "WORKFLOW GUARD BLOCKED — " + detail +
++                " Re-issue through engage -> record (legacy tokens are not auto-migrated).",
++                "blocked_by": reason, "project_root": str(project_root)}
++
++    try:
++        def unique_object(pairs):
++            result = {}
++            for key, value in pairs:
++                if key in result:
++                    raise ValueError("duplicate lane event field")
++                result[key] = value
++            return result
++        _data = _json.loads(_Path(token_path).read_text(), object_pairs_hook=unique_object)
++    except (ValueError, OSError, TypeError):
++        return blocked("lane_event_corrupt", "lane_event is corrupt/unreadable.")
++    if not isinstance(_data, dict):
++        return blocked("lane_event_corrupt", "lane_event must be a JSON object.")
++    if _data.get("version") != "2":
++        return blocked("lane_event_legacy", "legacy/unsupported lane_event schema requires re-issuance.")
++    if any(k in _data for k in ("timestamp", "created_at", "ts")):
++        return blocked("lane_event_invalid", "timestamp aliases are forbidden; recorded_at is canonical.")
+     if not _lane_event_signature_valid(_data, guard_secret):
+-        return {
+-            "error": ("WORKFLOW GUARD BLOCKED — lane_event signature "
+-                      "missing/invalid. Re-load the entry controller (it "
+-                      "signs the token)."),
+-            "blocked_by": "lane_event_unsigned",
+-            "project_root": str(project_root),
+-        }
++        return blocked("lane_event_unsigned", "lane_event fields/signature missing or invalid.")
++    if _data["route"] not in {"fast", "lean", "full", "exploratory", "investigation", "audit", "hotfix", "ai_release"}:
++        return blocked("lane_event_invalid_route", "lane_event route invalid.")
++    if not _data["router_engagement"] or _data["router_engagement"] == "MISSING":
++        return blocked("lane_event_engagement_missing", "lane_event lacks verified local router engagement.")
++    expected_hash = _hashlib.sha256(_data["task"].encode()).hexdigest()[:12] if _data["task"] else ""
++    if _data["task_hash"] != expected_hash:
++        return blocked("lane_event_invalid", "lane_event task hash mismatch.")
++    if not _data["project_root"]:
++        return blocked("lane_event_project_root_missing", "lane_event missing project_root.")
++    try:
++        if not _Path(_data["project_root"]).is_absolute() or _Path(_data["project_root"]).resolve() != _Path(project_root).resolve():
++            return blocked("lane_event_project_root_mismatch", "lane_event project_root mismatch.")
++    except (OSError, ValueError, TypeError):
++        return blocked("lane_event_project_root_mismatch", "lane_event project_root invalid.")
++    try:
++        _ts = _dt.fromisoformat(_data["recorded_at"])
++        if _ts.tzinfo is None:
++            raise ValueError("timezone required")
++    except (ValueError, TypeError):
++        return blocked("lane_event_invalid", "recorded_at must be a timezone-aware ISO timestamp.")
++    try:
++        max_hours = float(_os.environ.get("TOOL_GUARD_MAX_AGE_HOURS", "6"))
++        if not _math.isfinite(max_hours) or max_hours <= 0:
++            raise ValueError("positive finite TTL required")
++    except (ValueError, TypeError, OverflowError):
++        return blocked("lane_event_invalid", "TOOL_GUARD_MAX_AGE_HOURS must be positive and finite.")
++    age = (_dt.now(_tz.utc) - _ts).total_seconds()
++    if age < -300:
++        return blocked("lane_event_future", "lane_event recorded_at is in the future (>5m skew).")
++    if age > max_hours * 3600:
++        return blocked("lane_event_stale", "lane_event stale (TTL exceeded).")
+     return None
+
+ 

@@ -663,11 +663,31 @@ def cmd_plugins(args) -> int:
 def cmd_skills(args) -> int:
     from .skillhub import SkillHub
     config, cwd, home = _resolve(args)
-    hub = SkillHub(home, cwd)
+    project_mode = bool(getattr(args, "project", False))
+    hub = (SkillHub(home, cwd, skills_root=pathlib.Path(cwd) / "skills")
+           if project_mode else SkillHub(home, cwd))
     action = getattr(args, "action", None) or "list"
     as_json = bool(getattr(args, "json", False))
     name = getattr(args, "name", None)
     value = getattr(args, "value", None)
+    if action in ("verify", "index"):
+        from .skill_manager import ProjectSkillManager
+        manager = ProjectSkillManager(cwd, home=home)
+        if action == "verify":
+            report = manager.verify()
+            print(json.dumps(report, ensure_ascii=False))
+            return 0 if report["ok"] else 1
+        print(str(manager.index()))
+        return 0
+    if action == "list" and project_mode:
+        from .skill_manager import ProjectSkillManager
+        manager = ProjectSkillManager(cwd, home=home)
+        if as_json:
+            print(json.dumps(manager.list(), ensure_ascii=False))
+        else:
+            for row in manager.list():
+                print(f"{row['name']}: {row['description']}")
+        return 0
     if action == "list":
         for entry in hub.library().list():
             print(f"{entry['name']}: {entry['description']}")
@@ -1848,7 +1868,8 @@ def build_parser() -> argparse.ArgumentParser:
     skills_p.add_argument("action", nargs="?",
                           choices=["list", "view", "search", "install", "update", "uninstall",
                                    "audit", "taps", "tap-install", "curator", "merge", "pin",
-                                   "unpin", "state", "create", "edit"], default="list")
+                                   "unpin", "state", "create", "edit", "verify", "index"],
+                          default="list")
     skills_p.add_argument("name", nargs="?")
     skills_p.add_argument("value", nargs="?")
     skills_p.add_argument("extra", nargs="?")
@@ -1858,6 +1879,8 @@ def build_parser() -> argparse.ArgumentParser:
     skills_p.add_argument("--description", default=None, help="skill description for create/edit")
     skills_p.add_argument("--body", default=None, help="skill markdown body for create/edit")
     skills_p.add_argument("--from-file", dest="from_file", default=None, help="read markdown body from file")
+    skills_p.add_argument("--project", action="store_true",
+                          help="target the project-level <cwd>/skills directory (create/install/list/verify/index)")
     common(skills_p)
     skills_p.set_defaults(func=cmd_skills)
 

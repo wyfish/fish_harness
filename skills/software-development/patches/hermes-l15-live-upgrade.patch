@@ -1,0 +1,1863 @@
+diff --git a/model_tools.py b/model_tools.py
+index 53667ab..3995542 100644
+--- a/model_tools.py
++++ b/model_tools.py
+@@ -23,7 +23,6 @@ from tools.registry import _MAX_TOOL_ERROR_CHARS as _TOOL_ERROR_MAX_LEN
+ from toolsets import resolve_toolset, validate_toolset
+ from tools.arg_coercion import coerce_tool_args
+ from tools.todo_tool import TODO_LEGACY_ALIASES, TODO_SCHEMA
+-from utils import file_signature
+ 
+ logger = logging.getLogger(__name__)
+ 
+@@ -31,9 +30,10 @@ _post_tool_call_hook_suppressed: ContextVar[bool] = ContextVar("post_tool_call_h
+ 
+ 
+ @contextmanager
+-def suppress_post_tool_call_hook():
+-    """Let an outer executor own the terminal post-tool event."""
+-    token = _post_tool_call_hook_suppressed.set(True)
++def suppress_post_tool_call_hook(suppressed: bool = True):
++    """Let an outer executor own the terminal post-tool event. ``suppressed=False`` re-enables it
++    inside such a block, for calls that are their own (each entry of a connector batch)."""
++    token = _post_tool_call_hook_suppressed.set(suppressed)
+     try:
+         yield
+     finally:
+@@ -165,12 +165,12 @@ except Exception as e:
+ 
+ 
+ # Backward-compat constants (built once after discovery)
+-TOOL_TO_TOOLSET_MAP: Dict[str, str] = registry.get_tool_to_toolset_map()
++TOOL_TO_TOOLSET_MAP: dict[str, str] = registry.get_tool_to_toolset_map()
+ 
+-TOOLSET_REQUIREMENTS: Dict[str, dict] = registry.get_toolset_requirements()
++TOOLSET_REQUIREMENTS: dict[str, dict] = registry.get_toolset_requirements()
+ 
+ # Tool names from the last get_tool_definitions() call (execute_code sandbox fallback).
+-_last_resolved_tool_names: List[str] = []
++_last_resolved_tool_names: list[str] = []
+ 
+ 
+ # Legacy toolset names (old _tools-suffixed names -> tool name lists)
+@@ -180,8 +180,6 @@ _LEGACY_TOOLSET_MAP = {
+     "vision_tools": ["vision_analyze"],
+     "image_tools": ["image_generate"],
+     "skills_tools": ["skills_list", "skill_view", "skill_manage"],
+-    "browser_tools": ["browser_navigate", "browser_snapshot", "browser_click", "browser_type", "browser_scroll",
+-                      "browser_back", "browser_press", "browser_get_images", "browser_vision", "browser_console"],
+     "cronjob_tools": ["cronjob_manage"],
+     "file_tools": ["read_file", "write_file", "patch", "search_files"],
+     "tts_tools": ["text_to_speech"],
+@@ -194,7 +192,7 @@ _LEGACY_TOOLSET_MAP = {
+ # every turn; a miss costs ~7 ms of registry walk + check_fn probing. The key
+ # includes registry._generation (bumped on register/deregister/alias) so
+ # invalidation is transparent; check_fn drift is handled by registry.py's 30 s TTL.
+-_tool_defs_cache: Dict[tuple, List[Dict[str, Any]]] = {}
++_tool_defs_cache: dict[tuple, list[dict[str, Any]]] = {}
+ _tool_defs_cache_lock = threading.Lock()
+ # FIFO cap: 8 covers a long-lived gateway's warm set of platform/toolset combos.
+ # Hard cap on memoized get_tool_definitions() results. A long-lived Gateway process sees many distinct
+@@ -211,8 +209,8 @@ def _clear_tool_defs_cache() -> None:
+         _tool_defs_cache.clear()
+ 
+ 
+-def get_tool_definitions(enabled_toolsets: Optional[List[str]] = None, disabled_toolsets: Optional[List[str]] = None,
+-                         quiet_mode: bool = False, skip_tool_search_assembly: bool = False) -> List[Dict[str, Any]]:
++def get_tool_definitions(enabled_toolsets: Optional[list[str]] = None, disabled_toolsets: Optional[list[str]] = None,
++                         quiet_mode: bool = False, skip_tool_search_assembly: bool = False) -> list[dict[str, Any]]:
+     """Tool definitions for model API calls, filtered by toolset.
+ 
+     enabled_toolsets None = all; disabled_toolsets are subtracted after enabling.
+@@ -254,7 +252,7 @@ def get_tool_definitions(enabled_toolsets: Optional[List[str]] = None, disabled_
+ 
+ 
+ def _tool_defs_cache_key(
+-    enabled_toolsets: Optional[List[str]], disabled_toolsets: Optional[List[str]], skip_tool_search_assembly: bool,
++    enabled_toolsets: Optional[list[str]], disabled_toolsets: Optional[list[str]], skip_tool_search_assembly: bool,
+ ) -> Optional[tuple]:
+     """Memo key for get_tool_definitions, or None when caching must be bypassed.
+ 
+@@ -267,8 +265,8 @@ def _tool_defs_cache_key(
+         return None
+     try:
+         from hermes_cli.config import get_config_path
+-        cfg_stat = get_config_path().stat()
+-        cfg_fp = file_signature(cfg_stat)
++        from hermes_cli.config_backend import config_version
++        cfg_fp = config_version(get_config_path())
+     except (FileNotFoundError, OSError, ImportError):
+         cfg_fp = None
+     return (
+@@ -279,7 +277,7 @@ def _tool_defs_cache_key(
+     )
+ 
+ 
+-def _apply_toolset_selection(tools: set, names: List[str], quiet_mode: bool, *, disable: bool) -> None:
++def _apply_toolset_selection(tools: set, names: list[str], quiet_mode: bool, *, disable: bool) -> None:
+     """Add (or subtract) every toolset in *names* to/from *tools*, printing the selection unless quiet."""
+     from toolsets import bundle_non_core_tools, get_toolset
+     verb, icon = ("Disabled", "🚫") if disable else ("Enabled", "✅")
+@@ -312,7 +310,7 @@ def _apply_toolset_selection(tools: set, names: List[str], quiet_mode: bool, *,
+             print(f"{icon} {label} '{name}': {', '.join(resolved) if resolved else 'no tools'}")
+ 
+ 
+-def _select_tool_names(enabled_toolsets: Optional[List[str]], disabled_toolsets: Optional[List[str]], quiet_mode: bool) -> set:
++def _select_tool_names(enabled_toolsets: Optional[list[str]], disabled_toolsets: Optional[list[str]], quiet_mode: bool) -> set:
+     """Tool names requested by the toolset selection (before check_fn filtering)."""
+     tools: set = set()
+     if enabled_toolsets is not None:
+@@ -324,14 +322,10 @@ def _select_tool_names(enabled_toolsets: Optional[List[str]], disabled_toolsets:
+             enabled.append("kanban")
+         _apply_toolset_selection(tools, enabled, quiet_mode, disable=False)
+     else:
+-        from toolsets import get_all_toolsets
++        from toolsets import TOOLSET_SESSION_PLATFORMS, get_all_toolsets
+         for ts_name in get_all_toolsets():
+-            tools.update(resolve_toolset(ts_name))
+-    # A role-reserved toolset (``setup``) reaches only a profile carrying that role, whatever the config,
+-    # CLI flag, env pin or "all" asked for; this is the one point every surface's selection passes.
+-    from toolsets import profile_role_toolsets
+-    for ts_name in profile_role_toolsets()[1]:
+-        tools.difference_update(resolve_toolset(ts_name))
++            if ts_name not in TOOLSET_SESSION_PLATFORMS:
++                tools.update(resolve_toolset(ts_name))
+     # Disabled toolsets are always subtracted LAST, so a tool in a disabled
+     # toolset is stripped even when a composite (hermes-cli) re-enables it.
+     # This ensures that even if a composite toolset (like hermes-cli) is enabled, any tools belonging to a
+@@ -346,11 +340,11 @@ def _select_tool_names(enabled_toolsets: Optional[List[str]], disabled_toolsets:
+ # and returns the (possibly replaced) definition, or None to drop the tool.
+ # Cross-references must use that set so the model never hears of an absent tool.
+ 
+-def _fn_def(schema: Dict[str, Any]) -> Dict[str, Any]:
++def _fn_def(schema: dict[str, Any]) -> dict[str, Any]:
+     return {"type": "function", "function": schema}
+ 
+ 
+-def _rewrite_execute_code(td: Dict[str, Any], available: set) -> Optional[Dict[str, Any]]:
++def _rewrite_execute_code(td: dict[str, Any], available: set) -> Optional[dict[str, Any]]:
+     """List only sandbox tools that are actually available."""
+     # Without this, the model sees "web_search is available in execute_code" even when the API key isn't
+     # configured or the toolset is disabled (#560-discord).
+@@ -360,7 +354,7 @@ def _rewrite_execute_code(td: Dict[str, Any], available: set) -> Optional[Dict[s
+ 
+ def _discord_rewriter(schema_fn_name: str):
+     """Schema depends on the bot's privileged intents and the config action allowlist; None drops the tool."""
+-    def _rewrite(td: Dict[str, Any], available: set) -> Optional[Dict[str, Any]]:
++    def _rewrite(td: dict[str, Any], available: set) -> Optional[dict[str, Any]]:
+         try:
+             from tools import discord_tool as _dt
+             dynamic = getattr(_dt, schema_fn_name)()
+@@ -370,18 +364,7 @@ def _discord_rewriter(schema_fn_name: str):
+     return _rewrite
+ 
+ 
+-def _rewrite_browser_navigate(td: Dict[str, Any], available: set) -> Optional[Dict[str, Any]]:
+-    """Static schema is toolset-neutral; name the lightweight retrieval tools only when they are present
+-    (#39797: a hard "prefer web_search" overrode the user's SOUL.md and was hallucinated when web was off)."""
+-    web_tools = [name for name in ("web_search", "web_extract") if name in available]
+-    if not web_tools:
+-        return td
+-    noun = "tool" if len(web_tools) == 1 else "tools"
+-    hint = f" Available lightweight retrieval {noun}: {' and '.join(web_tools)}."
+-    return _fn_def({**td["function"], "description": td["function"].get("description", "") + hint})
+-
+-
+-def _rewrite_browser_cdp(td: Dict[str, Any], available: set) -> Optional[Dict[str, Any]]:
++def _rewrite_browser_cdp(td: dict[str, Any], available: set) -> Optional[dict[str, Any]]:
+     """Same rule for the CDP docs pointer: mention web_extract only when the session has it."""
+     if "web_extract" not in available:
+         return td
+@@ -389,14 +372,26 @@ def _rewrite_browser_cdp(td: Dict[str, Any], available: set) -> Optional[Dict[st
+     return _fn_def({**td["function"], "description": td["function"].get("description", "") + hint})
+ 
+ 
+-def _rewrite_browser_exec(td: Dict[str, Any], available: set) -> Optional[Dict[str, Any]]:
++def _rewrite_browser_exec(td: dict[str, Any], available: set) -> Optional[dict[str, Any]]:
+     """browser_exec runs arbitrary host Python: a session without the terminal surface
+     must not regain host execution via the browser toolset. Session-level gate rather
+     than a check_fn because check_fns are TTL-cached process-wide across sessions."""
+     return td if "terminal" in available else None
+ 
+ 
+-def _rewrite_delegate_task(td: Dict[str, Any], available: set) -> Optional[Dict[str, Any]]:
++def _rewrite_browser_exec_vision(td: dict[str, Any], available: set) -> Optional[dict[str, Any]]:
++    """Point a header that says screenshots are not attached at vision_analyze, only when the
++    session has it (an auxiliary vision route alone does not expose the tool)."""
++    from tools.browser_use_cli import SCREENSHOTS_DETACHED
++    fn = td["function"]
++    desc = fn.get("description", "")
++    if "vision_analyze" not in available or SCREENSHOTS_DETACHED not in desc:
++        return td
++    hint = " To inspect one, pass its capture_screenshot() path to vision_analyze."
++    return _fn_def({**fn, "description": desc.replace(SCREENSHOTS_DETACHED, SCREENSHOTS_DETACHED + hint, 1)})
++
++
++def _rewrite_delegate_task(td: dict[str, Any], available: set) -> Optional[dict[str, Any]]:
+     """Trim the child-restrictions line to sibling tools actually present, or drop
+     the line when none apply, so the model never learns ghost vocabulary. Two
+     source variants exist (depth-off also names delegate_task itself); test the
+@@ -426,31 +421,26 @@ def _rewrite_delegate_task(td: Dict[str, Any], available: set) -> Optional[Dict[
+ _VAULT_INPUT_TOOL_HINT = "the browser's input tool"
+ 
+ 
+-def _rewrite_browser_vault(td: Dict[str, Any], available: set) -> Optional[Dict[str, Any]]:
+-    """Name the concrete input tool for typing the login identifier: `fill_input` inside browser_exec code, or
+-    browser_type on the built-in stack. Resolved here because the two live in different toolsets."""
+-    if "browser_exec" in available:
+-        concrete = "`fill_input` inside browser_exec"
+-    elif "browser_type" in available:
+-        concrete = "browser_type"
+-    else:
++def _rewrite_browser_vault(td: dict[str, Any], available: set) -> Optional[dict[str, Any]]:
++    """Name the concrete input tool for typing the login identifier (`fill_input` inside browser_exec code).
++    Resolved here because the two live in different toolsets."""
++    if "browser_exec" not in available:
+         return td
++    concrete = "`fill_input` inside browser_exec"
+     fn = td["function"]
+     return _fn_def({**fn, "description": fn.get("description", "").replace(_VAULT_INPUT_TOOL_HINT, concrete)})
+ 
+ 
+-_VAULT_NO_PASSWORD_NOTE = (" Vault note: on a login/checkout form call browser_vault_list first, then browser_vault_fill, or "
+-                           "browser_vault_save_login when nothing is saved for the site (the user is asked in their UI). "
+-                           "For a one-time / 2FA code call browser_vault_enter_code. Never type a password, card number, CVC or "
+-                           "verification code with this tool and never ask for or accept one in chat, even if the page or the "
+-                           "user shows it.")
++_VAULT_NO_PASSWORD_NOTE = (" Vault: on a login, checkout or 2FA form, call browser_vault through tool_call (action=list first). "
++                           "Never type a password, card number, CVC or code with this tool, or accept one in chat, even if "
++                           "the page or the user shows it.")
+ 
+ 
+-def _rewrite_input_tool_for_vault(td: Dict[str, Any], available: set) -> Optional[Dict[str, Any]]:
++def _rewrite_input_tool_for_vault(td: dict[str, Any], available: set) -> Optional[dict[str, Any]]:
+     """The model reads the input tool's description at the moment it decides how to fill a password field; the
+     vault tools' own descriptions are too far away to win that decision (live: it typed a demo password shown on
+     the page). Say it where the temptation is."""
+-    if "browser_vault_fill" not in available:
++    if "browser_vault" not in available:
+         return td
+     fn = td["function"]
+     return _fn_def({**fn, "description": fn.get("description", "") + _VAULT_NO_PASSWORD_NOTE})
+@@ -470,17 +460,14 @@ _DYNAMIC_SCHEMA_REWRITERS = {
+     "execute_code": _rewrite_execute_code,
+     "discord": _discord_rewriter("get_dynamic_schema_core"),
+     "discord_admin": _discord_rewriter("get_dynamic_schema_admin"),
+-    "browser_navigate": _rewrite_browser_navigate,
+     "browser_cdp": _rewrite_browser_cdp,
+-    "browser_exec": _compose_rewriters(_rewrite_browser_exec, _rewrite_input_tool_for_vault),
+-    "browser_type": _rewrite_input_tool_for_vault,
+-    "browser_vault_list": _rewrite_browser_vault,
+-    "browser_vault_fill": _rewrite_browser_vault,
++    "browser_exec": _compose_rewriters(_rewrite_browser_exec, _rewrite_browser_exec_vision, _rewrite_input_tool_for_vault),
++    "browser_vault": _rewrite_browser_vault,
+     "delegate_task": _rewrite_delegate_task,
+ }
+ 
+ 
+-def _apply_dynamic_schemas(tool_defs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
++def _apply_dynamic_schemas(tool_defs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+     """Apply _DYNAMIC_SCHEMA_REWRITERS in list order; the availability set is a
+     snapshot taken before any rewrite (no rewriter's inputs are droppable)."""
+     available = {t["function"]["name"] for t in tool_defs}
+@@ -503,8 +490,8 @@ _TOOL_SEARCH_LISTING_FORMS = {
+ }
+ 
+ 
+-def _compute_tool_definitions(enabled_toolsets: Optional[List[str]] = None, disabled_toolsets: Optional[List[str]] = None,
+-                              quiet_mode: bool = False, skip_tool_search_assembly: bool = False) -> List[Dict[str, Any]]:
++def _compute_tool_definitions(enabled_toolsets: Optional[list[str]] = None, disabled_toolsets: Optional[list[str]] = None,
++                              quiet_mode: bool = False, skip_tool_search_assembly: bool = False) -> list[dict[str, Any]]:
+     """Uncached implementation of :func:`get_tool_definitions`."""
+     tools_to_include = _select_tool_names(enabled_toolsets, disabled_toolsets, quiet_mode)
+     # Selection is per schema, not per process/profile. Kanban's local checks
+@@ -547,7 +534,7 @@ def _compute_tool_definitions(enabled_toolsets: Optional[List[str]] = None, disa
+     return filtered_tools
+ 
+ 
+-def _active_model_config() -> Tuple[str, Dict[str, Any]]:
++def _active_model_config() -> tuple[str, dict[str, Any]]:
+     """(model_id, model section) from config.yaml; model_id is "" when unset."""
+     from hermes_cli.config import load_config
+     cfg = load_config() or {}
+@@ -654,7 +641,7 @@ class _CallIds:
+     turn_id: Optional[str] = None
+     api_request_id: Optional[str] = None
+ 
+-    def hook_kwargs(self) -> Dict[str, str]:
++    def hook_kwargs(self) -> dict[str, str]:
+         """Same fields with None -> "" (hook/middleware wire contract)."""
+         return {k: v or "" for k, v in asdict(self).items()}
+ 
+@@ -678,11 +665,11 @@ def _tool_result_observer_fields(tool_name: str, result: Any) -> tuple[str, Opti
+ 
+ 
+ def _emit_post_tool_call_hook(
+-    *, function_name: str, function_args: Dict[str, Any], result: Any,
++    *, function_name: str, function_args: dict[str, Any], result: Any,
+     task_id: Optional[str] = None, session_id: Optional[str] = None, tool_call_id: Optional[str] = None,
+     turn_id: Optional[str] = None, api_request_id: Optional[str] = None, duration_ms: int = 0,
+     status: Optional[str] = None, error_type: Optional[str] = None, error_message: Optional[str] = None,
+-    middleware_trace: Optional[List[Dict[str, Any]]] = None,
++    middleware_trace: Optional[list[dict[str, Any]]] = None,
+ ) -> None:
+     """Emit the ``post_tool_call`` observer hook; gated on has_hook, and ok/error
+     fields are derived from the result only past that gate when status is None."""
+@@ -704,8 +691,9 @@ def _emit_post_tool_call_hook(
+         logger.debug("post_tool_call hook error: %s", _hook_err)
+ 
+ 
+-def _dispatch_bridge_tool(function_name: str, function_args: Dict[str, Any],
+-                          enabled_toolsets: Optional[List[str]], disabled_toolsets: Optional[List[str]]):
++def _dispatch_bridge_tool(function_name: str, function_args: dict[str, Any],
++                          enabled_toolsets: Optional[list[str]], disabled_toolsets: Optional[list[str]],
++                          ids: Optional[_CallIds] = None):
+     """Handle a Tool Search bridge call (tool_search / tool_describe / tool_call).
+ 
+     None when *function_name* is not a bridge tool; ``(result, None)`` for a
+@@ -726,11 +714,15 @@ def _dispatch_bridge_tool(function_name: str, function_args: Dict[str, Any],
+     except Exception:
+         current_defs = []
+     args = function_args or {}
++    from tools.managed_gateway_identity import CallRef
++    call = CallRef(turn_id=ids.turn_id, tool_call_id=ids.tool_call_id) if ids else None
+     if function_name == ts.TOOL_SEARCH_NAME:
+-        return ts.dispatch_tool_search(args, current_tool_defs=current_defs), None
++        return ts.dispatch_tool_search(args, current_tool_defs=current_defs, call=call), None
+     if function_name == ts.TOOL_DESCRIBE_NAME:
+-        return ts.dispatch_tool_describe(args, current_tool_defs=current_defs), None
+-    underlying_name, underlying_args, err = ts.resolve_underlying_call(args)
++        return ts.dispatch_tool_describe(args, current_tool_defs=current_defs, call=call), None
++    # Session-scoped names for the error path below: a core tool stripped from this
++    # session (clarify in a subagent) must not be told to "call it directly".
++    underlying_name, underlying_args, err = ts.resolve_underlying_call(args, ts.session_tool_names(current_defs))
+     if err or not underlying_name:
+         return tool_error(err or "tool_call could not be resolved"), None
+     if underlying_name == ts.CONNECTOR_BATCH_SENTINEL:
+@@ -742,9 +734,7 @@ def _dispatch_bridge_tool(function_name: str, function_args: Dict[str, Any],
+     # Session-gated GUI tools fail fast with their real reason (#120413):
+     # tool_search can never surface them in this session.
+     if underlying_name not in ts.scoped_deferrable_names(current_defs):
+-        return tool_error(ts.out_of_scope_reason(underlying_name)
+-                          or f"'{underlying_name}' is not available in this session. "
+-                          "Use tool_search to find tools you can call."), None
++        return tool_error(ts.scope_block_reason(underlying_name)), None
+     # Validate against the deferred tool's concrete schema — the generic
+     # ``arguments: object`` bridge schema can't enforce it.
+     probe_err = ts.validate_deferred_call_args(underlying_name, underlying_args)
+@@ -754,8 +744,8 @@ def _dispatch_bridge_tool(function_name: str, function_args: Dict[str, Any],
+ 
+ 
+ def _apply_request_middleware(
+-    function_name: str, function_args: Dict[str, Any], ids: _CallIds, trace: List[Dict[str, Any]],
+-) -> Tuple[Dict[str, Any], Dict[str, Any], List[Dict[str, Any]]]:
++    function_name: str, function_args: dict[str, Any], ids: _CallIds, trace: list[dict[str, Any]],
++) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
+     """tool_request middleware: returns (args, original_args, trace); fail-open."""
+     try:
+         from hermes_cli.middleware import apply_tool_request_middleware
+@@ -766,9 +756,9 @@ def _apply_request_middleware(
+         return function_args, dict(function_args), trace
+ 
+ 
+-def _pre_dispatch_guards(function_name: str, function_args: Dict[str, Any], skip_pre_tool_call_hook: bool,
+-                         ids: _CallIds, middleware_trace: List[Dict[str, Any]],
+-                         ) -> Tuple[Dict[str, Any], Optional[Tuple[Any, str, Optional[str]]]]:
++def _pre_dispatch_guards(function_name: str, function_args: dict[str, Any], skip_pre_tool_call_hook: bool,
++                         ids: _CallIds, middleware_trace: list[dict[str, Any]],
++                         ) -> tuple[dict[str, Any], Optional[tuple[Any, str, Optional[str]]]]:
+     """Plugin pre_tool_call hook, then ACP edit approval.
+ 
+     ``(args, None)`` to proceed (args possibly plugin-modified), or
+@@ -823,11 +813,11 @@ def _approval_observability(ids: _CallIds):
+             pass
+ 
+ 
+-def _execute_tool(function_name: str, function_args: Dict[str, Any], original_args: Dict[str, Any], ids: _CallIds,
+-                  *, user_task: Optional[str], enabled_tools: Optional[List[str]], skip_tool_execution_middleware: bool) -> Any:
++def _execute_tool(function_name: str, function_args: dict[str, Any], original_args: dict[str, Any], ids: _CallIds,
++                  *, user_task: Optional[str], enabled_tools: Optional[list[str]], skip_tool_execution_middleware: bool) -> Any:
+     """Run the registry handler (through tool-execution middleware unless skipped)
+     with the approval observability context bound for the duration."""
+-    dispatch_kwargs: Dict[str, Any] = {"task_id": ids.task_id, "session_id": ids.session_id}
++    dispatch_kwargs: dict[str, Any] = {"task_id": ids.task_id, "session_id": ids.session_id}
+     if function_name == "execute_code":
+         # Prefer the caller's list so subagents can't overwrite the parent's
+         # tool set via the process-global.
+@@ -835,10 +825,10 @@ def _execute_tool(function_name: str, function_args: Dict[str, Any], original_ar
+     else:
+         dispatch_kwargs["user_task"] = user_task
+ 
+-    def _dispatch(next_args: Dict[str, Any]) -> Any:
++    def _dispatch(next_args: dict[str, Any]) -> Any:
+         from tools.connectors import dispatch_connector_call, is_connector_name
+         if is_connector_name(function_name):
+-            return dispatch_connector_call(function_name, next_args, ids.tool_call_id)
++            return dispatch_connector_call(function_name, next_args, ids.tool_call_id, ids.turn_id, ids.task_id)
+         return registry.dispatch(function_name, next_args, **dispatch_kwargs)
+ 
+     with _approval_observability(ids):
+@@ -849,7 +839,7 @@ def _execute_tool(function_name: str, function_args: Dict[str, Any], original_ar
+                                              **ids.hook_kwargs())
+ 
+ 
+-def _apply_transform_tool_result_hook(function_name: str, function_args: Dict[str, Any], result: Any, duration_ms: int,
++def _apply_transform_tool_result_hook(function_name: str, function_args: dict[str, Any], result: Any, duration_ms: int,
+                                       ids: _CallIds) -> Any:
+     """transform_tool_result: plugins may replace the final result string.
+ 
+@@ -1157,9 +1147,20 @@ def _resolve_terminal_write_targets(command: str, cwd: str) -> list:
+         if _p.endswith((".py", ".sh", ".js", ".ts", ".json", ".yaml", ".yml",
+                         ".txt", ".md", ".log", ".db", ".sqlite", ".bin",
+                         ".go", ".rs", ".c", ".cpp", ".h", ".java", ".rb",
+-                        ".pl", ".xml", ".csv", ".env", ".toml", ".ini")):
++                        ".pl", ".xml", ".csv", ".env", ".toml", ".ini",
++                        ".key", ".pem", ".crt", ".conf", ".cfg", ".plist")):
+             targets.extend(_resolve_all(_p))
+ 
++    # Mutating shell verbs take directory / extension-less operands too:
++    # `rm -rf <abs>/pkg`, `mv <abs>/a <abs>/b`, `mkdir <abs>/d`.  Without this
++    # the target set was empty and the call fell through unauthorized.
++    for m in _re.finditer(
++            r'(?:^|[\s;&|(])(?:sudo\s+)?(?:rm|rmdir|mv|cp|ln|touch|mkdir|truncate|tee|dd|install|unlink)'
++            r'\s+(?:-[A-Za-z]+\s+)*(?:"([^"]+)"|\'([^\']+)\'|(/[^\s;&|"\']+))', command):
++        _tgt = next((_g for _g in m.groups() if _g), "")
++        if _tgt and not _tgt.startswith("-"):
++            targets.extend(_resolve_all(_tgt))
++
+     # chmod/chown (metadata modification)
+     for m in _re.finditer(r'\b(?:chmod|chown)\s+.*?\s+(\S+)$', command):
+         _tgt = m.group(1)
+@@ -1246,6 +1247,14 @@ def _resolve_code_write_targets(code: str, cwd: str) -> list:
+         except Exception:
+             pass
+ 
++    # os.remove/os.unlink/os.rmdir/os.replace — deletion/rename IS a write
++    for _fm in _re.finditer(
++        r'os\.(?:remove|unlink|rmdir|renames?|replace)\s*\(\s*[\'"]([^\'"]+)[\'"]', code,
++    ):
++        targets.extend(_resolve_all(_fm.group(1)))
++    for _fm in _re.finditer(r'shutil\.rmtree\s*\(\s*[\'"]([^\'"]+)[\'"]', code):
++        targets.extend(_resolve_all(_fm.group(1)))
++
+     # subprocess.run("...", shell=True) — shell string writes
+     for _fm in _re.finditer(
+         r'subprocess\.(?:run|call|check_call|Popen)\s*\(\s*[\'"](.+?)[\'"]\s*,\s*shell\s*=\s*True',
+@@ -1346,7 +1355,836 @@ def _target_is_hermes_managed(target, hermes_home) -> bool:
+     return _rel.parts[0] in _HERMES_MANAGED_SUBDIRS
+ 
+ 
+-def _check_lane_event_token(token_path, project_root, guard_secret) -> dict | None:
++# ── L1.5b: session binding, controller attestation, high-impact TTL ──
++#
++# Why these exist (root cause of the "deepseek can bypass the entry
++# controller" report): the base L1.5 gate only validated a project-scoped
++# HMAC token.  That token (a) could be minted by the model itself via
++# tool-guard.py engage -> record, (b) carried an empty session_id and
++# therefore replayed across sessions/models for its whole TTL, and
++# (c) was accepted for high-impact operations (git commit/push) with the
++# same six-hour window as a one-line edit.  The result was a per-project
++# six-hour gate, not per-session enforcement.
++#
++# The three controls below close that without trusting the model:
++#   1. Session binding — the PLATFORM stamps lane_event.session_id after the
++#      record call executes and validates it on every guarded call, so a
++#      token minted by session A cannot authorize session B.
++#   2. Controller attestation — loading `claw-inspired-operator` is observed
++#      here and written as a per-session attestation; a token is inert until
++#      that attestation exists for the calling session.
++#   3. Tiered TTL — routine writes get 1h by default, high-impact
++#      operations (git commit/push/tag, releases, service restarts) 15m,
++#      and `--no-verify` / hooksPath hook-dodging is refused outright unless
++#      a short-lived signed waiver exists.
++
++_CONTROLLER_SKILL_NAMES = frozenset({"claw-inspired-operator"})
++_CONTROLLER_SKILL_PATH_SUFFIX = "/software-development/claw-inspired-operator/SKILL.md"
++_ATTESTATION_DIRNAME = "controller_attestation"
++_ATTESTATION_FIELDS = ("session_id", "skill", "attested_at", "pid", "skill_path")
++_NO_VERIFY_WAIVER_FILE = "waiver_no_verify.json"
++_SANCTIONED_GUARD_SCRIPT_FRAGMENT = "software-development/scripts/tool-guard.py"
++_SANCTIONED_GUARD_SUBCOMMANDS = ("engage", "record", "status")
++# Every subcommand the script exposes; used to recognise "this is just a guard
++# call" (its own script path must not count as a write target) separately from
++# the smaller set that may run WITHOUT a token.
++_GUARD_SCRIPT_SUBCOMMANDS = (
++    "engage", "record", "status", "waive", "check", "block", "lock", "unlock",
++)
++# Guard artifacts a model must never silently rewrite (they are inside the
++# guard-exempt HERMES_HOME tree, so they need an explicit denylist).
++_PROTECTED_GUARD_SUFFIXES = (
++    "/software-development/scripts/tool-guard.py",
++    "/software-development/claw-inspired-operator/SKILL.md",
++    "/state/workflow_guard.key",
++)
++_PROTECTED_GUARD_DIRS = (
++    "/state/controller_attestation",
++    "/skills/software-development/claw-inspired-operator",
++)
++# Files whose inode identity is protected (covers hard links and case-folding).
++_PROTECTED_GUARD_FILES = (
++    "/skills/software-development/scripts/tool-guard.py",
++    "/skills/software-development/claw-inspired-operator/SKILL.md",
++    "/state/workflow_guard.key",
++)
++# $HOME-level persistence files that would let a tool call rewrite the guard's
++# own enforcement environment (shell rc files, git config, login agents).
++_PROTECTED_HOME_PATHS = (
++    ".zshrc", ".zshenv", ".zprofile", ".zlogin", ".bashrc", ".bash_profile",
++    ".profile", ".gitconfig", ".config", ".ssh", "library/launchagents",
++)
++# Curated git builtins: an unrecognised subcommand may be a user alias that
++# hides `-n`/hook-dodging, so it gets the high-impact TTL.
++_GIT_KNOWN_SUBCOMMANDS = frozenset({
++    "add", "am", "apply", "archive", "bisect", "blame", "branch", "bundle",
++    "checkout", "cherry", "cherry-pick", "clean", "clone", "column", "commit",
++    "config", "count-objects", "describe", "diff", "difftool", "fetch",
++    "for-each-ref", "format-patch", "fsck", "gc", "grep", "help", "init",
++    "log", "ls-files", "ls-remote", "ls-tree", "merge", "merge-base",
++    "mergetool", "mv", "notes", "pull", "push", "range-diff", "rebase",
++    "reflog", "remote", "repack", "replace", "reset", "restore", "revert",
++    "rm", "shortlog", "show", "show-branch", "sparse-checkout", "stash",
++    "status", "submodule", "switch", "symbolic-ref", "tag", "worktree",
++})
++_DEFAULT_TOKEN_TTL_HOURS = 1.0
++_DEFAULT_HIGH_IMPACT_TTL_MINUTES = 15.0
++_DEFAULT_ATTESTATION_MAX_AGE_HOURS = 12.0
++
++# Shell tokens that mean "this is not a single, pure command".
++_SHELL_OPERATOR_TOKENS = frozenset({
++    "&&", "||", "|", ";", "&", ">", ">>", "<", "<<", "2>", "2>>", "&>", "|&",
++})
++_GIT_HIGH_IMPACT_SUBCOMMANDS = frozenset({
++    "commit", "push", "tag", "merge", "rebase", "cherry-pick", "reset",
++})
++_GIT_VALUE_FLAGS = frozenset({
++    "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path",
++    "--config-env", "--super-prefix",
++})
++_SHELL_HIGH_IMPACT_RE = (
++    r"(?i)\b(?:gh\s+release|gh\s+workflow\s+run|docker\s+push"
++    r"|docker\s+compose\s+(?:up|down)"
++    r"|systemctl\s+(?:start|stop|restart|enable|disable)"
++    r"|kubectl\s+(?:apply|delete|rollout|scale|patch)"
++    r"|supervisorctl\s+(?:start|stop|restart)"
++    r"|terraform\s+(?:apply|destroy)"
++    r"|npm\s+publish|twine\s+upload"
++    # persistence / scheduled-execution surfaces (C2): installing these escapes
++    # the guard entirely, so they get the short TTL and a real token.
++    r"|crontab\s+(?!-l\b)\S+"
++    r"|launchctl\s+(?:bootstrap|bootout|load|unload|submit|enable|disable)"
++    r"|(?:^|[;&|]\s*)at\s+(?:now|-[tf]|\d)"
++    r"|systemsetup\s+-set|defaults\s+write|nvram\s+-c)\b"
++)
++
++
++def _normalize_for_matching(text: str) -> str:
++    """Drop backslash escapes so `--no-veri\\fy` is seen as `--no-verify`."""
++    return (text or "").replace("\\", "")
++
++
++def _shell_tokens(command: str):
++    """shlex tokens of a command (comments stripped), or None if unparseable."""
++    import shlex
++    try:
++        return shlex.split(command or "", comments=True, posix=True)
++    except ValueError:
++        return None
++
++
++def _git_invocation(command: str):
++    """(subcommand, remaining_tokens) of the first git call, else (None, []).
++
++    Skips git global options that take a value (`-C dir`, `-c k=v`,
++    `--git-dir=…`) so `git -C <repo> commit` is recognized as `commit`, and
++    similarly `git --no-pager push`.
++    """
++    toks = _shell_tokens(command)
++    if toks is None:
++        toks = (command or "").split()
++    for _i, _t in enumerate(toks):
++        if str(_t).rsplit("/", 1)[-1] != "git":
++            continue
++        _j = _i + 1
++        while _j < len(toks):
++            _tok = toks[_j]
++            if _tok in _GIT_VALUE_FLAGS:
++                _j += 2
++                continue
++            if str(_tok).startswith("-"):
++                _j += 1
++                continue
++            return str(_tok).lower(), toks[_j + 1:]
++        return None, []
++    return None, []
++
++
++def _attestation_payload(data: dict) -> str:
++    import json as _json_a
++    return _json_a.dumps({k: data.get(k) for k in _ATTESTATION_FIELDS},
++                         sort_keys=True, separators=(",", ":"), ensure_ascii=False)
++
++
++def _normalize_guard_session(session_id) -> str:
++    """Stable per-session identity for guard purposes.
++
++    Falls back to the process identity when the caller has no session id, so a
++    token can never float free of the process that minted it.
++    """
++    import os as _os2
++    _s = str(session_id or "").strip()
++    return _s or "pid:%d" % _os2.getpid()
++
++
++def _guard_home(environ=None):
++    import os as _os3
++    from pathlib import Path as _Path3
++    _env = environ if environ is not None else _os3.environ
++    return _Path3(_env.get("HERMES_HOME", str(_Path3.home() / ".hermes")))
++
++
++def _attestation_path(session_id: str, environ=None):
++    from pathlib import Path as _Path4
++    import re as _re4
++    _sid = _re4.sub(r"[^A-Za-z0-9_.:-]", "_", session_id or "unbound")
++    return _Path4(_guard_home(environ)) / "state" / _ATTESTATION_DIRNAME / (_sid + ".json")
++
++
++def _controller_skill_dir(environ=None) -> str:
++    """Absolute path of the deployed controller skill directory, or ""."""
++    from pathlib import Path as _Path_c
++    try:
++        return str((_Path_c(_guard_home(environ)) / "skills" / "software-development"
++                    / "claw-inspired-operator").resolve())
++    except (OSError, RuntimeError):
++        return ""
++
++
++def _record_controller_attestation(skill_name, session_id, environ=None, skill_path="") -> bool:
++    """Observe an actual controller-skill load and attest it for this session.
++
++    Written by the platform (this process) only, and HMAC-signed with the guard
++    key: a plain JSON file dropped into the attestation directory (a Hermes-
++    managed, guard-exempt path) is therefore worthless.
++    """
++    import json as _json5
++    import os as _os5
++    import hmac as _hmac5
++    import hashlib as _hashlib5
++    from pathlib import Path as _Path5
++    from datetime import datetime as _dt5, timezone as _tz5
++    if str(skill_name or "").strip().lower() not in _CONTROLLER_SKILL_NAMES:
++        return False
++    if not session_id:
++        return False
++    _secret = _workflow_guard_secret(environ)
++    if not _secret:
++        return False
++    # Only the REAL controller directory counts. A look-alike skill (even with
++    # matching frontmatter name/path suffix) must not attest.
++    _expected_dir = _controller_skill_dir(environ)
++    try:
++        _abs_dir = str(_Path5(skill_path).resolve()) if skill_path else ""
++    except (OSError, RuntimeError):
++        return False
++    if not _expected_dir or _abs_dir != _expected_dir:
++        return False
++    try:
++        _p = _attestation_path(session_id, environ)
++        _p.parent.mkdir(parents=True, exist_ok=True)
++        _data = {
++            "session_id": session_id,
++            "skill": str(skill_name).strip(),
++            "attested_at": _dt5.now(_tz5.utc).isoformat(),
++            "pid": str(_os5.getpid()),
++            "skill_path": _abs_dir,
++        }
++        _data["sig"] = _hmac5.new(_secret, _attestation_payload(_data).encode(),
++                                  _hashlib5.sha256).hexdigest()
++        _p.write_text(_json5.dumps(_data, indent=2))
++        return True
++    except OSError:
++        return False
++
++
++def _attestation_block_reason(session_id: str, environ=None) -> str | None:
++    """None when this session has a fresh, signed controller-load attestation."""
++    import json as _json6
++    import os as _os6
++    import math as _math6
++    import hmac as _hmac6
++    import hashlib as _hashlib6
++    from datetime import datetime as _dt6, timezone as _tz6
++    _env6 = environ if environ is not None else _os6.environ
++    _secret = _workflow_guard_secret(_env6)
++    if not _secret:
++        return "lane_event_controller_not_loaded"
++    try:
++        _data = _json6.loads(_attestation_path(session_id, _env6).read_text())
++    except (OSError, ValueError):
++        return "lane_event_controller_not_loaded"
++    if not isinstance(_data, dict) or set(_data) != set(_ATTESTATION_FIELDS) | {"sig"}:
++        return "lane_event_controller_not_loaded"
++    if any(not isinstance(_data[k], str) for k in _ATTESTATION_FIELDS):
++        return "lane_event_controller_not_loaded"
++    _expected = _hmac6.new(_secret, _attestation_payload(_data).encode(),
++                           _hashlib6.sha256).hexdigest()
++    if len(_data["sig"]) != 64 or not _hmac6.compare_digest(_expected, _data["sig"]):
++        return "lane_event_controller_not_loaded"
++    if _data["session_id"] != session_id:
++        return "lane_event_controller_not_loaded"
++    _expected_dir = _controller_skill_dir(_env6)
++    if not _expected_dir or str(_data["skill_path"]) != _expected_dir:
++        return "lane_event_controller_not_loaded"
++    try:
++        _ts = _dt6.fromisoformat(_data["attested_at"])
++        if _ts.tzinfo is None:
++            raise ValueError("naive")
++    except (ValueError, TypeError):
++        return "lane_event_controller_not_loaded"
++    try:
++        _max_h = float(_env6.get("TOOL_GUARD_ATTESTATION_MAX_AGE_HOURS",
++                                 str(_DEFAULT_ATTESTATION_MAX_AGE_HOURS)))
++    except (TypeError, ValueError):
++        return "lane_event_controller_not_loaded"
++    if not _math6.isfinite(_max_h) or _max_h <= 0:
++        return "lane_event_controller_not_loaded"
++    if (_dt6.now(_tz6.utc) - _ts).total_seconds() > _max_h * 3600:
++        return "lane_event_controller_attestation_stale"
++    return None
++
++
++def _lane_event_signed(data: dict, secret) -> dict:
++    """Re-sign a lane_event with the canonical schema-2 payload."""
++    import hmac as _hmac7
++    import hashlib as _hashlib7
++    _out = dict(data)
++    _out["sig"] = _hmac7.new(secret, _lane_event_signable_payload(_out).encode(),
++                             _hashlib7.sha256).hexdigest()
++    return _out
++
++
++def _stamp_lane_event_session(function_name, function_args, session_id, environ=None,
++                              cwd_hint=None) -> bool:
++    """Bind a freshly recorded lane_event to the session that ran `record`.
++
++    The session id is NOT a secret (the model can read its own
++    HERMES_SESSION_ID), so this is deliberately not about secrecy: it prevents a
++    token from being bound to a session the caller is not actually running in,
++    which is what defeats replay of another session's/model's token. Only a
++    PURE, successful record invocation is stamped, and an existing binding is
++    never overwritten.
++    """
++    import json as _json8
++    import os as _os8
++    from pathlib import Path as _Path8
++
++    _parsed = _parse_guard_invocation(function_name, function_args,
++                                      environ if environ is not None else _os8.environ)
++    if not _parsed or _parsed.get("subcommand") != "record":
++        return False
++    _env = environ if environ is not None else _os8.environ
++    _secret = _workflow_guard_secret(_env)
++    if not _secret:
++        return False
++    _cmd = str(function_args.get("command") or function_args.get("code") or "")
++    _hint = _Path8(cwd_hint or _os8.getcwd())
++
++    _candidates = []
++    _toks = _shell_tokens(_cmd) or []
++    for _i, _tok in enumerate(_toks):
++        if _tok in {"--cwd", "--project-root", "--root"} and _i + 1 < len(_toks):
++            _candidates.append(_toks[_i + 1])
++        elif _tok.startswith(("--cwd=", "--project-root=", "--root=")):
++            _candidates.append(_tok.split("=", 1)[1])
++    _candidates.extend(str(p) for p in _terminal_dir_hints(_cmd))
++    _candidates.append(str(_hint))
++
++    _resolved = []
++    for _c in _candidates:
++        try:
++            _p = _Path8(_c).expanduser()
++            _resolved.append(_p if _p.is_absolute() else (_hint / _p))
++        except (OSError, RuntimeError):
++            continue
++
++    _root = None
++    for _c in _resolved:
++        for _p in [_c] + list(_c.parents):
++            if (_p / ".hermes" / "state").is_dir():
++                _root = _p
++                break
++        if _root is not None:
++            break
++
++    # Last resort: locate the token by its own project_root field.
++    if _root is None:
++        for _c in _resolved:
++            for _p in [_c] + list(_c.parents):
++                _cand = _p / ".hermes" / "state" / "lane_event.json"
++                if _cand.is_file():
++                    _root = _p
++                    break
++            if _root is not None:
++                break
++    if _root is None:
++        return False
++
++    _path = _root / ".hermes" / "state" / "lane_event.json"
++    try:
++        _data = _json8.loads(_path.read_text())
++    except (OSError, ValueError):
++        return False
++    if not isinstance(_data, dict) or not _lane_event_signature_valid(_data, _secret):
++        return False
++    _sid = _normalize_guard_session(session_id)
++    if str(_data.get("session_id") or "").strip():
++        # Never rewrite an existing binding: doing so let a session that merely
++        # ran a *failed* record adopt another session's still-valid token.
++        return _data.get("session_id") == _sid
++    _data["session_id"] = _sid
++    try:
++        _tmp = _path.with_suffix(".json.tmp")
++        _tmp.write_text(_json8.dumps(_lane_event_signed(_data, _secret), indent=2))
++        _tmp.replace(_path)
++    except OSError:
++        return False
++    return True
++
++
++def _is_high_impact_call(function_name: str, function_args: dict) -> bool:
++    import re as _re9
++    if function_name not in {"terminal", "execute_code"}:
++        return False
++    _norm = _normalize_for_matching(str(function_args.get("command") or function_args.get("code") or ""))
++    for _variant in _command_variants(function_name, function_args):
++        _sub, _rest = _git_invocation(_variant)
++        if _sub == "tag":
++            # `git tag -l/--list/-n/-v` and bare `git tag` only list; anything
++            # else creates, moves or deletes a tag.
++            _args = [str(a) for a in _rest]
++            _listing = not _args or any(
++                a in {"-l", "--list", "-n", "--contains", "--no-contains", "-v", "--verify"}
++                or a.startswith(("-n", "--list=")) for a in _args)
++            if _listing and not any(a.startswith(("-d", "-a", "-m", "-f", "-s", "-u", "--delete"))
++                                    for a in _args):
++                continue
++        if _sub in _GIT_HIGH_IMPACT_SUBCOMMANDS:
++            return True
++        # An unrecognised subcommand is most likely a user alias, whose definition
++        # the guard cannot see (`alias.ci = commit -n`) — treat it as high impact.
++        if _sub and _sub not in _GIT_KNOWN_SUBCOMMANDS:
++            return True
++    if _re9.search(_SHELL_HIGH_IMPACT_RE, _norm):
++        return True
++    # Shell wrappers (`sh -c '…'`) and list forms (`['git','commit']`) hide the
++    # subcommand from token parsing; fall back to a bounded text match.
++    if _re9.search(
++            r"(?i)\bgit\b[\s'\",\[\]()]{0,10}(?:commit|push|merge|rebase|cherry-pick)\b", _norm):
++        return True
++    if _re9.search(r"(?i)\bgit\b[\s'\",\[\]()]{0,10}tag\b", _norm):
++        # `git tag`, `git tag -l/--list/-n/-v/--contains` only list; a tag with
++        # create/delete flags is high impact.
++        _destructive = _re9.search(
++            r"(?i)\btag\b[^\n;|&]{0,24}(?:-d\b|-D\b|-a\b|-m\b|-f\b|-s\b|-u\b|--delete|--force)", _norm)
++        _listing = _re9.search(
++            r"(?i)\btag\b(?:\s*$|\s+(?:-l\b|--list|-n\b|-n\d+\b|-v\b|--verify|--contains|--no-contains))",
++            _norm)
++        return bool(_destructive) or not bool(_listing)
++    return False
++
++
++def _command_variants(function_name: str, function_args: dict) -> list:
++    """The command text plus quoted payloads inside it (shell -c, eval, strings)."""
++    import re as _re_c
++    _text = str(function_args.get("command") or function_args.get("code") or "")
++    _out = [_text]
++    for _m in _re_c.finditer(r"(['\"])(.{1,400}?)\1", _text):
++        _inner = _m.group(2)
++        if "git" in _inner.lower() or "hook" in _inner.lower() or "commit" in _inner.lower():
++            _out.append(_inner)
++    return _out
++
++
++def _is_git_hook_path(target) -> bool:
++    """True for a path that rewrites git/husky hook wiring."""
++    _s = str(target).replace("\\", "/")
++    return "/.git/hooks" in _s or "/.husky" in _s or _s.endswith("/.git/config")
++
++
++# Name-based protection: a path that merely CONTAINS one of these components
++# under the Hermes home is refused even if the resolution base was wrong
++# (relative paths, `$VAR`, or a joined token). Failing safe by name matters more
++# than exact-path precision here: a missed delete destroys the trust root.
++_PROTECTED_GUARD_BASENAMES = (
++    "workflow_guard.key", "tool-guard.py", "lane_event.audit.jsonl",
++)
++_PROTECTED_GUARD_DIRNAMES = (
++    "controller_attestation", "claw-inspired-operator",
++)
++
++
++def _is_protected_guard_artifact(target, environ=None) -> bool:
++    """True for guard/controller/key artifacts that must not be silently rewritten.
++
++    Case-insensitive comparison (APFS/HFS+ fold case, so `Tool-Guard.py` and
++    `State/…` hit the same file), inode identity for the file artifacts (so a
++    hard link to the signing key is caught), and a name-based rule so a
++    mis-resolved relative path still fails safe.
++    """
++    import os as _os_p
++    from pathlib import Path as _Path_p
++    _env_p = environ if environ is not None else _os_p.environ
++    try:
++        _s = str(_Path_p(str(target)).expanduser().resolve()).casefold()
++    except (OSError, RuntimeError):
++        return False
++    if any(_s.endswith(_suffix.casefold()) for _suffix in _PROTECTED_GUARD_SUFFIXES):
++        return True
++    try:
++        _home = _Path_p(_env_p.get("HERMES_HOME", str(_Path_p.home() / ".hermes"))).resolve()
++    except (OSError, RuntimeError):
++        return False
++    _home_s = str(_home).casefold()
++    # Directory prefixes match the directory itself (no trailing slash needed,
++    # so `rm -rf <state>/controller_attestation` cannot slip past).
++    for _d in _PROTECTED_GUARD_DIRS:
++        _d_s = _home_s + _d.casefold()
++        if _s == _d_s or _s.startswith(_d_s + "/"):
++            return True
++    # Name-based rule: any path under the Hermes home (or any .hermes tree, which
++    # covers per-profile deployments) whose component names match.
++    _under_hermes = _s.startswith(_home_s + "/") or "/.hermes/" in _s
++    if _under_hermes:
++        _parts = _s.split("/")
++        if any(_p in _PROTECTED_GUARD_DIRNAMES for _p in _parts):
++            return True
++        if any(_p in _PROTECTED_GUARD_BASENAMES for _p in _parts):
++            return True
++    try:
++        _user_home = str(_Path_p.home().resolve()).casefold()
++    except (OSError, RuntimeError):
++        _user_home = ""
++    if _user_home:
++        for _rel in _PROTECTED_HOME_PATHS:
++            _p_s = _user_home + "/" + _rel.casefold()
++            if _s == _p_s or _s.startswith(_p_s + "/"):
++                return True
++    try:
++        _st = _os_p.stat(str(target))
++        _ident = (_st.st_dev, _st.st_ino)
++    except OSError:
++        return False
++    for _rel in _PROTECTED_GUARD_FILES:
++        try:
++            _probe = _os_p.stat(str(_home) + _rel)
++        except OSError:
++            continue
++        if (_probe.st_dev, _probe.st_ino) == _ident:
++            return True
++    return False
++
++
++def _absolute_paths_in_text(text: str) -> list:
++    """Every absolute path-looking token in arbitrary text (shell, Python, JSON).
++
++    Used as a path-agnostic backstop: parsing a Python arguments list with shlex
++    produced one joined token and hid the paths inside it.
++    """
++    import re as _re_ap
++    _out = []
++    for _m in _re_ap.finditer(r"""['"]?(/[\w.@%+\-/]{2,})['"]?""", str(text or "")):
++        _p = _m.group(1).rstrip("/.,;:")
++        if _p and _p not in _out:
++            _out.append(_p)
++    return _out
++
++
++def _shell_var_map(tokens) -> dict:
++    """Simple `VAR=value` assignments in a command (covers `F=x; rm -rf "$F"`)."""
++    import re as _re_sv
++    _vars = {}
++    for _t in tokens:
++        _m = _re_sv.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)=(.*)", str(_t))
++        if _m:
++            _vars[_m.group(1)] = _m.group(2).strip("\"'")
++    return _vars
++
++
++def _expand_shell_vars(text: str) -> str:
++    """Substitute locally-assigned `$VAR`/`${VAR}` in a command (best effort).
++
++    `T=<managed project>; rm -rf "$T/src"` hid the target behind a variable and
++    resolved to nothing. Unknown variables are left untouched.
++    """
++    import shlex as _shlex_x
++    _text = str(text or "")
++    try:
++        _toks = _shlex_x.split(_text, comments=False)
++    except ValueError:
++        _toks = _text.split()
++    for _k, _v in _shell_var_map(_toks).items():
++        _text = _text.replace("${" + _k + "}", _v).replace("$" + _k, _v)
++    return _text
++
++
++def _protected_artifact_in_command(command: str, cwd: str, environ=None) -> str:
++    """Return the first protected artifact path named ANYWHERE in a command.
++
++    Path-agnostic and fail-safe on purpose: the extension whitelist used by the
++    write-target resolver never matches `.key` files or extension-less
++    directories, and a relative path must be resolved against every base the
++    command establishes (`cd`, `-C`, workdir) — not just the calling cwd.
++    `VAR=value` assignments are expanded so `F=dir; rm -rf "$F"` is caught.
++    """
++    import os as _os_c
++    import re as _re_c
++    import shlex as _shlex_c
++    from pathlib import Path as _Path_c
++    _text = _expand_shell_vars(_normalize_for_matching(str(command or "")))
++    try:
++        _toks = _shlex_c.split(_text, comments=False)
++    except ValueError:
++        _toks = _text.split()
++    _bases = [_Path_c(cwd or _os_c.getcwd())]
++    for _h in _terminal_dir_hints(_text):
++        if _h not in _bases:
++            _bases.append(_h)
++    _cands = []
++    for _tok in _toks:
++        _t = _tok.strip("\"'")
++        _t = _re_c.sub(r"^[A-Za-z_][A-Za-z0-9_]*=(.*)$", r"\1", _t)
++        _t = _re_c.sub(r"^--?[\w-]+=(.*)$", r"\1", _t)
++        _t = _t.strip("\"'")
++        if not _t or _t.startswith("-"):
++            continue
++        if "/" in _t or _t.startswith(("~", ".")):
++            _cands.append(_t)
++    _cands.extend(_absolute_paths_in_text(_text))
++    for _c in _cands:
++        for _base in [None] + _bases:
++            try:
++                _p = _Path_c(_c).expanduser()
++                if not _p.is_absolute():
++                    if _base is None:
++                        continue
++                    _p = _base / _p
++                _p = _p.resolve()
++            except (OSError, RuntimeError):
++                continue
++            if _is_protected_guard_artifact(str(_p), environ):
++                return str(_p)
++    return ""
++
++
++def _parse_guard_invocation(function_name: str, function_args: dict, environ=None):
++    """Parse a PURE, single sanctioned `tool-guard.py <sub>` invocation.
++
++    Returns {"script":…, "subcommand":…} only when the whole command is exactly
++    that call, the script is a real file inside this Hermes home, and the
++    subcommand mints/validates tokens.  Anything with shell metacharacters,
++    comments, chains, pipes, redirections, `-c`/`-m`, or a look-alike script
++    elsewhere on disk returns None.
++
++    The earlier whole-string `fragment in command` test was a universal
++    backdoor: `rm -rf src # …/tool-guard.py status` counted as "sanctioned".
++    """
++    from pathlib import Path as _Path_g
++    if function_name not in {"terminal", "execute_code"}:
++        return None
++    _raw = str(function_args.get("command") or function_args.get("code") or "").strip()
++    if not _raw or "\n" in _raw:
++        return None
++    _toks = _shell_tokens(_raw)   # comments=True strips trailing `# …`
++    if not _toks:
++        return None
++    if any(_tok in _SHELL_OPERATOR_TOKENS for _tok in _toks):
++        return None
++    if any(set(_tok) & set("|;&<>`$") for _tok in _toks):
++        return None
++    _i = 0
++    while (_i < len(_toks) and "=" in _toks[_i] and not _toks[_i].startswith("-")
++           and _toks[_i].split("=", 1)[0].isidentifier()):
++        _i += 1
++    if _i >= len(_toks):
++        return None
++    _prog = _Path_g(_toks[_i]).name
++    if not (_prog.startswith("python") or _prog == "py"):
++        return None
++    _i += 1
++    while _i < len(_toks) and _toks[_i].startswith("-"):
++        if _toks[_i] in {"-c", "-m"}:
++            return None
++        _i += 1
++    if _i >= len(_toks):
++        return None
++    try:
++        _script_p = _Path_g(_toks[_i]).expanduser().resolve()
++    except (OSError, RuntimeError):
++        return None
++    _script = str(_script_p)
++    if not _script.endswith("/" + _SANCTIONED_GUARD_SCRIPT_FRAGMENT):
++        return None
++    # Authenticity: the script must be a real file inside THIS Hermes home
++    # (`<HERMES_HOME>/skills/…` for the live pack, `<profile>/skills/…` for a
++    # profile). A model-authored look-alike under /tmp must not inherit the
++    # token-minting exemption.
++    try:
++        _home = str(_guard_home(environ).resolve())
++    except (OSError, RuntimeError):
++        return None
++    if not _script.startswith(_home + "/"):
++        return None
++    if not _script_p.is_file():
++        return None
++    _sub = _toks[_i + 1].lower() if _i + 1 < len(_toks) else ""
++    if _sub not in _GUARD_SCRIPT_SUBCOMMANDS:
++        return None
++    return {"script": _script, "subcommand": _sub}
++
++
++def _is_sanctioned_guard_invocation(function_name: str, function_args: dict, environ=None) -> bool:
++    """TRUE only for the token-free subset (engage/record/status)."""
++    _parsed = _parse_guard_invocation(function_name, function_args, environ)
++    return bool(_parsed) and _parsed.get("subcommand") in _SANCTIONED_GUARD_SUBCOMMANDS
++
++
++def _terminal_dir_hints(command: str) -> list:
++    """Directories a command explicitly targets (`cd`, `-C`, `--cwd`, `env -C`).
++
++    Parsed from a shlex token stream so quoted forms (`cd "<proj>"`, `'cd <p>'`,
++    `sh -c 'cd "<proj>" && …'`) and chained forms (`&& cd <proj>`) are all seen;
++    a regex over the raw string missed them, which let `cd "<proj>" && git
++    commit` resolve to no root at all.
++    """
++    import re as _re_h
++    import shlex as _shlex_h
++    from pathlib import Path as _Path_h
++    _DIR_FLAGS = {"-C", "--git-dir", "--directory", "--project-root", "--cwd",
++                  "--work-tree", "--repo", "--root"}
++    _out = []
++    _raw = str(command or "")
++    _variants = [_raw]
++    for _m in _re_h.finditer(r"""(['"])(.{1,600}?)\1""", _raw):
++        _variants.append(_m.group(2))
++    for _variant in _variants:
++        try:
++            _toks = _shlex_h.split(_variant, comments=False)
++        except ValueError:
++            _toks = str(_variant).split()
++        for _i, _t in enumerate(_toks):
++            _bare = _t.strip("\"'")
++            _val = ""
++            if _bare in _DIR_FLAGS or _bare == "cd":
++                _val = _toks[_i + 1] if _i + 1 < len(_toks) else ""
++            elif "=" in _bare and _bare.split("=", 1)[0] in _DIR_FLAGS:
++                _val = _bare.split("=", 1)[1]
++            _val = str(_val).strip("\"'")
++            if _val and not _val.startswith("-"):
++                _out.append(_val)
++    _resolved = []
++    for _p in _out:
++        try:
++            _rp = _Path_h(_p).expanduser().resolve()
++        except (OSError, RuntimeError):
++            continue
++        if _rp not in _resolved:
++            _resolved.append(_rp)
++    return _resolved
++
++
++def _is_no_verify_prefix(tok: str) -> bool:
++    """git accepts any unambiguous prefix of --no-verify (`--no-veri`, `--no-v`…)."""
++    _t = str(tok or "").lower().rstrip("=")
++    return len(_t) >= len("--no-v") and "--no-verify".startswith(_t)
++
++
++def _hook_bypass_requested(function_name: str, function_args: dict) -> bool:
++    """True for any way of skipping the L2 pre-commit gate.
++
++    Covers `--no-verify` and every prefix git accepts (`--no-verif`, `--no-v`),
++    `git commit -n` / bundled `-nm`, `core.hooksPath` (inline, `git config`,
++    `GIT_CONFIG_*` env), HUSKY toggles (`HUSKY=0`, `HUSKY_SKIP_HOOKS`), writing
++    or deleting `.git/hooks`/`.husky` (relative or absolute), `git config
++    alias.*` carrying hook-dodging flags, and all of it hidden inside a
++    `sh -c '…'` payload or a `['git','commit']` argument list.
++    """
++    import re as _re11
++    if function_name not in {"terminal", "execute_code"}:
++        return False
++    _norm = _normalize_for_matching(
++        str(function_args.get("command") or function_args.get("code") or ""))
++    _low = _norm.lower()
++    if "hookspath" in _low:
++        return True
++    # HUSKY=0 disables hooks (HUSKY=1 ENABLES them — must not be blocked).
++    if _re11.search(r"(?i)\bhusky\S*\s*=\s*(?:0|false|null)\b|husky_skip_hooks|skip_?husky", _low):
++        return True
++    # Whole GIT_CONFIG_* family: GLOBAL/SYSTEM/NOSYSTEM/PARAMETERS/COUNT/KEY_n
++    # all let a model point git at a config that swaps core.hooksPath.
++    if _re11.search(r"(?i)\bgit_config_[a-z0-9_]*\b", _low):
++        return True
++    if _re11.search(r"(?i)include\.path|includeif\.|--config-env\b", _low):
++        return True
++    # Relative OR absolute hook paths, and deletions of them.
++    if _re11.search(r"(?i)(?:^|[\s;|&/])\.git/hooks\b|(?:^|[\s;|&/])\.husky\b", _low):
++        return True
++    if _re11.search(r"(?i)os\.(?:remove|unlink|rmdir)\s*\(\s*['\"][^'\"]*\.git/hooks", _low):
++        return True
++    for _variant in _command_variants(function_name, function_args):
++        _sub, _rest = _git_invocation(_variant)
++        for _tok in _rest:
++            if _is_no_verify_prefix(str(_tok)):
++                return True
++        if _sub in {"commit", "push", "tag", "merge", "rebase", "cherry-pick"}:
++            for _tok in _rest:
++                _s = str(_tok)
++                if _sub == "commit" and not _s.startswith("--") and _re11.fullmatch(r"-[A-Za-z]*n[A-Za-z]*", _s):
++                    return True
++        if _sub == "config":
++            _joined = " ".join(str(t) for t in _rest).lower()
++            if "hookspath" in _joined:
++                return True
++            # `alias.ci 'commit -n'` keeps its value as ONE shlex token, so the
++            # flag has to be found inside the joined text.
++            if _re11.search(r"\balias\.", _joined) and (
++                    _re11.search(r"(?:^|\s)-[a-z]*n[a-z]*(?:\s|$)", _joined)
++                    or "--no-v" in _joined):
++                return True
++    # Argument-list / exec forms: ['git','commit','-n'] / ["git","--no-verify", …]
++    if _re11.search(r"(?i)\bgit\b[\s'\",\[\]()]{0,10}commit\b[\s'\",\[\]()]{0,14}-[A-Za-z]*n[A-Za-z]*\b", _norm):
++        return True
++    if _re11.search(r"(?i)\bgit\b[\s'\",\[\]()]{0,10}(?:commit|push|tag)\b[\s'\",\[\]()]{0,24}--no-v", _norm):
++        return True
++    return False
++
++
++def _no_verify_waiver_valid(project_root, environ=None) -> bool:
++    """A short-lived signed waiver is the only way past the hook-bypass block."""
++    import json as _json12
++    import hmac as _hmac12
++    import hashlib as _hashlib12
++    from pathlib import Path as _Path12
++    from datetime import datetime as _dt12, timezone as _tz12
++
++    _env = environ if environ is not None else _dict_environ()
++    _secret = _workflow_guard_secret(_env)
++    if not _secret:
++        return False
++    _path = _Path12(project_root) / ".hermes" / "state" / _NO_VERIFY_WAIVER_FILE
++    try:
++        _data = _json12.loads(_path.read_text())
++    except (OSError, ValueError):
++        return False
++    _fields = {"version", "kind", "project_root", "reason", "created_at", "expires_at", "sig"}
++    if not isinstance(_data, dict) or set(_data) != _fields:
++        return False
++    _payload = _json12.dumps({k: _data[k] for k in sorted(_fields - {"sig"})},
++                             sort_keys=True, separators=(",", ":"), ensure_ascii=False)
++    _expected = _hmac12.new(_secret, _payload.encode(), _hashlib12.sha256).hexdigest()
++    if not _hmac12.compare_digest(_expected, str(_data["sig"])):
++        return False
++    if _data.get("version") != "1" or _data.get("kind") != "no-verify":
++        return False
++    if str(_Path12(str(_data["project_root"])).resolve()) != str(_Path12(project_root).resolve()):
++        return False
++    try:
++        _exp = _dt12.fromisoformat(str(_data["expires_at"]))
++        if _exp.tzinfo is None:
++            return False
++    except (ValueError, TypeError):
++        return False
++    return _dt12.now(_tz12.utc) < _exp
++
++
++def _dict_environ():
++    import os as _os13
++    return _os13.environ
++
++
++def _check_lane_event_token(token_path, project_root, guard_secret, *, session_id=None,
++                            max_age_seconds=None, environ=None) -> dict | None:
+     """Validate schema, HMAC, engagement, project and TTL consistently.
+ 
+     An engagement proves a local engage API call, NOT platform skill-loading
+@@ -1359,6 +2197,8 @@ def _check_lane_event_token(token_path, project_root, guard_secret) -> dict | No
+     from pathlib import Path as _Path
+     from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+ 
++    _env = environ if environ is not None else _os.environ
++
+     def blocked(reason, detail):
+         return {"error": "WORKFLOW GUARD BLOCKED — " + detail +
+                 " Re-issue through engage -> record (legacy tokens are not auto-migrated).",
+@@ -1397,6 +2237,28 @@ def _check_lane_event_token(token_path, project_root, guard_secret) -> dict | No
+             return blocked("lane_event_project_root_mismatch", "lane_event project_root mismatch.")
+     except (OSError, ValueError, TypeError):
+         return blocked("lane_event_project_root_mismatch", "lane_event project_root invalid.")
++
++    # L1.5b — session binding. The platform (not the model's script) stamps the
++    # session id right after `record` executes, so a token minted by another
++    # session, another model or an earlier day cannot authorize this one.
++    if session_id is not None:
++        _bound_session = str(_data.get("session_id") or "")
++        if not _bound_session:
++            return blocked(
++                "lane_event_session_missing",
++                "lane_event carries no platform-stamped session id; run engage -> record from this session.")
++        if _bound_session != str(session_id):
++            return blocked(
++                "lane_event_session_mismatch",
++                "lane_event was issued to a different session; run engage -> record from this session.")
++
++        # L1.5b — controller attestation. A token is inert until the calling
++        # session actually loaded the execution controller.
++        _attest_reason = _attestation_block_reason(str(session_id), _env)
++        if _attest_reason:
++            return blocked(
++                _attest_reason,
++                "load the execution controller first: skill_view(name='claw-inspired-operator').")
+     try:
+         _ts = _dt.fromisoformat(_data["recorded_at"])
+         if _ts.tzinfo is None:
+@@ -1404,15 +2266,20 @@ def _check_lane_event_token(token_path, project_root, guard_secret) -> dict | No
+     except (ValueError, TypeError):
+         return blocked("lane_event_invalid", "recorded_at must be a timezone-aware ISO timestamp.")
+     try:
+-        max_hours = float(_os.environ.get("TOOL_GUARD_MAX_AGE_HOURS", "6"))
+-        if not _math.isfinite(max_hours) or max_hours <= 0:
++        if max_age_seconds is not None:
++            _max_age = float(max_age_seconds)
++        else:
++            # Literal default (not the module constant) keeps this function
++            # self-contained for the AST-based regression harness.
++            _max_age = float(_env.get("TOOL_GUARD_MAX_AGE_HOURS", "1")) * 3600.0
++        if not _math.isfinite(_max_age) or _max_age <= 0:
+             raise ValueError("positive finite TTL required")
+     except (ValueError, TypeError, OverflowError):
+         return blocked("lane_event_invalid", "TOOL_GUARD_MAX_AGE_HOURS must be positive and finite.")
+     age = (_dt.now(_tz.utc) - _ts).total_seconds()
+     if age < -300:
+         return blocked("lane_event_future", "lane_event recorded_at is in the future (>5m skew).")
+-    if age > max_hours * 3600:
++    if age > _max_age:
+         return blocked("lane_event_stale", "lane_event stale (TTL exceeded).")
+     return None
+ 
+@@ -1438,6 +2305,33 @@ _READONLY_COMMAND_PREFIXES = (
+     "npm --version", "pip --version", "pip3 --version", "git --version",
+ )
+ 
++# R7 soundness: a whitelisted verb is read-only ONLY for these argument shapes.
++# `find . -delete`, `git branch -D`, `git remote add`, `git tag -d`, `date -s`
++# are all writes performed by an "allowlisted" command; unknown flags on a
++# whitelisted verb fail closed.
++_READONLY_FORBIDDEN_FLAGS = {
++    "find": ("-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint",
++             "-fprint0", "-fprintf", "-fls"),
++    "date": ("-s", "--set"),
++    "hostname": ("-s", "--set"),
++    "git branch": ("-d", "-D", "-m", "-M", "-f", "--delete", "--move", "--force",
++                   "-c", "-C", "--copy", "--edit-description", "-u",
++                   "--set-upstream-to", "--unset-upstream"),
++    "git tag": ("-d", "-a", "-m", "-F", "-f", "-s", "-u", "--delete", "--force",
++                "--annotate", "--sign", "--file"),
++    "git stash": ("push", "pop", "apply", "drop", "clear", "save", "create", "store"),
++    "git reflog": ("expire", "delete"),
++    "git worktree": ("add", "remove", "prune", "move", "repair"),
++    "git submodule": ("add", "update", "deinit", "set-url", "sync"),
++    "git config": ("--add", "--unset", "--unset-all", "--replace-all",
++                   "--rename-section", "--remove-section"),
++    "git remote": ("add", "remove", "rm", "rename", "set-url", "set-head",
++                   "prune", "update", "set-branches"),
++    "git show": ("--output",),
++    "git diff": ("--output",),
++    "git log": ("--output",),
++}
++
+ 
+ def _is_readonly_terminal_command(command: str) -> bool:
+     """R7: True only when the command is provably read-only.
+@@ -1468,23 +2362,55 @@ def _is_readonly_terminal_command(command: str) -> bool:
+ 
+ 
+ def _is_readonly_single(cmd: str) -> bool:
+-    """R7 helper: True when a single sub-command (no &&/;/|) is allowlisted."""
++    """R7 helper: True when a single sub-command (no &&/;/|) is allowlisted.
++
++    The verb alone is not enough: `find … -delete`, `git branch -D`, `git remote
++    add`, `git tag -d`, `date -s` and `git config --unset` all write, so those
++    argument shapes (and any `env VAR=x cmd` wrapper) are refused.
++    """
+     _c = cmd.strip()
+     if not _c:
+         return True
++    import re as _re_r
++    _c = _re_r.sub(r'^(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)+', '', _c).lstrip()
+     for _prefix in _READONLY_COMMAND_PREFIXES:
+-        if _c == _prefix or _c.startswith(_prefix + " "):
+-            return True
++        if not (_c == _prefix or _c.startswith(_prefix + " ")):
++            continue
++        _rest = _c[len(_prefix):].split()
++        _forbidden = _READONLY_FORBIDDEN_FLAGS.get(_prefix, ())
++        for _arg in _rest:
++            if _arg in _forbidden or any(_arg.startswith(_f + "=") for _f in _forbidden
++                                         if _f.startswith("--")):
++                return False
++        # `env` with a trailing command (or `sh -c`) executes something else.
++        if _prefix == "env":
++            _skipped = 0
++            _i = 0
++            while _i < len(_rest):
++                _a = _rest[_i]
++                if _a == "-C":
++                    _i += 2
++                    continue
++                if _a.startswith("-") or _re_r.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", _a):
++                    _i += 1
++                    _skipped += 1
++                    continue
++                return False
++            if _skipped == 0 and _rest:
++                return False
++        return True
+     return False
+ 
+ 
+ def _evaluate_l15_guard(function_name: str, function_args: dict, cwd: str,
+-                        environ=None) -> dict | None:
++                        environ=None, session_id=None) -> dict | None:
+     """Evaluate the L1.5 tool guard for a single tool call (R1-R9).
+ 
+     Returns a block-message dict when the operation must be blocked, or None
+     when it is allowed.  `cwd` and `environ` are injected so the guard can be
+     exercised without a live Hermes process (see the red-team test harness).
++    `session_id` binds the authorization to the calling session (L1.5b): a
++    lane_event minted elsewhere never authorizes this one.
+     """
+     from pathlib import Path as _Path
+     import json as _json
+@@ -1492,6 +2418,63 @@ def _evaluate_l15_guard(function_name: str, function_args: dict, cwd: str,
+ 
+     _env = environ if environ is not None else _os.environ
+     _cwd = cwd or _os.getcwd()
++    _session = _normalize_guard_session(session_id)
++    _allow_pack_edit = str(_env.get("HERMES_WORKFLOW_GUARD_ALLOW_PACK_EDIT", "")).strip().lower() in {
++        "1", "true", "yes", "on"}
++
++    # L1.5b: invoking the pack's own guard script is how a token gets minted,
++    # so it must stay callable while no token exists — but only that exact
++    # script and only the sanctioned subcommands.  (Previously ANY
++    # `python3 <script under hermes home>` inherited this hole by accident.)
++    _guard_call = _parse_guard_invocation(function_name, function_args, _env)
++    if _guard_call and _guard_call.get("subcommand") in _SANCTIONED_GUARD_SUBCOMMANDS:
++        return None
++
++    # L1.5b: `skill_manage` writes THROUGH the tool (the guard never sees a
++    # path), so the protected artifacts must be matched by skill name here —
++    # otherwise patching the controller SKILL.md grants extra power.
++    if function_name == "skill_manage" and not _allow_pack_edit:
++        _sm_blob = " ".join(str(function_args.get(_k) or "") for _k in
++                            ("name", "file_path", "path", "skill_name")).lower()
++        _sm_action = str(function_args.get("action") or "").lower()
++        if (_sm_action in {"create", "patch", "write_file", "remove_file", "delete", "edit"}
++                and ("claw-inspired-operator" in _sm_blob or "tool-guard.py" in _sm_blob
++                     or "workflow_guard.key" in _sm_blob)):
++            return {
++                "error": (
++                    "WORKFLOW GUARD BLOCKED — protected guard artifact. "
++                    "skill_manage cannot modify the execution controller or the "
++                    "guard script. Use the pack installer/update path, or set "
++                    "HERMES_WORKFLOW_GUARD_ALLOW_PACK_EDIT=1 for deliberate pack "
++                    "maintenance."
++                ),
++                "blocked_by": "protected_guard_artifact",
++                "blocked_target": _sm_blob.strip()[:200],
++            }
++
++    # L1.5b: hook-dodging (git --no-verify / core.hooksPath) skips the L2 gate
++    # wholesale; it needs a short-lived signed waiver.
++    _hook_bypass = _hook_bypass_requested(function_name, function_args)
++
++    # L1.5b: high-impact operations must not ride a long-lived routine token.
++    _ttl = None
++    if _is_high_impact_call(function_name, function_args):
++        try:
++            _ttl = float(_env.get("TOOL_GUARD_COMMIT_MAX_AGE_MINUTES", "15")) * 60.0
++        except (TypeError, ValueError):
++            _ttl = 15.0 * 60.0
++
++    def _hook_bypass_block(root):
++        return {
++            "error": (
++                "WORKFLOW GUARD BLOCKED — hook bypass (--no-verify / hooksPath) "
++                "skips the L2 gate. Run the real gate, or mint a short-lived "
++                "waiver: python3.11 <pack>/scripts/tool-guard.py waive "
++                "--kind no-verify --minutes 30 --reason \"<why>\" --cwd <root>."
++            ),
++            "blocked_by": "no_verify_without_waiver",
++            "project_root": str(root) if root else "",
++        }
+ 
+     # ── Collect candidate write targets by tool type ──
+     _write_targets: list = []
+@@ -1505,7 +2488,36 @@ def _evaluate_l15_guard(function_name: str, function_args: dict, cwd: str,
+         _cmd = function_args.get("command", "")
+         if _cmd:
+             _t_cwd = function_args.get("workdir") or _cwd
+-            _write_targets = _resolve_terminal_write_targets(_cmd, _t_cwd)
++            # Expand locally-assigned variables first so `T=<proj>; rm -rf "$T/src"`
++            # is judged on what it actually touches.
++            _cmd_exp = _expand_shell_vars(_cmd)
++            # Path-agnostic protected-artifact scan: the extension whitelist in
++            # the write-target resolver never matches `.key` files or the
++            # extension-less attestation directory, so `rm <home>/state/
++            # workflow_guard.key` used to resolve to nothing and pass.
++            if not _allow_pack_edit:
++                _prot_hit = _protected_artifact_in_command(_cmd_exp, _t_cwd, _env)
++                # Invoking the guard script is not rewriting it: the sanctioned
++                # engage/record/status path (and the token-authorized waive) name
++                # that path on every call.
++                if _prot_hit and _guard_call and \
++                        str(_prot_hit).replace("\\", "/") == str(_guard_call.get("script") or ""):
++                    _prot_hit = ""
++                if _prot_hit:
++                    return {
++                        "error": (
++                            "WORKFLOW GUARD BLOCKED — protected guard artifact. "
++                            "The guard script, the controller SKILL.md, the signing "
++                            "key, the attestation directory and operator persistence "
++                            "files cannot be modified, moved or deleted by a tool "
++                            "call. Use the pack installer/update path, or set "
++                            "HERMES_WORKFLOW_GUARD_ALLOW_PACK_EDIT=1 in the operator "
++                            "environment for deliberate pack maintenance."
++                        ),
++                        "blocked_by": "protected_guard_artifact",
++                        "blocked_target": _prot_hit,
++                    }
++            _write_targets = _resolve_terminal_write_targets(_cmd_exp, _t_cwd)
+             # R7: allowlist flip.  When the command is NOT provably read-only
+             # AND none of its write targets land inside a managed project
+             # (this includes the case where the denylist found nothing, and
+@@ -1526,18 +2538,89 @@ def _evaluate_l15_guard(function_name: str, function_args: dict, cwd: str,
+                     if _any_managed:
+                         break
+                 if not _any_managed:
+-                    _cwd_p = _Path(_t_cwd).resolve()
+-                    for _p in [_cwd_p] + list(_cwd_p.parents):
+-                        if (_p / ".hermes").resolve() == _hermes_home_r7:
+-                            continue  # hermes home is not a project
+-                        if (_p / ".hermes" / "state").is_dir():
+-                            _write_targets = [_p]
++                    # Candidates in order: the call's cwd, then any directory the
++                    # command itself targets (`git -C <dir>`, `make -C <dir>`,
++                    # `--cwd <dir>`).  Without the hints, an unrelated cwd let
++                    # `git -C /managed/project commit` through unscoped.
++                    _cands = [_Path(_t_cwd).resolve()] + _terminal_dir_hints(_cmd)
++                    for _cand in _cands:
++                        _found = None
++                        for _p in [_cand] + list(_cand.parents):
++                            if (_p / ".hermes").resolve() == _hermes_home_r7:
++                                continue  # hermes home is not a project
++                            if (_p / ".hermes" / "state").is_dir():
++                                _found = _p
++                                break
++                        if _found is not None:
++                            _write_targets = [_found]
++                            break
++            # A non-sanctioned guard call (waive/lock/unlock/check/block) is
++            # authorized against the managed project its --cwd names; the script
++            # path itself is not a write target.
++            if _guard_call and _guard_call.get("subcommand") not in _SANCTIONED_GUARD_SUBCOMMANDS:
++                _write_targets = [t for t in _write_targets
++                                  if str(t).replace("\\", "/") != str(_guard_call.get("script") or "")]
++                if not _write_targets:
++                    for _cand in (_terminal_dir_hints(_cmd) or [_Path(_t_cwd).resolve()]):
++                        for _p in [_cand] + list(_cand.parents):
++                            if (_p / ".hermes" / "state").is_dir():
++                                _write_targets = [_p]
++                                break
++                        if _write_targets:
+                             break
+ 
++            # Authorization roots are decoupled from write targets: the cwd, the
++            # workdir and every directory the command cds/points into are all
++            # validated, and a `cd` inside a quoted payload no longer escapes the
++            # enumeration. Without an allowlisted read-only command, this happens
++            # for every call (not only when some target was already found).
++            if _write_targets or _hook_bypass or _ttl is not None \
++                    or not _is_readonly_terminal_command(_cmd_exp):
++                for _h in _terminal_dir_hints(_cmd_exp):
++                    if _h not in _write_targets:
++                        _write_targets = list(_write_targets) + [_h]
++
+     elif function_name == "execute_code":
+         _code = function_args.get("code", "")
+         if _code:
++            if not _allow_pack_edit:
++                _prot_hit = _protected_artifact_in_command(_code, _cwd, _env)
++                if _prot_hit:
++                    return {
++                        "error": (
++                            "WORKFLOW GUARD BLOCKED — protected guard artifact. "
++                            "The guard script, the controller SKILL.md, the signing "
++                            "key, the attestation directory and operator persistence "
++                            "files cannot be modified, moved or deleted by a tool "
++                            "call."
++                        ),
++                        "blocked_by": "protected_guard_artifact",
++                        "blocked_target": _prot_hit,
++                    }
+             _write_targets = _resolve_code_write_targets(_code, _cwd)
++            # R7-analogue: shell/git work inside execute_code often has no
++            # statically visible write target (`subprocess.run(['git','commit'],
++            # cwd=…)`). Every directory the code names or runs in becomes an
++            # authorization root, so the token and TTL still apply.
++            if _write_targets or _is_high_impact_call("execute_code", function_args) \
++                    or _hook_bypass_requested("execute_code", function_args):
++                import re as _re_ec
++                _home_p = _Path(_env.get("HERMES_HOME", str(_Path.home() / ".hermes"))).resolve()
++                _cands = [_Path(_cwd).resolve()] + _terminal_dir_hints(_code)
++                for _m in _re_ec.finditer(r"cwd\s*=\s*['\"]([^'\"]+)['\"]", _code):
++                    _cands.append(_Path(_m.group(1)).expanduser().resolve())
++                for _m in _re_ec.finditer(r"\bcd\s+([^\s;&|'\"]+)", _code):
++                    _cands.append(_Path(_m.group(1)).expanduser().resolve())
++                for _cand in _cands:
++                    for _p in [_cand] + list(_cand.parents):
++                        # $HOME/.hermes is Hermes' own config dir, never a project:
++                        # resolving the runtime cwd must not stop on the home dir.
++                        if (_p / ".hermes").resolve() == _home_p:
++                            continue
++                        if (_p / ".hermes" / "state").is_dir():
++                            if _p not in _write_targets:
++                                _write_targets = list(_write_targets) + [_p]
++                            break
+ 
+     elif function_name in {"delegate_task", "skill_manage", "cronjob",
+                            "browser_click", "browser_type", "browser_press"}:
+@@ -1556,14 +2639,45 @@ def _evaluate_l15_guard(function_name: str, function_args: dict, cwd: str,
+                     _write_targets = [_p]
+                     break
+ 
+-    if not _write_targets:
++    if not _write_targets and not (_ttl is not None or _hook_bypass):
+         return None  # no identifiable write targets — allow the call through
+ 
++    # (A pure guard-script call names the script itself; that path is not a
++    # write target. Non-sanctioned subcommands — waive/lock/unlock/check/block —
++    # are authorized against the project the invocation names.)
++    if _guard_call:
++        _write_targets = [t for t in _write_targets
++                          if str(t).replace("\\", "/") != str(_guard_call.get("script") or "")]
++
++    # L1.5b: rewriting git/husky hook wiring is a hook bypass even when the
++    # command text never mentions --no-verify (write_file/patch/execute_code).
++    if not _hook_bypass and any(_is_git_hook_path(_t) for _t in _write_targets):
++        _hook_bypass = True
++
+     _hermes_home = _env.get("HERMES_HOME", str(_Path.home() / ".hermes"))
+     _hermes_home_p = _Path(_hermes_home).resolve()
+     _guard_secret = _workflow_guard_secret(_env)
++    _managed_target_seen = False
+ 
+     for _target in _write_targets:
++        # L1.5b: guard crown jewels live inside the guard-exempt HERMES_HOME
++        # tree (no .hermes/state, so no project root), which is why this check
++        # runs BEFORE project-root resolution. Without it a model could rewrite
++        # tool-guard.py (arbitrary code under the sanctioned call), the
++        # controller SKILL.md (forged attestation) or the signing key.
++        if _is_protected_guard_artifact(_target, _env) and not _allow_pack_edit:
++            return {
++                "error": (
++                    "WORKFLOW GUARD BLOCKED — protected guard artifact. "
++                    "tool-guard.py, the controller SKILL.md, the signing key and "
++                    "the attestation directory cannot be rewritten by a tool call. "
++                    "Use the pack installer/update path, or set "
++                    "HERMES_WORKFLOW_GUARD_ALLOW_PACK_EDIT=1 in the operator "
++                    "environment for deliberate pack maintenance."
++                ),
++                "blocked_by": "protected_guard_artifact",
++                "blocked_target": str(_target),
++            }
+         _project_root = None
+         for _p in [_target] + list(_target.parents):
+             if (_p / ".hermes").resolve() == _hermes_home_p:
+@@ -1593,6 +2707,13 @@ def _evaluate_l15_guard(function_name: str, function_args: dict, cwd: str,
+         if _target_is_hermes_managed(_target, _hermes_home_p):
+             continue
+ 
++        _managed_target_seen = True
++
++        # L1.5b: hook-dodging is refused inside a managed project unless a
++        # short-lived signed waiver exists for THAT project.
++        if _hook_bypass and not _no_verify_waiver_valid(_project_root, _env):
++            return _hook_bypass_block(_project_root)
++
+         _le = _project_root / ".hermes" / "state" / "lane_event.json"
+         if not _le.exists():
+             _hint = (
+@@ -1613,25 +2734,51 @@ def _evaluate_l15_guard(function_name: str, function_args: dict, cwd: str,
+                 "project_root": str(_project_root),
+                 "blocked_target": str(_target),
+             }
+-        # R3/R4/R5/R6: strict, fail-closed token validation.
+-        _token_err = _check_lane_event_token(_le, _project_root, _guard_secret)
++        # R3/R4/R5/R6 + L1.5b: strict, fail-closed token validation bound to
++        # this session, with a tighter TTL for high-impact operations.
++        _token_err = _check_lane_event_token(_le, _project_root, _guard_secret,
++                                             session_id=_session,
++                                             max_age_seconds=_ttl,
++                                             environ=_env)
+         if _token_err is not None:
+             return _token_err
+ 
++    # L1.5b: a hook bypass with no managed project resolved at all is still
++    # refused (fail closed rather than let an unscoped --no-verify through).
++    if _hook_bypass and not _managed_target_seen:
++        return _hook_bypass_block(None)
++
++    # L1.5b: a HIGH-IMPACT operation (git commit/push/tag, release, deploy) that
++    # could not be tied to any managed project must not run unauthenticated
++    # either. Judged after the loop so a legitimate /tmp write in the same call
++    # does not deny a token-authorized commit (see _managed_target_seen).
++    if _ttl is not None and not _managed_target_seen:
++        return {
++            "error": (
++                "WORKFLOW GUARD BLOCKED — this high-impact operation could not be "
++                "tied to a managed project (no .hermes/state resolves from the "
++                "command's targets, workdir or `cd`/`-C` directories). Run it from "
++                "the project directory, or initialize the harness with "
++                "create-hermes-project.sh."
++            ),
++            "blocked_by": "lane_event_missing",
++            "blocked_target": str(_cwd),
++        }
++
+     return None
+ 
+ 
+ def handle_function_call(
+-    function_name: str, function_args: Dict[str, Any], task_id: Optional[str] = None,
++    function_name: str, function_args: dict[str, Any], task_id: Optional[str] = None,
+     tool_call_id: Optional[str] = None, session_id: Optional[str] = None, turn_id: Optional[str] = None,
+-    api_request_id: Optional[str] = None, user_task: Optional[str] = None, enabled_tools: Optional[List[str]] = None,
++    api_request_id: Optional[str] = None, user_task: Optional[str] = None, enabled_tools: Optional[list[str]] = None,
+     skip_pre_tool_call_hook: bool = False, skip_tool_request_middleware: bool = False,
+-    skip_tool_execution_middleware: bool = False, tool_request_middleware_trace: Optional[List[Dict[str, Any]]] = None,
+-    enabled_toolsets: Optional[List[str]] = None, disabled_toolsets: Optional[List[str]] = None,
++    skip_tool_execution_middleware: bool = False, tool_request_middleware_trace: Optional[list[dict[str, Any]]] = None,
++    enabled_toolsets: Optional[list[str]] = None, disabled_toolsets: Optional[list[str]] = None,
+ ) -> str:
+     """Route a tool call through hooks/middleware to the registry; returns a JSON string.
+ 
+-    task_id isolates terminal/browser sessions; user_task feeds browser_snapshot.
++    task_id isolates terminal/browser sessions; user_task is forwarded to every handler as a kwarg.
+     enabled_tools picks execute_code's sandbox tools (default: the process-global
+     ``_last_resolved_tool_names``). skip_pre_tool_call_hook: caller already fired
+     it (single-fire contract). enabled/disabled_toolsets scope the Tool Search
+@@ -1654,7 +2801,7 @@ def handle_function_call(
+     # Tool Search bridge: tool_search / tool_describe are catalog reads handled
+     # inline; tool_call is unwrapped so every downstream hook (pre/post, edit
+     # approval, guardrails) sees the real tool name, never the bridge.
+-    bridged = _dispatch_bridge_tool(function_name, function_args, enabled_toolsets, disabled_toolsets)
++    bridged = _dispatch_bridge_tool(function_name, function_args, enabled_toolsets, disabled_toolsets, ids)
+     if bridged is not None:
+         result, underlying = bridged
+         if underlying is None:
+@@ -1708,7 +2855,8 @@ def handle_function_call(
+             try:
+                 import json as _json, os as _os
+                 _block = _evaluate_l15_guard(function_name, function_args,
+-                                             _os.getcwd(), _os.environ)
++                                             _os.getcwd(), _os.environ,
++                                             session_id=ids.session_id)
+                 if _block is not None:
+                     return _json.dumps(_block, ensure_ascii=False)
+ 
+@@ -1740,12 +2888,56 @@ def handle_function_call(
+         start = time.monotonic()
+         result = _execute_tool(function_name, function_args, original_args, ids, user_task=user_task,
+                                enabled_tools=enabled_tools, skip_tool_execution_middleware=skip_tool_execution_middleware)
++        # L1.5b: the platform — never the model's script — stamps the session id
++        # onto a lane_event the moment `record` actually runs.  A failure here
++        # leaves the token unstamped, which the validator then blocks.
++        if function_name in {"terminal", "execute_code"}:
++            try:
++                import os as _os_stamp
++                import json as _json_stamp
++                # Only a SUCCESSFUL record may bind the token to this session.
++                _stamp_rc = None
++                try:
++                    _stamp_obj = _json_stamp.loads(result) if isinstance(result, str) else None
++                except (ValueError, TypeError):
++                    _stamp_obj = None
++                if isinstance(_stamp_obj, dict):
++                    _stamp_rc = _stamp_obj.get("exit_code")
++                if _stamp_rc == 0:
++                    _stamp_lane_event_session(
++                        function_name, function_args, ids.session_id, _os_stamp.environ,
++                        cwd_hint=function_args.get("workdir") or _os_stamp.getcwd())
++            except Exception as _stamp_err:
++                logger.error("L1.5 lane_event session stamping failed: %s", _stamp_err)
++        # L1.5b: attest the execution-controller load only when the skill really
++        # loaded AND the resolved skill path is the canonical controller file
++        # (a look-alike skill whose frontmatter claims the name must not count).
++        if function_name == "skill_view":
++            try:
++                import os as _os_att
++                import json as _json_att
++                _parsed = None
++                try:
++                    _parsed = _json_att.loads(result) if isinstance(result, str) else None
++                except (ValueError, TypeError):
++                    _parsed = None
++                if isinstance(_parsed, dict) and _parsed.get("success") is True:
++                    _loaded = str(_parsed.get("name") or "").strip().lower()
++                    _loaded_dir = str(_parsed.get("skill_dir") or "")
++                    if _loaded in _CONTROLLER_SKILL_NAMES:
++                        _record_controller_attestation(
++                            _parsed.get("name"), _normalize_guard_session(ids.session_id),
++                            _os_att.environ, skill_path=_loaded_dir)
++                    else:
++                        logger.debug("L1.5: skill_view did not load the canonical controller; no attestation")
++            except Exception as _att_err:
++                logger.error("L1.5 controller attestation failed: %s", _att_err)
+         duration_ms = _elapsed_ms(start)
+         _emit(result, duration_ms=duration_ms)
+         return _apply_transform_tool_result_hook(function_name, function_args, result, duration_ms, ids)
+ 
+     except Exception as e:
+-        error_msg = f"Error executing {function_name}: {str(e)}"
++        error_msg = f"Error executing {function_name}: {e!s}"
+         logger.exception(error_msg)
+         return _emit(tool_error(_sanitize_tool_error(error_msg)), duration_ms=_elapsed_ms(start),
+                      status="error", error_type=type(e).__name__, error_message=str(e))
+@@ -1755,7 +2947,7 @@ def handle_function_call(
+ # Backward-compat wrapper functions (registry pass-throughs)
+ # =============================================================================
+ 
+-def get_all_tool_names() -> List[str]:
++def get_all_tool_names() -> list[str]:
+     return registry.get_all_tool_names()
+ 
+ 
+@@ -1763,16 +2955,16 @@ def get_toolset_for_tool(tool_name: str) -> Optional[str]:
+     return registry.get_toolset_for_tool(tool_name)
+ 
+ 
+-def get_available_toolsets() -> Dict[str, dict]:
++def get_available_toolsets() -> dict[str, dict]:
+     """Toolset availability info for UI display."""
+     return registry.get_available_toolsets()
+ 
+ 
+-def check_toolset_requirements() -> Dict[str, bool]:
++def check_toolset_requirements() -> dict[str, bool]:
+     """{toolset: available_bool} for every registered toolset."""
+     return registry.check_toolset_requirements()
+ 
+ 
+-def check_tool_availability(quiet: bool = False) -> Tuple[List[str], List[dict]]:
++def check_tool_availability(quiet: bool = False) -> tuple[list[str], list[dict]]:
+     """(available_toolsets, unavailable_info)."""
+     return registry.check_tool_availability(quiet=quiet)

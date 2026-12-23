@@ -1,0 +1,12 @@
+schema_version: 1
+pack_version: 3.13.4
+python:
+  minimum: "3.10"
+  target_matrix: ["3.10", "3.11", "3.12", "3.13"]
+platforms:
+  target_ci_matrix: [ubuntu-22.04, macos-14]
+shell:
+  minimum_bash: "3.2"
+scope_note: >-
+  The compatibility matrix is an engineering target until hosted CI evidence
+  exists for the exact tagged candidate.

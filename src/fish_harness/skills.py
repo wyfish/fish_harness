@@ -57,11 +57,12 @@ def render_skill(name: str, description: str, body: str, extra: dict | None = No
 
 
 class SkillLibrary:
-    def __init__(self, roots, allowed=None, extra=None, user_root=None):
+    def __init__(self, roots, allowed=None, extra=None, user_root=None, save_root=None):
         self.roots = [pathlib.Path(root) for root in roots]
         self.allowed = set(allowed) if allowed is not None else None
         self.extra = extra if extra is not None else {}
         self.user_root = pathlib.Path(user_root) if user_root is not None else None
+        self.save_root = pathlib.Path(save_root) if save_root is not None else None
 
     def _scan(self) -> dict[str, Skill]:
         found: dict[str, Skill] = {}
@@ -119,6 +120,13 @@ class SkillLibrary:
 
     def _default_save_root_index(self) -> int:
         """Prefer the user skills root (explicit), never a project root."""
+        if self.save_root is not None:
+            for index, root in enumerate(self.roots):
+                try:
+                    if pathlib.Path(root).resolve() == self.save_root.resolve():
+                        return index
+                except OSError:
+                    continue
         if self.user_root is not None:
             for index, root in enumerate(self.roots):
                 try:

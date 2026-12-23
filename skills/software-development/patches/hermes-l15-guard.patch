@@ -1,0 +1,800 @@
+diff --git a/model_tools.py b/model_tools.py
+index 138797668fa79eac2b0e41a62638f83375817a47..53667ab95e9609d56f07cd2390350ff82a564593 100644
+--- a/model_tools.py
++++ b/model_tools.py
+@@ -871,6 +871,754 @@
+
+ def _elapsed_ms(start: float) -> int:
+     return int((time.monotonic() - start) * 1000)
++# ── L1.5 guard helpers: extract write targets from terminal / execute_code ──
++
++def _resolve_terminal_write_targets(command: str, cwd: str) -> list:
++    """
++    Extract file paths that the given shell command intends to write to.
++
++    Parses common shell constructs: redirect operators (>, >>, 2>, &>),
++    tee, sed -i, dd of=, cp/mv/install destinations.  Returns resolved
++    absolute Path objects.
++
++    R1 (cd-aware resolution): relative write targets are resolved against
++    BOTH the host cwd and every `cd <dir>` present in the command, because
++    the shell's runtime cwd after a `cd` is what actually determines where a
++    relative redirect lands.  This closes the `cd <project> && echo x > f.py`
++    bypass and the self-minting of lane_event.json via a cd-relative redirect.
++    """
++    from pathlib import Path as _Path
++    import re as _re
++
++    targets: list = []
++    _cwd_path = _Path(cwd).resolve()
++
++    # Collect every `cd <dir>` target as an additional runtime-cwd candidate.
++    _cd_dirs: list = [_cwd_path]
++    for _cdm in _re.finditer(r'(?<![\w])cd\s+(?:-[PL]\s+)?([~\w./-]+)', command):
++        _raw_cd = _cdm.group(1).strip().strip("'\"")
++        if _raw_cd.startswith("~"):
++            _raw_cd = str(_Path(_raw_cd).expanduser())
++        _p_cd = _Path(_raw_cd)
++        if not _p_cd.is_absolute():
++            _p_cd = _cwd_path / _p_cd
++        try:
++            _cd_dirs.append(_p_cd.resolve())
++        except Exception:
++            _cd_dirs.append(_p_cd)
++
++    def _resolve_all(raw: str) -> list:
++        stripped = raw.strip().strip("'\"")
++        if stripped.startswith("~"):
++            stripped = str(_Path(stripped).expanduser())
++        p = _Path(stripped)
++        if p.is_absolute():
++            try:
++                return [p.resolve()]
++            except Exception:
++                return [p]
++        resolved = []
++        for _base in _cd_dirs:
++            _pp = _base / p
++            try:
++                resolved.append(_pp.resolve())
++            except Exception:
++                resolved.append(_pp)
++        return resolved
++
++    # Redirect operators: > file, >> file, 2> file, etc.
++    # Exclude fd-duplication like 2>&1 by skipping single-digit captures.
++    for m in _re.finditer(
++        r'(?<!\S)(?:\d+)?>>?(?:\||&)?\s*(\S+)', command
++    ):
++        _tgt = m.group(1)
++        if not _tgt.isdigit():
++            targets.extend(_resolve_all(_tgt))
++
++    # &> file  or  >& file  (bash stdout+stderr redirect)
++    # Exclude fd-duplication like 2>&1 by skipping single-digit captures.
++    for m in _re.finditer(r'(?<!\S)(?:&>|>&)\s*(\S+)', command):
++        _tgt = m.group(1)
++        if not _tgt.isdigit():
++            targets.extend(_resolve_all(_tgt))
++
++    # tee [-a] file ...
++    for m in _re.finditer(r'\btee\s+(?:-a\s+)?(\S+)', command):
++        targets.extend(_resolve_all(m.group(1)))
++
++    # sed -i[...] file  (in-place edit writes to the file)
++    for m in _re.finditer(r'\bsed\s+.*-i\S*\s+(\S+)', command):
++        targets.extend(_resolve_all(m.group(1)))
++
++    # dd of=file
++    for m in _re.finditer(r'\bdd\s+.*\bof=(\S+)', command):
++        targets.extend(_resolve_all(m.group(1)))
++
++    # cp src... dst  (last non-option arg is destination)
++    _cp_m = _re.search(r'\bcp\s+(?:-[a-zA-Z0-9]+\s+)*.+\s(\S+)$', command)
++    if _cp_m:
++        targets.extend(_resolve_all(_cp_m.group(1)))
++
++    # mv src... dst
++    _mv_m = _re.search(r'\bmv\s+(?:-[a-zA-Z0-9]+\s+)*.+\s(\S+)$', command)
++    if _mv_m:
++        targets.extend(_resolve_all(_mv_m.group(1)))
++
++    # install ... dst
++    _in_m = _re.search(
++        r'\binstall\s+(?:-[a-zA-Z0-9]+\s+)*.+\s(\S+)$', command
++    )
++    if _in_m:
++        targets.extend(_resolve_all(_in_m.group(1)))
++
++    # python3 -c "..." with embedded open/write (handle escaped inner quotes)
++    for m in _re.finditer(
++        r"""python3?\s+-c\s+(['\"])((?:\\.|(?!\1).)*)\1""", command
++    ):
++        _inline = m.group(2)
++        # Unescape shell-level escapes so inner regex sees clean quotes
++        _inline_clean = _inline.replace("\\" + m.group(1), m.group(1))
++        for _fm in _re.finditer(
++            r"""open\s*\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"]w""",
++            _inline_clean,
++        ):
++            targets.extend(_resolve_all(_fm.group(1)))
++        # Path('file').write_text(...)
++        for _fm in _re.finditer(
++            r"""Path\s*\(\s*['\"]([^'\"]+)['\"]\s*\)\s*\.\s*write_""",
++            _inline_clean,
++        ):
++            targets.extend(_resolve_all(_fm.group(1)))
++        # with open('file', 'w') as f: ...
++        for _fm in _re.finditer(
++            r"""with\s+open\s*\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"]w""",
++            _inline_clean,
++        ):
++            targets.extend(_resolve_all(_fm.group(1)))
++
++    # touch file ... (creates empty file, updates timestamp)
++    for m in _re.finditer(r'\btouch\s+(?:-[a-zA-Z]+\s+)*(\S+)', command):
++        _tgt = m.group(1)
++        if not _tgt.startswith('-'):
++            targets.extend(_resolve_all(_tgt))
++
++    # mkdir [-p] dir ... (creates directory)
++    for m in _re.finditer(r'\bmkdir\s+(?:-[a-zA-Z]+\s+)*(\S+)', command):
++        _tgt = m.group(1)
++        if not _tgt.startswith('-'):
++            targets.extend(_resolve_all(_tgt))
++
++    # ln [-s] target link  (last non-option arg is the link name)
++    _ln_m = _re.search(r'\bln\s+(?:-[a-zA-Z]+\s+)*.+?\s(\S+)$', command)
++    if _ln_m:
++        _tgt = _ln_m.group(1)
++        if not _tgt.startswith('-'):
++            targets.extend(_resolve_all(_tgt))
++
++    # cat <<EOF > file ... (heredoc redirect)
++    for m in _re.finditer(r'<<\s*\S+\s*>\s*(\S+)', command):
++        targets.extend(_resolve_all(m.group(1)))
++
++    # curl -o file  /  wget -O file  (output flags before URL)
++    for m in _re.finditer(r'\bcurl\s+-o\s+(\S+)', command):
++        _tgt = m.group(1)
++        if not _tgt.startswith('http'):
++            targets.extend(_resolve_all(_tgt))
++    for m in _re.finditer(r'\bcurl\s+--output\s+(\S+)', command):
++        targets.extend(_resolve_all(m.group(1)))
++    for m in _re.finditer(r'\bwget\s+-O\s+(\S+)', command):
++        _tgt = m.group(1)
++        if not _tgt.startswith('http'):
++            targets.extend(_resolve_all(_tgt))
++
++    # tar -cf archive  /  tar -c -f archive
++    for m in _re.finditer(r'\btar\s+-cf\s+(\S+)', command):
++        _tgt = m.group(1)
++        if not _tgt.startswith('-'):
++            targets.extend(_resolve_all(_tgt))
++    for m in _re.finditer(r'\btar\s+.*\s-f\s+(\S+)', command):
++        _tgt = m.group(1)
++        if not _tgt.startswith('-'):
++            targets.extend(_resolve_all(_tgt))
++    # tar ... -C dir  (extract destination)
++    for m in _re.finditer(r'\btar\s+.*\s-C\s+(\S+)', command):
++        _tgt = m.group(1)
++        if not _tgt.startswith('-'):
++            targets.extend(_resolve_all(_tgt))
++
++    # zip archive.zip files...  /  unzip archive.zip -d dir
++    for m in _re.finditer(r'\bzip\s+(\S+)', command):
++        _tgt = m.group(1)
++        if not _tgt.startswith('-'):
++            targets.extend(_resolve_all(_tgt))
++    # unzip ... -d dir
++    for m in _re.finditer(r'\bunzip\s+.*\s-d\s+(\S+)', command):
++        _tgt = m.group(1)
++        if not _tgt.startswith('-'):
++            targets.extend(_resolve_all(_tgt))
++
++    # git clone url dir  (last arg is target dir)
++    _git_m = _re.search(r'\bgit\s+clone\s+.*\s(\S+)$', command)
++    if _git_m:
++        _tgt = _git_m.group(1)
++        if not _tgt.startswith('-') and not _tgt.startswith('http'):
++            targets.extend(_resolve_all(_tgt))
++
++    # rsync ... dest
++    _rsync_m = _re.search(r'\brsync\s+(?:-[a-zA-Z]+\s+)*.+?\s(\S+)$', command)
++    if _rsync_m:
++        _tgt = _rsync_m.group(1)
++        if not _tgt.startswith('-') and ':' not in _tgt:
++            targets.extend(_resolve_all(_tgt))
++
++    # pip install --target dir  /  pip install -t dir
++    for m in _re.finditer(r'--target\s+(\S+)', command):
++        targets.extend(_resolve_all(m.group(1)))
++    for m in _re.finditer(r'\s-t\s+(\S+)', command):
++        _tgt = m.group(1)
++        if not _tgt.startswith('-'):
++            targets.extend(_resolve_all(_tgt))
++
++    # Inline Python: subprocess.run/call with file-writing commands
++    for m in _re.finditer(
++        r"""python3?\s+-c\s+(['\"])((?:\\.|(?!\1).)*)\1""", command
++    ):
++        _inline = m.group(2)
++        _inline_clean = _inline.replace("\\" + m.group(1), m.group(1))
++        # subprocess.run(["touch", "file"]) or subprocess.call(["cmd", "file"])
++        for _fm in _re.finditer(
++            r"""subprocess\.(?:run|call|check_call|Popen)\s*\(\s*\[.*?['\"](\S+?)['\"].*?\]""",
++            _inline_clean,
++        ):
++            _tgt = _fm.group(1)
++            # Only capture if it looks like a file path (contains / or .)
++            if '/' in _tgt or '.' in _tgt:
++                targets.extend(_resolve_all(_tgt))
++        # subprocess.run("touch file", shell=True)
++        for _fm in _re.finditer(
++            r"""subprocess\.(?:run|call)\s*\(\s*['\"](.+?)['\"]\s*,\s*shell\s*=\s*True""",
++            _inline_clean,
++        ):
++            _shell_cmd = _fm.group(1)
++            # Recursively parse the inner command
++            targets.extend(
++                _resolve_terminal_write_targets(_shell_cmd, cwd)
++            )
++
++    # Non-Python runtimes: perl -e, ruby -e, node -e with file writes
++    for m in _re.finditer(r"""perl\s+-\w*e\s+['"]((?:\\.|(?!['"]).)*)['"]""", command):
++        _inline = m.group(1)
++        for _fm in _re.finditer(r""">\s*([^\s;"']+)""", _inline):
++            targets.extend(_resolve_all(_fm.group(1)))
++    for m in _re.finditer(r"""ruby\s+-\w*e\s+['"]((?:\\.|(?!['"]).)*)['"]""", command):
++        _inline = m.group(1)
++        for _fm in _re.finditer(r"""File\.write\s*\(\s*["']([^"']+)["']""", _inline):
++            targets.extend(_resolve_all(_fm.group(1)))
++    for m in _re.finditer(r"""node\s+-\w*e\s+['"]((?:\\.|(?!['"]).)*)['"]""", command):
++        _inline = m.group(1)
++        for _fm in _re.finditer(r"""writeFileSync\s*\(\s*["']([^"']+)["']""", _inline):
++            targets.extend(_resolve_all(_fm.group(1)))
++
++    # openssl -out file
++    for m in _re.finditer(r'\bopenssl\s+.*\s-out\s+(\S+)', command):
++        _tgt = m.group(1)
++        if not _tgt.startswith('-'):
++            targets.extend(_resolve_all(_tgt))
++
++    # gcc -o binary  /  clang -o binary  /  go build -o binary
++    for m in _re.finditer(r'\b(?:gcc|clang|g\+\+|go\s+build)\s+-o\s+(\S+)', command):
++        _tgt = m.group(1)
++        if not _tgt.startswith('-'):
++            targets.extend(_resolve_all(_tgt))
++
++    # scp ... host:path (remote write, low priority but flag it)
++    for m in _re.finditer(r'\bscp\s+.*\s[^:]+\d*:\s*(\S+)', command):
++        targets.extend(_resolve_all(m.group(1)))
++
++    # sqlite3 db "SQL" (database write)
++    for m in _re.finditer(r'\bsqlite3\s+(\S+?\.db\S*)\s+', command):
++        targets.extend(_resolve_all(m.group(1)))
++
++    # base64 -d | bash (obfuscated command execution)
++    if _re.search(r'base64\s+-d\s*\|\s*bash', command):
++        targets.append(_cwd_path / ".bash-obfuscated-write-detected")
++
++    # Obfuscated inline Python: exec(base64.b64decode(...)) / eval(base64...)
++    if _re.search(r'(?:exec|eval)\s*\(\s*base64\.b64decode', command):
++        targets.append(_cwd_path / ".python-obfuscated-write-detected")
++
++    # Generic fallback: scan whole command for absolute file paths with extensions
++    # Catches perl/ruby/node -e and other runtimes where specific regexes fail
++    for m in _re.finditer(r'(/[a-zA-Z0-9_./-]+\.\w{1,5})', command):
++        _p = m.group(1)
++        # Skip URLs, http(s), and obviously non-file paths
++        if any(x in _p for x in ("http", "www.", "@", ":")):
++            continue
++        if _p.endswith((".py", ".sh", ".js", ".ts", ".json", ".yaml", ".yml",
++                        ".txt", ".md", ".log", ".db", ".sqlite", ".bin",
++                        ".go", ".rs", ".c", ".cpp", ".h", ".java", ".rb",
++                        ".pl", ".xml", ".csv", ".env", ".toml", ".ini")):
++            targets.extend(_resolve_all(_p))
++
++    # chmod/chown (metadata modification)
++    for m in _re.finditer(r'\b(?:chmod|chown)\s+.*?\s+(\S+)$', command):
++        _tgt = m.group(1)
++        if '/' in _tgt and not _tgt.startswith('-'):
++            targets.extend(_resolve_all(_tgt))
++
++    return targets
++
++
++def _resolve_code_write_targets(code: str, cwd: str) -> list:
++    """
++    Extract file paths that the given Python code (execute_code sandbox)
++    intends to write to.  Scans for write_file(), patch(), open(..., 'w'/'a'),
++    Path().write_text(), nested terminal() command strings (recursively parsed
++    by the terminal scanner), and shutil/os/subprocess file-write calls.
++    """
++    from pathlib import Path as _Path
++    import re as _re
++
++    targets: list = []
++    _cwd_path = _Path(cwd).resolve()
++
++    def _resolve_all(raw: str) -> list:
++        stripped = raw.strip().strip("'\"")
++        p = _Path(stripped)
++        if not p.is_absolute():
++            p = _cwd_path / p
++        try:
++            return [p.resolve()]
++        except Exception:
++            return [p]
++
++    # write_file(path='...', ...) or write_file("...", ...) or write_file('...')
++    for m in _re.finditer(
++        r'\bwrite_file\s*\(\s*(?:path\s*=\s*)?[\'"]((?:[^\'"]|\\[\'"])+)[\'"]', code
++    ):
++        targets.extend(_resolve_all(m.group(1)))
++
++    # patch(path='...', ...) or patch("...", ...) or patch('...')
++    for m in _re.finditer(
++        r'\bpatch\s*\(\s*(?:path\s*=\s*)?[\'"]((?:[^\'"]|\\[\'"])+)[\'"]', code
++    ):
++        targets.extend(_resolve_all(m.group(1)))
++
++    # open('...', 'w') / open(file=..., 'w') / open(..., mode='w')
++    for m in _re.finditer(
++        r'\bopen\s*\(\s*(?:(?:file|path)\s*=\s*)?[\'"]((?:[^\'"]|\\[\'"])+)[\'"]\s*,\s*(?:mode\s*=\s*)?[\'"]w', code
++    ):
++        targets.extend(_resolve_all(m.group(1)))
++
++    # open('...', 'a') — append mode / open(file=..., 'a') / open(..., mode='a')
++    for m in _re.finditer(
++        r'\bopen\s*\(\s*(?:(?:file|path)\s*=\s*)?[\'"]((?:[^\'"]|\\[\'"])+)[\'"]\s*,\s*(?:mode\s*=\s*)?[\'"]a', code
++    ):
++        targets.extend(_resolve_all(m.group(1)))
++
++    # Path('...').write_text( or Path("...").write_text(
++    for m in _re.finditer(
++        r'\bPath\s*\(\s*[\'"]((?:[^\'"]|\\[\'"])+)[\'"]\s*\)\s*\.\s*write_text\s*\(',
++        code,
++    ):
++        targets.extend(_resolve_all(m.group(1)))
++
++    # P1-2: nested terminal(...) inside execute_code — the command string is
++    # recursively parsed by the terminal scanner so
++    # `terminal("echo x > f.py")` is not a free bypass.
++    for _fm in _re.finditer(r'\bterminal\s*\(\s*[\'"](.+?)[\'"]', code):
++        try:
++            targets.extend(_resolve_terminal_write_targets(_fm.group(1), cwd))
++        except Exception:
++            pass
++
++    # shutil.copy/copyfile/move(src, dst) — last literal arg is the write target
++    for _fm in _re.finditer(
++        r'shutil\.(?:copy|copy2|copyfile|move)\s*\([^)]*[\'"]([^\'"]+)[\'"]\s*\)',
++        code,
++    ):
++        targets.extend(_resolve_all(_fm.group(1)))
++
++    # os.system / os.popen("...") — shell string writes (best-effort recursion)
++    for _fm in _re.finditer(r'os\.(?:system|popen)\s*\(\s*[\'"](.+?)[\'"]', code):
++        try:
++            targets.extend(_resolve_terminal_write_targets(_fm.group(1), cwd))
++        except Exception:
++            pass
++
++    # subprocess.run("...", shell=True) — shell string writes
++    for _fm in _re.finditer(
++        r'subprocess\.(?:run|call|check_call|Popen)\s*\(\s*[\'"](.+?)[\'"]\s*,\s*shell\s*=\s*True',
++        code,
++    ):
++        try:
++            targets.extend(_resolve_terminal_write_targets(_fm.group(1), cwd))
++        except Exception:
++            pass
++
++    return targets
++
++
++# ── L1.5 guard: hermes-home allowlist + signed-token verification ──
++
++_HERMES_MANAGED_SUBDIRS = frozenset({
++    "skills", "plugins", "config", "memory", "memories", "cron",
++    "cache", "state", "audio_cache", "scripts", "themes", "profiles",
++    "logs", "delegation", "sessions", "voice-memos",
++})
++
++_VALID_LANE_ROUTES = frozenset(
++    {"fast", "lean", "full", "exploratory", "hotfix", "ai_release"}
++)
++
++
++def _workflow_guard_secret(environ=None) -> bytes | None:
++    """Return the HMAC signing secret, or None if not initialized.
++
++    Priority: HERMES_WORKFLOW_GUARD_SECRET env var, then a 600-perm key file
++    under HERMES_HOME/state/workflow_guard.key.  NOTE: the key lives on the
++    same filesystem as the model's own user, so a deliberately adversarial
++    model that can read it can forge a signature — this raises the bar from
++    "echo a JSON line" to "recover the key + recompute an HMAC"; it is not an
++    absolute boundary (see references/red-team-gate-bypass.md)."""
++    import os as _os
++    from pathlib import Path as _Path
++    _env_map = environ if environ is not None else _os.environ
++    _env = _env_map.get("HERMES_WORKFLOW_GUARD_SECRET")
++    if _env:
++        return _env.encode()
++    _home = _env_map.get("HERMES_HOME", str(_Path.home() / ".hermes"))
++    _key_path = _Path(_home) / "state" / "workflow_guard.key"
++    try:
++        _raw = _key_path.read_text().strip()
++        if _raw:
++            return _raw.encode()
++    except OSError:
++        pass
++    return None
++
++
++def _lane_event_signable_payload(data: dict) -> str:
++    """Schema 2 canonical JSON; all authorization fields are signed.
++
++    Legacy pipe-delimited signatures are intentionally not accepted. Re-issue
++    via engage -> record; do not auto-upgrade caller-controlled metadata.
++    """
++    import json as _json
++    return _json.dumps({k: data.get(k) for k in (
++        "version", "route", "task", "task_hash", "recorded_at",
++        "project_root", "router_engagement", "session_id",
++    )}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
++
++
++def _lane_event_signature_valid(data: dict, secret: bytes | None) -> bool:
++    """Fail closed on legacy schema, unknown fields, bad types or invalid HMAC."""
++    import hmac as _hmac
++    import hashlib as _hashlib
++    fields = {"version", "route", "task", "task_hash", "recorded_at",
++              "project_root", "router_engagement", "session_id", "sig"}
++    if not secret or not isinstance(data, dict) or set(data) != fields:
++        return False
++    if data.get("version") != "2" or any(not isinstance(data[k], str) for k in fields):
++        return False
++    if len(data["sig"]) != 64:
++        return False
++    _expected = _hmac.new(secret, _lane_event_signable_payload(data).encode(),
++                          _hashlib.sha256).hexdigest()
++    return _hmac.compare_digest(_expected, data["sig"])
++
++
++def _target_is_hermes_managed(target, hermes_home) -> bool:
++    """True only when `target` sits inside an explicit managed subdir of
++    HERMES_HOME (or is a direct child of it), NOT merely under the home dir.
++
++    R2: previously the guard exempted the ENTIRE home tree whenever the home
++    dir happened to be a project root (home/.hermes/state exists).  That let
++    `echo x > ~/foo.py` bypass the guard.  Now only Hermes' own subdirs are
++    exempt."""
++    from pathlib import Path as _Path
++    try:
++        _rel = _Path(target).resolve().relative_to(_Path(hermes_home).resolve())
++    except (ValueError, OSError):
++        return False
++    if len(_rel.parts) == 1:
++        return True  # direct child of hermes_home (config.yaml, .env, ...)
++    return _rel.parts[0] in _HERMES_MANAGED_SUBDIRS
++
++
++def _check_lane_event_token(token_path, project_root, guard_secret) -> dict | None:
++    """Validate schema, HMAC, engagement, project and TTL consistently.
++
++    An engagement proves a local engage API call, NOT platform skill-loading
++    attestation. Schema 1.x is fail-closed; migrate by fresh engage -> record.
++    """
++    import json as _json
++    import os as _os
++    import math as _math
++    import hashlib as _hashlib
++    from pathlib import Path as _Path
++    from datetime import datetime as _dt, timezone as _tz, timedelta as _td
++
++    def blocked(reason, detail):
++        return {"error": "WORKFLOW GUARD BLOCKED — " + detail +
++                " Re-issue through engage -> record (legacy tokens are not auto-migrated).",
++                "blocked_by": reason, "project_root": str(project_root)}
++
++    try:
++        def unique_object(pairs):
++            result = {}
++            for key, value in pairs:
++                if key in result:
++                    raise ValueError("duplicate lane event field")
++                result[key] = value
++            return result
++        _data = _json.loads(_Path(token_path).read_text(), object_pairs_hook=unique_object)
++    except (ValueError, OSError, TypeError):
++        return blocked("lane_event_corrupt", "lane_event is corrupt/unreadable.")
++    if not isinstance(_data, dict):
++        return blocked("lane_event_corrupt", "lane_event must be a JSON object.")
++    if _data.get("version") != "2":
++        return blocked("lane_event_legacy", "legacy/unsupported lane_event schema requires re-issuance.")
++    if any(k in _data for k in ("timestamp", "created_at", "ts")):
++        return blocked("lane_event_invalid", "timestamp aliases are forbidden; recorded_at is canonical.")
++    if not _lane_event_signature_valid(_data, guard_secret):
++        return blocked("lane_event_unsigned", "lane_event fields/signature missing or invalid.")
++    if _data["route"] not in {"fast", "lean", "full", "exploratory", "investigation", "audit", "hotfix", "ai_release"}:
++        return blocked("lane_event_invalid_route", "lane_event route invalid.")
++    if not _data["router_engagement"] or _data["router_engagement"] == "MISSING":
++        return blocked("lane_event_engagement_missing", "lane_event lacks verified local router engagement.")
++    expected_hash = _hashlib.sha256(_data["task"].encode()).hexdigest()[:12] if _data["task"] else ""
++    if _data["task_hash"] != expected_hash:
++        return blocked("lane_event_invalid", "lane_event task hash mismatch.")
++    if not _data["project_root"]:
++        return blocked("lane_event_project_root_missing", "lane_event missing project_root.")
++    try:
++        if not _Path(_data["project_root"]).is_absolute() or _Path(_data["project_root"]).resolve() != _Path(project_root).resolve():
++            return blocked("lane_event_project_root_mismatch", "lane_event project_root mismatch.")
++    except (OSError, ValueError, TypeError):
++        return blocked("lane_event_project_root_mismatch", "lane_event project_root invalid.")
++    try:
++        _ts = _dt.fromisoformat(_data["recorded_at"])
++        if _ts.tzinfo is None:
++            raise ValueError("timezone required")
++    except (ValueError, TypeError):
++        return blocked("lane_event_invalid", "recorded_at must be a timezone-aware ISO timestamp.")
++    try:
++        max_hours = float(_os.environ.get("TOOL_GUARD_MAX_AGE_HOURS", "6"))
++        if not _math.isfinite(max_hours) or max_hours <= 0:
++            raise ValueError("positive finite TTL required")
++    except (ValueError, TypeError, OverflowError):
++        return blocked("lane_event_invalid", "TOOL_GUARD_MAX_AGE_HOURS must be positive and finite.")
++    age = (_dt.now(_tz.utc) - _ts).total_seconds()
++    if age < -300:
++        return blocked("lane_event_future", "lane_event recorded_at is in the future (>5m skew).")
++    if age > max_hours * 3600:
++        return blocked("lane_event_stale", "lane_event stale (TTL exceeded).")
++    return None
++
++
++# ── R7: read-only terminal command allowlist ──
++
++_READONLY_COMMAND_PREFIXES = (
++    # git read-only subcommands
++    "git status", "git log", "git diff", "git show", "git branch",
++    "git blame", "git grep", "git rev-parse", "git ls-files",
++    "git remote", "git tag", "git shortlog",
++    # file inspection
++    "ls", "cat", "head", "tail", "less", "more", "zcat", "grep", "rg",
++    "find", "wc", "file", "stat", "readlink", "du", "df", "tree",
++    "md5", "md5sum", "shasum", "sha1sum", "sha256sum",
++    # environment / identity / process
++    "cd", "pwd", "date", "whoami", "uname", "env", "printenv", "hostname",
++    "which", "where", "type", "id", "ps", "top", "htop",
++    # shell builtins with no side effect (redirects are caught separately)
++    "echo", "printf", "true", "false", "test", "[",
++    # version probes
++    "python3 --version", "python --version", "node --version",
++    "npm --version", "pip --version", "pip3 --version", "git --version",
++)
++
++
++def _is_readonly_terminal_command(command: str) -> bool:
++    """R7: True only when the command is provably read-only.
++
++    Used to flip the terminal guard from a write-denylist to an allowlist:
++    when a project has no valid lane_event, any terminal command that is not
++    provably read-only is treated as a potential write and blocked.  Shell
++    metacharacters that can hide a write (pipes, command substitution,
++    background, redirection) make a command NOT read-only.
++    """
++    import re as _re
++    _cmd = command.strip()
++    if not _cmd:
++        return True
++    # Strip leading env assignments (VAR=x cmd ...)
++    _cmd = _re.sub(r'^(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)+', '', _cmd).lstrip()
++    # Substitution ($()/backticks), pipes, semicolons, and single-& background
++    # can hide a write — fail-closed on those.  `&&` chains are judged below.
++    if _re.search(r'[|;$`]', _cmd) or _re.search(r'(?<!&)&(?!&)', _cmd):
++        return False
++    # An `&&` chain is read-only only when EVERY sub-command is read-only
++    # (cd /path && grep x is fine; cd /path && rm x is not — rm is not allowlisted).
++    _parts = _re.split(r'\s*&&\s*', _cmd)
++    for _part in _parts:
++        if _part.strip() and not _is_readonly_single(_part.strip()):
++            return False
++    return True
++
++
++def _is_readonly_single(cmd: str) -> bool:
++    """R7 helper: True when a single sub-command (no &&/;/|) is allowlisted."""
++    _c = cmd.strip()
++    if not _c:
++        return True
++    for _prefix in _READONLY_COMMAND_PREFIXES:
++        if _c == _prefix or _c.startswith(_prefix + " "):
++            return True
++    return False
++
++
++def _evaluate_l15_guard(function_name: str, function_args: dict, cwd: str,
++                        environ=None) -> dict | None:
++    """Evaluate the L1.5 tool guard for a single tool call (R1-R9).
++
++    Returns a block-message dict when the operation must be blocked, or None
++    when it is allowed.  `cwd` and `environ` are injected so the guard can be
++    exercised without a live Hermes process (see the red-team test harness).
++    """
++    from pathlib import Path as _Path
++    import json as _json
++    import os as _os
++
++    _env = environ if environ is not None else _os.environ
++    _cwd = cwd or _os.getcwd()
++
++    # ── Collect candidate write targets by tool type ──
++    _write_targets: list = []
++
++    if function_name in {"write_file", "patch"}:
++        _p = function_args.get("path", "")
++        if _p:
++            _write_targets = [_Path(_p).resolve()]
++
++    elif function_name == "terminal":
++        _cmd = function_args.get("command", "")
++        if _cmd:
++            _t_cwd = function_args.get("workdir") or _cwd
++            _write_targets = _resolve_terminal_write_targets(_cmd, _t_cwd)
++            # R7: allowlist flip.  When the command is NOT provably read-only
++            # AND none of its write targets land inside a managed project
++            # (this includes the case where the denylist found nothing, and
++            # the case where it only found a non-project path such as the
++            # script being executed, e.g. `python3 /tmp/writer.py`), treat the
++            # managed project at the runtime cwd as the potential write target.
++            if not _is_readonly_terminal_command(_cmd):
++                _hermes_home_r7 = _Path(_env.get(
++                    "HERMES_HOME", str(_Path.home() / ".hermes"))).resolve()
++                _any_managed = False
++                for _t in _write_targets:
++                    for _p in [_t] + list(_t.parents):
++                        if (_p / ".hermes").resolve() == _hermes_home_r7:
++                            continue
++                        if (_p / ".hermes" / "state").is_dir():
++                            _any_managed = True
++                            break
++                    if _any_managed:
++                        break
++                if not _any_managed:
++                    _cwd_p = _Path(_t_cwd).resolve()
++                    for _p in [_cwd_p] + list(_cwd_p.parents):
++                        if (_p / ".hermes").resolve() == _hermes_home_r7:
++                            continue  # hermes home is not a project
++                        if (_p / ".hermes" / "state").is_dir():
++                            _write_targets = [_p]
++                            break
++
++    elif function_name == "execute_code":
++        _code = function_args.get("code", "")
++        if _code:
++            _write_targets = _resolve_code_write_targets(_code, _cwd)
++
++    elif function_name in {"delegate_task", "skill_manage", "cronjob",
++                           "browser_click", "browser_type", "browser_press"}:
++        _cwd_p = _Path(_cwd).resolve()
++        for _p in [_cwd_p] + list(_cwd_p.parents):
++            if (_p / ".hermes" / "state").is_dir():
++                _write_targets = [_p]
++                break
++
++    elif function_name == "process":
++        _action = function_args.get("action", "")
++        if _action in ("write", "submit"):
++            _cwd_p = _Path(_cwd).resolve()
++            for _p in [_cwd_p] + list(_cwd_p.parents):
++                if (_p / ".hermes" / "state").is_dir():
++                    _write_targets = [_p]
++                    break
++
++    if not _write_targets:
++        return None  # no identifiable write targets — allow the call through
++
++    _hermes_home = _env.get("HERMES_HOME", str(_Path.home() / ".hermes"))
++    _hermes_home_p = _Path(_hermes_home).resolve()
++    _guard_secret = _workflow_guard_secret(_env)
++
++    for _target in _write_targets:
++        _project_root = None
++        for _p in [_target] + list(_target.parents):
++            if (_p / ".hermes").resolve() == _hermes_home_p:
++                continue  # home/.hermes is Hermes' own config, not a project
++            if (_p / ".hermes" / "state").is_dir():
++                _project_root = _p
++                break
++        if _project_root is None:
++            _cwd_r = _Path(_cwd).resolve()
++            _in_cwd = str(_target).startswith(str(_cwd_r))
++            if _in_cwd and (_cwd_r / ".git").is_dir():
++                return {
++                    "error": (
++                        "WORKFLOW GUARD BLOCKED — Uninitialized project. "
++                        "This git repo lacks .hermes/state/. "
++                        "Run: create-hermes-project.sh <project-dir> "
++                        "to initialize the workflow harness. "
++                        "Without initialization, L1.5 enforcement cannot function."
++                    ),
++                    "blocked_by": "project_not_initialized",
++                    "blocked_target": str(_target),
++                    "cwd": str(_cwd_r),
++                }
++            continue  # not under a managed project (e.g. /tmp writes)
++
++        # R2: exempt only Hermes' own managed subdirs, not the whole home tree.
++        if _target_is_hermes_managed(_target, _hermes_home_p):
++            continue
++
++        _le = _project_root / ".hermes" / "state" / "lane_event.json"
++        if not _le.exists():
++            _hint = (
++                "Use write_file/patch instead of shell redirects — they go "
++                "through the controller."
++                if function_name == "terminal"
++                else "Use skill_view(name='software-development') first to "
++                "load the entry controller."
++            )
++            return {
++                "error": (
++                    "WORKFLOW GUARD BLOCKED — No lane_event. "
++                    "Load software-development entry controller: "
++                    "skill_view(name='software-development'). "
++                    + _hint + " Hard enforcement (L1.5)."
++                ),
++                "blocked_by": "lane_event_missing",
++                "project_root": str(_project_root),
++                "blocked_target": str(_target),
++            }
++        # R3/R4/R5/R6: strict, fail-closed token validation.
++        _token_err = _check_lane_event_token(_le, _project_root, _guard_secret)
++        if _token_err is not None:
++            return _token_err
++
++    return None
+
+ 
+ def handle_function_call(
+@@ -947,6 +1695,40 @@
+             return _emit(result, status="blocked", error_type=error_type, error_message=error_message)
+
+         # Any non-read/search tool resets the consecutive-read-loop counter.
++        # ── L1.5 TOOL GUARD: block unauthorized state-modifying operations ──
++        # Raises the bar against accidental / lazy bypass (static analysis +
++        # a signed lane_event token).  It is NOT an absolute security boundary
++        # against a deliberately adversarial model running with the same user
++        # privileges — that requires OS-level enforcement (file permissions or
++        # an out-of-process supervisor).  See references/red-team-gate-bypass.md.
++        if function_name in {"write_file", "patch", "terminal", "execute_code",
++                             "delegate_task", "skill_manage",
++                             "cronjob", "browser_click", "browser_type",
++                             "browser_press", "process"}:
++            try:
++                import json as _json, os as _os
++                _block = _evaluate_l15_guard(function_name, function_args,
++                                             _os.getcwd(), _os.environ)
++                if _block is not None:
++                    return _json.dumps(_block, ensure_ascii=False)
++
++            except Exception as _guard_err:
++                # R3: fail-closed — a guard error must NOT silently allow the
++                # write.  Block with a diagnostic so the model can recover by
++                # re-loading the entry controller.
++                import json as _json
++                logger.error("L1.5 tool guard error (fail-closed): %s", _guard_err)
++                return _json.dumps({
++                    "error": (
++                        "WORKFLOW GUARD ERROR — enforcement could not be "
++                        "verified, write blocked (fail-closed). Re-load the "
++                        "software-development entry controller and retry. "
++                        "detail: %s" % (_guard_err,)
++                    ),
++                    "blocked_by": "lane_event_guard_error",
++                }, ensure_ascii=False)
++        # Notify the read-loop tracker when a non-read/search tool runs,
++        # so the *consecutive* counter resets (reads after other work are fine).
+         if function_name not in _READ_SEARCH_TOOLS:
+             try:
+                 from tools.file_tools_read_tracking import notify_other_tool_call
