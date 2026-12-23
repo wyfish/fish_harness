@@ -261,7 +261,7 @@ class ConsoleServer:
                             user=str(identity.get("name") or ""),
                             role=str(identity.get("role") or ""),
                             method=method, path=path, status=code)
-                    except Exception:
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                         pass
                     self._audit_done = True
                 self._send(code, json.dumps(payload, ensure_ascii=False),
@@ -307,7 +307,7 @@ class ConsoleServer:
                     cookie = SimpleCookie()
                     try:
                         cookie.load(raw_cookie)
-                    except Exception:
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                         cookie = None
                     morsel = cookie.get("fish_console_session") if cookie is not None else None
                     value = morsel.value if morsel is not None else ""
@@ -338,7 +338,7 @@ class ConsoleServer:
                                              role=str(identity.get("role") or ""),
                                              method=method, path=path, status=403,
                                              detail=reason)
-                    except Exception:
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                         pass
                     self._json(403, {"error": reason})
                     return False
@@ -464,7 +464,7 @@ class ConsoleServer:
                         self._json(200, {"routes": routes})
                         return
                     self._json(404, {"error": "not found"})
-                except Exception as exc:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
                     self._json(500, {"error": f"{type(exc).__name__}: {exc}"})
 
             def do_POST(self):  # noqa: N802
@@ -496,7 +496,7 @@ class ConsoleServer:
                                                          method="POST", path=path, status=401,
                                                          action="webhook_inbound",
                                                          detail="invalid feishu signature")
-                                except Exception:
+                                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                                     pass
                                 self._json(401, {"error": "invalid feishu signature"})
                                 return
@@ -516,18 +516,18 @@ class ConsoleServer:
                             console.audit.record(user=f"webhook:{platform}", role="webhook",
                                                  method="POST", path=path, status=401,
                                                  action="webhook_inbound", detail=str(exc))
-                        except Exception:
+                        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                             pass
                         self._json(401, {"error": str(exc)})
                         return
-                    except Exception as exc:
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
                         self._json(400, {"error": f"{type(exc).__name__}: {exc}"})
                         return
                     try:
                         console.audit.record(user=f"webhook:{platform}", role="webhook",
                                              method="POST", path=path, status=200,
                                              action="webhook_inbound")
-                    except Exception:
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                         pass
                     self._json(200, result)
                     return
@@ -545,7 +545,7 @@ class ConsoleServer:
                         try:
                             console.audit.record(user="", role="", method="POST", path=path,
                                                  status=401, action="login_failed")
-                        except Exception:
+                        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                             pass
                         self._json(401, {"error": "unauthorized"})
                         return
@@ -556,7 +556,7 @@ class ConsoleServer:
                     try:
                         console.audit.record(user=str(identity["name"]), role=str(identity["role"]),
                                              method="POST", path=path, status=200, action="login")
-                    except Exception:
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                         pass
                     self._json(200, {"ok": True, "user": identity["name"], "role": identity["role"]},
                                extra_headers={"Set-Cookie": cookie})
@@ -600,7 +600,7 @@ class ConsoleServer:
                         self._json(201, ws)
                         return
                     self._json(404, {"error": "not found"})
-                except Exception as exc:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
                     self._json(400, {"error": f"{type(exc).__name__}: {exc}"})
 
             def do_PUT(self):  # noqa: N802

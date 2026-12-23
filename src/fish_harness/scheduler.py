@@ -309,7 +309,7 @@ def _post_dead_letter_alert(url: str, payload: dict) -> dict:
     try:
         with urllib.request.urlopen(request, timeout=5) as response:
             return {"ok": 200 <= int(getattr(response, "status", 200)) < 300, "error": ""}
-    except Exception as exc:
+    except (OSError, ValueError, TypeError, RuntimeError, TimeoutError, AttributeError) as exc:
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
 
 
@@ -408,7 +408,7 @@ class Scheduler:
         finally:
             try:
                 runtime.mcp.close_all()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                 pass
 
     def _execute(self, job: dict, when: datetime) -> dict:
@@ -426,17 +426,17 @@ class Scheduler:
                 exit_code = proc.returncode
                 if proc.returncode != 0:
                     status, error = "error", f"script exited with code {proc.returncode}"
-            except Exception as exc:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
                 status, error, exit_code = "error", f"{type(exc).__name__}: {exc}", 1
         elif self.runner is not None:
             try:
                 status, output, exit_code, error = self.runner(job)
-            except Exception as exc:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
                 status, error, exit_code = "error", f"{type(exc).__name__}: {exc}", 1
         elif str(job.get("prompt") or "").strip():
             try:
                 status, output, exit_code, error = self._default_agent_run(job)
-            except Exception as exc:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
                 status, error, exit_code = "error", f"{type(exc).__name__}: {exc}", 1
         else:
             status, error = "error", "job has neither prompt nor script"
@@ -549,7 +549,7 @@ class Scheduler:
             start = _parse_dt(item.get("started_at"))
             finish = _parse_dt(item.get("finished_at"))
             item["duration_ms"] = max(0, int((finish - start).total_seconds() * 1000))
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             item["duration_ms"] = None
         return item
 
@@ -586,7 +586,7 @@ def start_tick_thread(scheduler, interval: float = 15.0):
         while not stop.is_set():
             try:
                 scheduler.tick()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                 pass
             stop.wait(period)
 

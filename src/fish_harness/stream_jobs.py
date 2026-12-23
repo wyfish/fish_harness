@@ -175,7 +175,7 @@ class TurnJobManager:
                 try:
                     from .platform_utils import pid_alive
                     owner_alive = pid_alive(owner_pid)
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     owner_alive = False
             if not owner_alive:
                 status = "interrupted"
@@ -213,7 +213,7 @@ class TurnJobManager:
             try:
                 if events:
                     self._append_job_event(job, events[-1])
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
             try:
                 from .session import SessionStore
@@ -222,7 +222,7 @@ class TurnJobManager:
                 if session_id:
                     log = store.open(session_id)
                     log.recover_unfinished_turn("crash_recovered")
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
         return job
 
@@ -315,7 +315,7 @@ class TurnJobManager:
                     f"session busy: another process is running a turn for {session_id}")
         except SessionBusyError:
             raise
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             lock_stack.close()
             self.release(session_id)
             raise
@@ -348,7 +348,7 @@ class TurnJobManager:
         self._persist_job(job)
         try:
             self._prune_persisted(home_path)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
 
         def approval_handler(request):
@@ -369,7 +369,7 @@ class TurnJobManager:
                     thread.emit_event("approval_request", request_id=request_id,
                                       tool=info["tool"], arguments=info["arguments"],
                                       reason=info["reason"])
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     pass
             timeout = float(cfg.get("approval_timeout_seconds", 120) or 120)
             deadline = time.time() + timeout
@@ -390,7 +390,7 @@ class TurnJobManager:
                 return
             try:
                 record = event.to_dict()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 return
             # Transient events (seq == 0: token deltas, reasoning deltas) stay in
             # memory for SSE live view; only persistent events go to the journal.
@@ -428,7 +428,7 @@ class TurnJobManager:
                 aborted = any(item.get("type") == "turn_aborted" for item in job["events"])
                 try:
                     ConversationIndex(home).sync()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     pass
                 with self._lock:
                     job["reply"] = reply
@@ -439,7 +439,7 @@ class TurnJobManager:
                         job["status"] = "aborted"
                     else:
                         job["status"] = "completed"
-            except Exception as exc:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
                 with self._lock:
                     job["status"] = "error"
                     job["error"] = f"{type(exc).__name__}: {exc}"
@@ -447,25 +447,25 @@ class TurnJobManager:
                 if listener is not None:
                     try:
                         listener.dispose()
-                    except Exception:
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                         pass
                 if thread is not None:
                     try:
                         thread.stop(timeout=2)
-                    except Exception:
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                         pass
                 # The runtime is cached per session; its MCP clients stay open
                 # for the next turn and are closed on LRU eviction.
                 self.release(session_id)
                 try:
                     self._persist_job(job)
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     pass
                 stack = job.get("lock_stack")
                 if stack is not None:
                     try:
                         stack.close()
-                    except Exception:
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                         pass
                 with job["cond"]:
                     job["cond"].notify_all()
@@ -474,11 +474,11 @@ class TurnJobManager:
             worker_thread = threading.Thread(target=worker, name=f"fish-turn-{job_id}", daemon=True)
             job["worker"] = worker_thread
             worker_thread.start()
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             self.release(session_id)
             try:
                 lock_stack.close()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
             raise
         return job_id
@@ -643,7 +643,7 @@ class TurnJobManager:
         if thread is not None:
             try:
                 thread.submit(Interrupt())
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 return False
             return True
         return True
@@ -657,7 +657,7 @@ class TurnJobManager:
         if thread is not None:
             try:
                 thread.submit(Steer(text=str(text or "")))
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 return False
             return True
         return False

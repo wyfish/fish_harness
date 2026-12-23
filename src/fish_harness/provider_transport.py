@@ -63,7 +63,7 @@ class _PooledResponse:
             not self._raw.will_close and (self._eof or self._raw.isclosed()))
         try:
             self._raw.close()
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             reusable = False
         self._transport._release(self._key, self._conn, reusable)
 
@@ -80,15 +80,15 @@ class _PooledResponse:
                     sock.close()
                 except OSError:
                     pass
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
         try:
             self._raw.close()
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
         try:
             self._conn.close()
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
         self._transport._release(self._key, self._conn, False)
 
@@ -129,7 +129,7 @@ class _UrllibResponse:
     def close(self) -> None:
         try:
             self._raw.close()
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
 
     def abort(self) -> None:
@@ -138,13 +138,13 @@ class _UrllibResponse:
             if fp is not None and hasattr(fp, "raw") and hasattr(fp.raw, "close"):
                 try:
                     fp.raw.close()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     pass
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
         try:
             self._raw.close()
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
 
     def __iter__(self):
@@ -176,7 +176,7 @@ def start_cancel_watch(cancel_event, response):
                 return True
             if getattr(raw, "fp", 1) is None:
                 return True
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             return True
         return False
 
@@ -189,7 +189,7 @@ def start_cancel_watch(cancel_event, response):
                         abort()
                     else:
                         response.close()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     pass
                 return
             if _closed():
@@ -233,7 +233,7 @@ class HttpTransport:
             if urllib.request.proxy_bypass(host):
                 return None
             proxies = urllib.request.getproxies()
-        except Exception:
+        except (OSError, ValueError, TypeError, RuntimeError, TimeoutError, AttributeError):
             return None
         return proxies.get(scheme) or proxies.get("all")
 
@@ -254,7 +254,7 @@ class HttpTransport:
         if not reusable:
             try:
                 conn.close()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
             return
         with self._lock:
@@ -262,7 +262,7 @@ class HttpTransport:
             if len(bucket) >= 2:
                 try:
                     conn.close()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     pass
                 return
             bucket.append(conn)
@@ -274,7 +274,7 @@ class HttpTransport:
         for conn in bucket:
             try:
                 conn.close()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
 
     def _open_via_proxy(self, method: str, url: str, body, headers: dict, proxy: str):
@@ -287,7 +287,7 @@ class HttpTransport:
             data = ""
             try:
                 data = exc.read().decode("utf-8", "replace")[:4000]
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
             raise ProviderHTTPError(exc.code, exc.headers, data, url) from exc
         except urllib.error.URLError as exc:
@@ -321,7 +321,7 @@ class HttpTransport:
         except (http.client.HTTPException, OSError) as exc:
             try:
                 conn.close()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
             if reused:
                 # Stale keep-alive socket: retry once on a fresh connection.
@@ -332,7 +332,7 @@ class HttpTransport:
                 except (http.client.HTTPException, OSError) as exc2:
                     try:
                         conn.close()
-                    except Exception:
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                         pass
                     raise ProviderTransportError(str(exc2)) from exc2
             else:
@@ -341,11 +341,11 @@ class HttpTransport:
             data = ""
             try:
                 data = response.read(4000).decode("utf-8", "replace")
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
             try:
                 conn.close()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
             raise ProviderHTTPError(response.status, response.headers, data, url)
         return _PooledResponse(response, self, key, conn)

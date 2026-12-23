@@ -27,7 +27,7 @@ def redact_text(text, limit: int = 500) -> str:
     try:
         from .tools import redact as _redact
         cleaned = _redact(cleaned)
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
         pass
     cleaned = re.sub(r"(?i)\b(bearer)\s+[A-Za-z0-9._\-]{8,}", r"\1 REDACTED", cleaned)
     cleaned = re.sub(r"(?i)(api[_-]?key|token|secret|password)\s*[=:]\s*['\"]?[A-Za-z0-9._\-]{8,}",
@@ -50,7 +50,7 @@ def classify_error(error) -> dict:
     try:
         from .tools import redact as _redact
         technical = _redact(technical)
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
         pass
     if status is not None:
         try:

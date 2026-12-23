@@ -96,7 +96,7 @@ def edit_file(tc, args):
 
 
 def apply_patch_tool(tc, args):
-    from .patch import _parse
+    from .patch import _parse, PatchError
     permissions = getattr(tc, "permissions", None)
     ops = _parse(args["patch"])
     snapshots: list[tuple[pathlib.Path, bytes | None]] = []
@@ -113,7 +113,7 @@ def apply_patch_tool(tc, args):
                 raise PermissionError(verdict.reason or "patch path denied")
     try:
         result = apply_patch(pathlib.Path(tc.cwd), args["patch"])
-    except Exception:
+    except (PatchError, OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
         for target, original in snapshots:
             try:
                 if original is None:

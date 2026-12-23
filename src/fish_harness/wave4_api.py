@@ -45,7 +45,7 @@ def _cua_check_permissions(helper: str) -> dict:
         return {"accessibility": bool(payload.get("accessibility")),
                 "screen_recording": bool(payload.get("screen_recording")),
                 "known": True}
-    except Exception as exc:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
         return {"accessibility": False, "screen_recording": False,
                 "known": False, "error": str(exc)[:200]}
 
@@ -157,7 +157,7 @@ def cua(console, home, query, method, segs, body):
         try:
             res = subprocess.run([helper, "act"], input=json.dumps(payload, ensure_ascii=False),
                                  capture_output=True, text=True, timeout=30)
-        except Exception as exc:
+        except (OSError, subprocess.SubprocessError, ValueError, TypeError) as exc:
             _cua_audit(home, {"ts": _now(), "app": app, "action": payload["action"],
                               "ok": False, "error": f"helper launch failed: {exc}"})
             return 502, {"error": f"native CUA helper failed to launch: {exc}"}
@@ -232,7 +232,7 @@ def _voice_openai_transcribe(state: dict, raw: bytes, filename: str) -> tuple[in
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
             payload = json.loads(response.read().decode("utf-8", errors="replace") or "{}")
-    except Exception as exc:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
         return 502, {"error": f"voice transcription provider failed: {exc}"}
     if not isinstance(payload, dict):
         return 502, {"error": "voice transcription provider returned invalid response"}
@@ -259,7 +259,7 @@ def _voice_openai_speak(home, state: dict, text: str) -> tuple[int, dict]:
     try:
         with urllib.request.urlopen(request, timeout=60) as response:
             audio = response.read()
-    except Exception as exc:
+    except (OSError, ValueError, TypeError, RuntimeError, TimeoutError, AttributeError) as exc:
         return 502, {"error": f"voice synthesis provider failed: {exc}"}
     work_dir = pathlib.Path(home) / "voice"
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -308,7 +308,7 @@ def voice(console, home, query, method, segs, body):
             return 400, {"error": "audio_base64 is required"}
         try:
             raw = base64.b64decode(str(encoded))
-        except Exception as exc:
+        except (ValueError, TypeError, KeyError, UnicodeError, OSError) as exc:
             return 400, {"error": f"invalid audio_base64: {exc}"}
         if state.get("provider") == "openai":
             return _voice_openai_transcribe(state, raw, str(body.get("filename") or "audio.wav"))
@@ -325,7 +325,7 @@ def voice(console, home, query, method, segs, body):
             os.close(fd)
             res = subprocess.run([command, str(temp_path)], capture_output=True,
                                  text=True, timeout=60)
-        except Exception as exc:
+        except (OSError, subprocess.SubprocessError, ValueError, TypeError) as exc:
             return 500, {"error": f"voice transcription failed: {exc}"}
         finally:
             try:
@@ -352,7 +352,7 @@ def voice(console, home, query, method, segs, body):
                 return 400, {"error": "FISH_VOICE_TTS_CMD is not configured"}
         try:
             res = subprocess.run([command, text], capture_output=True, text=True, timeout=60)
-        except Exception as exc:
+        except (OSError, subprocess.SubprocessError, ValueError, TypeError) as exc:
             return 500, {"error": f"voice synthesis failed: {exc}"}
         if res.returncode != 0:
             return 500, {"error": f"tts command failed: {(res.stderr or res.stdout)[:300]}"}
@@ -371,7 +371,7 @@ def _remote_load(home) -> dict:
         return {"pending": {}, "devices": []}
     try:
         data = __import__("json").loads(path.read_text(encoding="utf-8"))
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
         return {"pending": {}, "devices": []}
     data.setdefault("pending", {})
     data.setdefault("devices", [])

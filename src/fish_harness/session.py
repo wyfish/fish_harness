@@ -242,7 +242,7 @@ class SessionLog:
     def append_end_seed(self, reason: str = "") -> Event | None:
         try:
             return self.append("session/end-seed", reason=reason)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             return None
 
     def active_compaction_start(self):
@@ -315,7 +315,7 @@ class SessionLog:
                 from .context_runtime import is_compaction_active
                 if is_compaction_active(compaction_id):
                     return None
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 return None
             # Same pid but no live compaction call registered: the writer died
             # (crash/exception) — treat as an orphan instead of blocking forever.

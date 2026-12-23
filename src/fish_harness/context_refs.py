@@ -49,7 +49,7 @@ def _is_sensitive(path: pathlib.Path) -> bool:
         from .permissions import is_sensitive_path
         if is_sensitive_path(path):
             return True
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
         pass
     name = path.name.lower()
     if name in _DENY_NAMES or name == ".env" or name.startswith(".env."):

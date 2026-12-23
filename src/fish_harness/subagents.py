@@ -128,7 +128,7 @@ class BackgroundHandle:
         try:
             cb()
             return True
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             return False
 
     def result(self, timeout: float = 30.0) -> SubagentResult:
@@ -152,7 +152,7 @@ class _FutureThread:
     def join(self, timeout=None) -> None:
         try:
             self._future.result(timeout)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             pass
 
 
@@ -178,7 +178,7 @@ class SubagentManager:
         self.jobs_dir = pathlib.Path(runtime.home) / "subagents" / "jobs"
         try:
             self.recover_stale_jobs()
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             pass
 
     @property
@@ -287,7 +287,7 @@ class SubagentManager:
             payload.setdefault("status", row.get("status") or "completed")
             try:
                 thread.emit_event("subagent_result", **payload)
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                 continue
             self.mark_delivered(str(row.get("id") or payload.get("subagent_id") or ""))
             delivered += 1
@@ -321,7 +321,7 @@ class SubagentManager:
             if branch:
                 subprocess.run(["git", "-C", str(self.runtime.cwd), "branch", "-D", branch],
                                capture_output=True, text=True, timeout=30)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             pass
 
     @staticmethod
@@ -396,7 +396,7 @@ class SubagentManager:
         if isolation == "worktree":
             try:
                 worktree_path, branch = self._create_worktree(role)
-            except Exception as exc:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
                 job_id = uuid.uuid4().hex[:12]
                 result = SubagentResult(
                     id=job_id, status="failed",
@@ -428,7 +428,7 @@ class SubagentManager:
                 raise StopPropagation()
 
             child_kernel.on("thread/event", _block_bubble)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             pass
         registry = ToolRegistry()
         for name in names:
@@ -467,7 +467,7 @@ class SubagentManager:
             # Fork mode: inherit the parent transcript (shared cache prefix).
             try:
                 session = child.sessions.fork(parent_id)
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                 session = None
         if session is None:
             extra = {"source": "subagent", "subagent_role": role}
@@ -496,18 +496,18 @@ class SubagentManager:
         inherited_skills = ""
         try:
             inherited_skills = self.runtime.skills.index_text()
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             inherited_skills = ""
         inherited_memory = ""
         try:
             inherited_memory = self.runtime.memory.snapshot() if self.runtime.memory else ""
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             inherited_memory = ""
         inherited_instructions = ""
         try:
             from .prompt import project_instructions
             inherited_instructions = project_instructions(self.runtime.cwd)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             inherited_instructions = ""
         for section in default_sections(cwd=str(child.cwd), model=model,
                                         memory_snapshot=inherited_memory,
@@ -521,7 +521,7 @@ class SubagentManager:
                 goal_text = self.runtime.goal_store.read(plan_session) or ""
                 plan_text = self.runtime.plan_store.read(plan_session) or ""
                 inherited_plan = "\n".join(part for part in (goal_text, plan_text) if part)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             inherited_plan = ""
         if inherited_plan:
             builder.add("inherited_plan", inherited_plan, priority=24)
@@ -551,7 +551,7 @@ class SubagentManager:
                     cancelled = True
                     try:
                         thread.submit(Interrupt())
-                    except Exception:
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                         pass
                     cancel_event = None  # interrupt once; wait for the abort
                 remaining = deadline - time.time()
@@ -574,16 +574,16 @@ class SubagentManager:
                         if thread.wait_idle(timeout=min(0.2, max(0.01, retry_deadline - time.time()))):
                             break
                     summary = session.last_assistant_text()
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
             failed_error = f"{type(exc).__name__}: {exc}"
         finally:
             try:
                 thread.stop(timeout=3)
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                 pass
             try:
                 child_kernel.dispose()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                 pass
             if worktree_path and (spec.get("cleanup_worktree")
                                   or self.runtime.config.get("subagent_cleanup_worktree")):
@@ -638,7 +638,7 @@ class SubagentManager:
             try:
                 holder["result"] = self.run_sync(spec, parent_session_id,
                                                  cancel_event=cancel_event, background=True)
-            except Exception as exc:  # propagate to result()
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:  # propagate to result()
                 holder["error"] = exc
 
         # Bounded pool: background subagents share the same concurrency ceiling

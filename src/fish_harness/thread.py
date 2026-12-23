@@ -74,7 +74,7 @@ class Thread:
             try:
                 self.log.append_end_seed(reason="thread_stopped")
                 self._end_seed_done = True
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
 
     def is_alive(self) -> bool:

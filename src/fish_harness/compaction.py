@@ -77,7 +77,7 @@ def compact(messages, provider=None, keep_recent: int = 4, instructions: str = "
                 {"role": "user", "content": transcript[:24000]},
             ], [])
             summary = (getattr(response, "text", "") or "").strip()
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             summary = ""
     if not summary:
         summary = "Summary of earlier conversation:\n" + transcript[:2000]

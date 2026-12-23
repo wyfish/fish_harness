@@ -121,7 +121,7 @@ class HookRunner:
         for handler in list(self._handlers.get(event, ())):
             try:
                 outcome = handler(data)
-            except Exception as exc:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
                 policy = str(self.failure_policy or "warn").lower()
                 if policy != "ignore":
                     reasons.append(f"handler error: {exc}")
@@ -146,7 +146,7 @@ class HookRunner:
                                  input=json.dumps(data, ensure_ascii=False),
                                  capture_output=True, text=True, timeout=timeout,
                                  cwd=str(self.cwd))
-            except Exception as exc:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
                 self._on_failure(spec, f"hook error: {exc}", result, reasons)
                 continue
             if proc.returncode == 2:

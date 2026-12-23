@@ -502,7 +502,7 @@ def _redact_error_text(text: str) -> str:
     try:
         from .tools import redact
         return redact(text)
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
         return text
 
 
@@ -559,7 +559,7 @@ class OpenAICompatProvider:
     def close(self) -> None:
         try:
             self._transport.close()
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
 
     # -- request plumbing -------------------------------------------------
@@ -855,7 +855,7 @@ class OpenAICompatProvider:
                             slot["name"] += str(fn["name"])
                         if fn.get("arguments"):
                             slot["arguments"] += str(fn["arguments"])
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             if cancel_event is not None and cancel_event.is_set():
                 raise RuntimeError("request cancelled")
             if not emitted:
@@ -963,7 +963,7 @@ class OpenAICompatProvider:
                             incomplete = payload_resp.get("incomplete_details") or {}
                             if isinstance(incomplete, dict) and incomplete.get("reason") == "max_output_tokens":
                                 finish = "length"
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             if cancel_event is not None and cancel_event.is_set():
                 raise RuntimeError("request cancelled")
             if not emitted:
@@ -1055,7 +1055,7 @@ class OpenAICompatProvider:
                         u = chunk.get("usage") or {}
                         if u.get("output_tokens") is not None:
                             usage["completion_tokens"] = int(u.get("output_tokens") or 0)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             if cancel_event is not None and cancel_event.is_set():
                 raise RuntimeError("request cancelled")
             if not emitted:

@@ -457,7 +457,7 @@ def prune_tool_outputs_with_meta(messages, min_chars: int = 400, keep_recent: in
                         meta.update(ref_value)
                     elif ref_value:
                         ref = str(ref_value)
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     ref = ""
             details = []
             if saved:
@@ -967,7 +967,7 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                 outcome.route = getattr(provider, "name", "") or type(provider).__name__
                 outcome.attempts = [{"route": outcome.route, "ok": True, "kind": "ok",
                                      "chars": len(summary)}]
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
             if isinstance(exc, SummaryCancelled) or (cancel_event is not None
                                                      and cancel_event.is_set()):
                 outcome.cancelled = True
@@ -992,7 +992,7 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                              "ok": False, "kind": "error", "error": f"{type(exc).__name__}: {exc}"},
                             {"route": getattr(provider, "name", "") or type(provider).__name__,
                              "ok": True, "kind": "ok", "chars": len(summary)}]
-                except Exception as retry_exc:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as retry_exc:
                     if isinstance(retry_exc, SummaryCancelled) or (
                             cancel_event is not None and cancel_event.is_set()):
                         outcome.cancelled = True
@@ -1219,7 +1219,7 @@ def context_report(history, sections=None, prompt_text: str = "", skills_index: 
                 if total or getattr(message, "role", "") in ("assistant", "tool"):
                     total += 4
                 return total
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
         return estimate_tokens([message])
 

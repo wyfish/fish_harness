@@ -104,7 +104,7 @@ def load_yaml(text: str) -> dict:
         return data if isinstance(data, dict) else {}
     except ImportError:
         return _mini_yaml(text)
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
         return _mini_yaml(text)
 
 
@@ -145,7 +145,7 @@ def _normalize_provider(name: str, spec: dict) -> dict:
     try:
         from .providers import normalize_api_mode
         api_mode = normalize_api_mode(str(api_mode))
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
         # Unknown transports (e.g. bedrock_converse) cannot be dispatched by the
         # OpenAI-compatible client; fall back to chat_completions and keep the
         # original transport for transparency instead of failing at chat time.

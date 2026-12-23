@@ -396,7 +396,7 @@ class ContextFactLedger:
                 os.fsync(handle.fileno())
             os.chmod(tmp, 0o600)
             os.replace(tmp, target)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
             try:
                 tmp.unlink(missing_ok=True)
             except OSError:

@@ -65,14 +65,14 @@ def serve(args) -> int:
             tick_stop, _tick_thread = start_tick_thread(
                 Scheduler(console.home, config=console.config), interval=interval)
             print(f"fish cron ticker started (interval={interval:g}s)", flush=True)
-    except Exception as exc:  # never block the backend from serving
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:  # never block the backend from serving
         print(f"fish cron ticker disabled: {type(exc).__name__}: {exc}", flush=True)
 
     def _stop(*_args):
         if tick_stop is not None:
             try:
                 tick_stop.set()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
         try:
             console.stop()

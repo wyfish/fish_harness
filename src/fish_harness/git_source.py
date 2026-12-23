@@ -63,7 +63,7 @@ def clone_git_source(source: str, dest: pathlib.Path, timeout: int = 180) -> pat
     def _cleanup(target):
         try:
             remove_tree(target)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             pass
 
     try:
@@ -96,7 +96,7 @@ def clone_git_source(source: str, dest: pathlib.Path, timeout: int = 180) -> pat
             if checkout.returncode != 0:
                 detail = (checkout.stderr or checkout.stdout or "").strip().splitlines()
                 raise ValueError(f"git checkout {ref} failed: {detail[-1] if detail else checkout.returncode}")
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             _cleanup(dest)
             raise
     _cleanup(dest / ".git")

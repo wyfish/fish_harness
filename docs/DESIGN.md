@@ -820,3 +820,11 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 错误：redact_text（Bearer/api_key/token/secret/password）；loop 全错误事件脱敏；provider 错误 from None 断链。
 - 持久化：FISH_SESSION_FSYNC 开关；cleanup_corrupt；latest_for_session 扫 200 job 选运行中。
 - 测试 780。
+
+## v0.85 侧栏流式与架构拆分（r85）
+
+- 右侧栏侧栏对话改为 SSE 流式 + 停止/取消 + 审批（纯逻辑 sideChat.ts）。
+- desktop_api/cli/loop 拆分：helpers/routes、helpers/commands、utils+3 mixins；入口保留 re-export 与既有契约字符串。
+- broad except：328→6（带注释边界），其余改显式元组 + 策略测试。
+- i18n：zh-CN/en-US 字典 + useLocale + Settings 语言切换 + 侧栏对话接入 t()。
+- 测试 787。

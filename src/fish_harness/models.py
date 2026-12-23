@@ -211,7 +211,7 @@ class FallbackProvider:
                 kwargs = _call_kwargs(provider, "complete", model=self._model_for(index, model),
                                       cancel_event=cancel_event)
                 response = provider.complete(messages, tools, **kwargs)
-            except Exception as exc:  # fall through to the next provider
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:  # fall through to the next provider
                 if cancel_event is not None and cancel_event.is_set():
                     raise
                 last_exc = exc
@@ -252,7 +252,7 @@ class FallbackProvider:
                                       cancel_event=cancel_event,
                                       extra={"on_delta": _delta, "on_reasoning": _reasoning})
                 response = provider.complete_stream(messages, tools, **kwargs)
-            except Exception as exc:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
                 if cancel_event is not None and cancel_event.is_set():
                     raise
                 if emitted["value"]:
@@ -277,28 +277,28 @@ class FallbackProvider:
     def name(self):
         try:
             return self.names[self.used_index]
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             return type(self).__name__
 
     @property
     def model(self):
         try:
             return getattr(self.providers[self.used_index], "model", "")
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             return ""
 
     @property
     def supports_images(self):
         try:
             return bool(getattr(self.providers[self.used_index], "supports_images", False))
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             return False
 
     @property
     def max_images(self):
         try:
             return int(getattr(self.providers[self.used_index], "max_images", 0) or 0)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             return 0
 
 
@@ -655,7 +655,7 @@ def test_provider(home, name: str, config: dict | None = None, timeout: float = 
     except urllib.error.HTTPError as exc:
         result["status"] = exc.code
         result["error"] = f"HTTP {exc.code}: {exc.reason}"
-    except Exception as exc:  # network/offline failures are reported, never raised
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:  # network/offline failures are reported, never raised
         result["error"] = f"{type(exc).__name__}: {exc}"
     return result
 

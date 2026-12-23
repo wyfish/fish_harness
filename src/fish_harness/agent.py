@@ -39,7 +39,7 @@ def defaults_context_engine() -> str:
     try:
         from .config import DEFAULTS
         return str(DEFAULTS.get("context_engine", "staged"))
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
         return "staged"
 
 
@@ -65,7 +65,7 @@ class RuntimePromptBuilder:
         if refresh_memory and rt.config.get("memory_refresh_on_compact", True):
             try:
                 rt.memory.refresh()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
         self._memory_snapshot = rt.memory.snapshot()
         builder = PromptBuilder()
@@ -96,7 +96,7 @@ class RuntimePromptBuilder:
                 for section in sections:
                     if section.name in texts:
                         section.content = texts[section.name]
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
         for section in sections:
             builder.add(section.name, section.content, section.priority,
@@ -110,14 +110,14 @@ class RuntimePromptBuilder:
             path = store.path(session_id)
             stat = path.stat()
             sig = (stat.st_mtime_ns, stat.st_size)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             sig = None
         cache = self._state_cache.setdefault(name, {})
         if cache.get("session") == session_id and cache.get("sig") == sig:
             return cache.get("text", "")
         try:
             text = store.read(session_id) or ""
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             text = ""
         cache.update({"session": session_id, "sig": sig, "text": text})
         return text
@@ -292,12 +292,12 @@ class FishRuntime:
                 try:
                     self.learning.record_turn(key, prompt, outcome=outcome, tools_used=tools,
                                               errors=errors, summary=summary)
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     pass
                 try:
                     if self.ledger.all():
                         self.curator.maybe_run()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     pass
 
     def context_report(self, session_id: str | None = None) -> dict:
@@ -344,13 +344,13 @@ class FishRuntime:
                 from .context_accounting import ContextUsageStore
                 store = ContextUsageStore(Path(self.home) / "context_usage")
                 usage_snapshot = store.load(session_id).snapshot()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
         tool_schemas = []
         try:
             tool_schemas = self.registry.schemas(
                 toolsets=self.config.get("toolsets"), denied=self.config.get("denied_tools"))
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             tool_schemas = []
         report = build_context_report(
             history, sections=pairs, skills_index=self.skills.index_text(),
@@ -366,7 +366,7 @@ class FishRuntime:
                     if ledger_path.is_file():
                         ledger = ContextFactLedger.from_dict(
                             json.loads(ledger_path.read_text(encoding="utf-8")))
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     ledger = None
             if ledger is None:
                 ledger = ContextFactLedger()
@@ -374,7 +374,7 @@ class FishRuntime:
             if log_events:
                 try:
                     ledger.prune_unverified(log_events)
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     pass
             report["fact_ledger"] = ledger.to_dict()
             last_summary = (last_compaction or {}).get("summary") if last_compaction else None
@@ -388,9 +388,9 @@ class FishRuntime:
                             "metrics": index.metrics(session_id),
                             "timeline": index.timeline(session_id)[-5:],
                         }
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     pass
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
         report["session_id"] = session_id
         return report
@@ -400,7 +400,7 @@ class FishRuntime:
         if target is not None:
             try:
                 target.emit_event("subagent_result", **payload)
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
         try:
             job_id = str(payload.get("id") or payload.get("subagent_id")
@@ -408,7 +408,7 @@ class FishRuntime:
             if job_id:
                 from .subagents import SubagentManager
                 SubagentManager(self).mark_delivered(job_id)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
 
     # -- hooks around tool calls ------------------------------------------
@@ -477,7 +477,7 @@ class FishRuntime:
                     raise KeyError(f"unknown skill: {args['name']}")
                 try:
                     runtime.ledger.record_use(str(args["name"]), session_id=runtime.session_id)
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     pass
                 if args.get("file"):
                     return skills.read_file(args["name"], args["file"])
@@ -519,7 +519,7 @@ class FishRuntime:
                         runtime.ledger.record_save(
                             name, description, created_by="agent",
                             session_id=runtime.session_id, related_skills=related, version=version)
-                    except Exception:
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                         pass
                     return json.dumps({"saved": str(path), "name": name, "version": version},
                                       ensure_ascii=False)
@@ -788,7 +788,7 @@ class FishRuntime:
                         def _watch(h=handle, rt=runtime, parent=parent_thread):
                             try:
                                 res = h.result(timeout=3600)
-                            except Exception as exc:
+                            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
                                 rt._notify_subagent({"status": "failed",
                                                      "error": f"{type(exc).__name__}: {exc}"},
                                                     thread=parent)
@@ -856,7 +856,7 @@ class FishRuntime:
                 emitted = set()
                 try:
                     setattr(thread, "_mcp_errors_emitted", emitted)
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     return
             for server, message in sorted(getattr(self.mcp, "errors", {}).items()):
                 key = (server, str(message))
@@ -865,7 +865,7 @@ class FishRuntime:
                 emitted.add(key)
                 try:
                     thread.emit_event("mcp_error", server=server, message=str(message)[:400])
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     pass
 
         loop.before_turn = _before_turn_with_mcp_events
@@ -875,7 +875,7 @@ class FishRuntime:
         try:
             from .subagents import SubagentManager
             SubagentManager(self).deliver_pending_results(thread, session.session_id)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
         self.hooks.run("session_start", {"session_id": session.session_id, "cwd": str(self.cwd)})
         return thread
@@ -914,5 +914,5 @@ class FishAgent:
         finally:
             try:
                 self.runtime.mcp.close_all()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass

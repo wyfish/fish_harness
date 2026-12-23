@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import Markdown from './Markdown'
 import type { FishAPI, DesktopConfig } from './api'
 import { Badge, Card, Empty, Pre, promptText, short, type Notify } from './ui'
+import { t } from './i18n'
+import { useLocale } from './useLocale'
+import { isTerminalStatus, sideDeltaText, sideReplyText } from './sideChat'
 
 export type RightTab = 'overview' | 'files' | 'changes' | 'terminal' | 'browser' | 'side'
 export type RightPanelProps = {
@@ -326,45 +329,184 @@ function TerminalPane({ api, notify }: { api: FishAPI; notify: Notify }) {
 }
 
 function SideChatPane({ api, sessionId, notify }: { api: FishAPI; sessionId: string; notify: Notify }) {
+  useLocale()
   const [sideId, setSideId] = useState('')
   const [messages, setMessages] = useState<any[]>([])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
-  const open = async () => {
-    try {
-      const target = sessionId ? await api.createSideSession(sessionId) : await api.createSession({ title: '侧栏对话' })
-      setSideId(target.id)
-      setMessages([])
-    } catch (err: any) { notify(err.message) }
+  const [runId, setRunId] = useState('')
+  const [liveText, setLiveText] = useState('')
+  const [liveReasoning, setLiveReasoning] = useState('')
+  const [pending, setPending] = useState<any[]>([])
+  const stopRef = useRef(false)
+  const abortRef = useRef<AbortController | null>(null)
+  const pollRef = useRef<number | null>(null)
+  const jobRef = useRef('')
+
+  const clearPoll = () => {
+    if (pollRef.current) { window.clearInterval(pollRef.current); pollRef.current = null }
   }
-  useEffect(() => { void open() }, [sessionId])
+  const appendMessage = (role: string, text: string) => {
+    if (text) setMessages((prev) => [...prev, { role, text }])
+  }
+  const resetRun = () => {
+    setBusy(false)
+    setRunId('')
+    setLiveText('')
+    setLiveReasoning('')
+    setPending([])
+    jobRef.current = ''
+  }
+  const open = async () => {
+    stopRef.current = true
+    abortRef.current?.abort(); abortRef.current = null; clearPoll()
+    const previousJob = jobRef.current
+    if (previousJob) { api.interruptRun(previousJob).catch(() => { /* best effort cancel */ }) }
+    resetRun()
+    setMessages([])
+    try {
+      const target = sessionId ? await api.createSideSession(sessionId) : await api.createSession({ title: t('side.newSession', '侧栏对话') })
+      setSideId(target.id)
+    } catch (err: any) { notify(String(err?.message || err)) }
+  }
+  useEffect(() => {
+    void open()
+    return () => { stopRef.current = true; abortRef.current?.abort(); clearPoll() }
+  }, [sessionId])
+
+  const applySnapshot = (snap: any) => {
+    const delta = sideDeltaText(snap)
+    setLiveText(delta.text)
+    setLiveReasoning(delta.reasoning)
+    setPending(snap.pending_approvals || [])
+    return isTerminalStatus(snap.status)
+  }
+  const finish = (snap: any) => {
+    clearPoll(); abortRef.current = null
+    const reply = sideReplyText(snap)
+    const failed = snap.status === 'error' || snap.status === 'aborted' || snap.status === 'timeout'
+    if (failed) {
+      appendMessage(reply ? 'assistant' : 'system', reply || String(snap.error || t('side.stopped', '已停止生成')))
+    } else {
+      appendMessage('assistant', reply)
+    }
+    resetRun()
+  }
+  const poll = (jobId: string, sid: string) => {
+    void sid
+    clearPoll()
+    if (jobRef.current !== jobId || stopRef.current) return
+    pollRef.current = window.setInterval(async () => {
+      if (stopRef.current || jobRef.current !== jobId) return
+      try {
+        const snap = await api.runStatus(jobId, 0)
+        if (applySnapshot(snap)) finish(snap)
+      } catch (err: any) {
+        finish({ status: 'error', error: err?.message || String(err), events: [] })
+      }
+    }, 800)
+  }
+  const startStream = async (jobId: string, sid: string) => {
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+    stopRef.current = false
+    let finished = false
+    try {
+      await api.streamRunEvents(jobId, 0, (snap) => {
+        if (stopRef.current || jobRef.current !== jobId) return
+        if (applySnapshot(snap) && !finished) {
+          finished = true
+          finish(snap)
+          controller.abort()
+        }
+      }, controller.signal)
+      if (!finished && !stopRef.current && jobRef.current === jobId) {
+        const snap = await api.runStatus(jobId, 0)
+        if (applySnapshot(snap)) finish(snap)
+        else poll(jobId, sid)
+      }
+    } catch {
+      if (controller.signal.aborted || stopRef.current || jobRef.current !== jobId) return
+      poll(jobId, sid)
+    }
+  }
   const send = async () => {
     const text = input.trim()
     if (!text || busy || !sideId) return
     setInput('')
     setBusy(true)
-    setMessages((prev) => [...prev, { role: 'user', text }])
+    stopRef.current = false
+    appendMessage('user', text)
+    setLiveText(''); setLiveReasoning(''); setPending([])
     try {
-      const res = await api.chat(text, { sessionId: sideId })
-      setMessages((prev) => [...prev, { role: 'assistant', text: res.reply || '' }])
+      const started: any = await api.startSessionChatStream(sideId, text)
+      const jobId = String(started?.job_id || '')
+      if (!jobId) throw new Error(t('side.noJob', '未返回任务 ID'))
+      jobRef.current = jobId
+      setRunId(jobId)
+      await startStream(jobId, sideId)
     } catch (err: any) {
-      setMessages((prev) => [...prev, { role: 'system', text: err.message }])
+      if (stopRef.current) return
+      appendMessage('system', String(err?.message || err))
+      resetRun()
     }
-    setBusy(false)
+  }
+  const stop = async () => {
+    stopRef.current = true
+    clearPoll()
+    abortRef.current?.abort(); abortRef.current = null
+    const jobId = jobRef.current
+    const partial = liveText
+    if (jobId) { try { await api.interruptRun(jobId) } catch { /* job may already be finished */ } }
+    if (partial) appendMessage('assistant', partial)
+    resetRun()
+  }
+  const decide = async (requestId: string, allow: boolean) => {
+    if (!jobRef.current || !requestId) return
+    try { await api.runApproval(jobRef.current, requestId, allow) }
+    catch (err: any) { appendMessage('system', String(err?.message || err)) }
   }
   return (
     <div className="pane-col side-chat">
-      <div className="row gap"><span className="muted small">独立侧栏对话 · {sideId || '创建中…'}</span><span className="spacer" /><button className="small secondary" onClick={() => void open()}>新开</button></div>
-      <div className="side-messages">
-        {messages.map((message, index) => (
-          <div key={index} className={`side-bubble ${message.role}`}><div className="bubble-role">{message.role === 'user' ? '你' : message.role === 'assistant' ? 'Fish' : '系统'}</div><div className="bubble-text">{message.role === 'assistant' ? <Markdown text={message.text} /> : message.text}</div></div>
-        ))}
-        {!messages.length && <Empty>在侧栏开启一个不影响主对话上下文的独立会话。</Empty>}
+      <div className="row gap">
+        <span className="muted small">{t('side.scope', '独立侧栏对话')} · {sideId || t('side.creating', '创建中…')}{busy && runId ? ` · ${runId}` : ''}</span>
+        <span className="spacer" />
+        <button className="small secondary" onClick={() => void open()}>{t('common.new', '新开')}</button>
       </div>
+      <div className="side-messages" role="log" aria-live="polite">
+        {messages.map((message, index) => (
+          <div key={index} className={`side-bubble ${message.role}`}><div className="bubble-role">{message.role === 'user' ? t('side.you', '你') : message.role === 'assistant' ? t('side.fish', 'Fish') : t('side.system', '系统')}</div><div className="bubble-text">{message.role === 'assistant' ? <Markdown text={message.text} /> : message.text}</div></div>
+        ))}
+        {busy && (liveText || liveReasoning) && (
+          <div className="side-bubble assistant">
+            <div className="bubble-role">{t('side.fish', 'Fish')}</div>
+            <div className="bubble-text"><Markdown text={liveText} /></div>
+          </div>
+        )}
+        {busy && !liveText && !liveReasoning && <div className="muted small" role="status" aria-live="polite">{t('side.streaming', '正在生成…')}</div>}
+        {!messages.length && !busy && <Empty>{t('side.empty', '在侧栏开启一个不影响主对话上下文的独立会话。')}</Empty>}
+      </div>
+      {pending.length > 0 && (
+        <div className="approval-box" role="alert" aria-live="assertive" aria-label={t('side.approval', '需要审批')}>
+          <strong>{t('side.approval', '需要审批')}</strong>
+          {pending.map((item: any) => (
+            <div className="approval-row" key={item.request_id}>
+              <div><code>{item.tool}</code> {short(item.arguments, 200)}</div>
+              <div className="row gap">
+                <button className="small" onClick={() => void decide(item.request_id, true)}>{t('side.allow', '允许')}</button>
+                <button className="small danger" onClick={() => void decide(item.request_id, false)}>{t('side.deny', '拒绝')}</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="composer">
-        <textarea aria-label="给侧栏 Fish 发消息" value={input} placeholder="给侧栏 Fish 发消息…" onChange={(e) => setInput(e.target.value)}
+        <textarea aria-label={t('side.aria.input', '给侧栏 Fish 发消息')} value={input} placeholder={t('side.placeholder', '给侧栏 Fish 发消息…')} onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send() } }} />
-        <button onClick={() => void send()} disabled={busy || !input.trim()}>{busy ? '…' : '发送'}</button>
+        {busy
+          ? <button className="danger" onClick={() => void stop()}>{t('common.stop', '停止')}</button>
+          : <button onClick={() => void send()} disabled={!input.trim() || !sideId}>{t('common.send', '发送')}</button>}
       </div>
     </div>
   )

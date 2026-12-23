@@ -272,7 +272,7 @@ class PluginManager:
             if not callable(register):
                 raise AttributeError("plugin defines no register(ctx) function")
             register(ctx)
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
             record["status"] = "failed"
             record["error"] = f"{type(exc).__name__}: {exc}"
             self._rollback(name)
@@ -292,7 +292,7 @@ class PluginManager:
         for disposable in record.get("hooks") or []:
             try:
                 disposable.dispose()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
         for command in record.get("commands") or []:
             self.commands.pop(command, None)
@@ -324,7 +324,7 @@ class PluginManager:
             for callback in reversed(ctx.unload_callbacks):
                 try:
                     callback()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     pass
         self._rollback(name)
         record["status"] = "unloaded"

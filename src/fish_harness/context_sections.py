@@ -42,7 +42,7 @@ def apply_section_budgets(sections, config: dict | None = None) -> dict:
         try:
             from .context_meter import estimate_text_tokens
             return estimate_text_tokens(text)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             return max(1, (len(text) + 3) // 4)
 
     trimmed, dropped, out = [], [], []

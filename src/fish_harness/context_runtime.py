@@ -37,7 +37,7 @@ def boot_id() -> str:
                               text=True, timeout=2)
         if proc.returncode == 0 and proc.stdout.strip():
             value = proc.stdout.strip()
-    except Exception:
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError):
         value = ""
     if not value:
         try:

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { DesktopConfig, FishAPI } from '../api'
 import { Badge, Card, Empty, PageHeader, Pre, confirmDanger, type Notify } from '../ui'
+import { t } from '../i18n'
+import { useLocale } from '../useLocale'
 
 type Props = {
   api: FishAPI
@@ -127,8 +129,16 @@ function ProfilesPane({ api, notify, onChanged }: { api: FishAPI; notify: Notify
 }
 
 function AppearancePane({ theme, setTheme, fontScale, setFontScale }: { theme: string; setTheme: (value: string) => void; fontScale: number; setFontScale: (value: number) => void }) {
+  const [locale, changeLocale] = useLocale()
   return (
     <div className="grid-2">
+      <Card title={t('settings.language', '语言')}>
+        <div className="row gap" role="group" aria-label={t('settings.language', '语言')}>
+          <button className={locale === 'zh-CN' ? 'active' : ''} aria-pressed={locale === 'zh-CN'} onClick={() => changeLocale('zh-CN')}>{t('settings.language.zh', '简体中文')}</button>
+          <button className={locale === 'en-US' ? 'active' : ''} aria-pressed={locale === 'en-US'} onClick={() => changeLocale('en-US')}>{t('settings.language.en', 'English')}</button>
+        </div>
+        <div className="muted small">{t('settings.language.hint', '界面语言（默认简体中文；英文覆盖导航与核心面板，其余文案逐步补齐）')}</div>
+      </Card>
       <Card title="主题">
         <div className="row gap" role="group" aria-label="主题">
           <button className={theme === 'light' ? 'active' : ''} aria-pressed={theme === 'light'} onClick={() => setTheme('light')}>浅色</button>

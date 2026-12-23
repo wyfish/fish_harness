@@ -27,7 +27,7 @@ def _worktrees(console, home, query, method, segs, body):
     if method == "GET":
         try:
             res = _git_cmd(["worktree", "list", "--porcelain"], cwd)
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
             return 200, {"worktrees": [], "error": f"git failed: {exc}"}
         if res.returncode != 0:
             return 200, {"worktrees": [], "error": (res.stderr or res.stdout).strip()[:400]}
@@ -72,7 +72,7 @@ def _worktrees(console, home, query, method, segs, body):
         path_obj.parent.mkdir(parents=True, exist_ok=True)
         try:
             res = _git_cmd(["worktree", "add", "-b", branch, "--", str(path_obj), "HEAD"], cwd)
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
             return 400, {"error": f"git worktree failed: {exc}"}
         if res.returncode != 0:
             return 400, {"error": (res.stderr or res.stdout).strip()[:600]}
@@ -93,7 +93,7 @@ def _worktrees(console, home, query, method, segs, body):
         try:
             res = _git_cmd(["worktree", "remove", "--force", "--", path_value], cwd)
             _git_cmd(["worktree", "prune"], cwd)
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
             return 400, {"error": f"git worktree failed: {exc}"}
         if res.returncode != 0:
             return 400, {"error": (res.stderr or res.stdout).strip()[:600]}
@@ -126,7 +126,7 @@ def _reviews(console, home, query, method, segs, body):
                                   "provider": "gh", "kind": "pull_request"})
             else:
                 error = (res.stderr or res.stdout).strip()[:400]
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
             error = f"{type(exc).__name__}: {exc}"
     elif provider == "glab":
         try:
@@ -143,7 +143,7 @@ def _reviews(console, home, query, method, segs, body):
                                   "provider": "glab", "kind": "merge_request"})
             else:
                 error = (res.stderr or res.stdout).strip()[:400]
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
             error = f"{type(exc).__name__}: {exc}"
     else:
         error = "gh/glab CLI not installed"
@@ -260,7 +260,7 @@ def _oauth_callback(home, cid: str, body: dict):
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
             payload = json.loads(response.read().decode("utf-8", errors="replace") or "{}")
-    except Exception as exc:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
         return 400, {"error": f"oauth token exchange failed: {exc}"}
     if not isinstance(payload, dict) or not payload.get("access_token"):
         return 400, {"error": "oauth provider did not return an access token"}
@@ -548,7 +548,7 @@ def discover_plugins(home, query, body):
     for idx_name, entry in indexes.items():
         try:
             data = _read_index_entry(entry)
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
             errors[idx_name] = str(exc)[:200]
             continue
         items = data.get("plugins") if isinstance(data, dict) else None

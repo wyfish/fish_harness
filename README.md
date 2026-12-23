@@ -276,3 +276,14 @@ r80–r83 的完整记录（核心审计修复、ROI 加固、项目级 skills �
 - 错误：`errors.redact_text` 统一脱敏（sk-、Bearer、api_key/token/secret/password 形式）；loop 的 engine_error/step_error/context_overflow_recovery/context_overflow_unrecoverable 事件全部走脱敏；provider HTTP/传输错误 `raise ... from None`，异常链与 traceback 不再携带原始响应体。
 - 持久化：`FISH_SESSION_FSYNC=0` 可关闭每事件 fsync（默认仍开启）；`SessionStore.cleanup_corrupt(max_age_days=30)` 清理过期 `.corrupt` 备份；`latest_for_session` 扫描最近 200 个 job 并按 created_at 选取仍在运行的 job（跳过更新但已终结的记录）。
 - 测试：`tests/test_r84_execution.py`（13 项）；全量 780 tests OK；E2E 18/15/8；eval_gate passed；`release.py --check` ok；`manage_skills.py verify --hashes --strict` ok（69 skills）；桌面 typecheck + vitest 29 + smoke 通过。
+
+## r85 — 侧栏对话流式/取消、模块拆分、broad except 收窄、i18n 基础
+
+- 桌面侧栏对话（RightPanel SideChatPane）：从阻塞 `api.chat` 改为 SSE 流式——`startSessionChatStream` 创建 job → `streamRunEvents` 合并 delta 实时渲染 Markdown（含 reasoning），终态/异常后 `runStatus` 兜底并退回轮询；`AbortController` + `stopRef` + `interruptRun(jobId)` 实现停止按钮（保留已生成部分文本）；新开会话/切换父会话/卸载时中止并尽力取消旧 job；支持侧栏内工具审批（`runApproval`）；纯逻辑抽到 `sideChat.ts`（`sideEventText`/`isTerminalStatus`/`sideReplyText`/`sideDeltaText`）。
+- 模块拆分（入口保留兼容 re-export）：
+  - `desktop_api.py` 2493 → 351 行；新增 `desktop_api_helpers.py`（512，常量+纯函数）与 `desktop_api_routes.py`（1710，各资源 route handler）；入口仅保留 `dispatch`、`_workspaces`、`_cron`、`run_event_stream` 及既有契约字符串。
+  - `cli.py` 2121 → 492 行；新增 `cli_helpers.py`（353，参数解析/REPL 辅助）与 `cli_commands.py`（1356，24 个子命令实现）。
+  - `loop.py` 1688 → 366 行；新增 `loop_utils.py`（161，配置/中断/超时原语）与三个 mixin：`loop_usage.py`（445 用量/成本/prompt 快照/预算）、`loop_context.py`（296 归档/prune/自动压缩决策/ledger）、`loop_compaction.py`（597 do_compact/摘要路由/checkpoint 失败处理）。
+- broad except 收窄：全仓 `except Exception` 328 → 6 处（均带 `# isolation/boundary/defensive/noqa` 理由注释）；369 处改为显式元组（OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError；含 subprocess 的模块追加 `subprocess.SubprocessError`，apply_patch 回滚含 `PatchError`）；新增策略测试：宽泛 except ≤10 且必须带注释，全部源文件可编译。
+- i18n 基础：新增 `apps/desktop/src/i18n.ts`（zh-CN/en-US 字典、`translate`/`t`/`setLocale`/`getLocale`/`localeParityGaps`，key 对齐）与 `useLocale.ts` 响应式 hook；设置 → 外观与键位新增语言切换（持久化 `fish.locale`，同步 `<html lang>`）；右侧栏与侧栏对话全部接入 `t()`（默认仍简体中文，英文覆盖核心面板）；英文仅覆盖核心面板，其余页面仍中文，后续按页补齐。
+- 测试：`tests/test_r85_execution.py`（7 项：拆分模块可达/入口行数/契约标记/except 策略/侧栏流式与取消/i18n）；新增 vitest `i18n.test.ts` 与 `sideChat.test.ts`；全量 787 tests OK；E2E 18/15/8；eval_gate / prompt_eval / supply_chain --check 通过；release --check ok；桌面 typecheck + vitest 36 + smoke 通过。

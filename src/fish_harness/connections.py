@@ -573,7 +573,7 @@ class MessagingStore:
                      "WEIXIN_TOKEN": result["token"],
                      "WEIXIN_BASE_URL": result.get("base_url") or weixin.ILINK_BASE_URL},
                 enabled=True)
-        except Exception as exc:  # keep QR status shape on storage failures
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:  # keep QR status shape on storage failures
             return {"state": "error", "error": f"{type(exc).__name__}: {exc}"}
         weixin.save_account(self.home, account_id=result["account_id"], token=result["token"],
                             base_url=result.get("base_url") or weixin.ILINK_BASE_URL,

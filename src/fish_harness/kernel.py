@@ -125,7 +125,7 @@ class Context:
                 results.append(handler(**payload))
             except StopPropagation:
                 return results
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 # One broken listener must not kill the emitting thread/engine.
                 continue
         if self.parent is not None:

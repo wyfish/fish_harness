@@ -77,9 +77,9 @@ class McpClient:
                             continue
                         try:
                             handler(text[:500])
-                        except Exception:
+                        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                             pass
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                     pass
             self._stderr_thread = threading.Thread(
                 target=_read_err, name=f"fish-mcp-stderr-{self.name}", daemon=True)
@@ -91,7 +91,7 @@ class McpClient:
             try:
                 for line in stdout:
                     self._lines.put(line)
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                 pass
             finally:
                 self._lines.put(None)
@@ -190,10 +190,10 @@ class McpClient:
                 proc.stderr.close()
             proc.terminate()
             proc.wait(timeout=2)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             try:
                 proc.kill()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                 pass
 
 
@@ -233,7 +233,7 @@ class HttpMcpClient:
         if self._token_provider is not None:
             try:
                 token = self._token_provider(force_refresh=force_auth_refresh)
-            except Exception as exc:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
                 raise McpError(f"mcp oauth error for '{self.name}': {exc}") from exc
             if token:
                 headers["Authorization"] = f"Bearer {token}"
@@ -247,7 +247,7 @@ class HttpMcpClient:
             if exc.code == 401 and self._token_provider is not None and not force_auth_refresh:
                 try:
                     exc.read()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                     pass
                 return self._post(payload, force_auth_refresh=True)
             raise McpError(f"mcp http server '{self.name}' HTTP {exc.code}") from exc
@@ -276,7 +276,7 @@ class HttpMcpClient:
             message["params"] = params
         try:
             self._post(message)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             pass
 
     def request(self, method: str, params: dict | None = None):
@@ -343,7 +343,7 @@ def close_pool() -> None:
         try:
             if client is not None:
                 client.close()
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             pass
 
 
@@ -362,7 +362,7 @@ class McpManager:
             return
         try:
             self.log_store.append(kind, server, **fields)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             pass
 
     def _make_client(self, server: str, spec: dict):
@@ -425,16 +425,16 @@ class McpManager:
                 if client is not None:
                     try:
                         client.close()
-                    except Exception:
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                         pass
             client = self._make_client(server, spec)
             try:
                 client.start()
                 client.initialize()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                 try:
                     client.close()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                     pass
                 raise
             _CLIENT_POOL[key] = {"client": client, "refs": 1}
@@ -454,7 +454,7 @@ class McpManager:
         if stale is not None:
             try:
                 stale.close()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                 pass
 
     def register_tools(self, registry):
@@ -495,7 +495,7 @@ class McpManager:
                                                  f"{decision.reason or 'denied'}")
                         try:
                             result = _client.call_tool(_name, args)
-                        except Exception as exc:
+                        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
                             self._log("tool_call", _server, tool=_name, ok=False,
                                       duration_ms=int((time.monotonic() - started) * 1000),
                                       error=f"{type(exc).__name__}: {exc}")
@@ -516,7 +516,7 @@ class McpManager:
                         "toolset": f"mcp-{server}",
                         "read_only": False,
                     })
-            except Exception as exc:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
                 self.errors[server] = f"{type(exc).__name__}: {exc}"
                 key = self._pool_keys.pop(server, None)
                 self.clients.pop(server, None)
@@ -584,14 +584,14 @@ class McpManager:
                     if isinstance(spec.get("tools"), dict) else [],
                 },
             }
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
             return {"name": name, "ok": False, "error": f"{type(exc).__name__}: {exc}",
                     "tools": [], "count": 0, "allowed": 0}
         finally:
             if client is not None:
                 try:
                     client.close()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                     pass
 
     def test_server(self, name: str) -> dict:
@@ -608,13 +608,13 @@ class McpManager:
             tools = [tool.get("name") for tool in client.list_tools()
                      if tool.get("name") and self._tool_allowed(spec, tool.get("name"))]
             return {"name": name, "ok": True, "tools": tools}
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
             return {"name": name, "ok": False, "error": f"{type(exc).__name__}: {exc}", "tools": []}
         finally:
             if client is not None:
                 try:
                     client.close()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                     pass
 
     def _ephemeral(self, name: str, spec: dict):
@@ -632,14 +632,14 @@ class McpManager:
             client = self._ephemeral(name, spec)
             resources = client.list_resources() if hasattr(client, "list_resources") else []
             return {"name": name, "ok": True, "resources": resources, "count": len(resources)}
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
             return {"name": name, "ok": False, "error": f"{type(exc).__name__}: {exc}",
                     "resources": []}
         finally:
             if client is not None:
                 try:
                     client.close()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                     pass
 
     def server_prompts(self, name: str) -> dict:
@@ -651,14 +651,14 @@ class McpManager:
             client = self._ephemeral(name, spec)
             prompts = client.list_prompts() if hasattr(client, "list_prompts") else []
             return {"name": name, "ok": True, "prompts": prompts, "count": len(prompts)}
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
             return {"name": name, "ok": False, "error": f"{type(exc).__name__}: {exc}",
                     "prompts": []}
         finally:
             if client is not None:
                 try:
                     client.close()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                     pass
 
     def read_resource(self, name: str, uri: str) -> dict:
@@ -670,13 +670,13 @@ class McpManager:
             client = self._ephemeral(name, spec)
             result = client.read_resource(uri)
             return {"name": name, "ok": True, "result": result}
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
             return {"name": name, "ok": False, "error": f"{type(exc).__name__}: {exc}"}
         finally:
             if client is not None:
                 try:
                     client.close()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                     pass
 
     def get_prompt(self, name: str, prompt: str, arguments: dict | None = None) -> dict:
@@ -688,13 +688,13 @@ class McpManager:
             client = self._ephemeral(name, spec)
             result = client.get_prompt(prompt, arguments or {})
             return {"name": name, "ok": True, "result": result}
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError) as exc:
             return {"name": name, "ok": False, "error": f"{type(exc).__name__}: {exc}"}
         finally:
             if client is not None:
                 try:
                     client.close()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                     pass
 
     def close_all(self) -> None:

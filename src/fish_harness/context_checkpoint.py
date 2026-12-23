@@ -171,7 +171,7 @@ class CompressionLock:
                         os.fsync(fd)
                     except OSError:
                         pass
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     try:
                         os.close(fd)
                     except OSError:
@@ -191,14 +191,14 @@ class CompressionLock:
                     meta = {}
                     try:
                         meta = json.loads(path.read_text(encoding="utf-8")) or {}
-                    except Exception:
+                    except (ValueError, TypeError, KeyError, IndexError, OSError):
                         meta = {}
                     if not stale:
                         try:
                             from .context_runtime import boot_id
                             if meta.get("boot_id") and meta.get("boot_id") != boot_id():
                                 stale = True
-                        except Exception:
+                        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                             pass
                     if stale:
                         # Reclaim by renaming the stale lock to a private name first
@@ -212,7 +212,7 @@ class CompressionLock:
                         if reclaim is not None:
                             try:
                                 reclaimed_meta = json.loads(reclaim.read_text(encoding="utf-8")) or {}
-                            except Exception:
+                            except (ValueError, TypeError, KeyError, IndexError, OSError):
                                 reclaimed_meta = {}
                             same_lock = (reclaimed_meta.get("token") == meta.get("token")
                                          and reclaimed_meta.get("acquired_at") == meta.get("acquired_at"))
@@ -241,7 +241,7 @@ class CompressionLock:
             if expected:
                 try:
                     meta = json.loads(path.read_text(encoding="utf-8")) or {}
-                except Exception:
+                except (ValueError, TypeError, KeyError, IndexError, OSError):
                     meta = {}
                 if meta.get("token") != expected:
                     return
@@ -330,5 +330,5 @@ def _reset_usage_after_restore(session_store, session_id: str, messages) -> None
         tracker = store.load(session_id)
         tracker.reset_after_compaction(estimate_tokens(messages))
         store.save(session_id, tracker)
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
         pass

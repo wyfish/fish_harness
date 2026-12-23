@@ -35,7 +35,7 @@ def configure_sqlite(conn, busy_timeout_ms: int = 5000) -> None:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA synchronous=NORMAL")
         conn.execute(f"PRAGMA busy_timeout={int(busy_timeout_ms)}")
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
         pass
 
 
@@ -70,7 +70,7 @@ def pid_alive(pid, *, platform_name: str | None = None, os_name: str | None = No
                 return int(code.value) == STILL_ACTIVE
             finally:
                 kernel32.CloseHandle(handle)
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             return False
     try:
         os.kill(value, 0)
@@ -95,7 +95,7 @@ def remove_tree(path, attempts: int = 6, delay: float = 0.15) -> None:
             os.chmod(target, stat.S_IWRITE | stat.S_IREAD)
             func(target)
             return
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             pass
         raise exc_info[1] if isinstance(exc_info, tuple) else exc_info
 

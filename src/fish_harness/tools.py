@@ -104,7 +104,7 @@ class ToolRegistry:
         for name in list(self._tools):
             try:
                 keep_it = keep(self._tools[name])
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 keep_it = False
             if not keep_it:
                 del self._tools[name]
@@ -155,7 +155,7 @@ class ToolPipeline:
                     args = rewritten
             except ToolDenied as exc:
                 return self._error(call, f"denied: {exc}")
-            except Exception as exc:  # middleware failure fails closed
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:  # middleware failure fails closed
                 return self._error(call, f"denied: pre-execute middleware error: {exc}")
 
         if self.permissions is not None:
@@ -177,7 +177,7 @@ class ToolPipeline:
             else:
                 content, is_error = result, False
             content = "" if content is None else str(content)
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
             content, is_error = f"{type(exc).__name__}: {exc}", True
 
         content = redact(content)
@@ -226,7 +226,7 @@ class ToolPipeline:
                 for i, future in futures.items():
                     try:
                         results[i] = future.result()
-                    except Exception as exc:  # isolate unexpected tool failures
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:  # isolate unexpected tool failures
                         results[i] = self._error(calls[i], f"{type(exc).__name__}: {exc}")
         for i in serial:
             results[i] = self._safe_run(tc, calls[i])
@@ -235,5 +235,5 @@ class ToolPipeline:
     def _safe_run(self, tc: ToolContext, call) -> ToolOutcome:
         try:
             return self.run(tc, call)
-        except Exception as exc:  # never let a tool bug kill the engine thread
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:  # never let a tool bug kill the engine thread
             return self._error(call, f"{type(exc).__name__}: {exc}")

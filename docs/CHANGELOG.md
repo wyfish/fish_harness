@@ -737,3 +737,11 @@ See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping tab
 - 桌面：SSE 帧带 `retry: 1000` 与 `id: <seq>`；新增 `GET /api/v1/sessions/{id}/active-run`，刷新/切换会话自动重附着运行中的流。
 - 发布：CI 增加 skills verify --hashes 与 SBOM 步骤；新增 `scripts/sbom.py`（CycloneDX 1.5，Python+Node 直接依赖）；README 巨型历史章节拆至 `docs/CHANGELOG.md`（README 978→295 行）。
 - 测试：`tests/test_r83_execution.py`（19 项）；全量 767 tests OK；E2E 18/15/8；eval_gate passed（含 skills.project_verify）；桌面 typecheck/vitest 28/smoke 通过。
+
+## r85 — 侧栏对话流式/取消、模块拆分、broad except 收窄、i18n 基础
+
+- 侧栏对话 SSE 流式（startSessionChatStream + streamRunEvents + runApproval + interruptRun 停止/取消/审批），纯逻辑 sideChat.ts。
+- desktop_api 2493→351（helpers 512 / routes 1710）；cli 2121→492（helpers 353 / commands 1356）；loop 1688→366（utils 161 / usage 445 / context 296 / compaction 597）。
+- broad except 328→6（全部注释边界）；369 处显式元组；策略测试。
+- i18n.ts + useLocale.ts + Settings 语言切换 + 侧栏对话接入。
+- 787 tests OK；E2E 18/15/8；eval_gate/prompt_eval/supply_chain 通过；vitest 36；smoke OK。

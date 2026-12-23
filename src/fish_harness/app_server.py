@@ -135,7 +135,7 @@ class AppServer:
         params = request.get("params") or {}
         try:
             result = self._dispatch(method, params)
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
             if request_id is None:
                 return None
             return {"jsonrpc": "2.0", "id": request_id,
@@ -168,9 +168,9 @@ class AppServer:
         for thread in list(self.threads.values()):
             try:
                 thread.stop(timeout=2)
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
         try:
             self.runtime.mcp.close_all()
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass

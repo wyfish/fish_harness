@@ -447,7 +447,7 @@ class PermissionEngine:
                 try:
                     from .sandbox import sandbox_available
                     sandboxed = sandbox_available()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                     sandboxed = False
                 if not sandboxed:
                     return Verdict("ask", "mutating shell command needs approval without an OS sandbox")
@@ -487,6 +487,6 @@ class ApprovalGate:
         request = ApprovalRequest(tool=tool, args=dict(args or {}), reason=verdict.reason)
         try:
             ok = bool(self.handler(request))
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             ok = False
         return Approved(ok, "" if ok else "approval denied by user")

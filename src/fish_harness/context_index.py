@@ -62,7 +62,7 @@ class ContextIndex:
         with self._lock:
             try:
                 self._conn.close()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
 
     def __enter__(self):
@@ -369,7 +369,7 @@ class ContextIndex:
                 result = self.sync_session(session_id, force=force)
                 if result.get("indexed"):
                     indexed += 1
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 continue
         return {"sessions": len(sessions), "indexed": indexed,
                 "metrics": self.metrics()}

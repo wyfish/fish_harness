@@ -206,7 +206,7 @@ class TerminalSession:
                 close_fds=True,
                 start_new_session=True,
             )
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
             os.close(master_fd)
             os.close(slave_fd)
             raise
@@ -273,7 +273,7 @@ class TerminalSession:
                 self._alive = False
                 try:
                     self._exit_code = self._proc.poll()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                     self._exit_code = None
 
     def write(self, text: str) -> bool:
@@ -336,7 +336,7 @@ class TerminalSession:
             if exit_code is None:
                 try:
                     exit_code = self._proc.poll()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                     exit_code = None
             return {
                 "id": self.id,
@@ -371,14 +371,14 @@ class TerminalSession:
             except (OSError, ProcessLookupError):
                 try:
                     proc.terminate()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                     pass
             try:
                 proc.wait(timeout=1)
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                 try:
                     proc.kill()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                     pass
         if fd is not None:
             try:
@@ -406,7 +406,7 @@ class TerminalManager:
             if session.id in dead:
                 try:
                     session.close()
-                except Exception:
+                except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                     pass
                 continue
             snap = session.snapshot(since=session.snapshot()["cursor"])
@@ -444,7 +444,7 @@ class TerminalManager:
                 if dead is not None:
                     try:
                         dead.close()
-                    except Exception:
+                    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError, subprocess.SubprocessError):
                         pass
             live = [session for session in self._sessions.values() if session._alive]
             if len(live) >= max_sessions():

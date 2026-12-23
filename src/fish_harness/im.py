@@ -283,7 +283,7 @@ class WebhookAdapter(BaseAdapter):
                 status = int(getattr(response, "status", 200) or 200)
                 return SendResult(ok=200 <= status < 300, message_id="webhook",
                                   error="" if 200 <= status < 300 else f"HTTP {status}")
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
             return SendResult(ok=False, message_id="webhook",
                               error=f"{type(exc).__name__}: {exc}"[:300])
 
@@ -381,7 +381,7 @@ class TelegramAdapter(BaseAdapter):
             try:
                 body = json.loads(exc.read().decode("utf-8", errors="replace") or "{}")
                 description = str(body.get("description") or f"HTTP {exc.code}")
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 description = f"HTTP {exc.code}"
             return SendResult(ok=False, error=f"telegram send failed: {description}")
         except (urllib.error.URLError, OSError, ValueError) as exc:
@@ -413,7 +413,7 @@ class FeishuAdapter(BaseAdapter):
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 data = json.loads(response.read().decode("utf-8", errors="replace") or "{}")
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
             return SendResult(ok=False, error=f"feishu send failed: {exc}")
         if not isinstance(data, dict):
             return SendResult(ok=False, error="feishu send returned invalid response")
@@ -451,7 +451,7 @@ class QQAdapter(BaseAdapter):
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 data = json.loads(response.read().decode("utf-8", errors="replace") or "{}")
-        except Exception as exc:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
             return SendResult(ok=False, error=f"qq send failed: {exc}")
         if not isinstance(data, dict):
             return SendResult(ok=False, error="qq send returned invalid response")
@@ -740,7 +740,7 @@ class Gateway:
                 if not result.ok:
                     ok, error = False, result.error or "send failed"
                     break
-            except Exception as exc:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
                 ok, error = False, f"{type(exc).__name__}: {exc}"
                 break
         entry = {"id": uuid.uuid4().hex[:10], "platform": message.platform,
@@ -776,7 +776,7 @@ class Gateway:
         finally:
             try:
                 runtime.mcp.close_all()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
 
     def _process(self, message: Message, adapter, source: SessionSource, key: str):
@@ -859,7 +859,7 @@ class Gateway:
                     nxt, nxt_adapter, nxt_source = queue.pop(0)
                 self._process(nxt, nxt_adapter, nxt_source, key)
             return result
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             with self._lock:
                 self._active.discard(key)
             raise
@@ -872,7 +872,7 @@ class Gateway:
         for adapter in list(self.adapters.values()):
             try:
                 messages = adapter.poll()
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 continue
             for message in messages:
                 self.handle_message(message)

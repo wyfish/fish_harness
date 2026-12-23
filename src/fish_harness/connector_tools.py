@@ -107,12 +107,12 @@ def connector_request(runtime, args: dict) -> str:
         body = ""
         try:
             body = exc.read(2000).decode("utf-8", "replace")
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
         return json.dumps({"ok": False, "status": int(exc.code), "error": body[:1000],
                            "connection": account.get("alias") or account.get("slug")},
                           ensure_ascii=False)
-    except Exception as exc:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError) as exc:
         raise RuntimeError(f"connector request failed: {type(exc).__name__}: {exc}") from exc
     try:
         body_json = json.loads(raw)

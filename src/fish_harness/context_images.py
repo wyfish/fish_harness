@@ -30,7 +30,7 @@ def _resolve_image_reference(target: str, cwd) -> pathlib.Path | None:
         from .context_refs import _is_sensitive
         if _is_sensitive(resolved):
             return None
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
         pass
     if not resolved.is_file():
         return None
@@ -149,7 +149,7 @@ def apply_image_offload(messages, targets) -> list:
         else:
             try:
                 setattr(message, "content", blocks)
-            except Exception:
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
                 pass
     return result
 

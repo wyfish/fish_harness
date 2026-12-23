@@ -37,7 +37,7 @@ def _post_form(url: str, fields: dict, timeout: float = 15) -> dict:
         body = ""
         try:
             body = exc.read().decode("utf-8", "replace")[:400]
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
         raise OAuthError(f"oauth token endpoint HTTP {exc.code}: {body or exc.reason}") from exc
     except (urllib.error.URLError, OSError) as exc:

@@ -123,14 +123,14 @@ def collect_metrics(home, limit_sessions: int = 500) -> dict:
             except (TypeError, ValueError):
                 pass
         daily_cost = ledger.daily_total()
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
         pass
     session_rows = []
     try:
         for row in ConversationIndex(home_path).list(include_archived=True)[:50]:
             session_rows.append({"id": row.get("id"), "updated_at": row.get("updated_at"),
                                  "message_count": row.get("message_count")})
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
         pass
     total_turns = counters["turns_completed"] + counters["turns_aborted"]
     return {

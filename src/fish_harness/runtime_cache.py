@@ -34,7 +34,7 @@ def runtime_key(*, session_id: str, home, cwd, cfg: dict, agent: str | None = No
     payload = {key: cfg.get(key) for key in sorted(cfg or {}) if key != "home"}
     try:
         blob = json.dumps(payload, sort_keys=True, default=str, ensure_ascii=False)
-    except Exception:
+    except (ValueError, TypeError, KeyError, IndexError, OSError):
         blob = str(sorted(payload.items(), key=lambda item: str(item[0])))
     digest = hashlib.sha256(blob.encode("utf-8")).hexdigest()[:16]
     provider_tag = str(id(provider)) if provider is not None else ""
@@ -59,7 +59,7 @@ class RuntimeCache:
     def _dispose(runtime) -> None:
         try:
             runtime.mcp.close_all()
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
 
     def _pop_expired(self, now: float) -> list:
@@ -137,7 +137,7 @@ _RUNTIMES = RuntimeCache()
 def _cleanup_runtimes() -> None:
     try:
         _RUNTIMES.clear()
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
         pass
 
 
@@ -164,11 +164,11 @@ def get_runtime(*, session_id: str, home, cwd, cfg: dict, agent: str | None = No
         try:
             runtime.pipeline.tool_ctx.config = runtime.config
             runtime.pipeline.tool_ctx.approve = approval_handler
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
         try:
             runtime.memory.refresh()
-        except Exception:
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError):
             pass
     return runtime, reused
 
