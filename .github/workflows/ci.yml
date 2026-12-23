@@ -24,6 +24,12 @@ jobs:
         run: python -B scripts/e2e/core_e2e.py
       - name: Benchmarks (quick)
         run: python -B scripts/bench.py --quick
+      - name: Evaluation gate (deterministic)
+        run: python -B scripts/eval_gate.py
+      - name: Prompt governance evaluation
+        run: python -B scripts/prompt_eval.py
+      - name: Supply-chain license check
+        run: python -B scripts/supply_chain_check.py --check
       - name: Unit and integration tests
         run: python -B -m unittest discover -s tests -p 'test_*.py'
 

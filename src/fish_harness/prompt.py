@@ -83,14 +83,11 @@ def default_sections(cwd: str = ".", model: str = "", memory_snapshot: str = "",
                      skills_index: str = "", project_instructions: str = "",
                      git_status: str = "", repo_map: str = "", goal: str = "",
                      **kwargs) -> list[PromptSection]:
+    from .prompts import prompt_text
     sections = [
-        PromptSection("identity",
-                      "You are fish_harness, a careful coding agent. Work from evidence, "
-                      "use tools to inspect before editing, and keep changes minimal.", 10),
+        PromptSection("identity", prompt_text("identity"), 10),
         PromptSection("environment", f"Working directory: {cwd}\nModel: {model}", 20),
-        PromptSection("guidelines",
-                      "Prefer read_file/glob/grep before editing; use apply_patch or edit_file "
-                      "for changes; run tests to verify; ask when approval is required.", 30),
+        PromptSection("guidelines", prompt_text("guidelines"), 30),
     ]
     if goal:
         sections.append(PromptSection("goal", goal, 15))

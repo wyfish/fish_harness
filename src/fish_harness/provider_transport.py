@@ -8,6 +8,7 @@ handles HTTP CONNECT tunnelling for HTTPS targets).
 from __future__ import annotations
 
 import http.client
+import socket
 import ssl
 import threading
 import urllib.error
@@ -66,6 +67,31 @@ class _PooledResponse:
             reusable = False
         self._transport._release(self._key, self._conn, reusable)
 
+    def abort(self) -> None:
+        """Force-close the underlying socket (used to cancel a streaming call)."""
+        try:
+            sock = getattr(self._conn, "sock", None)
+            if sock is not None:
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+        except Exception:
+            pass
+        try:
+            self._raw.close()
+        except Exception:
+            pass
+        try:
+            self._conn.close()
+        except Exception:
+            pass
+        self._transport._release(self._key, self._conn, False)
+
     def __iter__(self):
         try:
             for line in self._raw:
@@ -106,6 +132,21 @@ class _UrllibResponse:
         except Exception:
             pass
 
+    def abort(self) -> None:
+        try:
+            fp = getattr(self._raw, "fp", None)
+            if fp is not None and hasattr(fp, "raw") and hasattr(fp.raw, "close"):
+                try:
+                    fp.raw.close()
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        try:
+            self._raw.close()
+        except Exception:
+            pass
+
     def __iter__(self):
         return iter(self._raw)
 
@@ -115,6 +156,29 @@ class _UrllibResponse:
     def __exit__(self, exc_type, exc, tb):
         self.close()
         return False
+
+
+def start_cancel_watch(cancel_event, response):
+    """Abort ``response`` from a daemon thread as soon as ``cancel_event`` fires."""
+    if cancel_event is None or response is None:
+        return None
+
+    def _watch():
+        while True:
+            if cancel_event.wait(0.05):
+                try:
+                    abort = getattr(response, "abort", None)
+                    if callable(abort):
+                        abort()
+                    else:
+                        response.close()
+                except Exception:
+                    pass
+                return
+
+    thread = threading.Thread(target=_watch, name="fish-provider-cancel", daemon=True)
+    thread.start()
+    return thread
 
 
 class HttpTransport:
@@ -267,8 +331,10 @@ class HttpTransport:
             raise ProviderHTTPError(response.status, response.headers, data, url)
         return _PooledResponse(response, self, key, conn)
 
-    def request_bytes(self, method: str, url: str, body=None, headers=None) -> bytes:
+    def request_bytes(self, method: str, url: str, body=None, headers=None,
+                      cancel_event=None) -> bytes:
         response = self.open(method, url, body=body, headers=headers)
+        watch = start_cancel_watch(cancel_event, response)
         try:
             return response.read()
         finally:

@@ -13,6 +13,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import __version__
 from .agents import AgentStore
+from .auth import (AuditLog, UserStore, authorize, make_session_cookie,
+                   verify_session_cookie)
 from .config import load_config
 from .conversations import ConversationIndex
 from .mcp import McpManager
@@ -137,6 +139,8 @@ class ConsoleServer:
         self.require_auth = bool(require_auth)
         self.session_value = (hmac.new(str(token).encode("utf-8"), b"fish-console-session",
                                        hashlib.sha256).hexdigest() if token else "")
+        self.users = UserStore(self.home)
+        self.audit = AuditLog(self.home)
         self.httpd = None
         self.thread = None
 
@@ -221,6 +225,17 @@ class ConsoleServer:
                 self.wfile.write(data)
 
             def _json(self, code: int, payload, extra_headers: dict | None = None) -> None:
+                ctx = getattr(self, "_audit_ctx", None)
+                if ctx and not getattr(self, "_audit_done", False):
+                    identity, method, path = ctx
+                    try:
+                        console.audit.record(
+                            user=str(identity.get("name") or ""),
+                            role=str(identity.get("role") or ""),
+                            method=method, path=path, status=code)
+                    except Exception:
+                        pass
+                    self._audit_done = True
                 self._send(code, json.dumps(payload, ensure_ascii=False),
                            extra_headers=extra_headers)
 
@@ -249,24 +264,59 @@ class ConsoleServer:
                     return False
                 return True
 
-            def _authorized(self) -> bool:
-                if not console.token:
-                    return not console.require_auth
+            def _identity(self):
+                if not console.token and not console.require_auth and not console.users.has_users():
+                    return {"name": "local", "role": "admin", "legacy": True}
                 supplied = self.headers.get("X-Fish-Token") or ""
-                if hmac.compare_digest(str(supplied), str(console.token)):
-                    return True
+                if supplied:
+                    if console.token and hmac.compare_digest(str(supplied), str(console.token)):
+                        return {"name": "console", "role": "admin", "legacy": True}
+                    user = console.users.verify_token(supplied)
+                    if user is not None:
+                        return user
                 raw_cookie = self.headers.get("Cookie") or ""
-                if raw_cookie and console.session_value:
+                if raw_cookie:
                     cookie = SimpleCookie()
                     try:
                         cookie.load(raw_cookie)
                     except Exception:
-                        return False
-                    morsel = cookie.get("fish_console_session")
+                        cookie = None
+                    morsel = cookie.get("fish_console_session") if cookie is not None else None
                     value = morsel.value if morsel is not None else ""
-                    if value and hmac.compare_digest(str(value), str(console.session_value)):
-                        return True
-                return False
+                    if value:
+                        secret = str(console.token or "fish-console-local")
+                        username = verify_session_cookie(secret, str(value))
+                        if username == "console" and console.token and hmac.compare_digest(
+                                str(value), str(console.session_value)):
+                            return {"name": "console", "role": "admin", "legacy": True}
+                        if username:
+                            if username == "console":
+                                return {"name": "console", "role": "admin", "legacy": True}
+                            user = console.users.get(username)
+                            if user is not None and user.get("enabled", True):
+                                return user
+                if not console.token and not console.require_auth:
+                    return {"name": "local", "role": "admin", "legacy": True}
+                return None
+
+            def _authorized(self) -> bool:
+                return self._identity() is not None
+
+            def _begin_mutation(self, method: str, path: str, identity: dict) -> bool:
+                allowed, reason = authorize(identity, method, path)
+                if not allowed:
+                    try:
+                        console.audit.record(user=str(identity.get("name") or ""),
+                                             role=str(identity.get("role") or ""),
+                                             method=method, path=path, status=403,
+                                             detail=reason)
+                    except Exception:
+                        pass
+                    self._json(403, {"error": reason})
+                    return False
+                self._audit_ctx = (identity, method, path)
+                self._audit_done = False
+                return True
 
             def _body(self) -> dict:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -276,20 +326,20 @@ class ConsoleServer:
                     return {}
                 return data if isinstance(data, dict) else {}
 
-            def _v1(self, method: str, path: str, query=None, body=None) -> None:
+            def _v1(self, method: str, path: str, query=None, body=None, identity=None) -> None:
                 from . import desktop_api
                 q = dict(query or {})
                 device_token = self.headers.get("X-Fish-Device-Token")
                 if device_token:
                     q["_device_token"] = [device_token]
                 status, payload = desktop_api.dispatch(console, method, path[len("/api/v1"):],
-                                                       q, body or {})
+                                                       q, body or {}, user=identity)
                 self._json(status, payload)
 
             def _stream_run(self, job_id: str, since: int) -> None:
                 from . import desktop_api
 
-                if desktop_api._TURN_JOBS.get(job_id) is None:
+                if desktop_api._TURN_JOBS.get(job_id, home=console.home) is None:
                     self._json(404, {"error": f"unknown run: {job_id}"})
                     return
                 self.close_connection = True
@@ -300,7 +350,7 @@ class ConsoleServer:
                 self.send_header("Connection", "close")
                 self.end_headers()
                 try:
-                    for chunk in desktop_api.run_event_stream(job_id, since):
+                    for chunk in desktop_api.run_event_stream(job_id, since, home=console.home):
                         self.wfile.write(chunk.encode("utf-8"))
                         self.wfile.flush()
                 except (BrokenPipeError, ConnectionResetError, OSError):
@@ -311,7 +361,8 @@ class ConsoleServer:
                     return
                 path = urlsplit(self.path).path
                 query = parse_qs(urlsplit(self.path).query)
-                authorized = self._authorized()
+                identity = self._identity()
+                authorized = identity is not None
                 if path in ("/", "/index.html"):
                     if not authorized:
                         if console.token:
@@ -324,6 +375,10 @@ class ConsoleServer:
                 if not authorized:
                     self._json(401, {"error": "unauthorized"})
                     return
+                if path == "/api/v1/me":
+                    self._json(200, {"user": identity.get("name"), "role": identity.get("role"),
+                                     "legacy": bool(identity.get("legacy"))})
+                    return
                 if path.startswith("/api/v1/runs/") and path.endswith("/stream"):
                     job_id = path[len("/api/v1/runs/"):-len("/stream")].strip("/")
                     try:
@@ -333,7 +388,7 @@ class ConsoleServer:
                     self._stream_run(job_id, since)
                     return
                 if path.startswith("/api/v1/"):
-                    self._v1("GET", path, query)
+                    self._v1("GET", path, query, identity=identity)
                     return
                 include_archived = str((query.get("all") or ["0"])[0]).lower() in ("1", "true", "yes")
                 try:
@@ -387,23 +442,73 @@ class ConsoleServer:
                     return
                 path = urlsplit(self.path).path
                 payload = self._body()
+                if path.startswith("/webhook/inbound/"):
+                    from .im import Gateway
+                    platform = path[len("/webhook/inbound/"):].strip("/")
+                    token = (self.headers.get("X-Webhook-Token")
+                             or str(payload.get("token") or ""))
+                    try:
+                        gateway = Gateway(console.home, config=console.config, cwd=str(console.cwd))
+                        result = gateway.ingest_webhook(platform, payload, token=token)
+                    except PermissionError as exc:
+                        try:
+                            console.audit.record(user=f"webhook:{platform}", role="webhook",
+                                                 method="POST", path=path, status=401,
+                                                 action="webhook_inbound", detail=str(exc))
+                        except Exception:
+                            pass
+                        self._json(401, {"error": str(exc)})
+                        return
+                    except Exception as exc:
+                        self._json(400, {"error": f"{type(exc).__name__}: {exc}"})
+                        return
+                    try:
+                        console.audit.record(user=f"webhook:{platform}", role="webhook",
+                                             method="POST", path=path, status=200,
+                                             action="webhook_inbound")
+                    except Exception:
+                        pass
+                    self._json(200, result)
+                    return
                 if path == "/login":
-                    if not console.token:
+                    if not console.token and not console.users.has_users():
                         self._json(400, {"error": "console does not require auth"})
                         return
                     supplied = str(payload.get("token") or "")
-                    if not supplied or not hmac.compare_digest(supplied, str(console.token)):
+                    identity = None
+                    if console.token and supplied and hmac.compare_digest(supplied, str(console.token)):
+                        identity = {"name": "console", "role": "admin", "legacy": True}
+                    elif supplied:
+                        identity = console.users.verify_token(supplied)
+                    if identity is None:
+                        try:
+                            console.audit.record(user="", role="", method="POST", path=path,
+                                                 status=401, action="login_failed")
+                        except Exception:
+                            pass
                         self._json(401, {"error": "unauthorized"})
                         return
-                    cookie = (f"fish_console_session={console.session_value}; "
+                    secret = str(console.token or "fish-console-local")
+                    cookie_value = make_session_cookie(secret, str(identity["name"]))
+                    cookie = (f"fish_console_session={cookie_value}; "
                               "HttpOnly; SameSite=Strict; Path=/")
-                    self._json(200, {"ok": True}, extra_headers={"Set-Cookie": cookie})
+                    try:
+                        console.audit.record(user=str(identity["name"]), role=str(identity["role"]),
+                                             method="POST", path=path, status=200, action="login")
+                    except Exception:
+                        pass
+                    self._json(200, {"ok": True, "user": identity["name"], "role": identity["role"]},
+                               extra_headers={"Set-Cookie": cookie})
                     return
-                if not self._authorized():
+                identity = self._identity()
+                if identity is None:
                     self._json(401, {"error": "unauthorized"})
                     return
+                if not self._begin_mutation("POST", path, identity):
+                    return
                 if path.startswith("/api/v1/"):
-                    self._v1("POST", path, parse_qs(urlsplit(self.path).query), payload)
+                    self._v1("POST", path, parse_qs(urlsplit(self.path).query), payload,
+                             identity=identity)
                     return
                 try:
                     if path == "/api/chat":
@@ -440,25 +545,33 @@ class ConsoleServer:
             def do_PUT(self):  # noqa: N802
                 if not self._guard_request():
                     return
-                if not self._authorized():
+                path = urlsplit(self.path).path
+                identity = self._identity()
+                if identity is None:
                     self._json(401, {"error": "unauthorized"})
                     return
-                path = urlsplit(self.path).path
+                if not self._begin_mutation("PUT", path, identity):
+                    return
                 payload = self._body()
                 if path.startswith("/api/v1/"):
-                    self._v1("PUT", path, parse_qs(urlsplit(self.path).query), payload)
+                    self._v1("PUT", path, parse_qs(urlsplit(self.path).query), payload,
+                             identity=identity)
                     return
                 self._json(404, {"error": "not found"})
 
             def do_DELETE(self):  # noqa: N802
                 if not self._guard_request():
                     return
-                if not self._authorized():
+                path = urlsplit(self.path).path
+                identity = self._identity()
+                if identity is None:
                     self._json(401, {"error": "unauthorized"})
                     return
-                path = urlsplit(self.path).path
+                if not self._begin_mutation("DELETE", path, identity):
+                    return
                 if path.startswith("/api/v1/"):
-                    self._v1("DELETE", path, parse_qs(urlsplit(self.path).query), {})
+                    self._v1("DELETE", path, parse_qs(urlsplit(self.path).query), {},
+                             identity=identity)
                     return
                 self._json(404, {"error": "not found"})
 

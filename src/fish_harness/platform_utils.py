@@ -131,6 +131,44 @@ def run_shell(command: str, **kwargs):
     return subprocess.run(["/bin/sh", "-c", str(command)], **kwargs)
 
 
+def rotate_jsonl(path, max_bytes: int, backup_count: int = 1) -> bool:
+    """Rotate an append-only JSONL log when it exceeds ``max_bytes``.
+
+    Keeps up to ``backup_count`` generation files (``<name>.1``, ``<name>.2``).
+    Returns True when a rotation happened.  Best-effort; never raises.
+    """
+    import pathlib as _pathlib
+
+    if max_bytes <= 0:
+        return False
+    target = _pathlib.Path(path)
+    try:
+        if not target.is_file() or target.stat().st_size <= max_bytes:
+            return False
+    except OSError:
+        return False
+    try:
+        for index in range(max(1, int(backup_count)), 0, -1):
+            older = target.with_name(target.name + f".{index}")
+            if index == max(1, int(backup_count)):
+                if older.exists():
+                    try:
+                        older.unlink()
+                    except OSError:
+                        pass
+            else:
+                nxt = target.with_name(target.name + f".{index + 1}")
+                if older.exists():
+                    try:
+                        os.replace(older, nxt)
+                    except OSError:
+                        pass
+        os.replace(target, target.with_name(target.name + ".1"))
+        return True
+    except OSError:
+        return False
+
+
 def default_shell(platform_name: str | None = None) -> str:
     """Best available interactive shell path for the current platform."""
     if is_windows(platform_name):

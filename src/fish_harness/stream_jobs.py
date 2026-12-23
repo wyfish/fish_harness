@@ -10,13 +10,23 @@ underlying FishRuntime is reused across turns via :mod:`runtime_cache`.
 """
 from __future__ import annotations
 
+import contextlib
+import json
+import os
+import pathlib
 import threading
 import time
 import uuid
+from datetime import datetime, timezone
 
 from . import runtime_cache
 from .conversations import ConversationIndex
+from .platform_utils import file_lock
 from .types import Interrupt, Steer, UserInput
+
+
+def _utc_iso() -> str:
+    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
 class SessionBusyError(RuntimeError):
@@ -37,11 +47,215 @@ def run_signature(snapshot: dict):
 
 
 class TurnJobManager:
-    def __init__(self, max_jobs: int = 60):
+    def __init__(self, max_jobs: int = 60, home=None, max_job_bytes: int = 5_000_000,
+                 max_persisted_jobs: int = 120):
         self._lock = threading.RLock()
         self._jobs: dict[str, dict] = {}
         self._max_jobs = max_jobs
+        self._max_job_bytes = max(64_000, int(max_job_bytes or 5_000_000))
+        self._max_persisted_jobs = max(10, int(max_persisted_jobs or 120))
         self._active_sessions: dict[str, str] = {}
+        self._homes: list[pathlib.Path] = []
+        if home is not None:
+            self._remember_home(home)
+
+    # -- durable job journal ---------------------------------------------
+    def _remember_home(self, home) -> pathlib.Path:
+        path = pathlib.Path(home)
+        with self._lock:
+            if path not in self._homes:
+                self._homes.append(path)
+        return path
+
+    @staticmethod
+    def _job_dir(home) -> pathlib.Path:
+        return pathlib.Path(home) / "turn_jobs"
+
+    @staticmethod
+    def _job_file(home, job_id: str) -> pathlib.Path:
+        return TurnJobManager._job_dir(home) / f"{job_id}.json"
+
+    def _job_meta(self, job: dict) -> dict:
+        return {
+            "id": job["id"],
+            "session_id": job.get("session_id"),
+            "status": job.get("status"),
+            "reply": job.get("reply") or "",
+            "error": job.get("error") or "",
+            "created_at": job.get("created_at"),
+            "updated_at": time.time(),
+            "event_counter": int(job.get("event_counter") or 0),
+            "idempotency_key": job.get("idempotency_key") or "",
+            "agent": job.get("agent") or "",
+            "pid": os.getpid(),
+        }
+
+    def _persist_job(self, job: dict) -> None:
+        home = job.get("home")
+        if not home:
+            return
+        try:
+            directory = self._job_dir(home)
+            directory.mkdir(parents=True, exist_ok=True)
+            path = self._job_file(home, job["id"])
+            tmp = path.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(self._job_meta(job), ensure_ascii=False, indent=2) + "\n",
+                           encoding="utf-8")
+            os.replace(tmp, path)
+        except OSError:
+            pass
+
+    def _append_job_event(self, job: dict, record: dict) -> None:
+        home = job.get("home")
+        if not home:
+            return
+        try:
+            directory = self._job_dir(home)
+            directory.mkdir(parents=True, exist_ok=True)
+            path = directory / f"{job['id']}.events.jsonl"
+            line = json.dumps(record, ensure_ascii=False) + "\n"
+            try:
+                if path.is_file() and path.stat().st_size + len(line.encode("utf-8")) > self._max_job_bytes:
+                    backup = directory / f"{job['id']}.events.1.jsonl"
+                    try:
+                        os.replace(path, backup)
+                    except OSError:
+                        pass
+            except OSError:
+                pass
+            with path.open("a", encoding="utf-8") as handle:
+                handle.write(line)
+        except OSError:
+            pass
+
+    @staticmethod
+    def _read_job_events(home, job_id: str) -> list[dict]:
+        directory = TurnJobManager._job_dir(home)
+        rows: list[dict] = []
+        for name in (f"{job_id}.events.1.jsonl", f"{job_id}.events.jsonl"):
+            path = directory / name
+            if not path.is_file():
+                continue
+            try:
+                for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        item = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(item, dict):
+                        rows.append(item)
+            except OSError:
+                continue
+        rows.sort(key=lambda item: int(item.get("seq") or 0))
+        return rows
+
+    def _load_persisted_job(self, home, job_id: str) -> dict | None:
+        path = self._job_file(home, job_id)
+        if not path.is_file():
+            return None
+        try:
+            meta = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        if not isinstance(meta, dict) or meta.get("id") != job_id:
+            return None
+        events = self._read_job_events(home, job_id)
+        status = str(meta.get("status") or "error")
+        error = str(meta.get("error") or "")
+        recovered = False
+        if status == "running":
+            # The process that owned this job is gone (or the request arrived
+            # after a restart): fail closed, surface the interruption and clean
+            # the half-open turn in the session log.
+            status = "interrupted"
+            error = "backend restarted during turn"
+            recovered = True
+            seq = max([int(item.get("seq") or 0) for item in events] + [int(meta.get("event_counter") or 0)]) + 1
+            events.append({"seq": seq, "ts": _utc_iso(), "type": "turn_aborted",
+                           "data": {"reason": "crash_recovered"}})
+            meta["event_counter"] = seq
+        job: dict = {
+            "id": job_id,
+            "session_id": meta.get("session_id") or "",
+            "status": status,
+            "reply": meta.get("reply") or "",
+            "error": error,
+            "events": events,
+            "event_counter": max([int(item.get("seq") or 0) for item in events] + [int(meta.get("event_counter") or 0)]),
+            "approvals": {},
+            "thread": None,
+            "runtime": None,
+            "created_at": float(meta.get("created_at") or time.time()),
+            "interrupt_requested": False,
+            "cond": threading.Condition(),
+            "home": pathlib.Path(home),
+            "idempotency_key": meta.get("idempotency_key") or "",
+            "agent": meta.get("agent") or "",
+            "persisted": True,
+        }
+        if recovered:
+            self._persist_job(job)
+            try:
+                from .session import SessionStore
+                store = SessionStore(pathlib.Path(home) / "sessions")
+                session_id = str(job.get("session_id") or "")
+                if session_id:
+                    log = store.open(session_id)
+                    log.recover_unfinished_turn("crash_recovered")
+            except Exception:
+                pass
+        return job
+
+    def _find_idempotent(self, home, key: str) -> dict | None:
+        if not key:
+            return None
+        directory = self._job_dir(home)
+        if not directory.is_dir():
+            return None
+        try:
+            files = sorted(directory.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        except OSError:
+            return None
+        for path in files[:200]:
+            try:
+                meta = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(meta, dict) and meta.get("idempotency_key") == key:
+                job_id = str(meta.get("id") or "")
+                if not job_id:
+                    continue
+                with self._lock:
+                    existing = self._jobs.get(job_id)
+                if existing is not None:
+                    return existing
+                return self._load_persisted_job(home, job_id)
+        return None
+
+    def _prune_persisted(self, home) -> None:
+        directory = self._job_dir(home)
+        if not directory.is_dir():
+            return
+        try:
+            metas = sorted(directory.glob("*.json"),
+                           key=lambda p: p.stat().st_mtime, reverse=True)
+        except OSError:
+            return
+        for path in metas[self._max_persisted_jobs:]:
+            job_id = path.stem
+            with self._lock:
+                active = self._jobs.get(job_id)
+            if active is not None and active.get("status") == "running":
+                continue
+            for candidate in (path, directory / f"{job_id}.events.jsonl",
+                              directory / f"{job_id}.events.1.jsonl"):
+                try:
+                    candidate.unlink()
+                except OSError:
+                    pass
 
     # -- session serialization -------------------------------------------
     def is_busy(self, session_id: str) -> bool:
@@ -60,12 +274,35 @@ class TurnJobManager:
             self._active_sessions.pop(str(session_id), None)
 
     def start(self, console, home, cfg: dict, text: str, session_id: str,
-              agent: str | None = None, provider=None) -> str:
+              agent: str | None = None, provider=None, idempotency_key: str | None = None) -> str:
+        home_path = self._remember_home(home)
+        if idempotency_key:
+            existing = self._find_idempotent(home_path, idempotency_key)
+            if existing is not None:
+                with self._lock:
+                    self._jobs.setdefault(existing["id"], existing)
+                return existing["id"]
         job_id = uuid.uuid4().hex[:12]
         # Serialize turns per session: a concurrent turn raises SessionBusyError
-        # which the API layer maps to HTTP 409.
+        # which the API layer maps to HTTP 409.  The file lock extends this to
+        # other processes/backends sharing the same home directory.
         self.reserve(session_id, owner=job_id)
-        job = {
+        lock_stack = contextlib.ExitStack()
+        try:
+            lock_path = home_path / "turn_locks" / f"{session_id}.lock"
+            locked = lock_stack.enter_context(file_lock(lock_path, blocking=False))
+            if not locked:
+                lock_stack.close()
+                self.release(session_id)
+                raise SessionBusyError(
+                    f"session busy: another process is running a turn for {session_id}")
+        except SessionBusyError:
+            raise
+        except Exception:
+            lock_stack.close()
+            self.release(session_id)
+            raise
+        job: dict = {
             "id": job_id,
             "session_id": session_id,
             "status": "running",
@@ -79,6 +316,10 @@ class TurnJobManager:
             "created_at": time.time(),
             "interrupt_requested": False,
             "cond": threading.Condition(),
+            "home": home_path,
+            "idempotency_key": idempotency_key or "",
+            "agent": agent or "",
+            "lock_stack": lock_stack,
         }
         with self._lock:
             self._jobs[job_id] = job
@@ -87,6 +328,11 @@ class TurnJobManager:
                 for stale in oldest[: len(self._jobs) - self._max_jobs]:
                     if stale["status"] != "running":
                         self._jobs.pop(stale["id"], None)
+        self._persist_job(job)
+        try:
+            self._prune_persisted(home_path)
+        except Exception:
+            pass
 
         def approval_handler(request):
             request_id = uuid.uuid4().hex[:10]
@@ -135,6 +381,7 @@ class TurnJobManager:
                 job["event_counter"] += 1
                 record["seq"] = job["event_counter"]
                 job["events"].append(record)
+                self._append_job_event(job, record)
                 job["cond"].notify_all()
 
         def worker():
@@ -188,6 +435,16 @@ class TurnJobManager:
                 # The runtime is cached per session; its MCP clients stay open
                 # for the next turn and are closed on LRU eviction.
                 self.release(session_id)
+                try:
+                    self._persist_job(job)
+                except Exception:
+                    pass
+                stack = job.get("lock_stack")
+                if stack is not None:
+                    try:
+                        stack.close()
+                    except Exception:
+                        pass
                 with job["cond"]:
                     job["cond"].notify_all()
 
@@ -197,14 +454,38 @@ class TurnJobManager:
             worker_thread.start()
         except Exception:
             self.release(session_id)
+            try:
+                lock_stack.close()
+            except Exception:
+                pass
             raise
         return job_id
 
-    def get(self, job_id: str, since: int = 0) -> dict | None:
+    def get(self, job_id: str, since: int = 0, home=None) -> dict | None:
         with self._lock:
             job = self._jobs.get(job_id)
-            if job is None:
-                return None
+        if job is None:
+            candidates: list = []
+            if home is not None:
+                candidates.append(pathlib.Path(home))
+            with self._lock:
+                candidates.extend(self._homes)
+            candidates.append(pathlib.Path.home() / ".fish_harness")
+            seen = set()
+            for candidate in candidates:
+                key = str(candidate)
+                if key in seen:
+                    continue
+                seen.add(key)
+                loaded = self._load_persisted_job(candidate, job_id)
+                if loaded is not None:
+                    with self._lock:
+                        self._jobs[job_id] = loaded
+                    job = loaded
+                    break
+        if job is None:
+            return None
+        with self._lock:
             events = [item for item in list(job["events"])
                       if int(item.get("seq") or 0) > int(since or 0)]
             pending = []
@@ -226,7 +507,7 @@ class TurnJobManager:
                 "pending_approvals": pending,
             }
 
-    def wait(self, job_id: str, since: int, last_signature, timeout: float = 1.0):
+    def wait(self, job_id: str, since: int, last_signature, timeout: float = 1.0, home=None):
         """Block until the job produces a new event/state change, or timeout.
 
         Returns the fresh snapshot when the observable signature changed, or
@@ -234,7 +515,7 @@ class TurnJobManager:
         """
         deadline = time.time() + max(0.05, float(timeout))
         while True:
-            snapshot = self.get(job_id, since)
+            snapshot = self.get(job_id, since, home=home)
             if snapshot is None:
                 return None
             if run_signature(snapshot) != last_signature:
@@ -268,6 +549,8 @@ class TurnJobManager:
             job = self._jobs.get(job_id)
             if job is None:
                 return False
+            if job.get("status") != "running":
+                return False
             job["interrupt_requested"] = True
             thread = job.get("thread")
         if thread is not None:
@@ -281,7 +564,7 @@ class TurnJobManager:
     def steer(self, job_id: str, text: str) -> bool:
         with self._lock:
             job = self._jobs.get(job_id)
-            if job is None:
+            if job is None or job.get("status") != "running":
                 return False
             thread = job.get("thread")
         if thread is not None:

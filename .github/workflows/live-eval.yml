@@ -1,0 +1,38 @@
+name: live-eval
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 1"
+
+jobs:
+  live-provider-eval:
+    runs-on: ubuntu-latest
+    env:
+      DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Skip when provider secret is unavailable
+        if: ${{ env.DEEPSEEK_API_KEY == '' }}
+        run: echo "DEEPSEEK_API_KEY secret not configured; live eval skipped"
+      - name: Live token-meter and context-compaction eval
+        if: ${{ env.DEEPSEEK_API_KEY != '' }}
+        run: |
+          mkdir -p "$HOME/.fish_harness"
+          python3.11 - <<'PY'
+          import json, os, pathlib
+          home = pathlib.Path.home() / ".fish_harness"
+          cfg = {
+              "provider": "deepseek", "model": "deepseek-flash",
+              "providers": {"deepseek": {"base_url": "https://api.deepseek.com/v1",
+                                          "api_mode": "chat_completions",
+                                          "key_env": "DEEPSEEK_API_KEY",
+                                          "model": "deepseek-flash"}},
+          }
+          (home / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
+          PY
+          python3.11 -B scripts/token_meter_eval.py
+          python3.11 -B scripts/context_eval.py --live --rounds 2

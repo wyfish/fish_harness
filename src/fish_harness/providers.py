@@ -23,7 +23,8 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
-from .provider_transport import HttpTransport, ProviderHTTPError, ProviderTransportError
+from .provider_transport import (HttpTransport, ProviderHTTPError, ProviderTransportError,
+                                 start_cancel_watch)
 from .types import ToolCall
 
 API_MODES = ("chat_completions", "responses", "anthropic_messages")
@@ -549,15 +550,20 @@ class OpenAICompatProvider:
                 delay += random.uniform(0, min(0.25, self.retry_backoff))
         time.sleep(min(10.0, delay))
 
-    def _post_json(self, path: str, payload: dict, headers: dict):
+    def _post_json(self, path: str, payload: dict, headers: dict, cancel_event=None):
         url = f"{self.base_url}{path}"
         data = json.dumps(payload).encode("utf-8")
         attempt = 0
         while True:
+            if cancel_event is not None and cancel_event.is_set():
+                raise RuntimeError("request cancelled")
             try:
-                raw = self._transport.request_bytes("POST", url, body=data, headers=headers)
+                raw = self._transport.request_bytes("POST", url, body=data, headers=headers,
+                                                    cancel_event=cancel_event)
                 return json.loads(raw.decode("utf-8"))
             except ProviderHTTPError as exc:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise RuntimeError("request cancelled")
                 if exc.status in _RETRYABLE_STATUS and attempt < self.max_retries:
                     retry_after = exc.headers.get("Retry-After") if exc.headers else None
                     self._sleep_before_retry(attempt, retry_after)
@@ -566,20 +572,26 @@ class OpenAICompatProvider:
                 raise RuntimeError(
                     f"provider HTTP {exc.status} for {path}: {exc.body or f'HTTP {exc.status}'}") from exc
             except (ProviderTransportError, OSError) as exc:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise RuntimeError("request cancelled")
                 if attempt < self.max_retries:
                     self._sleep_before_retry(attempt)
                     attempt += 1
                     continue
                 raise RuntimeError(f"provider request failed: {exc}") from exc
 
-    def _open_stream(self, path: str, payload: dict, headers: dict):
+    def _open_stream(self, path: str, payload: dict, headers: dict, cancel_event=None):
         url = f"{self.base_url}{path}"
         data = json.dumps(payload).encode("utf-8")
         attempt = 0
         while True:
+            if cancel_event is not None and cancel_event.is_set():
+                raise RuntimeError("request cancelled")
             try:
                 return self._transport.open("POST", url, body=data, headers=headers)
             except ProviderHTTPError as exc:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise RuntimeError("request cancelled")
                 if exc.status in _RETRYABLE_STATUS and attempt < self.max_retries:
                     retry_after = exc.headers.get("Retry-After") if exc.headers else None
                     self._sleep_before_retry(attempt, retry_after)
@@ -588,6 +600,8 @@ class OpenAICompatProvider:
                 raise RuntimeError(
                     f"provider HTTP {exc.status} for {path}: {exc.body or f'HTTP {exc.status}'}") from exc
             except (ProviderTransportError, OSError) as exc:
+                if cancel_event is not None and cancel_event.is_set():
+                    raise RuntimeError("request cancelled")
                 if attempt < self.max_retries:
                     self._sleep_before_retry(attempt)
                     attempt += 1
@@ -614,12 +628,12 @@ class OpenAICompatProvider:
         if cancel_event is not None and cancel_event.is_set():
             raise RuntimeError("request cancelled")
         if self.api_mode == "responses":
-            return self._complete_responses(messages, tools, model)
+            return self._complete_responses(messages, tools, model, cancel_event=cancel_event)
         if self.api_mode == "anthropic_messages":
-            return self._complete_anthropic(messages, tools, model)
-        return self._complete_chat(messages, tools, model)
+            return self._complete_anthropic(messages, tools, model, cancel_event=cancel_event)
+        return self._complete_chat(messages, tools, model, cancel_event=cancel_event)
 
-    def _complete_chat(self, messages, tools, model=None) -> ProviderResponse:
+    def _complete_chat(self, messages, tools, model=None, cancel_event=None) -> ProviderResponse:
         payload = {"model": model or self.model, "messages": _chat_messages(messages)}
         effort = self._effort_or_empty()
         if effort:
@@ -627,7 +641,8 @@ class OpenAICompatProvider:
         if tools:
             payload["tools"] = to_openai_tools(tools)
         self._apply_native_compaction(payload)
-        data = self._post_json("/chat/completions", payload, self._headers())
+        data = self._post_json("/chat/completions", payload, self._headers(),
+                               cancel_event=cancel_event)
         choice = (data.get("choices") or [{}])[0] or {}
         message = choice.get("message") or {}
         finish_reason = str(choice.get("finish_reason") or "")
@@ -641,7 +656,7 @@ class OpenAICompatProvider:
                                 usage=dict(data.get("usage") or {}),
                                 finish_reason=finish_reason)
 
-    def _complete_responses(self, messages, tools, model=None) -> ProviderResponse:
+    def _complete_responses(self, messages, tools, model=None, cancel_event=None) -> ProviderResponse:
         instructions, items = _responses_input(messages)
         payload = {"model": model or self.model, "input": items}
         if instructions:
@@ -653,7 +668,8 @@ class OpenAICompatProvider:
             payload["reasoning"] = {"effort": {"xhigh": "high"}.get(effort, effort)}
         if self.prompt_cache and self.prompt_cache_key:
             payload["prompt_cache_key"] = self.prompt_cache_key
-        data = self._post_json("/responses", payload, self._headers())
+        data = self._post_json("/responses", payload, self._headers(),
+                               cancel_event=cancel_event)
         return _parse_responses_response(data)
 
     def _anthropic_thinking_budget(self) -> int:
@@ -709,9 +725,9 @@ class OpenAICompatProvider:
             body["stream"] = True
         return body
 
-    def _complete_anthropic(self, messages, tools, model=None) -> ProviderResponse:
+    def _complete_anthropic(self, messages, tools, model=None, cancel_event=None) -> ProviderResponse:
         data = self._post_json("/messages", self._anthropic_body(messages, tools, model, False),
-                               self._headers())
+                               self._headers(), cancel_event=cancel_event)
         return _parse_anthropic_response(data)
 
     # -- complete_stream --------------------------------------------------
@@ -744,7 +760,9 @@ class OpenAICompatProvider:
         emitted = False
         finish_reason = ""
         try:
-            response = self._open_stream("/chat/completions", payload, headers)
+            response = self._open_stream("/chat/completions", payload, headers,
+                                         cancel_event=cancel_event)
+            start_cancel_watch(cancel_event, response)
             with response:
                 for data_str in _iter_sse_data(response):
                     if cancel_event is not None and cancel_event.is_set():
@@ -787,6 +805,8 @@ class OpenAICompatProvider:
                         if fn.get("arguments"):
                             slot["arguments"] += str(fn["arguments"])
         except Exception:
+            if cancel_event is not None and cancel_event.is_set():
+                raise RuntimeError("request cancelled")
             if not emitted:
                 return self.complete(messages, tools, model=model, cancel_event=cancel_event)
             raise
@@ -823,7 +843,9 @@ class OpenAICompatProvider:
         finish = ""
         emitted = False
         try:
-            response = self._open_stream("/responses", payload, headers)
+            response = self._open_stream("/responses", payload, headers,
+                                         cancel_event=cancel_event)
+            start_cancel_watch(cancel_event, response)
             with response:
                 for data_str in _iter_sse_data(response):
                     if cancel_event is not None and cancel_event.is_set():
@@ -889,6 +911,8 @@ class OpenAICompatProvider:
                             if isinstance(incomplete, dict) and incomplete.get("reason") == "max_output_tokens":
                                 finish = "length"
         except Exception:
+            if cancel_event is not None and cancel_event.is_set():
+                raise RuntimeError("request cancelled")
             if not emitted:
                 return self.complete(messages, tools, model=model, cancel_event=cancel_event)
             raise
@@ -921,7 +945,9 @@ class OpenAICompatProvider:
         stop_reason = ""
         emitted = False
         try:
-            response = self._open_stream("/messages", payload, headers)
+            response = self._open_stream("/messages", payload, headers,
+                                         cancel_event=cancel_event)
+            start_cancel_watch(cancel_event, response)
             with response:
                 for data_str in _iter_sse_data(response):
                     if cancel_event is not None and cancel_event.is_set():
@@ -976,6 +1002,8 @@ class OpenAICompatProvider:
                         if u.get("output_tokens") is not None:
                             usage["completion_tokens"] = int(u.get("output_tokens") or 0)
         except Exception:
+            if cancel_event is not None and cancel_event.is_set():
+                raise RuntimeError("request cancelled")
             if not emitted:
                 return self.complete(messages, tools, model=model, cancel_event=cancel_event)
             raise

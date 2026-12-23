@@ -359,8 +359,10 @@ def _sessions(console, home, query, method, segs, body):
         cfg = _apply_session_overrides(cfg, row)
         if "mode" in body and body.get("mode") is not None:
             cfg = _apply_composer_mode(cfg, body.get("mode"))
+        idem_key = str(body.get("idempotency_key") or "").strip() or None
         text = _expand_references(home, cfg, console.cwd, text)
-        job_id = _TURN_JOBS.start(console, home, cfg, text, sid, agent=row.get("agent"))
+        job_id = _TURN_JOBS.start(console, home, cfg, text, sid, agent=row.get("agent"),
+                                  idempotency_key=idem_key)
         return 200, {"job_id": job_id, "session_id": sid}
     if method == "POST" and action == "chat":
         row = index.get(sid)
@@ -736,7 +738,10 @@ def _cron(console, home, query, method, segs, body):
                            agent=body.get("agent"), model=body.get("model"),
                            provider=body.get("provider"),
                            deliver=str(body.get("deliver") or "local"),
-                           repeat_times=body.get("repeat"))
+                           repeat_times=body.get("repeat"),
+                           max_retries=int(body.get("max_retries") or 0),
+                           retry_backoff_seconds=float(body.get("retry_backoff_seconds") or 30.0),
+                           notify_url=str(body.get("notify_url") or ""))
         return 201, job
     job_id = segs[1]
     if len(segs) == 2 and method == "GET":
@@ -1582,7 +1587,7 @@ _WORKSPACE_MAX_PREVIEW = 200_000
 _WORKSPACE_MAX_IMAGE = 2_000_000
 
 
-def run_event_stream(job_id: str, since: int = 0):
+def run_event_stream(job_id: str, since: int = 0, home=None):
     """Server-Sent Events generator for a streaming turn job.
 
     Yields concrete SSE frames (``event: update`` with a JSON snapshot,
@@ -1590,13 +1595,13 @@ def run_event_stream(job_id: str, since: int = 0):
     """
     from .stream_jobs import run_signature
 
-    snapshot = _TURN_JOBS.get(job_id, since)
+    snapshot = _TURN_JOBS.get(job_id, since, home=home)
     if snapshot is None:
         raise KeyError(f"unknown run: {job_id}")
     last_seq = max(0, int(since or 0))
     last_signature = None
     while True:
-        snapshot = _TURN_JOBS.get(job_id, last_seq)
+        snapshot = _TURN_JOBS.get(job_id, last_seq, home=home)
         if snapshot is None:
             break
         signature = run_signature(snapshot)
@@ -1618,7 +1623,7 @@ def run_event_stream(job_id: str, since: int = 0):
                     continue
             # Recompute from the post-advance cursor so the next loop iteration
             # does not emit an empty duplicate update.
-            advanced = _TURN_JOBS.get(job_id, last_seq)
+            advanced = _TURN_JOBS.get(job_id, last_seq, home=home)
             last_signature = run_signature(advanced) if advanced is not None else signature
         if snapshot.get("status") != "running":
             done_payload = {
@@ -1629,7 +1634,7 @@ def run_event_stream(job_id: str, since: int = 0):
             }
             yield "event: done\ndata: " + json.dumps(done_payload, ensure_ascii=False) + "\n\n"
             break
-        if _TURN_JOBS.wait(job_id, last_seq, last_signature, timeout=1.0) is not None:
+        if _TURN_JOBS.wait(job_id, last_seq, last_signature, timeout=1.0, home=home) is not None:
             continue
         yield ": keepalive\n\n"
 
@@ -1711,7 +1716,7 @@ def _runs(console, home, query, method, segs, body):
             since = int(_first(query, "since", 0) or 0)
         except (TypeError, ValueError):
             since = 0
-        result = _TURN_JOBS.get(job_id, since)
+        result = _TURN_JOBS.get(job_id, since, home=home)
         if result is None:
             raise KeyError(f"unknown run: {job_id}")
         return 200, result
@@ -1732,6 +1737,83 @@ def _runs(console, home, query, method, segs, body):
             raise KeyError(f"unknown or resolved approval: {segs[3]}")
         return 200, {"ok": True, "job_id": job_id, "request_id": segs[3], "allow": allow}
     return 404, {"error": "not found"}
+
+
+def _users(console, home, query, method, segs, body):
+    """Multi-user token management (admin only; RBAC enforced by dispatch)."""
+    from .auth import UserStore
+
+    store = UserStore(home)
+    if method == "GET":
+        return 200, {"users": store.list_users()}
+    if method == "POST" and len(segs) == 1:
+        name = str(body.get("name") or "").strip()
+        role = str(body.get("role") or "operator").strip().lower()
+        token = body.get("token")
+        user, raw_token = store.create(name, role, token=str(token) if token else None)
+        return 201, {"user": user, "token": raw_token,
+                     "note": "store this token now; it is not shown again"}
+    if method == "POST" and len(segs) == 2:
+        target = segs[1]
+        if "role" in body:
+            user = store.set_role(target, str(body.get("role") or ""))
+            if user is None:
+                raise KeyError(f"unknown user: {target}")
+            return 200, {"user": user}
+        if "enabled" in body:
+            user = store.set_enabled(target, bool(body.get("enabled")))
+            if user is None:
+                raise KeyError(f"unknown user: {target}")
+            return 200, {"user": user}
+        raise ValueError("expected role or enabled")
+    if method == "DELETE" and len(segs) == 2:
+        if not store.remove(segs[1]):
+            raise KeyError(f"unknown user: {segs[1]}")
+        return 200, {"deleted": segs[1]}
+    return 405, {"error": "method not allowed"}
+
+
+def _audit(console, home, query, method, segs, body):
+    from .auth import AuditLog
+
+    if method != "GET":
+        return 405, {"error": "method not allowed"}
+    try:
+        limit = int(_first(query, "limit", 100) or 100)
+    except (TypeError, ValueError):
+        limit = 100
+    return 200, {"entries": AuditLog(home).entries(limit=max(1, min(limit, 1000)))}
+
+
+def _metrics(console, home, query, method, segs, body):
+    """Aggregated operational metrics from local session logs and cost ledgers."""
+    if method != "GET":
+        return 405, {"error": "method not allowed"}
+    from .metrics import collect_metrics
+
+    try:
+        limit = int(_first(query, "limit", 500) or 500)
+    except (TypeError, ValueError):
+        limit = 500
+    return 200, collect_metrics(home, limit_sessions=max(1, min(limit, 5000)))
+
+
+def _costs(console, home, query, method, segs, body):
+    """Cost ledger and budget status (per-session + daily totals)."""
+    if method != "GET":
+        return 405, {"error": "method not allowed"}
+    from .costs import CostLedger
+
+    ledger = CostLedger(home)
+    sid = str(_first(query, "session_id", "") or "").strip()
+    cfg = effective_config(console, home)
+    if sid:
+        return 200, {"session_id": sid, "session": ledger.get(sid),
+                     "daily_usd": ledger.daily_total(),
+                     "budget": ledger.budget_status(sid, cfg)}
+    return 200, {"daily_usd": ledger.daily_total(),
+                 "sessions": ledger.list_sessions(limit=100),
+                 "pricing_configured": bool(cfg.get("model_pricing"))}
 
 
 def _trusted_projects(console, home, query, method, segs, body):
@@ -2288,13 +2370,19 @@ def _first(query: dict, key: str, default=None):
     return values if values is not None else default
 
 
-def dispatch(console, method: str, path: str, query: dict | None, body: dict | None):
+def dispatch(console, method: str, path: str, query: dict | None, body: dict | None,
+             user: dict | None = None):
     """Route ``/api/v1`` requests; returns (status_code, json_payload)."""
     query = query or {}
     body = body if isinstance(body, dict) else {}
     parts = [unquote(segment) for segment in path.strip("/").split("/") if segment]
     if not parts:
         return 404, {"error": "not found"}
+    if user is not None:
+        from .auth import authorize
+        allowed, reason = authorize(user, method, path)
+        if not allowed:
+            return 403, {"error": reason}
     home, _profile = effective_home(console)
     head = parts[0]
     segs = parts
@@ -2366,6 +2454,8 @@ def dispatch(console, method: str, path: str, query: dict | None, body: dict | N
                    "models": _models, "providers": _providers, "profiles": _profiles,
                    "config": _config, "gateway": _gateway, "catalog": _catalog,
                    "connections": _connections, "import": _import, "library": _library,
+                   "costs": _costs, "metrics": _metrics, "trusted": _trusted_projects,
+                   "users": _users, "audit": _audit,
                    "inbox": _inbox, "workspace": _workspace_panel, "runs": _runs,
                    "terminals": _terminals, "worktrees": wave3._worktrees,
                    "reviews": wave3._reviews, "connectors": wave3._connectors,

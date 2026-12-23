@@ -16,7 +16,8 @@ from .types import Event, Interrupt, Shutdown, Steer
 
 
 class Thread:
-    def __init__(self, ctx, log: SessionLog | None = None, engine=None, cwd: str = "."):
+    def __init__(self, ctx, log: SessionLog | None = None, engine=None, cwd: str = ".",
+                 trace_id: str | None = None, parent_trace_id: str = ""):
         self.ctx = ctx
         self.log = log
         self.engine = engine
@@ -32,6 +33,9 @@ class Thread:
         self._op_counter = 0
         self._event_counter = 0
         self.session_id = log.session_id if log else None
+        from .tracing import new_trace_id
+        self.trace_id = str(trace_id or new_trace_id())
+        self.parent_trace_id = str(parent_trace_id or "")
 
     # -- lifecycle --------------------------------------------------------
     def start(self) -> "Thread":
@@ -127,11 +131,15 @@ class Thread:
         streaming deltas) out of the append-only session log while still
         fanning them out to ``next_event`` / ``thread/event`` consumers.
         """
+        payload = dict(data)
+        payload.setdefault("trace_id", self.trace_id)
+        if self.parent_trace_id:
+            payload.setdefault("parent_trace_id", self.parent_trace_id)
         if persist and self.log is not None:
-            event = self.log.append(type, **data)
+            event = self.log.append(type, **payload)
         else:
             self._event_counter += 1
-            event = Event(seq=0, ts=now_iso(), type=type, data=dict(data))
+            event = Event(seq=0, ts=now_iso(), type=type, data=payload)
         with self._cond:
             self._events.append(event)
             self._cond.notify_all()

@@ -3,6 +3,9 @@ from __future__ import annotations
 
 import inspect
 import os
+import threading
+import time
+from collections import deque
 from dataclasses import dataclass, field
 
 from . import settings
@@ -14,6 +17,25 @@ def _accepts_cancel(provider, method: str = "complete") -> bool:
     except (AttributeError, TypeError, ValueError):
         return False
     return "cancel_event" in sig.parameters
+
+
+def _call_kwargs(provider, method: str, model=None, cancel_event=None, extra: dict | None = None) -> dict:
+    """Pass only the keyword arguments a provider method actually accepts."""
+    try:
+        sig = inspect.signature(getattr(provider, method))
+        params = sig.parameters
+    except (AttributeError, TypeError, ValueError):
+        params = {}
+    accepts_kwargs = any(item.kind == inspect.Parameter.VAR_KEYWORD for item in params.values())
+    kwargs = {}
+    if accepts_kwargs or "model" in params:
+        kwargs["model"] = model
+    if accepts_kwargs or "cancel_event" in params:
+        kwargs["cancel_event"] = cancel_event
+    for key, value in (extra or {}).items():
+        if accepts_kwargs or key in params:
+            kwargs[key] = value
+    return kwargs
 
 
 @dataclass
@@ -79,60 +101,166 @@ def resolve_provider(config: dict, env: dict | None = None) -> ProviderSpec:
 
 
 class FallbackProvider:
-    """Try the primary provider, then each fallback in order; record what happened."""
+    """Try the primary provider, then each fallback in order; record what happened.
 
-    def __init__(self, providers: list, names: list | None = None):
+    Thread-safe bookkeeping (shared runtime instances may serve concurrent
+    callers).  Consecutive failures open a per-provider circuit for a cooldown
+    window so a dead primary is skipped instead of retried on every call.
+    Streaming never switches providers after partial deltas were emitted.
+    """
+
+    def __init__(self, providers: list, names: list | None = None,
+                 failure_threshold: int = 3, cooldown_seconds: float = 30.0,
+                 max_errors: int = 100, clock=None):
         if not providers:
             raise ValueError("fallback chain requires at least one provider")
         self.providers = list(providers)
         self.names = list(names or [getattr(p, "name", type(p).__name__) for p in providers])
-        self.used_index = 0
-        self.errors: list[str] = []
+        if len(self.names) != len(self.providers):
+            self.names = [getattr(p, "name", type(p).__name__) for p in self.providers]
+        self.failure_threshold = max(1, int(failure_threshold or 1))
+        self.cooldown_seconds = max(0.0, float(cooldown_seconds or 0.0))
+        self._clock = clock or time.monotonic
+        self._lock = threading.RLock()
+        self._used_index = 0
+        self._errors: deque = deque(maxlen=max(1, int(max_errors or 100)))
+        self._failures = [0] * len(self.providers)
+        self._open_until = [0.0] * len(self.providers)
+        self._skipped = [0] * len(self.providers)
 
+    # -- state ------------------------------------------------------------
+    @property
+    def used_index(self) -> int:
+        with self._lock:
+            return self._used_index
+
+    @used_index.setter
+    def used_index(self, value: int) -> None:
+        with self._lock:
+            self._used_index = int(value)
+
+    @property
+    def errors(self) -> list[str]:
+        with self._lock:
+            return list(self._errors)
+
+    def _record_error(self, index: int, exc: BaseException) -> None:
+        with self._lock:
+            self._errors.append(f"{self.names[index]}: {type(exc).__name__}: {exc}")
+
+    def _circuit_open(self, index: int) -> bool:
+        now = self._clock()
+        with self._lock:
+            if self._open_until[index] > now:
+                self._skipped[index] += 1
+                return True
+            return False
+
+    def _record_success(self, index: int) -> None:
+        with self._lock:
+            self._used_index = index
+            self._failures[index] = 0
+            self._open_until[index] = 0.0
+
+    def _record_failure(self, index: int, exc: BaseException) -> None:
+        with self._lock:
+            self._failures[index] += 1
+            if self._failures[index] >= self.failure_threshold:
+                self._open_until[index] = self._clock() + self.cooldown_seconds
+            self._errors.append(f"{self.names[index]}: {type(exc).__name__}: {exc}")
+
+    def circuit_states(self) -> list[dict]:
+        now = self._clock()
+        with self._lock:
+            return [{
+                "name": self.names[i],
+                "failures": self._failures[i],
+                "open_until": round(self._open_until[i], 3),
+                "open": self._open_until[i] > now,
+                "skipped": self._skipped[i],
+            } for i in range(len(self.providers))]
+
+    def reset_circuits(self) -> None:
+        with self._lock:
+            self._failures = [0] * len(self.providers)
+            self._open_until = [0.0] * len(self.providers)
+            self._skipped = [0] * len(self.providers)
+
+    # -- calls ------------------------------------------------------------
     def complete(self, messages, tools, model=None, cancel_event=None):
         last_exc = None
+        skipped = 0
         for index, provider in enumerate(self.providers):
             if cancel_event is not None and cancel_event.is_set():
                 raise RuntimeError("request cancelled")
+            if self._circuit_open(index):
+                skipped += 1
+                continue
             try:
-                if _accepts_cancel(provider):
-                    response = provider.complete(messages, tools, cancel_event=cancel_event)
-                else:
-                    response = provider.complete(messages, tools)
+                kwargs = _call_kwargs(provider, "complete", model=model,
+                                      cancel_event=cancel_event)
+                response = provider.complete(messages, tools, **kwargs)
             except Exception as exc:  # fall through to the next provider
                 if cancel_event is not None and cancel_event.is_set():
                     raise
                 last_exc = exc
-                self.errors.append(f"{self.names[index]}: {type(exc).__name__}: {exc}")
+                self._record_failure(index, exc)
                 continue
-            self.used_index = index
+            self._record_success(index)
             return response
-        raise last_exc if last_exc is not None else RuntimeError("no provider available")
+        if last_exc is not None:
+            raise last_exc
+        raise RuntimeError(f"all providers circuit-open ({skipped} skipped)")
 
     def complete_stream(self, messages, tools, model=None, on_delta=None, on_reasoning=None,
                         cancel_event=None):
         last_exc = None
+        skipped = 0
         for index, provider in enumerate(self.providers):
             if cancel_event is not None and cancel_event.is_set():
                 raise RuntimeError("request cancelled")
             if not hasattr(provider, "complete_stream"):
                 continue
+            if self._circuit_open(index):
+                skipped += 1
+                continue
+            emitted = {"value": False}
+
+            def _delta(text, _emitted=emitted):
+                _emitted["value"] = True
+                if on_delta:
+                    on_delta(text)
+
+            def _reasoning(text, _emitted=emitted):
+                _emitted["value"] = True
+                if on_reasoning:
+                    on_reasoning(text)
+
             try:
-                kwargs = {"model": None, "on_delta": on_delta, "on_reasoning": on_reasoning}
-                if _accepts_cancel(provider, "complete_stream"):
-                    kwargs["cancel_event"] = cancel_event
+                kwargs = _call_kwargs(provider, "complete_stream", model=model,
+                                      cancel_event=cancel_event,
+                                      extra={"on_delta": _delta, "on_reasoning": _reasoning})
                 response = provider.complete_stream(messages, tools, **kwargs)
             except Exception as exc:
                 if cancel_event is not None and cancel_event.is_set():
                     raise
+                if emitted["value"]:
+                    # Switching providers now would splice two different
+                    # responses into one stream; abort instead of corrupting.
+                    self._record_failure(index, exc)
+                    raise RuntimeError(
+                        f"stream failed after partial output from {self.names[index]}: "
+                        f"{type(exc).__name__}: {exc}") from exc
                 last_exc = exc
-                self.errors.append(f"{self.names[index]}: {type(exc).__name__}: {exc}")
+                self._record_failure(index, exc)
                 continue
-            self.used_index = index
+            self._record_success(index)
             return response
         if last_exc is not None:
             raise last_exc
-        return self.complete(messages, tools, cancel_event=cancel_event)
+        if skipped and skipped == len(self.providers):
+            raise RuntimeError(f"all providers circuit-open ({skipped} skipped)")
+        return self.complete(messages, tools, model=model, cancel_event=cancel_event)
 
     @property
     def name(self):
@@ -143,15 +271,24 @@ class FallbackProvider:
 
     @property
     def model(self):
-        return getattr(self.providers[self.used_index], "model", "")
+        try:
+            return getattr(self.providers[self.used_index], "model", "")
+        except Exception:
+            return ""
 
     @property
     def supports_images(self):
-        return bool(getattr(self.providers[self.used_index], "supports_images", False))
+        try:
+            return bool(getattr(self.providers[self.used_index], "supports_images", False))
+        except Exception:
+            return False
 
     @property
     def max_images(self):
-        return int(getattr(self.providers[self.used_index], "max_images", 0) or 0)
+        try:
+            return int(getattr(self.providers[self.used_index], "max_images", 0) or 0)
+        except Exception:
+            return 0
 
 
 def build_provider_chain(config: dict, env: dict | None = None) -> FallbackProvider:
@@ -171,7 +308,12 @@ def build_provider_chain(config: dict, env: dict | None = None) -> FallbackProvi
         provider = build_single_provider(entry, env=env)
         built.append(provider)
         names.append(str(entry.get("provider") or "mock"))
-    return FallbackProvider(built, names)
+    return FallbackProvider(
+        built, names,
+        failure_threshold=int(config.get("fallback_failure_threshold", 3) or 3),
+        cooldown_seconds=float(config.get("fallback_cooldown_seconds", 30.0) or 0.0),
+        max_errors=int(config.get("fallback_max_errors", 100) or 100),
+    )
 
 
 def list_models(config: dict, env: dict | None = None) -> list[str]:

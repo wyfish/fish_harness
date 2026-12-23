@@ -16,7 +16,7 @@ A plugin-kernel agent harness platform in pure Python (stdlib only, Python ≥3.
 | Loop | Condition-driven turn/step, steering, hooks, auto-compaction, provider error isolation |
 | Tools | Segmented pipeline (pre-execute → permission → approval → execute → redact → truncate → post-execute), concurrent read-only round, Codex-style `apply_patch` with anchors + fuzzy matching |
 | Safety | `read-only` / `workspace-write` / `danger-full-access`, rule DSL `deny>ask>allow`, path + sensitive-path guard, approval gate, fail-closed Guardian, macOS Seatbelt sandbox |
-| Extensions | Hooks (command + in-process), skills (`SKILL.md`, progressive disclosure, `skill_manage`), bounded memory (frozen snapshot), compaction, subagents (isolation, role filters, depth limit, background), MCP stdio client |
+| Extensions | Hooks (command + in-process, matcher + failure policy), skills (`SKILL.md`, progressive disclosure, `skill_manage`), memory (bounded, frozen snapshot, workspace/agent scopes, TTL/provenance, FTS session search), structured `plan` DAG, compaction, subagents (isolation/worktree/durable jobs/blackboard/roles), MCP + OAuth |
 | Config | Layered profiles/bundles (`~/.fish_harness`, project `.fish_harness`), env overrides, OpenAI-compatible provider plus deterministic offline `mock`/`echo` providers |
 
 ## 跨平台桌面端（apps/desktop）
@@ -125,7 +125,7 @@ agent.close()
 - IM gateway: `fish gateway status|routes|adapters|pairs|pair-approve|run` — pluggable adapters
   (memory, filequeue, HTTP webhook), salted-hash pairing codes with TTL/rate-limit, allowlist /
   allow-all / pairing authorization, per-session serial queues, delivery ledger.
-- Cron: `fish cron add|list|show|pause|resume|rm|run|tick|logs` — 5-field cron / interval / once
+- Cron: `fish cron add|list|show|pause|resume|rm|run|tick|logs` — 5-field cron / interval / once; templates, pause/resume/run-now, execution log with `duration_ms`, retry/backoff (`--max-retries`, `--retry-backoff`), dead-letter state (`dead`) and optional `--notify-url` webhook alert
   schedules, jobs.json + executions.db, at-most-once tick, script and agent-prompt jobs.
 - Skill hub: `fish skills list|view|search|install|update|uninstall|audit|taps|tap-install` —
   install from local dir / zip / URL SKILL.md / taps with traversal, symlink, size and private-key
@@ -932,3 +932,17 @@ docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 - Secrets are redacted before truncation, so a secret split across the truncation boundary cannot leak.
 - MCP servers configured under `mcp_servers` start lazily on the first turn (`ensure_mcp_ready`) and share refcounted clients across runtimes with the same server config/cwd/home; subagents return structured results (summary/files/decisions/todos/verification) and background subagents inject them into the parent stream as `subagent_result` events.
 - Provider transport: keep-alive connection pool with stale-socket retry, explicit `provider_proxy`/env proxy support, Anthropic prompt-cache breakpoints (`prompt_cache`), Responses `prompt_cache_key`, and Anthropic extended thinking mapping (`thinking_budget_tokens` or `reasoning_effort`). Token meter real-provider acceptance: `python3.11 scripts/token_meter_eval.py` (max error <15%); offline benchmarks: `python3.11 scripts/bench.py --quick`.
+## P0/P1 audit closure (r79)
+
+- Fallback provider: model argument forwarding (complete + stream), thread-safe circuit breaker (`fallback_failure_threshold`, `fallback_cooldown_seconds`, `fallback_max_errors`), bounded error log, and no provider switch after partial stream output.
+- Context eval: live harness reconstructs the production `[compaction summary]` projection (no re-ingestion of summary markers as user facts) and injects pinned constraints into the summary prompt; `scripts/context_eval.py --live --rounds 2` passes (retention 1.0 on deepseek-flash).
+- Interrupt/cancel: loop passes `cancel_event` into provider calls; streaming/non-streaming transport aborts sockets; CLI REPL streams deltas, accepts typed steering while a turn runs, `/cancel|/interrupt|/stop` and Ctrl-C interrupt the turn.
+- Durable desktop jobs: `turn_jobs/<id>.json` + `<id>.events.jsonl` journal (5 MB rotation, max 120 jobs), resume of completed jobs after restart, crashed running jobs become `interrupted` + `turn_aborted: crash_recovered` in the session log, cross-process per-session file lock, optional `idempotency_key`.
+- Cost/budget: `model_pricing` (glob patterns, cache read/write ratios), per-session cumulative ledger + daily totals, `session_budget_usd` / `daily_budget_usd` / `agent_budgets`, warning/blocking events, `GET /api/v1/costs`; default artifact retention 30 days / 500 MB, checkpoint age 30 days, JSONL rotation for auxiliary logs, session log size warning.
+- Prompts: versioned `prompts.py` registry (`prompt_versions()`), per-turn `prompt_built` event + 0600 `prompt_snapshots/<session>/<sha>.json`, `scripts/prompt_eval.py` checks. Core summary/schema switches remain opt-in pending further live evaluation.
+- Planning/cron: `PlanStore` + `plan` tool (ids, status, owner, acceptance, `depends_on` DAG, cycle/dependency enforcement, next-ready task, prompt injection); cron retry/backoff/dead-letter/alert webhook.
+- Memory/search: SQLite FTS5 trigram search for 3+ char queries with LIKE fallback; workspace/agent scoped memory files; provenance/TTL sidecar metadata (`source`, `session_id`, `ttl_days`); `memory_refresh_policy=compact|turn`.
+- Observability: W3C-style `trace_id`/`parent_trace_id` on events and subagent results, `errors.py` taxonomy (code/category/retryable/user_message on error events), `GET /api/v1/metrics` (turns, errors, tools, tokens, cost, latency p50/p95, abort reasons), deterministic `scripts/eval_gate.py` + baseline, optional manual/scheduled `.github/workflows/live-eval.yml`.
+- Multi-agent: durable subagent job records + background result outbox delivered on the next parent thread, stale-job recovery, worktree isolation (`isolation: "worktree"` → branch + path in result, workspace permissions/tools re-rooted), reviewer/verifier structured-contract retry with `contract_failed` fail-closed status, shared `agent_bus` blackboard/inbox tool, trace tree fields.
+- Business/security: multi-user `auth.py` token store (admin/operator/viewer RBAC for `/api/v1`), `users`/`audit` CLI + admin API, audit JSONL for mutating requests and logins, `connector_request` tool (configured base URL allowlist, stored token injection, SSRF-safe relative paths, write methods disabled by default), Feishu/QQ inbound event parsers + `/webhook/inbound/<platform>` fail-closed endpoint, bidirectional webhook `send_url`, `scripts/supply_chain_check.py` license inventory + signed tree manifest (`--write-manifest --sign` / `--verify`).
+- Tests: `tests/test_r79_audit_closure.py` (31 tests); full suite 705 tests OK; E2E core 8/8, CLI 18/18, API 15/15; desktop typecheck + 28 vitest; CI adds eval gate, prompt eval, supply-chain check; live context eval (2 rounds) and token meter eval (max error 9.3%) pass on deepseek-flash.

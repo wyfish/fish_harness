@@ -15,7 +15,7 @@ from .app_server import AppServer
 from .config import fish_home, load_config
 from .providers import make_provider
 from .sandbox import sandbox_available
-from .types import Compact
+from .types import Compact, Interrupt, Steer, UserInput
 
 
 def _resolve(args):
@@ -231,32 +231,209 @@ def _run_repl_command(agent, command, arg: str, home, config):
     return agent, False
 
 
+def _repl_approval_handler(state, lock, approval_event):
+    """Approval handler wired to the REPL stdin dispatcher."""
+    def _handler(request):
+        print(f"\n[approval required] {request.tool} {request.args}\n  reason: {request.reason}")
+        print("Allow? [y/N] ", end="", flush=True)
+        with lock:
+            state["approval_pending"] = True
+            state["approval_answer"] = None
+            approval_event.clear()
+        approval_event.wait()
+        with lock:
+            state["approval_pending"] = False
+            answer = state.get("approval_answer")
+        if state.get("interrupted") and answer is None:
+            return False
+        return str(answer).strip().lower() in ("y", "yes")
+    return _handler
+
+
+def _repl_turn(agent, text, state, lock, steer_queue, approval_event):
+    """Run one turn with streaming output, live steering and Ctrl-C interrupt."""
+    import queue as _queue
+    import time as _time
+
+    with lock:
+        state["active"] = True
+        state["interrupted"] = False
+    agent.thread.submit(UserInput(text))
+    streamed = False
+    printed_final = False
+    final_text = ""
+    interrupted_at = 0.0
+
+    def handle_event(event):
+        nonlocal streamed, printed_final, final_text
+        etype = event.type
+        data = event.data if isinstance(event.data, dict) else {}
+        if etype == "assistant_delta":
+            chunk = str(data.get("text") or "")
+            if chunk:
+                sys.stdout.write(chunk)
+                sys.stdout.flush()
+                streamed = True
+        elif etype == "tool_result":
+            if streamed:
+                sys.stdout.write("\n")
+                streamed = False
+            mark = "error" if data.get("is_error") else "ok"
+            name = str(data.get("name") or "tool")
+            print(f"[tool:{name} {mark}]", flush=True)
+        elif etype == "error":
+            if streamed:
+                sys.stdout.write("\n")
+                streamed = False
+            print(f"[error] {data.get('message')}", file=sys.stderr, flush=True)
+        elif etype == "assistant_message":
+            final_text = str(data.get("text") or "")
+        elif etype == "turn_aborted":
+            reason = str(data.get("reason") or "aborted")
+            if streamed:
+                sys.stdout.write("\n")
+                streamed = False
+            print(f"[turn aborted: {reason}]", file=sys.stderr, flush=True)
+            return True
+        elif etype == "turn_completed":
+            was_streamed = streamed
+            if streamed:
+                sys.stdout.write("\n")
+                streamed = False
+            if not was_streamed and final_text and not printed_final:
+                print(final_text, flush=True)
+                printed_final = True
+            return True
+        return False
+
+    try:
+        while True:
+            while True:
+                try:
+                    steer = steer_queue.get_nowait()
+                except _queue.Empty:
+                    break
+                steer = str(steer or "").strip()
+                if not steer:
+                    continue
+                lowered = steer.lower()
+                if lowered in ("/cancel", "/interrupt", "/stop"):
+                    print("[interrupt requested]", flush=True)
+                    agent.thread.submit(Interrupt())
+                else:
+                    agent.thread.submit(Steer(text=steer))
+                    print("[steer queued]", flush=True)
+            event = agent.thread.next_event(timeout=0.05)
+            if event is not None and handle_event(event):
+                break
+            if interrupted_at and _time.monotonic() - interrupted_at > 10.0:
+                print("[interrupt timeout; turn still stopping]", file=sys.stderr, flush=True)
+                break
+    except KeyboardInterrupt:
+        interrupted_at = _time.monotonic()
+        print("\n[interrupting…]", flush=True)
+        with lock:
+            state["interrupted"] = True
+            state["approval_pending"] = False
+            if state.get("approval_answer") is None:
+                state["approval_answer"] = False
+            approval_event.set()
+        agent.thread.submit(Interrupt())
+        # Drain until the turn emits its terminal event.
+        while True:
+            event = agent.thread.next_event(timeout=0.1)
+            if event is not None and handle_event(event):
+                break
+            if _time.monotonic() - interrupted_at > 10.0:
+                print("[interrupt timeout; turn still stopping]", file=sys.stderr, flush=True)
+                break
+    finally:
+        with lock:
+            state["active"] = False
+            state["interrupted"] = False
+        agent.events.extend(agent.thread.drain_events())
+
+
 def cmd_repl(args) -> int:
+    import queue as _queue
+    import threading
+
     from . import commands as slash
 
     config, cwd, home = _resolve(args)
+    config = dict(config)
+    config["stream_responses"] = True
     explicit = getattr(args, "provider", None) or getattr(args, "model", None)
     provider = make_provider(config) if explicit else None
+    state: dict[str, object] = {"active": False, "approval_pending": False,
+                                "approval_answer": None, "interrupted": False}
+    lock = threading.Lock()
+    approval_event = threading.Event()
+    commands_queue: "_queue.Queue" = _queue.Queue()
+    steer_queue: "_queue.Queue" = _queue.Queue()
+    approval_handler = _repl_approval_handler(state, lock, approval_event)
     agent = FishAgent.create(cwd=cwd, config=config, home=home, provider=provider,
-                             approval_handler=make_approval_handler(),
+                             approval_handler=approval_handler,
                              agent=getattr(args, "agent", None))
+
+    def _reader():
+        while True:
+            try:
+                line = sys.stdin.readline()
+            except Exception:
+                line = ""
+            if line == "":
+                with lock:
+                    if state.get("approval_pending"):
+                        state["approval_answer"] = False
+                        state["approval_pending"] = False
+                        approval_event.set()
+                commands_queue.put(("eof", ""))
+                return
+            text = line.strip()
+            with lock:
+                if state.get("approval_pending"):
+                    state["approval_answer"] = text
+                    state["approval_pending"] = False
+                    approval_event.set()
+                    continue
+                if state.get("active"):
+                    steer_queue.put(text)
+                    continue
+            commands_queue.put(("line", text))
+
+    reader = threading.Thread(target=_reader, name="fish-repl-input", daemon=True)
+    reader.start()
     print(f"fish_harness {__version__} — /help for commands, /quit to exit")
+    sys.stdout.write("fish> ")
+    sys.stdout.flush()
     try:
         while True:
             try:
-                line = input("fish> ")
-            except EOFError:
+                kind, line = commands_queue.get()
+            except KeyboardInterrupt:
+                print()
                 break
-            line = line.strip()
+            if kind == "eof":
+                break
             if not line:
+                sys.stdout.write("fish> ")
+                sys.stdout.flush()
                 continue
             command, arg = slash.parse(line, surface="cli")
             if command is not None:
                 agent, should_exit = _run_repl_command(agent, command, arg, home, config)
                 if should_exit:
                     break
+                sys.stdout.write("fish> ")
+                sys.stdout.flush()
                 continue
-            print(agent.run(line))
+            try:
+                _repl_turn(agent, line, state, lock, steer_queue, approval_event)
+            except KeyboardInterrupt:
+                print()
+            sys.stdout.write("fish> ")
+            sys.stdout.flush()
     finally:
         agent.close()
     return 0
@@ -1006,6 +1183,74 @@ def _base_home(args):
     return home
 
 
+def cmd_users(args) -> int:
+    from .auth import UserStore
+
+    _config, _cwd, home = _resolve(args)
+    store = UserStore(home)
+    action = getattr(args, "action", None) or "list"
+    name = getattr(args, "name", None)
+    value = getattr(args, "value", None)
+    try:
+        if action == "list":
+            rows = store.list_users()
+            print(json.dumps(rows, ensure_ascii=False) if getattr(args, "json", False)
+                  else "\n".join(f"{row['name']} {row['role']} "
+                                 f"{'enabled' if row['enabled'] else 'disabled'}" for row in rows))
+            return 0
+        if action == "add":
+            if not name:
+                print("name required", file=sys.stderr)
+                return 2
+            role = str(getattr(args, "role", None) or (
+                value if value in ("admin", "operator", "viewer") else "operator"))
+            user, token = store.create(name, role, token=getattr(args, "token", None))
+            payload = {"user": user, "token": token}
+            if getattr(args, "json", False):
+                print(json.dumps(payload, ensure_ascii=False))
+            else:
+                print(f"user {user['name']} ({user['role']}) created; token: {token}")
+            return 0
+        if action == "remove":
+            if not name or not store.remove(name):
+                print("user not found", file=sys.stderr)
+                return 1
+            print("removed")
+            return 0
+        if action == "role":
+            user = store.set_role(name or "", value or "")
+            if user is None:
+                print("user not found", file=sys.stderr)
+                return 1
+            print(json.dumps(user, ensure_ascii=False))
+            return 0
+        if action in ("enable", "disable"):
+            user = store.set_enabled(name or "", action == "enable")
+            if user is None:
+                print("user not found", file=sys.stderr)
+                return 1
+            print(json.dumps(user, ensure_ascii=False))
+            return 0
+    except (ValueError, FileExistsError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    return 2
+
+
+def cmd_audit(args) -> int:
+    from .auth import AuditLog
+
+    _config, _cwd, home = _resolve(args)
+    rows = AuditLog(home).entries(limit=int(getattr(args, "limit", 100) or 100))
+    if getattr(args, "json", False):
+        print(json.dumps(rows, ensure_ascii=False))
+    else:
+        for row in rows:
+            print(f"{row.get('ts')} {row.get('user')} {row.get('role')} "
+                  f"{row.get('method')} {row.get('path')} -> {row.get('status')}")
+    return 0
+
+
 def cmd_cron(args) -> int:
     from .scheduler import Scheduler, parse_schedule
     config, cwd, home = _resolve(args)
@@ -1032,7 +1277,10 @@ def cmd_cron(args) -> int:
                                agent=getattr(args, "agent", None), model=getattr(args, "model", None),
                                provider=getattr(args, "provider", None),
                                deliver=getattr(args, "deliver", None) or "local",
-                               repeat_times=getattr(args, "repeat", None))
+                               repeat_times=getattr(args, "repeat", None),
+                               max_retries=int(getattr(args, "max_retries", 0) or 0),
+                               retry_backoff_seconds=float(getattr(args, "retry_backoff", 30.0) or 30.0),
+                               notify_url=getattr(args, "notify_url", "") or "")
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
             return 1
@@ -1153,6 +1401,15 @@ def cmd_gateway(args) -> int:
                 if token:
                     base_url = str(spec_dict.get("base_url") or "https://api.telegram.org")
                     gateway.register_adapter(TelegramAdapter(name, token=token, base_url=base_url))
+            elif kind in ("feishu", "qq"):
+                from .im import FeishuAdapter, QQAdapter
+                spec_dict = spec if isinstance(spec, dict) else {}
+                if kind == "feishu":
+                    gateway.register_adapter(FeishuAdapter(
+                        name, webhook_url=str(spec_dict.get("webhook_url") or "")))
+                else:
+                    gateway.register_adapter(QQAdapter(
+                        name, base_url=str(spec_dict.get("base_url") or "http://127.0.0.1:5700")))
         if not gateway.adapters:
             print("no adapters configured; set gateway.adapters in config", file=sys.stderr)
             return 1
@@ -1677,11 +1934,32 @@ def build_parser() -> argparse.ArgumentParser:
     cron_p.add_argument("--workdir", default=None)
     cron_p.add_argument("--deliver", default=None)
     cron_p.add_argument("--repeat", type=int, default=None)
+    cron_p.add_argument("--max-retries", dest="max_retries", type=int, default=0)
+    cron_p.add_argument("--retry-backoff", dest="retry_backoff", type=float, default=30.0)
+    cron_p.add_argument("--notify-url", dest="notify_url", default="")
     cron_p.add_argument("--now", default=None)
     cron_p.add_argument("--limit", type=int, default=20)
     cron_p.add_argument("--json", action="store_true")
     common(cron_p)
     cron_p.set_defaults(func=cmd_cron)
+
+    users_p = sub.add_parser("users", help="manage console API users (list/add/remove/role/enable/disable)")
+    users_p.add_argument("action", nargs="?",
+                         choices=["list", "add", "remove", "role", "enable", "disable"],
+                         default="list")
+    users_p.add_argument("name", nargs="?")
+    users_p.add_argument("value", nargs="?")
+    users_p.add_argument("--role", default=None)
+    users_p.add_argument("--token", default=None)
+    users_p.add_argument("--json", action="store_true")
+    common(users_p)
+    users_p.set_defaults(func=cmd_users)
+
+    audit_p = sub.add_parser("audit", help="show recent API audit log entries")
+    audit_p.add_argument("--limit", type=int, default=100)
+    audit_p.add_argument("--json", action="store_true")
+    common(audit_p)
+    audit_p.set_defaults(func=cmd_audit)
 
     gw_p = sub.add_parser("gateway", help="IM gateway: status/routes/pairs/pair-approve/adapters/run")
     gw_p.add_argument("action", nargs="?",

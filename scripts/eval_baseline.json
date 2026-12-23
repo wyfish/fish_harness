@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "description": "Deterministic evaluation thresholds enforced by scripts/eval_gate.py (CI).",
+  "context_long_horizon": {
+    "rounds": 4,
+    "min_enforced_retention": 0.99,
+    "require_negative_control_detected": true,
+    "min_recall_ledger_anchor": 0.9,
+    "min_recall_recovery": 0.9
+  },
+  "bench_quick": {
+    "require_passed": true,
+    "max_mean_latency_ms": 2000.0,
+    "require_zero_delta_events_persisted": true,
+    "require_compaction_passed": true,
+    "min_recall_ledger_anchor": 0.99,
+    "min_pinned_fact_retention": 0.99
+  }
+}

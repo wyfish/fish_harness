@@ -38,6 +38,7 @@ from .context import (ContextPolicy, prune_tool_outputs_with_meta,
                       resolve_compaction_budget, resolve_route_policy,
                       resolve_threshold_tokens, split_tail, staged_compact)
 from .context_accounting import ContextUsageStore, ContextUsageTracker
+from .errors import classify_error
 from .context_checkpoint import CompressionLock, ContextCheckpointStore
 from .context_resilience import SummaryRouter
 from .types import Compact, Interrupt, Message, Shutdown, Steer, UserInput
@@ -71,10 +72,10 @@ DEFAULT_CONFIG = {
     "cache_stable_prefix": 0,
     "compaction_thrash_cooldown_seconds": 60.0,
     "context_checkpoint_redact": False,
-    "context_checkpoint_max_age_seconds": 0.0,
+    "context_checkpoint_max_age_seconds": 2592000.0,
     "context_checkpoint_max_bytes": 0,
-    "artifact_retention_seconds": 0.0,
-    "artifact_max_total_bytes": 0,
+    "artifact_retention_seconds": 2592000.0,
+    "artifact_max_total_bytes": 524288000,
     "context_checkpoint_keep": 20,
     "compression_lock_stale_seconds": 600.0,
     "dynamic_token_accounting": True,
@@ -87,6 +88,17 @@ DEFAULT_CONFIG = {
     "context_index_enabled": True,
     "context_meter_cache": True,
     "context_image_blocks": True,
+    "model_pricing": {},
+    "session_budget_usd": 0.0,
+    "daily_budget_usd": 0.0,
+    "agent_budgets": {},
+    "cost_warn_ratio": 0.8,
+    "fallback_failure_threshold": 3,
+    "fallback_cooldown_seconds": 30.0,
+    "fallback_max_errors": 100,
+    "session_log_warn_bytes": 67108864,
+    "prompt_snapshot_enabled": True,
+    "prompt_snapshot_max_files": 200,
 }
 
 def _config_int(value, default: int = 0) -> int:
@@ -114,8 +126,12 @@ class _Interrupted(Exception):
     """Raised when an in-flight provider call is stopped by a user interrupt."""
 
 
-def _run_interruptible(thread, fn, poll: float = 0.05):
-    """Run ``fn`` in a worker thread while polling ``thread.interrupted``."""
+def _run_interruptible(thread, fn, poll: float = 0.05, cancel_event=None):
+    """Run ``fn`` in a worker thread while polling ``thread.interrupted``.
+
+    When interrupted, ``cancel_event`` is set so provider HTTP/SSE calls can
+    abort their in-flight socket instead of running until timeout.
+    """
     box: queue.Queue = queue.Queue(maxsize=1)
 
     def worker():
@@ -128,6 +144,8 @@ def _run_interruptible(thread, fn, poll: float = 0.05):
     worker_thread.start()
     while True:
         if thread.interrupted:
+            if cancel_event is not None:
+                cancel_event.set()
             raise _Interrupted()
         try:
             status, value = box.get(timeout=poll)
@@ -187,7 +205,17 @@ class AgentLoop:
                     try:
                         self.run_turn(thread, op.text)
                     except Exception as exc:  # engine isolation: never kill the Thread
-                        thread.emit_event("error", message=f"{type(exc).__name__}: {exc}"[:500])
+                        try:
+                            from .errors import classify_error
+                            info = classify_error(exc)
+                        except Exception:
+                            info = {}
+                        payload = dict(info)
+                        payload["message"] = f"{type(exc).__name__}: {exc}"[:500]
+                        payload.setdefault("code", "unknown_error")
+                        payload.setdefault("category", "internal")
+                        payload.setdefault("retryable", False)
+                        thread.emit_event("error", **payload)
                         thread.emit_event("turn_aborted", reason="engine_error")
                 elif isinstance(op, Steer):
                     thread.emit_event("steering_queued", text=op.text)
@@ -237,6 +265,17 @@ class AgentLoop:
         if getattr(thread, "log", None) is not None and thread.log.events:
             idle_last_ts = thread.log.events[-1].ts
         thread.emit_event("turn_started")
+        self._housekeeping(thread)
+        if str(self.config.get("memory_refresh_policy") or "compact") == "turn":
+            try:
+                if hasattr(self.prompt_builder, "rebuild"):
+                    self.prompt_builder.rebuild()
+            except Exception:
+                pass
+        try:
+            self._record_prompt_snapshot(thread)
+        except Exception:
+            pass
         self._last_compaction_thrashed = False
         try:
             setattr(thread, "_abort_emitted", False)
@@ -271,6 +310,10 @@ class AgentLoop:
                 return
             for steer_text in thread.take_steering():
                 thread.emit_event("user_message", text=steer_text)
+            budget_verdict = self._budget_guard(thread)
+            if budget_verdict == "block":
+                thread.emit_event("turn_aborted", reason="budget")
+                return
             if not getattr(thread, "_context_compaction_blocked", None):
                 try:
                     self._maybe_micro_compact(thread)
@@ -305,10 +348,13 @@ class AgentLoop:
                     toolsets=self.config.get("toolsets"), denied=self.config.get("denied_tools"))
                 thread.emit_event("step_started", step=steps)
             except Exception as exc:
-                thread.emit_event("error", message=f"{type(exc).__name__}: {exc}"[:500])
+                thread.emit_event("error", message=f"{type(exc).__name__}: {exc}"[:500],
+                                  **classify_error(exc))
                 thread.emit_event("turn_aborted", reason="step_error")
                 return
             try:
+                cancel_event = threading.Event()
+                from .models import _call_kwargs
                 if self.config.get("stream_responses") and hasattr(self.provider, "complete_stream"):
                     def _on_delta(delta):
                         if delta:
@@ -318,13 +364,19 @@ class AgentLoop:
                         if delta:
                             thread.emit_event("reasoning_delta", persist=False, text=str(delta))
 
+                    stream_kwargs = _call_kwargs(
+                        self.provider, "complete_stream", model=self.config.get("model"),
+                        cancel_event=cancel_event,
+                        extra={"on_delta": _on_delta, "on_reasoning": _on_reasoning})
                     provider_call = lambda: self.provider.complete_stream(
-                        messages, schemas, model=self.config.get("model"),
-                        on_delta=_on_delta, on_reasoning=_on_reasoning)
+                        messages, schemas, **stream_kwargs)
                 else:
+                    complete_kwargs = _call_kwargs(
+                        self.provider, "complete", model=self.config.get("model"),
+                        cancel_event=cancel_event)
                     provider_call = lambda: self.provider.complete(
-                        messages, schemas, model=self.config.get("model"))
-                response = _run_interruptible(thread, provider_call)
+                        messages, schemas, **complete_kwargs)
+                response = _run_interruptible(thread, provider_call, cancel_event=cancel_event)
             except _Interrupted:
                 thread.clear_interrupt()
                 try:
@@ -351,11 +403,16 @@ class AgentLoop:
                     thread.emit_event("error", message=error_text)
                     thread.emit_event("turn_aborted", reason="provider_error")
                     return
-                thread.emit_event("error", message=error_text)
+                thread.emit_event("error", message=error_text,
+                                  **classify_error(exc))
                 thread.emit_event("turn_aborted", reason="provider_error")
                 return
 
             self._record_usage(thread, response, estimated_prompt)
+            try:
+                self._record_cost(thread, response)
+            except Exception:
+                pass
             try:
                 setattr(thread, "_answered_route", self._route_signature())
                 setattr(thread, "_answered_route_provider", self.provider)
@@ -491,6 +548,171 @@ class AgentLoop:
         if updated:
             self._persist_usage(thread)
         return updated
+
+    def _record_prompt_snapshot(self, thread) -> dict:
+        rendered = self.prompt_builder.render(self.variables)
+        import hashlib
+        import json as _json
+        from .prompt import resolve_variables
+        from .prompts import prompt_versions
+
+        sha = hashlib.sha256(rendered.encode("utf-8")).hexdigest()
+        versions = prompt_versions()
+        sections: list[dict] = []
+        builder = getattr(getattr(self.prompt_builder, "_builder", None), "_sections", None) or []
+        for section in builder:
+            try:
+                content = resolve_variables(section.content, self.variables)
+            except Exception:
+                content = section.content
+            sections.append({
+                "name": section.name,
+                "priority": section.priority,
+                "chars": len(content),
+                "sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+            })
+        snapshot_path = ""
+        if self.config.get("prompt_snapshot_enabled", True):
+            home = self._home()
+            session_id = getattr(thread, "session_id", None) or ""
+            if home and session_id:
+                try:
+                    directory = pathlib.Path(home) / "prompt_snapshots" / session_id
+                    directory.mkdir(parents=True, exist_ok=True)
+                    path = directory / f"{sha[:16]}.json"
+                    if not path.is_file():
+                        payload = {
+                            "version": 1,
+                            "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                            "session_id": session_id,
+                            "model": str(self.config.get("model") or ""),
+                            "rendered_sha256": sha,
+                            "template_versions": versions,
+                            "sections": sections,
+                            "rendered_text": rendered,
+                        }
+                        tmp = path.with_suffix(".json.tmp")
+                        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                        try:
+                            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                                _json.dump(payload, handle, ensure_ascii=False, indent=2)
+                        finally:
+                            try:
+                                os.chmod(tmp, 0o600)
+                            except OSError:
+                                pass
+                        os.replace(tmp, path)
+                    snapshot_path = str(path)
+                    try:
+                        keep = max(1, int(self.config.get("prompt_snapshot_max_files", 200) or 200))
+                        files = sorted(directory.glob("*.json"),
+                                       key=lambda p: p.stat().st_mtime, reverse=True)
+                        for stale in files[keep:]:
+                            stale.unlink()
+                    except OSError:
+                        pass
+                except OSError:
+                    snapshot_path = ""
+        event = thread.emit_event(
+            "prompt_built", rendered_sha256=sha, template_versions=versions,
+            snapshot=snapshot_path, chars=len(rendered),
+            section_names=[item["name"] for item in sections])
+        return {"sha256": sha, "snapshot": snapshot_path, "versions": versions,
+                "event": event.seq if event is not None else 0}
+
+    def _budget_guard(self, thread) -> str:
+        cfg = self.config
+        if not any(cfg.get(key) for key in ("session_budget_usd", "daily_budget_usd", "agent_budgets")):
+            return "ok"
+        home = self._home()
+        session_id = getattr(thread, "session_id", None) or ""
+        if not home or not session_id:
+            return "ok"
+        from .costs import CostLedger
+        ledger = CostLedger(home)
+        agent = self._agent_name(thread)
+        status = ledger.budget_status(session_id, cfg, agent)
+        if status["action"] == "block":
+            thread.emit_event("budget_exceeded", scope=status["exceeded_scope"],
+                              spend=status["spend"], limits=status["limits"],
+                              session_usd=status["session"].get("usd", 0.0))
+            return "block"
+        if status["action"] == "warn":
+            scope = status["warning_scope"]
+            warned = getattr(thread, "_budget_warned", None)
+            if warned is None:
+                warned = set()
+                try:
+                    setattr(thread, "_budget_warned", warned)
+                except Exception:
+                    pass
+            if scope not in warned:
+                warned.add(scope)
+                thread.emit_event("budget_warning", scope=scope, spend=status["spend"],
+                                  limits=status["limits"])
+        return "ok"
+
+    def _agent_name(self, thread) -> str:
+        log = getattr(thread, "log", None)
+        events = getattr(log, "events", None) or []
+        if events and getattr(events[0], "type", "") == "session_created":
+            value = events[0].data.get("agent") if isinstance(events[0].data, dict) else ""
+            if value:
+                return str(value)
+        return str(self.config.get("agent") or "")
+
+    def _record_cost(self, thread, response) -> dict | None:
+        home = self._home()
+        session_id = getattr(thread, "session_id", None) or ""
+        if not home or not session_id:
+            return None
+        usage = getattr(response, "usage", None) or {}
+        if not isinstance(usage, dict) or not usage:
+            return None
+        from .context_accounting import extract_usage
+        norm = extract_usage(usage)
+        if not (norm["prompt_tokens"] or norm["completion_tokens"] or norm["total_tokens"]):
+            return None
+        from .costs import CostLedger
+        model = str(self.config.get("model") or getattr(self.provider, "model", "") or "")
+        result = CostLedger(home).add(session_id, usage, model, self.config,
+                                      self._agent_name(thread))
+        cost = result["cost"]
+        thread.emit_event(
+            "cost_update", usd=cost["usd"], priced=bool(cost["priced"]), model=model,
+            input_tokens=cost["input_tokens"], output_tokens=cost["output_tokens"],
+            cache_read_tokens=cost["cache_read_tokens"],
+            cache_write_tokens=cost["cache_write_tokens"],
+            session_usd=result["session"].get("usd", 0.0),
+            daily_usd=result["daily_usd"])
+        return result
+
+    def _housekeeping(self, thread) -> None:
+        home = self._home()
+        if home:
+            session_id = getattr(thread, "session_id", None) or ""
+            if session_id:
+                try:
+                    report = prune_tree(
+                        pathlib.Path(home) / "artifacts" / session_id, keep_files=0,
+                        max_age_seconds=float(self.config.get("artifact_retention_seconds", 0.0) or 0.0),
+                        max_total_bytes=int(self.config.get("artifact_max_total_bytes", 0) or 0))
+                    if report.get("removed"):
+                        thread.emit_event("artifact_pruned", removed=report.get("removed", 0),
+                                          freed_bytes=report.get("freed_bytes", 0))
+                except Exception:
+                    pass
+            log = getattr(thread, "log", None)
+            try:
+                warn_bytes = int(self.config.get("session_log_warn_bytes", 0) or 0)
+                path = getattr(log, "path", None)
+                if warn_bytes > 0 and path is not None and pathlib.Path(path).is_file():
+                    size = pathlib.Path(path).stat().st_size
+                    if size > warn_bytes and not getattr(thread, "_session_log_large_warned", False):
+                        setattr(thread, "_session_log_large_warned", True)
+                        thread.emit_event("session_log_large", bytes=size, threshold=warn_bytes)
+            except Exception:
+                pass
 
     def _estimate_prompt_tokens(self, thread) -> int:
         history = thread.log.messages() if getattr(thread, "log", None) is not None else []

@@ -178,9 +178,10 @@ class WebhookAdapter(BaseAdapter):
 
     platform = "webhook"
 
-    def __init__(self, platform: str | None = None, auth_key: str = ""):
+    def __init__(self, platform: str | None = None, auth_key: str = "", send_url: str = ""):
         super().__init__(platform)
         self.auth_key = str(auth_key or "")
+        self.send_url = str(send_url or "")
         self.server = None
         self.thread = None
         self.port = 0
@@ -267,7 +268,24 @@ class WebhookAdapter(BaseAdapter):
 
     def send(self, chat_id: str, text: str, reply_to: str | None = None,
              metadata: dict | None = None) -> SendResult:
-        return SendResult(ok=True, message_id="webhook")
+        if not self.send_url:
+            return SendResult(ok=True, message_id="webhook")
+        payload = {"platform": self.platform, "chat_id": chat_id, "text": text,
+                   "reply_to": reply_to, "thread_id": (metadata or {}).get("thread_id")}
+        headers = {"Content-Type": "application/json"}
+        if self.auth_key:
+            headers["X-Webhook-Key"] = self.auth_key
+        request = urllib.request.Request(
+            self.send_url, data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            method="POST", headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                status = int(getattr(response, "status", 200) or 200)
+                return SendResult(ok=200 <= status < 300, message_id="webhook",
+                                  error="" if 200 <= status < 300 else f"HTTP {status}")
+        except Exception as exc:
+            return SendResult(ok=False, message_id="webhook",
+                              error=f"{type(exc).__name__}: {exc}"[:300])
 
 
 class TelegramAdapter(BaseAdapter):
@@ -578,6 +596,69 @@ class PairingStore:
                 for entry in pending.values()]
 
 
+def parse_platform_event(platform: str, payload: dict):
+    """Parse Feishu/QQ/generic webhook event payloads into (kind, value).
+
+    Returns ("challenge", challenge_text) for Feishu URL verification, a
+    :class:`Message` for message events, or None when the event is ignored.
+    """
+    platform = str(platform or "").lower()
+    payload = payload if isinstance(payload, dict) else {}
+    if platform == "feishu":
+        if payload.get("type") == "url_verification" or "challenge" in payload:
+            return ("challenge", str(payload.get("challenge") or ""))
+        event = payload.get("event") if isinstance(payload.get("event"), dict) else {}
+        message = event.get("message") if isinstance(event.get("message"), dict) else {}
+        if not message:
+            return None
+        raw_content = message.get("content")
+        content = raw_content
+        if isinstance(raw_content, str):
+            try:
+                content = json.loads(raw_content)
+            except ValueError:
+                content = {"text": raw_content}
+        if not isinstance(content, dict):
+            content = {}
+        text = str(content.get("text") or content.get("title") or "").strip()
+        if not text:
+            return None
+        sender = event.get("sender") if isinstance(event.get("sender"), dict) else {}
+        sender_id = sender.get("sender_id") if isinstance(sender.get("sender_id"), dict) else {}
+        chat_type = "group" if str(message.get("chat_type") or "") == "group" else "dm"
+        return Message(
+            platform="feishu", chat_id=str(message.get("chat_id") or ""),
+            user_id=str(sender_id.get("open_id") or sender_id.get("user_id") or ""),
+            text=text, chat_type=chat_type,
+            thread_id=str(message.get("root_id") or "") or None,
+            reply_to=str(message.get("message_id") or "") or None,
+            metadata={"message_id": message.get("message_id")})
+    if platform == "qq":
+        if str(payload.get("post_type") or "") != "message":
+            return None
+        text = str(payload.get("raw_message") or payload.get("message") or "").strip()
+        if not text:
+            return None
+        sender = payload.get("sender") if isinstance(payload.get("sender"), dict) else {}
+        group_id = payload.get("group_id")
+        user_id = str(sender.get("user_id") or payload.get("user_id") or "")
+        chat_id = str(group_id or payload.get("user_id") or user_id)
+        chat_type = "group" if group_id else "dm"
+        msg_id = payload.get("message_id")
+        return Message(platform="qq", chat_id=chat_id, user_id=user_id, text=text,
+                       chat_type=chat_type,
+                       reply_to=str(msg_id) if msg_id is not None else None,
+                       metadata={"message_id": msg_id})
+    text = str(payload.get("text") or payload.get("content") or "").strip()
+    if not text:
+        return None
+    return Message(platform=platform or "webhook",
+                   chat_id=str(payload.get("chat_id") or "web-chat"),
+                   user_id=str(payload.get("user_id") or "web-user"),
+                   text=text, chat_type=str(payload.get("chat_type") or "dm"),
+                   thread_id=payload.get("thread_id"))
+
+
 class Gateway:
     def __init__(self, home, config: dict | None = None, runner=None, cwd="."):
         self.home = pathlib.Path(home)
@@ -731,6 +812,29 @@ class Gateway:
             self._save_routes()
         self._deliver(adapter, message, str(reply or ""), new_session)
         return {"text": reply, "session_id": new_session, "key": key}
+
+    def ingest_webhook(self, platform: str, payload: dict, token: str | None = None):
+        """Fail-closed inbound webhook handler for Feishu/QQ/generic events."""
+        platform = str(platform or "").lower()
+        gateway_cfg = self.config.get("gateway") or {}
+        platform_cfg = (gateway_cfg.get("platforms") or {}).get(platform) or {}
+        expected = str(platform_cfg.get("verification_token")
+                       or platform_cfg.get("webhook_token") or "")
+        if not expected:
+            raise PermissionError(f"webhook verification token not configured for {platform}")
+        supplied = str(token or "")
+        if not supplied or not hmac.compare_digest(supplied, expected):
+            raise PermissionError("invalid webhook verification token")
+        parsed = parse_platform_event(platform, payload)
+        if parsed is None:
+            return {"ignored": True}
+        kind, value = parsed
+        if kind == "challenge":
+            return {"challenge": value}
+        message = value
+        # Make sure a platform adapter exists for outbound delivery when configured.
+        result = self.handle_message(message)
+        return result or {"queued": True}
 
     # -- public API -------------------------------------------------------
     def handle_message(self, message: Message):

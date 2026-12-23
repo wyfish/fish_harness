@@ -231,7 +231,8 @@ class CronStore:
     def create(self, *, name: str = "", prompt: str = "", schedule=None, script: str | None = None,
                workdir: str | None = None, agent: str | None = None, model: str | None = None,
                provider: str | None = None, deliver: str = "local", repeat_times: int | None = None,
-               now=None, no_agent: bool | None = None) -> dict:
+               now=None, no_agent: bool | None = None, max_retries: int = 0,
+               retry_backoff_seconds: float = 30.0, notify_url: str = "") -> dict:
         if schedule is None:
             raise ValueError("schedule required")
         reference = _parse_dt(now) if now is not None else datetime.now(timezone.utc)
@@ -259,6 +260,12 @@ class CronStore:
             "agent": agent,
             "model": model,
             "provider": provider,
+            "max_retries": max(0, int(max_retries or 0)),
+            "retry_backoff_seconds": max(0.0, float(retry_backoff_seconds or 0.0)),
+            "retry_attempt": 0,
+            "notify_url": str(notify_url or "").strip(),
+            "next_retry_at": None,
+            "dead_at": None,
         }
         with self._locked():
             data = self.load()
@@ -283,6 +290,22 @@ class CronStore:
             if removed is not None:
                 self.save(data)
             return removed is not None
+
+
+def _post_dead_letter_alert(url: str, payload: dict) -> dict:
+    """Best-effort POST of a dead-letter alert; never raises into the scheduler."""
+    import json
+    import urllib.error
+    import urllib.request
+
+    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    request = urllib.request.Request(url, data=data, method="POST",
+                                     headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            return {"ok": 200 <= int(getattr(response, "status", 200)) < 300, "error": ""}
+    except Exception as exc:
+        return {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
 
 
 class Scheduler:
@@ -394,13 +417,54 @@ class Scheduler:
         fresh = self.store.get(job["id"]) or job
         completed = int((fresh.get("repeat") or {}).get("completed", 0)) + 1
         times = (fresh.get("repeat") or {}).get("times")
+        attempt = int(fresh.get("retry_attempt", 0) or 0)
+        max_retries = max(0, int(fresh.get("max_retries", 0) or 0))
+        retry_attempt = 0
+        dead_letter = False
         updates = {
             "last_run_at": started_at, "last_status": status, "last_error": error,
             "repeat": {"times": times, "completed": completed},
             "failure_streak": 0 if status == "ok" else int(fresh.get("failure_streak", 0)) + 1,
         }
-        if times is not None and completed >= times:
+        if status != "ok" and max_retries > 0:
+            if attempt < max_retries:
+                backoff = max(0.0, float(fresh.get("retry_backoff_seconds", 30.0) or 0.0))
+                delay = backoff * (2 ** attempt)
+                retry_at = when + __import__("datetime").timedelta(seconds=delay)
+                retry_attempt = attempt + 1
+                upcoming_raw = fresh.get("next_run_at")
+                upcoming = _parse_dt(upcoming_raw) if upcoming_raw else None
+                chosen = retry_at
+                if upcoming is not None and upcoming < chosen:
+                    chosen = upcoming
+                updates.update({
+                    "enabled": True, "state": "scheduled",
+                    "next_run_at": _iso(chosen),
+                    "next_retry_at": _iso(retry_at),
+                    "retry_attempt": retry_attempt,
+                })
+            else:
+                dead_letter = True
+                updates.update({
+                    "enabled": False, "state": "dead", "next_run_at": None,
+                    "dead_at": _iso(when), "retry_attempt": attempt,
+                })
+        elif status == "ok":
+            updates.update({"retry_attempt": 0, "next_retry_at": None})
+            if times is not None and completed >= times:
+                updates.update({"enabled": False, "state": "completed", "next_run_at": None})
+        elif times is not None and completed >= times:
             updates.update({"enabled": False, "state": "completed", "next_run_at": None})
+        if dead_letter:
+            notify = str(fresh.get("notify_url") or "").strip()
+            if notify:
+                notify_row = _post_dead_letter_alert(notify, {
+                    "job_id": job["id"], "name": fresh.get("name") or job.get("name") or "",
+                    "status": status, "error": error, "attempts": attempt + 1,
+                    "when": started_at,
+                })
+                updates.update({"last_notify_ok": bool(notify_row.get("ok")),
+                                "last_notify_error": notify_row.get("error") or ""})
         self.store.update_job(job["id"], **updates)
         return {"execution_id": execution_id, "job_id": job["id"], "status": status,
                 "exit_code": exit_code, "output": output, "error": error}

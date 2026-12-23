@@ -73,6 +73,39 @@ class ConversationIndex:
                         self._conn.commit()
                     except sqlite3.OperationalError:
                         pass
+            self._fts = False
+            try:
+                existing_fts = self._conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name='messages_fts'").fetchone()
+                self._conn.executescript(
+                    """
+                    CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
+                        session_id UNINDEXED, seq UNINDEXED, role UNINDEXED, content,
+                        tokenize='trigram');
+                    CREATE TRIGGER IF NOT EXISTS messages_fts_ai AFTER INSERT ON messages BEGIN
+                        INSERT INTO messages_fts(rowid, session_id, seq, role, content)
+                        VALUES (new.rowid, new.session_id, new.seq, new.role, new.content);
+                    END;
+                    CREATE TRIGGER IF NOT EXISTS messages_fts_ad AFTER DELETE ON messages BEGIN
+                        DELETE FROM messages_fts WHERE rowid = old.rowid;
+                    END;
+                    CREATE TRIGGER IF NOT EXISTS messages_fts_au AFTER UPDATE ON messages BEGIN
+                        DELETE FROM messages_fts WHERE rowid = old.rowid;
+                        INSERT INTO messages_fts(rowid, session_id, seq, role, content)
+                        VALUES (new.rowid, new.session_id, new.seq, new.role, new.content);
+                    END;
+                    """
+                )
+                if existing_fts is None:
+                    # Backfill messages indexed before FTS existed in this DB.
+                    self._conn.execute(
+                        "INSERT INTO messages_fts(rowid, session_id, seq, role, content) "
+                        "SELECT rowid, session_id, seq, role, content FROM messages")
+                self._conn.commit()
+                self._fts = True
+            except sqlite3.OperationalError:
+                # Older SQLite without FTS5/trigram: fall back to LIKE search.
+                self._fts = False
 
     # -- helpers ----------------------------------------------------------
     def _row(self, row) -> dict:
@@ -378,13 +411,31 @@ class ConversationIndex:
         if not text:
             return []
         escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        with self._lock:
-            rows = self._conn.execute(
-                """SELECT m.session_id, m.seq, m.role, m.content, c.title
-                   FROM messages m JOIN conversations c ON c.id = m.session_id
-                   WHERE m.content LIKE ? ESCAPE '\\'
-                   ORDER BY c.updated_at DESC, m.seq LIMIT ?""",
-                (f"%{escaped}%", int(limit))).fetchall()
+        rows = []
+        used_fts = False
+        if getattr(self, "_fts", False) and len(text) >= 3:
+            try:
+                phrase = '"' + text.replace('"', '""') + '"'
+                with self._lock:
+                    rows = self._conn.execute(
+                        """SELECT m.session_id, m.seq, m.role, m.content, c.title
+                           FROM messages_fts
+                           JOIN messages m ON m.rowid = messages_fts.rowid
+                           JOIN conversations c ON c.id = m.session_id
+                           WHERE messages_fts MATCH ?
+                           ORDER BY bm25(messages_fts), c.updated_at DESC LIMIT ?""",
+                        (phrase, int(limit))).fetchall()
+                used_fts = True
+            except sqlite3.OperationalError:
+                rows = []
+        if not used_fts:
+            with self._lock:
+                rows = self._conn.execute(
+                    """SELECT m.session_id, m.seq, m.role, m.content, c.title
+                       FROM messages m JOIN conversations c ON c.id = m.session_id
+                       WHERE m.content LIKE ? ESCAPE '\\'
+                       ORDER BY c.updated_at DESC, m.seq LIMIT ?""",
+                    (f"%{escaped}%", int(limit))).fetchall()
         hits = []
         lowered = text.lower()
         for row in rows:

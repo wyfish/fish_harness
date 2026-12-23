@@ -323,6 +323,24 @@ class SessionLog:
                    "message": "unmatched compaction/start recovered on open"},
             recovered=True)
 
+    def recover_unfinished_turn(self, reason: str = "crash_recovered") -> Event | None:
+        """Append a terminal ``turn_aborted`` when a prior turn crashed mid-way.
+
+        Only acts when the newest turn boundary event is a ``turn_started``
+        without a matching ``turn_completed``/``turn_aborted``.  Raw history and
+        tool results stay untouched; the abort marker keeps replay/UI state
+        consistent and makes the interruption auditable.
+        """
+        last_boundary = None
+        for event in reversed(self.events):
+            if event.type in ("turn_started", "turn_completed", "turn_aborted"):
+                last_boundary = event
+                break
+        if last_boundary is None or last_boundary.type != "turn_started":
+            return None
+        return self.append("turn_aborted", reason=str(reason or "crash_recovered"),
+                           recovered=True)
+
     def messages(self) -> list[Message]:
         """Project the event log into the model-visible message list.
 
@@ -476,15 +494,11 @@ class SessionStore:
         copied = [event for event in parent.events if event.type != "session_created"]
         # Remap parent seq references to the child's own seq numbering so
         # tool_prune/compaction/restore projections stay consistent in the fork.
-        old_by_ref: list[int] = [event.seq for event in parent.events]
-        new_seqs: list[int] = []
+        seq_map: dict[int, int] = {1: 1}
         next_seq = 2  # seq 1 is session_created
-        for _event in copied:
-            new_seqs.append(next_seq)
+        for event in copied:
+            seq_map[event.seq] = next_seq
             next_seq += 1
-        seq_map = {old: new for old, new in zip(old_by_ref, list(range(1, len(old_by_ref) + 1)))}
-        for event, new_seq in zip(copied, new_seqs):
-            seq_map[event.seq] = new_seq
 
         def _remap(payload):
             if isinstance(payload, list):

@@ -584,29 +584,8 @@ def skill_safety_marker(skill_names) -> str:
 
 
 def _summary_system_prompt(instructions: str = "") -> str:
-    system = (
-        "You compress conversation history for a coding agent. Produce a dense markdown summary "
-        "of the segment so work can continue without the original messages.\n\n"
-        "Use exactly these section headings:\n"
-        "## Goal\n"
-        "## Constraints & Preferences\n"
-        "## Decisions\n"
-        "## Files & Paths\n"
-        "## Commands & Results\n"
-        "## Errors & Fixes\n"
-        "## Open Tasks\n"
-        "## Verbatim User Requests\n\n"
-        "Rules:\n"
-        "- Copy the user's requests verbatim into 'Verbatim User Requests' when they carry requirements.\n"
-        "- Keep exact file paths, commands, tool names and error messages.\n"
-        "- Separate verified facts (observed in tool output) from unverified hypotheses; label both explicitly.\n"
-        "- Merge any existing summary; never drop facts it already contains.\n"
-        "- Never invent facts that are not present in the transcript.\n"
-        "- Be concise; omit filler and duplicated tool output.\n"
-    )
-    if instructions:
-        system += f"\nAdditional instructions: {instructions}\n"
-    return system
+    from .prompts import summary_system_prompt
+    return summary_system_prompt(instructions)
 
 
 def _summary_instruction(older, instructions: str = "", current_request: str = "",
@@ -656,28 +635,8 @@ def build_summary_messages(older, instructions: str = "", max_input_chars: int =
             continue
         body.append(message)
 
-    system = (
-        "You compress conversation history for a coding agent. Produce a dense markdown summary "
-        "of the segment so work can continue without the original messages.\n\n"
-        "Use exactly these section headings:\n"
-        "## Goal\n"
-        "## Constraints & Preferences\n"
-        "## Decisions\n"
-        "## Files & Paths\n"
-        "## Commands & Results\n"
-        "## Errors & Fixes\n"
-        "## Open Tasks\n"
-        "## Verbatim User Requests\n\n"
-        "Rules:\n"
-        "- Copy the user's requests verbatim into 'Verbatim User Requests' when they carry requirements.\n"
-        "- Keep exact file paths, commands, tool names and error messages.\n"
-        "- Separate verified facts (observed in tool output) from unverified hypotheses; label both explicitly.\n"
-        "- Merge any existing summary; never drop facts it already contains.\n"
-        "- Never invent facts that are not present in the transcript.\n"
-        "- Be concise; omit filler and duplicated tool output.\n"
-    )
-    if instructions:
-        system += f"\nAdditional instructions: {instructions}\n"
+    from .prompts import summary_system_prompt
+    system = summary_system_prompt(instructions)
 
     lines: list[str] = []
     for message in body:
@@ -931,17 +890,18 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                              send_tools: bool = False,
                              required_sections=None, schema_strict: bool = False,
                              strip_tool_markers: bool = False,
-                             cancel_event=None) -> SummaryOutcome:
+                             cancel_event=None, prompt_instructions: str | None = None) -> SummaryOutcome:
     """Summarize older history with telemetry, typed input and route resilience."""
     outcome = SummaryOutcome()
     summary = ""
+    build_instructions = instructions if prompt_instructions is None else prompt_instructions
     if cancel_event is not None and cancel_event.is_set():
         outcome.cancelled = True
         return outcome
     if router is not None:
         def builder(chars: int):
             return _build_summary_prompt(older, typed_input=typed_input,
-                                         instructions=instructions,
+                                         instructions=build_instructions,
                                          max_input_chars=chars,
                                          current_request=current_request,
                                          system_prompt=system_prompt,
@@ -982,7 +942,7 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
             return call_with_timeout(fn, 0.0, cancel_event=cancel_event)
 
         prompt = _build_summary_prompt(older, typed_input=typed_input,
-                                       instructions=instructions,
+                                       instructions=build_instructions,
                                        max_input_chars=max_input_chars,
                                        current_request=current_request,
                                        system_prompt=system_prompt,
@@ -1018,7 +978,7 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
             if retry_chars < max_input_chars:
                 try:
                     retry_prompt = _build_summary_prompt(
-                        older, typed_input=typed_input, instructions=instructions,
+                        older, typed_input=typed_input, instructions=build_instructions,
                         max_input_chars=retry_chars, current_request=current_request,
                         system_prompt=system_prompt, cache_aligned=cache_aligned)
                     response = _invoke(retry_prompt, tool_payload)
@@ -1116,8 +1076,18 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
             current_request = message.content[:400]
             break
     use_typed = policy.typed_summary_input if typed_input is None else bool(typed_input)
+    summary_instructions = instructions
+    if ledger is not None:
+        pinned_facts = list(ledger.pinned())[:40]
+        if pinned_facts:
+            from .context_ledger import _visible_text
+            lines = "\n".join(f"- {_visible_text(fact)}" for fact in pinned_facts)
+            summary_instructions = (summary_instructions + "\n\n"
+                                    "Preserve these pinned constraints and acceptance criteria verbatim "
+                                    "in the summary:\n" + lines).strip()
     summary_outcome = summarize_older_detailed(
         pruned_older, provider=provider, instructions=instructions,
+        prompt_instructions=summary_instructions,
         max_summary_chars=policy.max_summary_chars,
         max_input_chars=policy.max_input_chars,
         current_request=current_request, typed_input=use_typed, router=router,

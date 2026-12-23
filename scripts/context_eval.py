@@ -10,7 +10,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from fish_harness.context import ContextPolicy, staged_compact  # noqa: E402
+from fish_harness.context import SUMMARY_PREFIX, ContextPolicy, staged_compact  # noqa: E402
 from fish_harness.context_ledger import ContextFactLedger  # noqa: E402
 from fish_harness.providers import MockProvider  # noqa: E402
 from fish_harness.types import Message  # noqa: E402
@@ -41,7 +41,7 @@ def run_long_horizon_eval(rounds: int = 10, *, enforce_pinned: bool = True) -> d
                 policy=policy, ledger=ledger if enforce_pinned else None)
             if outcome.boundary:
                 compactions += 1
-                messages = [Message(role="user", content=outcome.summary)]
+                messages = [Message(role="user", content=SUMMARY_PREFIX + "\n" + outcome.summary)]
                 messages.extend(outcome.tail)
                 if ledger.verify_summary(outcome.summary):
                     drift_events += 1
@@ -96,7 +96,7 @@ def _run_recall_strategy(rounds: int, *, enforce_ledger: bool, anchor_index: boo
             policy=policy, ledger=ledger if enforce_ledger else None)
         if outcome.boundary:
             compactions += 1
-            messages = [Message(role="user", content=outcome.summary)]
+            messages = [Message(role="user", content=SUMMARY_PREFIX + "\n" + outcome.summary)]
             messages.extend(outcome.tail)
         ledger.ingest(messages)
     visible = "\n".join(str(m.content or "") for m in messages)
@@ -188,7 +188,7 @@ def run_live_long_horizon_eval(rounds: int = 2, *, provider=None, home=None,
             compactions += 1
             if outcome.deterministic_fallback:
                 degraded += 1
-            messages = [Message(role="user", content=outcome.summary)]
+            messages = [Message(role="user", content=SUMMARY_PREFIX + "\n" + outcome.summary)]
             messages.extend(outcome.tail)
         ledger.ingest(messages)
     final_text = "\n".join(m.content for m in messages)

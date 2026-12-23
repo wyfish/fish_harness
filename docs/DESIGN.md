@@ -756,3 +756,18 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 ## v0.73 桌面上下文管理页 Smoke 回归（r73）
 
 - Electron smoke 点击设置→上下文管理，校验会话选择、指标、时间线、检查点/报告渲染及 a11y=0；结果暴露 settings_context。
+
+## v0.79 审计 P0/P1 收口（r79）
+
+- FallbackProvider：转发 model（complete/stream）、线程安全电路熔断（failure_threshold/cooldown/max_errors）、部分流式输出后不跨 provider 拼接；build_provider_chain 读取配置。
+- context_eval live：摘要消息以 `[compaction summary]` 前缀重建（与 SessionLog 投影一致），pinned constraints 以 prompt_instructions 注入摘要提示词但不进入 `[instructions]` 标记/截断预算；live rounds=2 retention=1.0。
+- 取消：AgentLoop 把 cancel_event 传入 provider complete/complete_stream；HttpTransport 提供 abort/start_cancel_watch 关闭 socket；CLI REPL 流式输出、运行中输入=steer、/cancel|/stop 与 Ctrl-C=interrupt、审批通过 stdin 分发器处理。
+- 持久任务：TurnJobManager 写 `<home>/turn_jobs/<id>.json` + events jsonl（5MB 轮转、最多120条）、重启后加载已完成任务、running 任务恢复为 interrupted 并追加 turn_aborted(crash_recovered)、跨进程 turn_locks 文件锁、idempotency_key、SSE 继续按 seq 游标。
+- 成本与配额：costs.py 定价表（globs，cache 读写比例）、会话/每日账本、session/daily/agent 预算与 warn/block 事件、`/api/v1/costs`；默认 artifact 30 天/500MB、checkpoint 30 天、辅助 JSONL 轮转、session log 大小告警。
+- 提示词：prompts.py 版本化模板（identity/guidelines/summary/pinned/subagent contract），每 turn 持久化 prompt_built + 0600 快照；scripts/prompt_eval.py。
+- 规划与调度：planner.py 结构化任务 DAG（依赖/状态/owner/acceptance/next ready，tool `plan`，提示词注入）；cron max_retries/backoff/dead/dead_at/notify_url 死信 HTTP 告警。
+- 记忆与检索：FTS5 trigram（>=3 字，短查询回退 LIKE）；MemoryStore workspace/agent 作用域与 meta.json 溯源/TTL；memory_refresh_policy。
+- 可观测：tracing trace_id/parent_trace_id（Thread 事件与子代理结果）；errors.py 错误分类；metrics 聚合与 `/api/v1/metrics`；eval_gate baseline；live-eval workflow。
+- 多代理：子代理 durable job + 背景结果 outbox 下次父线程投递、stale 恢复、worktree 隔离（权限/工具 root 重绑）、reviewer contract 重试与 contract_failed、agent_bus 黑板/收件箱、trace 字段。
+- 业务安全：auth.py 多用户 token（admin/operator/viewer RBAC）、audit.jsonl、CLI users/audit、/api/v1/users|audit；connector_request（白名单 base_url、token 注入、相对路径、默认禁写）；Feishu/QQ 入站解析 + /webhook/inbound/<platform>；webhook send_url 双向；supply_chain_check.py 许可清单与签名 manifest。
+- 测试：tests/test_r79_audit_closure.py 31 项；全量 705 通过；E2E 全通过；live eval/token eval 实测通过。

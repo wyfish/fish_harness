@@ -15,6 +15,7 @@ from pathlib import Path
 from .builtin_tools import register_builtin_tools
 from .config import fish_home, load_config
 from .goals import GoalStore
+from .planner import PlanStore
 from .hooks import HookRunner
 from .kernel import Context
 from .learning import (LearningJournal, SkillCurator, SkillLedger, validate_skill)
@@ -109,6 +110,13 @@ class RuntimePromptBuilder:
         if goal_text:
             text = (text + "\n\n## Persistent goal and tasks (kept across compaction)\n"
                     + goal_text)
+        try:
+            plan_text = self.runtime.plan_store.read(self.session_id or "default")
+        except Exception:
+            plan_text = ""
+        if plan_text:
+            text = (text + "\n\n## Structured plan (status/dependencies, kept across compaction)\n"
+                    + plan_text)
         return text
 
 
@@ -156,8 +164,13 @@ class FishRuntime:
                                    or is_project_trusted(self.home, self.cwd))
         self.hooks = HookRunner(self.config, cwd=self.cwd, project_root=self.cwd,
                                 allow_project_hooks=allow_project_hooks)
-        self.memory = MemoryStore(self.home, self.config.get("memory_budgets"))
+        self.memory = MemoryStore(
+            self.home, self.config.get("memory_budgets"),
+            workspace=(str(self.agent_spec.get("workspace") or "") if self.agent_spec else "")
+            or __import__("hashlib").sha1(str(self.cwd).encode("utf-8")).hexdigest()[:12],
+            agent=str(agent or ""))
         self.goal_store = GoalStore(self.home)
+        self.plan_store = PlanStore(self.home)
         allowed_skills = None
         if self.agent_spec is not None and self.agent_spec.get("skills") is not None:
             allowed_skills = set(self.agent_spec["skills"] or [])
@@ -358,6 +371,14 @@ class FishRuntime:
                 target.emit_event("subagent_result", **payload)
             except Exception:
                 pass
+        try:
+            job_id = str(payload.get("id") or payload.get("subagent_id")
+                         or payload.get("session_id") or "")
+            if job_id:
+                from .subagents import SubagentManager
+                SubagentManager(self).mark_delivered(job_id)
+        except Exception:
+            pass
 
     # -- hooks around tool calls ------------------------------------------
     def _register_hook_middleware(self):
@@ -385,21 +406,25 @@ class FishRuntime:
 
         if want("memory"):
             memory = self.memory
+            runtime = self
 
             def memory_handler(tc, args):
-                result = memory.apply(args["target"], args.get("operations") or [])
+                result = memory.apply(args["target"], args.get("operations") or [],
+                                      session_id=runtime.session_id or "")
                 return json.dumps({"target": result["target"], "current_chars": result["current_chars"],
                                    "limit": result["limit"], "entries": result["entries"]},
                                   ensure_ascii=False)
 
             self.registry.register({
                 "name": "memory", "toolset": "agent",
-                "description": "Manage bounded persistent memory (target: memory|user; actions add/patch/remove).",
+                "description": ("Manage bounded persistent memory (target: memory|user|workspace|agent; "
+                                "actions add/patch/remove; optional ttl_days/source per operation)."),
                 "parameters": {"type": "object", "required": ["target", "operations"], "properties": {
-                    "target": {"type": "string", "enum": ["memory", "user"]},
+                    "target": {"type": "string", "enum": ["memory", "user", "workspace", "agent"]},
                     "operations": {"type": "array", "items": {"type": "object", "properties": {
                         "action": {"type": "string"}, "content": {"type": "string"},
-                        "old_text": {"type": "string"}}}}}},
+                        "old_text": {"type": "string"}, "ttl_days": {"type": "number"},
+                        "source": {"type": "string"}}}}}},
                 "handler": memory_handler})
 
         if want("skills_list"):
@@ -599,6 +624,120 @@ class FishRuntime:
                     "text": {"type": "string"}}},
                 "handler": goal_handler})
 
+        if want("plan"):
+            plans = self.plan_store
+            runtime = self
+
+            def plan_handler(tc, args):
+                action = str(args.get("action") or "show").strip().lower()
+                sid = runtime.session_id or "default"
+                if action == "show":
+                    state = plans.state(sid)
+                elif action == "goal":
+                    state = plans.set_goal(sid, str(args.get("title") or args.get("goal") or ""))
+                elif action == "add":
+                    deps = args.get("depends_on")
+                    if isinstance(deps, str):
+                        deps = [item.strip() for item in deps.split(",") if item.strip()]
+                    state = plans.add(
+                        sid, str(args.get("title") or ""), owner=str(args.get("owner") or ""),
+                        depends_on=deps, acceptance=str(args.get("acceptance") or ""),
+                        priority=int(args.get("priority") or 0))
+                elif action == "done":
+                    state = plans.complete(sid, str(args.get("id") or ""),
+                                           verification=str(args.get("verification") or ""))
+                elif action in ("start", "block", "update"):
+                    status = args.get("status")
+                    if action == "start":
+                        status = "in_progress"
+                    elif action == "block":
+                        status = "blocked"
+                    fields = {"status": status, "owner": args.get("owner"),
+                              "acceptance": args.get("acceptance"),
+                              "depends_on": args.get("depends_on"),
+                              "priority": args.get("priority"), "title": args.get("title")}
+                    fields = {key: value for key, value in fields.items()
+                              if value is not None and value != ""}
+                    if not fields:
+                        raise ValueError("update requires at least one field")
+                    state = plans.update(sid, str(args.get("id") or ""), **fields)
+                else:
+                    raise ValueError(f"unknown plan action: {action}")
+                return json.dumps(state, ensure_ascii=False)
+
+            self.registry.register({
+                "name": "plan", "toolset": "agent",
+                "description": ("Structured per-session task plan with ids, statuses, owners, "
+                                "acceptance criteria and depends_on DAG. Actions: show / goal / "
+                                "add / start / block / done / update. Incomplete dependencies "
+                                "block start/done."),
+                "parameters": {"type": "object", "required": ["action"], "properties": {
+                    "action": {"type": "string",
+                               "enum": ["show", "goal", "add", "start", "block", "done", "update"]},
+                    "id": {"type": "string"}, "title": {"type": "string"},
+                    "owner": {"type": "string"}, "acceptance": {"type": "string"},
+                    "depends_on": {"type": "array", "items": {"type": "string"}},
+                    "priority": {"type": "integer"}, "status": {"type": "string"},
+                    "verification": {"type": "string"}}},
+                "handler": plan_handler})
+
+        if want("agent_bus"):
+            runtime = self
+
+            def agent_bus_handler(tc, args):
+                from .collab import CollabStore
+                store = CollabStore(runtime.home)
+                action = str(args.get("action") or "board").strip().lower()
+                identity = str(runtime.agent_name or "parent")
+                if action == "post":
+                    row = store.post(str(args.get("board") or "general"),
+                                     str(args.get("text") or ""), author=identity)
+                    return json.dumps({"posted": row}, ensure_ascii=False)
+                if action == "board":
+                    return json.dumps({"board": store.board(str(args.get("board") or "general"),
+                                                            limit=int(args.get("limit") or 50))},
+                                      ensure_ascii=False)
+                if action == "send":
+                    row = store.send(str(args.get("to") or ""), str(args.get("text") or ""),
+                                     sender=identity)
+                    return json.dumps({"sent": row}, ensure_ascii=False)
+                if action == "inbox":
+                    rows = store.inbox(str(args.get("to") or identity),
+                                       mark_read=not bool(args.get("include_read")),
+                                       include_read=bool(args.get("include_read")),
+                                       limit=int(args.get("limit") or 50))
+                    return json.dumps({"inbox": rows}, ensure_ascii=False)
+                raise ValueError(f"unknown agent_bus action: {action}")
+
+            self.registry.register({
+                "name": "agent_bus", "toolset": "agent",
+                "description": ("Shared blackboard and peer inbox for parent/subagents "
+                                "(actions: post / board / send / inbox)."),
+                "parameters": {"type": "object", "required": ["action"], "properties": {
+                    "action": {"type": "string", "enum": ["post", "board", "send", "inbox"]},
+                    "board": {"type": "string"}, "text": {"type": "string"},
+                    "to": {"type": "string"}, "limit": {"type": "integer"},
+                    "include_read": {"type": "boolean"}}},
+                "handler": agent_bus_handler})
+
+        if want("connector_request"):
+            runtime = self
+
+            def connector_handler(tc, args):
+                from .connector_tools import connector_request
+                return connector_request(runtime, args)
+
+            self.registry.register({
+                "name": "connector_request", "toolset": "agent",
+                "description": ("Call a configured connector endpoint with the stored account "
+                                "token (connection alias/slug, method, relative path, query, body)."),
+                "parameters": {"type": "object", "required": ["connection"], "properties": {
+                    "connection": {"type": "string"},
+                    "method": {"type": "string", "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"]},
+                    "path": {"type": "string"}, "query": {"type": "object"},
+                    "body": {"type": "object"}}},
+                "handler": connector_handler})
+
         max_depth = int(self.config.get("max_spawn_depth", 3))
         if want("delegate_task") and self.depth < max_depth:
             runtime = self
@@ -672,6 +811,11 @@ class FishRuntime:
         thread_ctx.thread = thread
         self.thread = thread
         self.tool_ctx.thread = thread
+        try:
+            from .subagents import SubagentManager
+            SubagentManager(self).deliver_pending_results(thread, session.session_id)
+        except Exception:
+            pass
         self.hooks.run("session_start", {"session_id": session.session_id, "cwd": str(self.cwd)})
         return thread
 

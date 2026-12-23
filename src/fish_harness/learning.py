@@ -431,6 +431,11 @@ class LearningJournal:
         }
         with self._lock:
             self.dir.mkdir(parents=True, exist_ok=True)
+            try:
+                from .platform_utils import rotate_jsonl
+                rotate_jsonl(self.events_path, 5_000_000, backup_count=2)
+            except Exception:
+                pass
             with self.events_path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(event, ensure_ascii=False) + "\n")
             self._refresh_candidates()

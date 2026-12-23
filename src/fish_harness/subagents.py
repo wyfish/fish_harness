@@ -3,15 +3,21 @@ background result delivery (Hermes delegation + Claude Code subagents).
 """
 from __future__ import annotations
 
+import errno
 import json
+import os
+import pathlib
 import re
+import subprocess
 import threading
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from .loop import AgentLoop
 from .prompt import PromptBuilder, default_sections
+from .prompts import prompt_text
 from .thread import Thread
 from .tools import ToolRegistry
 from .types import Interrupt, UserInput
@@ -28,12 +34,7 @@ class DepthLimitError(RuntimeError):
 
 
 _STRUCTURED_LIST_KEYS = ("files", "decisions", "todos", "verification")
-_RESULT_CONTRACT = (
-    "When done, end your reply with a fenced json block:\n"
-    "```json\n{\"summary\": \"one line result\", \"files\": [\"path\"], "
-    "\"decisions\": [\"decision\"], \"todos\": [\"follow-up\"], "
-    "\"verification\": [\"check run\"]}\n```\n"
-    "Omit empty fields; the parent receives this structured result.")
+_RESULT_CONTRACT = prompt_text("subagent_result_contract")
 
 
 def _clean_list(value) -> list[str]:
@@ -94,12 +95,20 @@ class SubagentResult:
     decisions: list[str] = field(default_factory=list)
     todos: list[str] = field(default_factory=list)
     verification: list[str] = field(default_factory=list)
+    structured_valid: bool = True
+    worktree: str = ""
+    branch: str = ""
+    trace_id: str = ""
+    parent_trace_id: str = ""
 
     def to_dict(self) -> dict:
         return {"id": self.id, "status": self.status, "summary": self.summary,
                 "session_id": self.session_id, "files": list(self.files),
                 "decisions": list(self.decisions), "todos": list(self.todos),
-                "verification": list(self.verification)}
+                "verification": list(self.verification),
+                "structured_valid": bool(self.structured_valid),
+                "worktree": self.worktree, "branch": self.branch,
+                "trace_id": self.trace_id, "parent_trace_id": self.parent_trace_id}
 
 
 class BackgroundHandle:
@@ -136,10 +145,159 @@ class SubagentManager:
         self.runtime = runtime
         self._depth = depth
         self.max_depth = int(runtime.config.get("max_spawn_depth", 3))
+        self.jobs_dir = pathlib.Path(runtime.home) / "subagents" / "jobs"
+        try:
+            self.recover_stale_jobs()
+        except Exception:
+            pass
 
     @property
     def depth(self) -> int:
         return self.runtime.depth if self._depth is None else self._depth
+
+    # -- durable job records ---------------------------------------------
+    def _job_path(self, job_id: str) -> pathlib.Path:
+        return self.jobs_dir / f"{job_id}.json"
+
+    def _write_job(self, job_id: str, row: dict) -> None:
+        try:
+            self.jobs_dir.mkdir(parents=True, exist_ok=True)
+            path = self._job_path(job_id)
+            tmp = path.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(row, ensure_ascii=False, indent=2) + "\n",
+                           encoding="utf-8")
+            os.replace(tmp, path)
+        except OSError:
+            pass
+
+    def _read_job(self, job_id: str) -> dict | None:
+        path = self._job_path(job_id)
+        if not path.is_file():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else None
+        except (OSError, ValueError):
+            return None
+
+    @staticmethod
+    def _pid_alive(pid) -> bool:
+        try:
+            value = int(pid)
+        except (TypeError, ValueError):
+            return False
+        if value <= 0:
+            return False
+        try:
+            os.kill(value, 0)
+        except OSError as exc:
+            return getattr(exc, "errno", None) == errno.EPERM
+        return True
+
+    def list_jobs(self, parent_session_id: str | None = None) -> list[dict]:
+        if not self.jobs_dir.is_dir():
+            return []
+        rows: list[dict] = []
+        for path in sorted(self.jobs_dir.glob("*.json")):
+            try:
+                row = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(row, dict):
+                continue
+            if parent_session_id and row.get("parent_session_id") != parent_session_id:
+                continue
+            rows.append(row)
+        rows.sort(key=lambda item: float(item.get("created_at", 0.0) or 0.0), reverse=True)
+        return rows
+
+    def recover_stale_jobs(self) -> list[dict]:
+        """Mark jobs left 'running' by a dead process as interrupted."""
+        recovered = []
+        if not self.jobs_dir.is_dir():
+            return recovered
+        current_pid = os.getpid()
+        for path in self.jobs_dir.glob("*.json"):
+            try:
+                row = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(row, dict) or row.get("status") != "running":
+                continue
+            pid = row.get("pid")
+            if pid == current_pid or self._pid_alive(pid):
+                continue
+            row["status"] = "interrupted"
+            row["error"] = "subagent process exited before completion"
+            row["updated_at"] = time.time()
+            self._write_job(str(row.get("id") or path.stem), row)
+            recovered.append(row)
+        return recovered
+
+    def mark_delivered(self, job_id: str) -> None:
+        row = self._read_job(job_id)
+        if row is None:
+            return
+        if not row.get("delivered"):
+            row["delivered"] = True
+            row["delivered_at"] = time.time()
+            self._write_job(job_id, row)
+
+    def deliver_pending_results(self, thread, parent_session_id: str) -> int:
+        """Re-emit terminal subagent results not yet delivered to the parent."""
+        if not parent_session_id:
+            return 0
+        delivered = 0
+        for row in self.list_jobs(parent_session_id):
+            if row.get("delivered") or row.get("status") == "running":
+                continue
+            if row.get("delivery") != "background" and row.get("status") != "interrupted":
+                continue
+            result = row.get("result")
+            if not isinstance(result, dict):
+                if row.get("status") != "interrupted":
+                    continue
+                result = SubagentResult(
+                    id=str(row.get("id") or ""), status="interrupted",
+                    summary=str(row.get("error") or "subagent interrupted"),
+                    session_id=str(row.get("id") or "")).to_dict()
+            payload = dict(result)
+            payload.setdefault("subagent_id", row.get("id") or result.get("id") or "")
+            payload.setdefault("status", row.get("status") or "completed")
+            try:
+                thread.emit_event("subagent_result", **payload)
+            except Exception:
+                continue
+            self.mark_delivered(str(row.get("id") or payload.get("subagent_id") or ""))
+            delivered += 1
+        return delivered
+
+    def _create_worktree(self, role: str) -> tuple[str, str]:
+        repo = str(self.runtime.cwd)
+        probe = subprocess.run(["git", "-C", repo, "rev-parse", "--is-inside-work-tree"],
+                               capture_output=True, text=True, timeout=15)
+        if probe.returncode != 0 or "true" not in (probe.stdout or "").lower():
+            raise RuntimeError("worktree isolation requires a git repository in the workspace")
+        root = pathlib.Path(self.runtime.home) / "worktrees"
+        root.mkdir(parents=True, exist_ok=True)
+        suffix = uuid.uuid4().hex[:8]
+        path = root / f"subagent-{suffix}"
+        branch = f"fish-subagent/{suffix}"
+        proc = subprocess.run(
+            ["git", "-C", repo, "worktree", "add", "-b", branch, str(path), "HEAD"],
+            capture_output=True, text=True, timeout=60)
+        if proc.returncode != 0:
+            raise RuntimeError(f"git worktree add failed: {(proc.stderr or proc.stdout).strip()[:300]}")
+        return str(path), branch
+
+    @staticmethod
+    def _valid_structured(parsed: dict, role: str) -> bool:
+        if not isinstance(parsed, dict) or not parsed:
+            return False
+        if role in ("reviewer", "verifier"):
+            return bool(parsed.get("summary")) and bool(
+                parsed.get("verification") or parsed.get("decisions") or parsed.get("files"))
+        return bool(parsed.get("summary") or parsed.get("files") or parsed.get("verification"))
 
     def _filtered_names(self, role: str = "worker", allowed=None) -> list[str]:
         names = []
@@ -172,7 +330,8 @@ class SubagentManager:
             pass
 
     def run_sync(self, spec: dict, parent_session_id: str | None = None,
-                 cancel_event: threading.Event | None = None) -> SubagentResult:
+                 cancel_event: threading.Event | None = None,
+                 background: bool = False) -> SubagentResult:
         if self.depth >= self.max_depth:
             raise DepthLimitError(f"max_spawn_depth {self.max_depth} reached")
         goal = str(spec.get("goal", "")).strip()
@@ -186,10 +345,38 @@ class SubagentManager:
         except (TypeError, ValueError):
             timeout = 30.0
         timeout = max(1.0, min(3600.0, timeout))
-
         hooks = getattr(self.runtime, "hooks", None)
+        parent_thread = getattr(self.runtime, "thread", None)
+        parent_trace_id = str(getattr(parent_thread, "trace_id", "") or "")
+        from .tracing import new_trace_id
+        trace_id = new_trace_id()
+
         if hooks is not None:
             hooks.run("subagent_start", {"goal": goal, "role": role, "depth": self.depth + 1})
+        worktree_path = ""
+        branch = ""
+        isolation = str(spec.get("isolation") or self.runtime.config.get("subagent_isolation") or "").strip().lower()
+        if isolation == "worktree":
+            try:
+                worktree_path, branch = self._create_worktree(role)
+            except Exception as exc:
+                job_id = uuid.uuid4().hex[:12]
+                result = SubagentResult(
+                    id=job_id, status="failed",
+                    summary=f"worktree isolation failed: {type(exc).__name__}: {exc}"[:500],
+                    session_id="", structured_valid=False, trace_id=trace_id,
+                    parent_trace_id=parent_trace_id)
+                self._write_job(job_id, {
+                    "id": job_id, "goal": goal, "role": role, "depth": self.depth + 1,
+                    "parent_session_id": parent_session_id or getattr(self.runtime, "session_id", ""),
+                    "session_id": "", "status": "failed", "error": result.summary,
+                    "pid": os.getpid(), "created_at": time.time(), "updated_at": time.time(),
+                    "delivered": False, "result": result.to_dict(), "trace_id": trace_id,
+                    "parent_trace_id": parent_trace_id})
+                if hooks is not None:
+                    hooks.run("subagent_stop", {"goal": goal, "role": role, "status": "failed"})
+                return result
+
         child_kernel = self.runtime.kernel.child(f"subagent:{role}")
         try:
             # Detach from the parent's child list so long-running processes do
@@ -213,6 +400,23 @@ class SubagentManager:
                 registry.register(tool)
         child = self.runtime.clone(registry=registry, kernel=child_kernel,
                                    depth=self.depth + 1, tool_names=set(names))
+        if worktree_path:
+            from .builtin_tools import register_builtin_tools
+            from .permissions import PermissionEngine
+            child.cwd = pathlib.Path(worktree_path)
+            child.permissions = PermissionEngine(
+                mode=child.config.get("permission_mode", "workspace-write"),
+                root=str(child.cwd), rules=child.config.get("rules") or [],
+                approval_policy=child.config.get("approval_policy", "on-request"))
+            child.tool_ctx.cwd = child.cwd
+            child.tool_ctx.permissions = child.permissions
+            rebuilt = ToolRegistry()
+            register_builtin_tools(rebuilt, root=str(child.cwd))
+            for core_name in ("read_file", "write_file", "edit_file", "apply_patch",
+                              "shell", "glob", "grep"):
+                tool = rebuilt.get(core_name)
+                if tool is not None and core_name in registry.names():
+                    child.registry.register(tool)
         provider = child.provider_factory()
         model = child.config.get("model", "mock")
         parent_id = parent_session_id or getattr(self.runtime, "session_id", None)
@@ -220,18 +424,36 @@ class SubagentManager:
             parent_log = self.runtime.sessions.create(cwd=str(self.runtime.cwd), model=model)
             parent_id = parent_log.session_id
             self.runtime.session_id = parent_id
+        parent_agent = str(child.agent_name or "")
         session = None
-        if spec.get("fork") and parent_id:
+        if spec.get("fork") and parent_id and not worktree_path:
             # Fork mode: inherit the parent transcript (shared cache prefix).
             try:
                 session = child.sessions.fork(parent_id)
             except Exception:
                 session = None
         if session is None:
+            extra = {"source": "subagent", "subagent_role": role}
+            if parent_agent:
+                extra["agent"] = parent_agent
+            if worktree_path:
+                extra["worktree"] = worktree_path
             session = child.sessions.create(cwd=str(child.cwd), model=model,
-                                            parent_id=parent_id, extra={"source": "subagent"})
+                                            parent_id=parent_id, extra=extra)
         child.session_id = session.session_id
+        child.agent_name = f"subagent-{session.session_id[-8:]}"
         child._fact_ledger = None
+        job_id = session.session_id
+        job_row = {
+            "id": job_id, "goal": goal, "role": role, "depth": self.depth + 1,
+            "parent_session_id": parent_id, "session_id": session.session_id,
+            "status": "running", "pid": os.getpid(), "created_at": time.time(),
+            "updated_at": time.time(), "delivered": False, "result": None,
+            "worktree": worktree_path, "branch": branch,
+            "trace_id": trace_id, "parent_trace_id": parent_trace_id,
+            "delivery": "background" if background else "inline",
+        }
+        self._write_job(job_id, job_row)
 
         builder = PromptBuilder()
         for section in default_sections(cwd=str(child.cwd), model=model):
@@ -242,12 +464,16 @@ class SubagentManager:
         loop = AgentLoop(child_kernel, provider, child.pipeline, child.tool_ctx, builder,
                          config=dict(child.config), hooks=None,
                          variables={"cwd": str(child.cwd), "model": model})
-        thread = Thread(child_kernel, log=session, engine=loop, cwd=str(child.cwd))
+        thread = Thread(child_kernel, log=session, engine=loop, cwd=str(child.cwd),
+                        trace_id=trace_id, parent_trace_id=parent_trace_id)
         child.tool_ctx.thread = thread
-        thread.start()
         finished = False
         cancelled = False
+        failed_error = ""
+        summary = ""
+        require_structured = role in ("reviewer", "verifier") or bool(spec.get("require_structured"))
         try:
+            thread.start()
             prompt = goal
             if spec.get("context"):
                 prompt += "\n\nContext:\n" + str(spec["context"])
@@ -267,22 +493,45 @@ class SubagentManager:
                 if thread.wait_idle(timeout=min(0.2, max(0.01, remaining))):
                     finished = True
                     break
+            summary = session.last_assistant_text()
+            if finished and not cancelled and require_structured:
+                parsed = parse_structured_result(summary)
+                if not self._valid_structured(parsed, role):
+                    thread.submit(UserInput(
+                        "Your previous reply did not satisfy the required structured result "
+                        "contract. Reply again ending with a fenced json block containing "
+                        "summary, files, decisions, todos and verification (include the actual "
+                        "checks you ran in verification)."))
+                    retry_deadline = time.time() + min(30.0, max(5.0, timeout / 2))
+                    while time.time() < retry_deadline:
+                        if thread.wait_idle(timeout=min(0.2, max(0.01, retry_deadline - time.time()))):
+                            break
+                    summary = session.last_assistant_text()
+        except Exception as exc:
+            failed_error = f"{type(exc).__name__}: {exc}"
         finally:
-            thread.stop(timeout=3)
+            try:
+                thread.stop(timeout=3)
+            except Exception:
+                pass
             try:
                 child_kernel.dispose()
             except Exception:
                 pass
-        summary = session.last_assistant_text()
-        if cancelled:
+
+        if failed_error:
+            status = "failed"
+            summary = summary or failed_error
+        elif cancelled:
             status = "cancelled"
         elif finished:
             status = "completed"
         else:
             status = "timeout"
-        if hooks is not None:
-            hooks.run("subagent_stop", {"goal": goal, "role": role, "status": status})
         parsed = parse_structured_result(summary)
+        if require_structured and status == "completed" and not self._valid_structured(parsed, role):
+            status = "contract_failed"
+        structured_valid = bool(parsed) and self._valid_structured(parsed, role)
         clean_summary = str(parsed.get("summary") or "").strip()
         if not clean_summary:
             clean_summary = strip_structured_blocks(summary) if parsed else summary
@@ -293,10 +542,22 @@ class SubagentManager:
             session_id=session.session_id, files=files,
             decisions=_clean_list(parsed.get("decisions")),
             todos=_clean_list(parsed.get("todos")),
-            verification=_clean_list(parsed.get("verification") or parsed.get("checks")))
+            verification=_clean_list(parsed.get("verification") or parsed.get("checks")),
+            structured_valid=structured_valid, worktree=worktree_path, branch=branch,
+            trace_id=trace_id, parent_trace_id=parent_trace_id)
+        job_row.update({"status": result.status, "result": result.to_dict(),
+                        "updated_at": time.time()})
+        if failed_error:
+            job_row["error"] = failed_error
+        self._write_job(job_id, job_row)
+        if hooks is not None:
+            hooks.run("subagent_stop", {"goal": goal, "role": role, "status": status})
         self._append_ledger({"id": result.id, "goal": goal, "role": role, "depth": self.depth + 1,
                              "parent_session_id": parent_id, "session_id": session.session_id,
-                             "status": result.status, "files": len(result.files)})
+                             "status": result.status, "files": len(result.files),
+                             "worktree": worktree_path, "branch": branch,
+                             "structured_valid": structured_valid,
+                             "trace_id": trace_id, "parent_trace_id": parent_trace_id})
         return result
 
     def spawn_async(self, spec: dict, parent_session_id: str | None = None) -> BackgroundHandle:
@@ -306,7 +567,7 @@ class SubagentManager:
         def _target():
             try:
                 holder["result"] = self.run_sync(spec, parent_session_id,
-                                                 cancel_event=cancel_event)
+                                                 cancel_event=cancel_event, background=True)
             except Exception as exc:  # propagate to result()
                 holder["error"] = exc
 
