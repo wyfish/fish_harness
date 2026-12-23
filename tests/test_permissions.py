@@ -94,13 +94,15 @@ class SandboxTests(unittest.TestCase):
         self.assertNotIn("(allow network*)", seatbelt_profile(policy_off))
 
     def test_build_sandbox_command_reports_enforcement(self):
+        from fish_harness.sandbox import sandbox_available
         policy = SandboxPolicy(writable=["/tmp/ws"], readable=["/usr"], allow_network=False)
         argv, enforced = build_sandbox_command(["echo", "hi"], policy, "/tmp/ws")
         self.assertTrue(argv)
         if sys.platform == "darwin":
             self.assertEqual(enforced, "/usr/bin/sandbox-exec" in argv[0])
         else:
-            self.assertFalse(enforced)
+            # Linux uses bubblewrap when installed; other platforms degrade.
+            self.assertEqual(enforced, bool(sandbox_available()))
 
 
 if __name__ == "__main__":

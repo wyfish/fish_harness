@@ -19,8 +19,8 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CLI = [sys.executable, '-B', '-m', 'fish_harness.cli']
 BASE = pathlib.Path(tempfile.mkdtemp(prefix='fish_e2e_api_'))
-HOME = BASE / 'home'
-WORK = BASE / 'work'
+HOME = (BASE / 'home').resolve()
+WORK = (BASE / 'work').resolve()
 HOME.mkdir(parents=True)
 WORK.mkdir(parents=True)
 (WORK / 'docs').mkdir()
@@ -42,7 +42,8 @@ TOKEN = ENV['FISH_CONSOLE_TOKEN']
 ENV.pop('FISH_PROFILE', None)
 proc = subprocess.Popen(CLI + ['desktop-backend', '--home', str(HOME), '--cwd', str(WORK),
                                '--port', '0', '--provider', 'echo', '--model', 'echo'],
-                        cwd=str(WORK), env=ENV, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                        cwd=str(WORK), env=ENV, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                        text=True, encoding='utf-8', errors='replace')
 port = None
 line = ''
 for _ in range(60):

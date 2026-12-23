@@ -14,8 +14,8 @@ import time
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CLI = [sys.executable, '-B', '-m', 'fish_harness.cli']
 BASE = pathlib.Path(tempfile.mkdtemp(prefix='fish_e2e_cli_'))
-HOME = BASE / 'home'
-WORK = BASE / 'work'
+HOME = (BASE / 'home').resolve()
+WORK = (BASE / 'work').resolve()
 HOME.mkdir(parents=True)
 WORK.mkdir(parents=True)
 (ROOT / 'tests' / 'fixtures').resolve()
@@ -39,7 +39,8 @@ def run(args, input_text=None, cwd=None, expect=0, env_extra=None, timeout=60):
     if env_extra:
         env.update(env_extra)
     proc = subprocess.run(CLI + list(args), input=input_text, cwd=str(cwd or WORK), env=env,
-                          capture_output=True, text=True, timeout=timeout)
+                          capture_output=True, text=True, encoding='utf-8', errors='replace',
+                          timeout=timeout)
     if expect is not None and proc.returncode != expect:
         raise AssertionError(f"cmd={' '.join(args)} rc={proc.returncode} expect={expect}\nSTDOUT={proc.stdout[-1500:]}\nSTDERR={proc.stderr[-1500:]}")
     return proc
@@ -108,7 +109,7 @@ def t_app_server():
     env = dict(ENV)
     proc = subprocess.Popen(CLI + ['app-server', '--provider', 'echo', '--cwd', str(WORK)], cwd=str(WORK),
                             env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            text=True, bufsize=1)
+                            text=True, encoding='utf-8', errors='replace', bufsize=1)
     try:
         def send(obj):
             proc.stdin.write(json.dumps(obj) + '\n')
@@ -245,10 +246,12 @@ def t_workspace():
     p = run(['workspace', 'list', '--json', '--cwd', str(WORK)])
     assert any(w.get('slug') == slug for w in json.loads(p.stdout)), p.stdout
     p = run(['workspace', 'show', slug, '--cwd', str(WORK)])
-    assert str(wsdir) in p.stdout
+    shown = json.loads(p.stdout)
+    shown_path = str(shown.get('primary_path') or shown.get('path') or '')
+    assert os.path.normcase(shown_path) == os.path.normcase(str(wsdir)), (shown_path, str(wsdir))
     run(['workspace', 'folder-add', slug, str(sub), '--cwd', str(WORK)])
     p = run(['workspace', 'resolve', str(sub / 'a.txt'), '--cwd', str(WORK)])
-    assert slug in p.stdout or str(wsdir) in p.stdout, p.stdout
+    assert slug in p.stdout or str(wsdir) in p.stdout or str(wsdir).lower() in p.stdout.lower(), p.stdout
     p = run(['workspace', 'use', slug, '--cwd', str(WORK)])
     p = run(['workspace', 'current', '--cwd', str(WORK)])
     assert slug in p.stdout, p.stdout

@@ -37,8 +37,8 @@ def request(base: str, method: str, path: str, payload=None, timeout: float = 30
 
 def main() -> int:
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="fish_backend_smoke_"))
-    home = tmp / "home"
-    work = tmp / "work"
+    home = (tmp / "home").resolve()
+    work = (tmp / "work").resolve()
     home.mkdir()
     work.mkdir()
 
@@ -53,7 +53,8 @@ def main() -> int:
         [sys.executable, "-B", "-m", "fish_harness.desktop_backend",
          "--home", str(home), "--cwd", str(work), "--port", "0",
          "--provider", "echo", "--model", "echo"],
-        cwd=str(work), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        cwd=str(work), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8", errors="replace")
 
     lines: list[str] = []
     ports: list[int] = []

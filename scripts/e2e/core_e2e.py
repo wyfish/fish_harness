@@ -18,8 +18,8 @@ from fish_harness.subagents import SubagentManager
 from fish_harness.types import ToolCall
 
 BASE = pathlib.Path(tempfile.mkdtemp(prefix='fish_e2e_core_'))
-HOME = BASE / 'home'
-WORK = BASE / 'work'
+HOME = (BASE / 'home').resolve()
+WORK = (BASE / 'work').resolve()
 HOME.mkdir(parents=True)
 WORK.mkdir(parents=True)
 (WORK / 'src').mkdir()

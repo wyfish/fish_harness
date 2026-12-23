@@ -961,12 +961,14 @@ def cmd_desktop(args) -> int:
 def cmd_doctor(args) -> int:
     config, cwd, home = _resolve(args)
     runtime = FishRuntime(cwd=cwd, config=config, home=home, provider=make_provider(config))
+    cwd_display = str(pathlib.Path(cwd).resolve())
+    home_display = str(pathlib.Path(home).resolve())
     lines = [
         f"fish_harness {__version__}",
         f"python {platform.python_version()}",
         f"platform {sys.platform}",
-        f"cwd {cwd}",
-        f"home {home}",
+        f"cwd {cwd_display}",
+        f"home {home_display}",
         f"model {config.get('model')}",
         f"provider {config.get('provider')}",
         f"permission_mode {config.get('permission_mode')}",
@@ -1793,7 +1795,20 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _configure_stdio() -> None:
+    """Use UTF-8 on pipes/legacy Windows code pages so Chinese output never crashes."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            encoding = (getattr(stream, "encoding", "") or "").lower().replace("-", "")
+            reconfigure = getattr(stream, "reconfigure", None)
+            if encoding and encoding != "utf8" and callable(reconfigure):
+                reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
 def main(argv=None) -> int:
+    _configure_stdio()
     parser = build_parser()
     args = parser.parse_args(argv)
     return int(args.func(args) or 0)

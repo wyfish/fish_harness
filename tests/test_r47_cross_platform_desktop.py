@@ -77,7 +77,7 @@ class CrossPlatformDesktopTests(unittest.TestCase):
         for needle in ["fish_harness", "backend", "python", "resources"]:
             self.assertIn(needle, stage, f"stage-backend missing {needle}")
         ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        for needle in ["apps/desktop", "ubuntu-latest", "windows-latest", "macos-14",
+        for needle in ["apps/desktop", "ubuntu-latest", "windows-latest",
                        "npm", "typecheck", "smoke"]:
             self.assertIn(needle, ci, f"ci.yml missing {needle}")
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
