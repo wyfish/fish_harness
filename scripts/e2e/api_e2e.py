@@ -55,6 +55,14 @@ if port is None:
     raise SystemExit(f'backend did not start: {line!r} stderr={proc.stderr.read()[-1000:]}')
 BASEURL = f'http://127.0.0.1:{port}'
 API = BASEURL + '/api/v1'
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        if (getattr(_stream, 'encoding', '') or '').lower().replace('-', '') != 'utf8':
+            _stream.reconfigure(encoding='utf-8', errors='replace')
+    except Exception:
+        pass
+
+
 RESULTS = []
 
 
@@ -539,7 +547,7 @@ for name, fn in CHECKS:
         passed += 1
 report = {'passed': passed, 'total': len(CHECKS), 'results': RESULTS, 'port': port,
           'home': str(HOME), 'work': str(WORK)}
-pathlib.Path(tempfile.gettempdir(), 'fish_e2e_api.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
+pathlib.Path(tempfile.gettempdir(), 'fish_e2e_api.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
 print(f'\nSUMMARY {passed}/{len(CHECKS)}')
 try:
     proc.terminate()

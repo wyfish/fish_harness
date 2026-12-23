@@ -26,6 +26,14 @@ ENV['PYTHONPATH'] = str(ROOT / 'src') + (os.pathsep + ENV['PYTHONPATH'] if ENV.g
 ENV.pop('FISH_PROFILE', None)
 ENV.pop('FISH_CONSOLE_TOKEN', None)
 
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        if (getattr(_stream, 'encoding', '') or '').lower().replace('-', '') != 'utf8':
+            _stream.reconfigure(encoding='utf-8', errors='replace')
+    except Exception:
+        pass
+
+
 RESULTS = []
 
 
@@ -475,6 +483,6 @@ for name, fn in CHECKS:
         passed += 1
 report = {'passed': passed, 'total': len(CHECKS), 'results': RESULTS,
           'home': str(HOME), 'work': str(WORK)}
-pathlib.Path(tempfile.gettempdir(), 'fish_e2e_cli.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
+pathlib.Path(tempfile.gettempdir(), 'fish_e2e_cli.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
 print(f"\nSUMMARY {passed}/{len(CHECKS)}")
 sys.exit(0 if passed == len(CHECKS) else 1)

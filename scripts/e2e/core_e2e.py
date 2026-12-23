@@ -26,6 +26,14 @@ WORK.mkdir(parents=True)
 (WORK / 'src' / 'a.py').write_text("def hello():\n    return 'world'\n", encoding='utf-8')
 (WORK / 'README.md').write_text('# E2E core\n', encoding='utf-8')
 
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        if (getattr(_stream, 'encoding', '') or '').lower().replace('-', '') != 'utf8':
+            _stream.reconfigure(encoding='utf-8', errors='replace')
+    except Exception:
+        pass
+
+
 RESULTS = []
 
 
@@ -259,6 +267,6 @@ for name, fn in CHECKS:
         passed += 1
 import json
 pathlib.Path(tempfile.gettempdir(), 'fish_e2e_core.json').write_text(json.dumps(
-    {'passed': passed, 'total': len(CHECKS), 'results': RESULTS}, ensure_ascii=False, indent=2))
+    {'passed': passed, 'total': len(CHECKS), 'results': RESULTS}, ensure_ascii=False, indent=2), encoding='utf-8')
 print(f'\nSUMMARY {passed}/{len(CHECKS)}')
 sys.exit(0 if passed == len(CHECKS) else 1)
