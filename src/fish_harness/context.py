@@ -857,6 +857,13 @@ def _deterministic_digest(older, instructions: str = "", current_request: str = 
     paths = collect_paths(older)
     if paths:
         lines.append("Files: " + ", ".join(paths[:20]))
+    saved_paths: list[str] = []
+    for message in older:
+        for match in re.finditer(r"\[output saved to ([^\s]+)", message.content or ""):
+            if match.group(1) not in saved_paths:
+                saved_paths.append(match.group(1))
+    if saved_paths:
+        lines.append("Artifacts: " + ", ".join(saved_paths[:20]))
     requests = collect_verbatim_user_requests(older, limit=4, per_item_chars=120)
     if requests:
         lines.append("User requests:")

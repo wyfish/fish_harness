@@ -30,7 +30,7 @@ def _guarded(fn):
 @unittest.skipIf(sys.platform == "win32", "PTY terminals require POSIX")
 class TerminalTextUtf8Tests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         self.work = pathlib.Path(self._tmp.name)
         try:

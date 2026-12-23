@@ -89,7 +89,7 @@ class TelegramAdapterTests(unittest.TestCase):
     def setUp(self):
         self.server = FakeTelegramServer()
         self.addCleanup(self.server.close)
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         self.home = pathlib.Path(self._tmp.name) / "home"
 

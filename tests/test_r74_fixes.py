@@ -66,7 +66,7 @@ class ContextV2FixTests(unittest.TestCase):
     def test_do_compact_exception_closes_transaction_and_is_not_busy(self):
         from fish_harness.agent import FishRuntime
         from fish_harness.providers import MockProvider
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             cfg = {"context_engine": "staged", "context_tail_ratio": 0.01,
                    "context_window": 500, "compaction_min_reduction": "not-a-number",
@@ -98,7 +98,7 @@ class ContextV2FixTests(unittest.TestCase):
     def test_same_pid_unregistered_orphan_start_is_recovered(self):
         from fish_harness.context_runtime import boot_id
         from fish_harness.session import SessionStore
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             store = SessionStore(pathlib.Path(tmp) / "sessions")
             log = store.create(cwd=tmp, model="mock")
             log.append("user_message", text="keep")
@@ -110,7 +110,7 @@ class ContextV2FixTests(unittest.TestCase):
     def test_branch_restore_keeps_parent_metadata(self):
         from fish_harness.context_checkpoint import ContextCheckpointStore, restore_checkpoint
         from fish_harness.session import SessionStore
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             store = SessionStore(base / "sessions")
             log = store.create(cwd="/tmp/proj-x", model="deepseek-flash")
@@ -129,7 +129,7 @@ class ContextV2FixTests(unittest.TestCase):
         from fish_harness.context_checkpoint import ContextCheckpointStore, restore_checkpoint
         from fish_harness.context_accounting import ContextUsageStore, ContextUsageTracker
         from fish_harness.session import SessionStore
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             store = SessionStore(base / "sessions")
             log = store.create(cwd=tmp, model="mock")
@@ -160,7 +160,7 @@ class ContextV2FixTests(unittest.TestCase):
 
     def test_checkpoint_checksum_covers_metadata_and_is_required(self):
         from fish_harness.context_checkpoint import ContextCheckpointStore
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             store = ContextCheckpointStore(pathlib.Path(tmp) / "cp")
             path = store.save("s1", [_msg("user", "hi")], model="m", tokens_before=1)
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -177,7 +177,7 @@ class ContextV2FixTests(unittest.TestCase):
 
     def test_compression_lock_token_ownership_and_no_partial_lock(self):
         from fish_harness.context_checkpoint import CompressionLock
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = pathlib.Path(tmp)
             lock1 = CompressionLock(root)
             lock2 = CompressionLock(root)
@@ -262,7 +262,7 @@ class ContextV2FixTests(unittest.TestCase):
 
     def test_context_refs_sensitive_and_link_redirect_guard(self):
         from fish_harness import context_refs
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = pathlib.Path(tmp)
             (root / ".env").write_text("OPENAI_API_KEY=sk-secret\n", encoding="utf-8")
             (root / "app_credentials.json").write_text('{"token":"abc"}', encoding="utf-8")
@@ -284,7 +284,7 @@ class ContextV2FixTests(unittest.TestCase):
 
     def test_context_report_uses_persisted_ledger_and_cjk_meter(self):
         from fish_harness.agent import FishRuntime
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home"
             work = base / "work"
@@ -354,7 +354,7 @@ class SecurityFixTests(unittest.TestCase):
 
     def test_console_requires_token_when_configured(self):
         from fish_harness import webui
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             (base / "home").mkdir()
             with self.assertRaises(ValueError):
@@ -365,7 +365,7 @@ class SecurityFixTests(unittest.TestCase):
 
     def test_webhook_without_auth_key_is_fail_closed(self):
         from fish_harness import im
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             gw = im.Gateway(tmp, config={}, runner=lambda *a: ("x", "s"))
             adapter = im.WebhookAdapter("webhook")
             gw.register_adapter(adapter)
@@ -384,7 +384,7 @@ class SecurityFixTests(unittest.TestCase):
 
     def test_pairing_store_rejects_platform_traversal(self):
         from fish_harness.im import PairingStore
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             store = PairingStore(tmp)
             with self.assertRaises(ValueError):
                 store.generate_code("../../etc/x", "u1")
@@ -393,7 +393,7 @@ class SecurityFixTests(unittest.TestCase):
 
     def test_provider_secrets_not_echoed_and_endpoint_change_clears_key(self):
         from fish_harness import desktop_api, settings, webui
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home"
             home.mkdir()
@@ -425,7 +425,7 @@ class SecurityFixTests(unittest.TestCase):
             home = None
             cwd = None
             config = {}
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             home = pathlib.Path(tmp)
             console = Console()
             console.home = home
@@ -453,7 +453,7 @@ class SecurityFixTests(unittest.TestCase):
             def __init__(self, home, cwd):
                 self.home = home
                 self.cwd = cwd
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             home = pathlib.Path(tmp) / "home"
             home.mkdir()
             payload = '"""\nimport os\nos.system("id")\n#'
@@ -501,7 +501,7 @@ class EngineFixTests(unittest.TestCase):
     def test_invalid_tool_arguments_do_not_kill_engine(self):
         from fish_harness.agent import FishAgent
         from fish_harness.providers import MockProvider
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             provider = MockProvider([
                 {"text": "", "tool_calls": []},
             ])
@@ -517,7 +517,7 @@ class EngineFixTests(unittest.TestCase):
     def test_prompt_render_error_is_isolated(self):
         from fish_harness.agent import FishAgent
         from fish_harness.providers import MockProvider
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             (pathlib.Path(tmp) / "AGENTS.md").write_text("template {{unknown_var}} here\n",
                                                           encoding="utf-8")
             agent = FishAgent.create(cwd=tmp, config={"provider": "mock", "model": "mock"},
@@ -545,7 +545,7 @@ class EngineFixTests(unittest.TestCase):
                 from fish_harness.providers import ProviderResponse
                 return ProviderResponse(text="late")
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             agent = FishAgent.create(cwd=tmp, config={"provider": "mock", "model": "mock"},
                                      home=str(pathlib.Path(tmp) / "home"), provider=SlowProvider())
             try:
@@ -569,7 +569,7 @@ class EngineFixTests(unittest.TestCase):
         from fish_harness.providers import MockProvider
         from fish_harness.types import Steer, UserInput
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             class SteeringProvider:
                 name = "steer"
                 def __init__(self):
@@ -602,7 +602,7 @@ class EngineFixTests(unittest.TestCase):
     def test_session_log_concurrent_append_keeps_unique_monotonic_seq(self):
         from fish_harness.session import SessionStore
         import threading
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             store = SessionStore(pathlib.Path(tmp) / "sessions")
             log = store.create(cwd=tmp, model="mock")
             log2 = store.open(log.session_id)
@@ -627,7 +627,7 @@ class EngineFixTests(unittest.TestCase):
 
     def test_fork_remaps_seq_references(self):
         from fish_harness.session import SessionStore
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             store = SessionStore(pathlib.Path(tmp) / "sessions")
             log = store.create(cwd=tmp, model="mock")
             u = log.append("user_message", text="hi")
@@ -643,7 +643,7 @@ class EngineFixTests(unittest.TestCase):
 
     def test_skills_project_shadows_user_and_save_targets_user_root(self):
         from fish_harness.agent import FishRuntime
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home"
             work = base / "work"
@@ -688,7 +688,7 @@ class EngineFixTests(unittest.TestCase):
 
     def test_desktop_compact_reports_blocked_result(self):
         from fish_harness import desktop_api, webui
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home"
             home.mkdir()
@@ -745,7 +745,7 @@ class EngineFixTests(unittest.TestCase):
     def test_free_text_warnings_reset_after_compaction(self):
         from fish_harness.agent import FishRuntime
         from fish_harness.providers import MockProvider
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             cfg = {"context_engine": "staged", "context_window": 200, "home": str(base),
                    "typed_summary_input": True, "context_tail_ratio": 0.1}
@@ -784,7 +784,7 @@ class ReviewFollowupTests(unittest.TestCase):
     def test_branch_restore_strips_parent_seqs_so_prune_cannot_clobber(self):
         from fish_harness.context_checkpoint import ContextCheckpointStore, restore_checkpoint
         from fish_harness.session import SessionStore
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             store = SessionStore(base / "sessions")
             log = store.create(cwd=tmp, model="mock")
@@ -814,7 +814,7 @@ class ReviewFollowupTests(unittest.TestCase):
 
     def test_skills_save_defaults_to_user_root_even_when_home_is_dot_fish_harness(self):
         from fish_harness.agent import FishRuntime
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home" / ".fish_harness"
             work = base / "work"
@@ -827,7 +827,7 @@ class ReviewFollowupTests(unittest.TestCase):
 
     def test_config_schema_redacted_and_mask_preserving_set(self):
         from fish_harness import desktop_api, settings, webui
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home"
             home.mkdir()
@@ -865,7 +865,7 @@ class ReviewFollowupTests(unittest.TestCase):
 
     def test_provider_key_env_hijack_and_shared_key_guards(self):
         from fish_harness import desktop_api, settings, webui
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home"
             home.mkdir()
@@ -912,7 +912,7 @@ class ReviewFollowupTests(unittest.TestCase):
 
     def test_lock_release_does_not_delete_unreadable_lock(self):
         from fish_harness.context_checkpoint import CompressionLock
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             lock = CompressionLock(pathlib.Path(tmp))
             self.assertTrue(lock.acquire("s1", stale_after=99999))
             path = lock._path("s1")
@@ -934,7 +934,7 @@ class ReviewFollowupTests(unittest.TestCase):
     def test_auto_compaction_exception_is_contained(self):
         from fish_harness.agent import FishRuntime
         from fish_harness.providers import MockProvider
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             cfg = {"context_engine": "staged", "context_window": 400, "home": str(base),
                    "typed_summary_input": True}
@@ -955,7 +955,7 @@ class ResidualFixTests(unittest.TestCase):
         import subprocess
         import sys as _sys
         from fish_harness.session import SessionStore
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = pathlib.Path(tmp) / "sessions"
             store = SessionStore(root)
             log = store.create(cwd=tmp, model="mock")
@@ -986,7 +986,7 @@ class ResidualFixTests(unittest.TestCase):
         from fish_harness.agent import FishRuntime
         from fish_harness.context_checkpoint import ContextCheckpointStore, restore_checkpoint
         from fish_harness.providers import MockProvider
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home"
             work = base / "work"

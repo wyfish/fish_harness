@@ -21,7 +21,7 @@ def write_skill(root, name, description, body, extra_files=None):
 
 class SkillTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.base = pathlib.Path(self.tmp.name)
         self.user = self.base / "user-skills"

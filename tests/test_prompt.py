@@ -41,7 +41,7 @@ class PromptTests(unittest.TestCase):
         self.assertIn("PROJECT-RULES", text)
 
     def test_project_instructions_layered(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = pathlib.Path(tmp)
             self.assertEqual(project_instructions(root), "")
             (root / "AGENTS.md").write_text("agents rules")

@@ -28,7 +28,7 @@ def _guarded(fn):
 
 class SessionMenuIndexTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         self.home = pathlib.Path(self._tmp.name) / "home"
         self.home.mkdir()
@@ -95,7 +95,7 @@ class SessionMenuIndexTests(unittest.TestCase):
 
 class SessionMenuAPITests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         base = pathlib.Path(self._tmp.name)
         self.home = base / "home"

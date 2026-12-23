@@ -130,7 +130,7 @@ class MockILink:
 
 class WeixinPlatformTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         self.home = pathlib.Path(self._tmp.name) / "home"
         self.home.mkdir()
@@ -190,12 +190,14 @@ class WeixinPlatformTests(unittest.TestCase):
         self.assertNotIn("wx-secret-token", json.dumps(confirmed, ensure_ascii=False))
         account_file = self.home / "weixin" / "accounts" / "bot123@im.bot.json"
         self.assertTrue(account_file.is_file())
-        self.assertEqual(stat.S_IMODE(os.stat(account_file).st_mode), 0o600)
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(os.stat(account_file).st_mode), 0o600)
         saved = json.loads(account_file.read_text(encoding="utf-8"))
         self.assertEqual(saved["token"], "wx-secret-token")
         self.assertEqual(saved["user_id"], "owner-1")
         creds_file = self.home / "connections" / "messaging_credentials.json"
-        self.assertEqual(stat.S_IMODE(os.stat(creds_file).st_mode), 0o600)
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(os.stat(creds_file).st_mode), 0o600)
         reopened = MessagingStore(self.home).platform("weixin")
         self.assertEqual(reopened["state"], "connected")
         self.assertNotIn("wx-secret-token", json.dumps(reopened, ensure_ascii=False))
@@ -218,7 +220,8 @@ class WeixinPlatformTests(unittest.TestCase):
         self.assertEqual(message.user_id, "peer1")
         self.assertEqual(message.text, "你好 Fish")
         ctx_file = self.home / "weixin" / "accounts" / "bot123@im.bot.context-tokens.json"
-        self.assertEqual(stat.S_IMODE(os.stat(ctx_file).st_mode), 0o600)
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(os.stat(ctx_file).st_mode), 0o600)
         self.assertEqual(json.loads(ctx_file.read_text())["peer1"], "ctx-1")
         sync_file = self.home / "weixin" / "accounts" / "bot123@im.bot.sync.json"
         self.assertEqual(json.loads(sync_file.read_text())["get_updates_buf"], "buf-2")
@@ -248,7 +251,7 @@ class WeixinPlatformTests(unittest.TestCase):
 
 class WeixinAPITests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         base = pathlib.Path(self._tmp.name)
         self.home = base / "home"

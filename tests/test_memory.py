@@ -10,7 +10,7 @@ from fish_harness.memory import MemoryBudgetError, MemoryStore
 
 class MemoryTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.home = pathlib.Path(self.tmp.name)
         self.store = MemoryStore(self.home, budgets={"memory": 200, "user": 120})

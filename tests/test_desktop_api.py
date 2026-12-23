@@ -25,7 +25,7 @@ def make_skill(directory: pathlib.Path, name: str, description: str = "demo") ->
 
 class DesktopApiTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.base_path = pathlib.Path(self._tmp.name)
         self.home = self.base_path / "home"
         self.home.mkdir()

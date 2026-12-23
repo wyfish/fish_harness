@@ -10,7 +10,7 @@ from fish_harness.patch import PatchError, apply_patch
 
 class PatchTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         (self.root / "app.py").write_text("def greet():\n    return 'hi'\n\ndef other():\n    pass\n")

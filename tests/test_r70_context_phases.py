@@ -112,7 +112,7 @@ class ContextMeterAndPolicyTests(unittest.TestCase):
         from fish_harness.thread import Thread
         from fish_harness.types import UserInput
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             root = base / "project"
             home = base / "home"
@@ -202,7 +202,7 @@ class PrunerArchiveAndCacheTests(unittest.TestCase):
         from fish_harness.thread import Thread
         from fish_harness.types import Compact
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             root = base / "project"
             home = base / "home"
@@ -372,7 +372,7 @@ class LedgerDriftAndRestoreTests(unittest.TestCase):
         self.assertIsNotNone(restore_checkpoint, "restore_checkpoint missing")
         from fish_harness.session import SessionLog, SessionStore
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home"
             home.mkdir()

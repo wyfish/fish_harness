@@ -11,7 +11,7 @@ from fish_harness.sandbox import SandboxPolicy, build_sandbox_command, seatbelt_
 
 class PermissionTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
 

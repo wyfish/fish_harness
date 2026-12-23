@@ -32,7 +32,7 @@ def _guarded(fn):
 
 class Wave4BackendTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         self.base = pathlib.Path(self._tmp.name)
         self.home = self.base / "home"
@@ -85,13 +85,28 @@ class Wave4BackendTests(unittest.TestCase):
         status, cfg = self.call("POST", "/voice/config", {"input_enabled": True, "output_enabled": True})
         self.assertEqual(status, 200, cfg)
         self.assertTrue(cfg.get("input_enabled"))
-        transcript_script = self.base / "fake_stt.sh"
-        transcript_script.write_text("#!/bin/sh\necho 'hello from stt'\n", encoding="utf-8")
-        transcript_script.chmod(transcript_script.stat().st_mode | stat.S_IXUSR)
-        tts_script = self.base / "fake_tts.sh"
-        tts_log = self.base / "tts.log"
-        tts_script.write_text("#!/bin/sh\nprintf '%s' \"$1\" > " + str(tts_log) + "\n", encoding="utf-8")
-        tts_script.chmod(tts_script.stat().st_mode | stat.S_IXUSR)
+        if sys.platform == "win32":
+            transcript_script = self.base / "fake_stt.cmd"
+            transcript_script.write_text("@echo hello from stt\r\n", encoding="utf-8")
+            tts_log = self.base / "tts.log"
+            tts_helper = self.base / "fake_tts.py"
+            tts_helper.write_text(
+                "import pathlib, sys\n"
+                "pathlib.Path(sys.argv[1]).write_text(sys.argv[2], encoding='utf-8')\n",
+                encoding="utf-8")
+            tts_script = self.base / "fake_tts.cmd"
+            tts_script.write_text(
+                f'@echo off\r\n"{sys.executable}" "{tts_helper}" "{tts_log}" %*\r\n',
+                encoding="utf-8")
+        else:
+            transcript_script = self.base / "fake_stt.sh"
+            transcript_script.write_text("#!/bin/sh\necho 'hello from stt'\n", encoding="utf-8")
+            transcript_script.chmod(transcript_script.stat().st_mode | stat.S_IXUSR)
+            tts_script = self.base / "fake_tts.sh"
+            tts_log = self.base / "tts.log"
+            tts_script.write_text("#!/bin/sh\nprintf '%s' \"$1\" > " + str(tts_log) + "\n",
+                                  encoding="utf-8")
+            tts_script.chmod(tts_script.stat().st_mode | stat.S_IXUSR)
         with mock.patch.dict(os.environ, {"FISH_VOICE_TRANSCRIBE_CMD": str(transcript_script),
                                           "FISH_VOICE_TTS_CMD": str(tts_script)}):
             audio = base64.b64encode(b"fake-audio-bytes").decode()

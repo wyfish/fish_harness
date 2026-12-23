@@ -18,7 +18,7 @@ def run_cli(args, cwd, home):
 
 class CliTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.base = pathlib.Path(self.tmp.name)
         self.root = self.base / "project"

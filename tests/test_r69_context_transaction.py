@@ -80,7 +80,7 @@ class TransactionProtocolTests(unittest.TestCase):
     def test_compaction_is_start_commit_end_with_single_projection_commit(self):
         from fish_harness.providers import MockProvider
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             result = _run_compact(pathlib.Path(tmp), MockProvider([{"text": "TXN-SUMMARY"}]))
             events = result["events"]
             compact_events = [e for e in events if e.type == "compaction"]
@@ -155,7 +155,7 @@ class TransactionProtocolTests(unittest.TestCase):
         def setup(log):
             holder["log"] = log
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             result = _run_compact(pathlib.Path(tmp), MockProvider(script), log_setup=setup)
             events = result["events"]
             self.assertFalse([e for e in events if e.type == "compaction"],
@@ -175,7 +175,7 @@ class TransactionProtocolTests(unittest.TestCase):
         from fish_harness.providers import MockProvider
         from fish_harness.session import SessionStore
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             store = SessionStore(base / "sessions")
             log = store.create(cwd=str(base), model="mock")
@@ -194,7 +194,7 @@ class TransactionProtocolTests(unittest.TestCase):
             self.assertEqual((ends[0].data.get("error") or {}).get("code"), "orphan_start")
             self.assertIn("keep me", [m.content for m in reopened.messages()])
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
 
             def setup(log):
@@ -222,7 +222,7 @@ class FailClosedSummaryTests(unittest.TestCase):
     def test_truncated_summary_fails_closed_unless_degraded_explicit(self):
         from fish_harness.providers import MockProvider
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             result = _run_compact(
                 pathlib.Path(tmp), MockProvider([{"text": "LONG-" + "S" * 2000}]),
                 config_extra={"max_summary_chars": 80})
@@ -237,7 +237,7 @@ class FailClosedSummaryTests(unittest.TestCase):
             self.assertEqual(blocked[0].data.get("reason"), "summary_truncated")
             self.assertIn("old 0", " ".join(m.content for m in result["log"].messages()))
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             result = _run_compact(
                 pathlib.Path(tmp), MockProvider([{"text": "LONG-" + "S" * 2000}]),
                 config_extra={"max_summary_chars": 80, "context_degraded_fallback": True})
@@ -249,7 +249,7 @@ class FailClosedSummaryTests(unittest.TestCase):
     def test_finish_reason_length_is_truncated_failure(self):
         from fish_harness.providers import MockProvider
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             result = _run_compact(
                 pathlib.Path(tmp),
                 MockProvider([{"text": "HALF-SUMMARY", "finish_reason": "length"}]))
@@ -261,7 +261,7 @@ class FailClosedSummaryTests(unittest.TestCase):
     def test_non_shrinking_summary_is_rejected(self):
         from fish_harness.providers import MockProvider
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             result = _run_compact(
                 pathlib.Path(tmp), MockProvider([{"text": "S" * 6000}]),
                 config_extra={"max_summary_chars": 20000, "context_window": 1200})
@@ -277,7 +277,7 @@ class FailClosedSummaryTests(unittest.TestCase):
         def boom(messages, tools):
             raise RuntimeError("summary provider down")
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             result = _run_compact(pathlib.Path(tmp), MockProvider(boom))
             events = result["events"]
             self.assertFalse([e for e in events if e.type == "compaction"])
@@ -288,7 +288,7 @@ class FailClosedSummaryTests(unittest.TestCase):
             blocked = [e for e in events if e.type == "compaction_blocked"]
             self.assertEqual(blocked[0].data.get("reason"), "deterministic_fallback")
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             result = _run_compact(pathlib.Path(tmp), MockProvider(boom),
                                   config_extra={"context_degraded_fallback": True})
             compactions = [e for e in result["events"] if e.type == "compaction"]
@@ -299,7 +299,7 @@ class FailClosedSummaryTests(unittest.TestCase):
     def test_checkpoint_required_failure_happens_before_start_event(self):
         from fish_harness.providers import MockProvider
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home"
             home.mkdir()
@@ -323,7 +323,7 @@ class RecoveryLadderTests(unittest.TestCase):
         from fish_harness.thread import Thread
         from fish_harness.types import UserInput
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             root = base / "project"
             home = base / "home"
@@ -379,7 +379,7 @@ class RecoveryLadderTests(unittest.TestCase):
         from fish_harness.thread import Thread
         from fish_harness.types import UserInput
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             root = base / "project"
             home = base / "home"

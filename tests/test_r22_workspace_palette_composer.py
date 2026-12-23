@@ -29,14 +29,14 @@ def _guarded(fn):
 
 class WorkspacePanelAPITests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         base = pathlib.Path(self._tmp.name)
         self.home = base / "home"
         self.work = base / "work"
         self.home.mkdir()
         self.work.mkdir()
-        (self.work / "a.txt").write_text("hello\nworld\n", encoding="utf-8")
+        (self.work / "a.txt").write_text("hello\nworld\n", encoding="utf-8", newline="\n")
         (self.work / "sub").mkdir()
         (self.work / "sub" / "b.py").write_text("print(1)\n", encoding="utf-8")
         (self.work / ".hidden").write_text("secret", encoding="utf-8")
@@ -129,7 +129,7 @@ class WorkspacePanelAPITests(unittest.TestCase):
         git("add", "a.txt", "sub/b.py")
         git("commit", "-qm", "initial")
 
-        (self.work / "a.txt").write_text("hello\nworld changed\n", encoding="utf-8")
+        (self.work / "a.txt").write_text("hello\nworld changed\n", encoding="utf-8", newline="\n")
         (self.work / "new.txt").write_text("brand new\n", encoding="utf-8")
 
         status, changes = self.call("/workspace/changes")

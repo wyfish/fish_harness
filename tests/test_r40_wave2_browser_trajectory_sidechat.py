@@ -30,7 +30,7 @@ def _guarded(fn):
 
 class Wave2BackendTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         self.base = pathlib.Path(self._tmp.name)
         self.home = self.base / "home"

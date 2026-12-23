@@ -30,19 +30,29 @@ def is_windows(platform_name: str | None = None) -> bool:
 
 
 def remove_tree(path, attempts: int = 6, delay: float = 0.15) -> None:
-    """Remove a directory tree, retrying on transient Windows file locks."""
+    """Remove a directory tree, retrying transient locks and clearing read-only bits."""
     import gc
     import shutil
+    import stat
     import time
+
+    def _on_error(func, target, exc_info):
+        try:
+            os.chmod(target, stat.S_IWRITE | stat.S_IREAD)
+            func(target)
+            return
+        except Exception:
+            pass
+        raise exc_info[1] if isinstance(exc_info, tuple) else exc_info
 
     last: Exception | None = None
     for attempt in range(max(1, attempts)):
         try:
-            shutil.rmtree(path)
+            shutil.rmtree(path, onerror=_on_error)
             return
         except FileNotFoundError:
             return
-        except PermissionError as exc:
+        except (PermissionError, OSError) as exc:
             last = exc
             gc.collect()
             time.sleep(delay * (attempt + 1))

@@ -63,7 +63,7 @@ class SlashRegistryTests(unittest.TestCase):
 
 class CommandsApiTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         base = pathlib.Path(self._tmp.name)
         self.home = base / "home"
@@ -98,7 +98,7 @@ class CommandsApiTests(unittest.TestCase):
 
 class CliReplSlashTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         base = pathlib.Path(self.tmp.name)
         self.root = base / "project"
@@ -164,7 +164,7 @@ class ReplLiveSettingsTests(unittest.TestCase):
     """Slash /model and /reasoning must reach the running thread, not just the outer config."""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         base = pathlib.Path(self.tmp.name)
         self.root = base / "project"

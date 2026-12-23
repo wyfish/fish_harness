@@ -58,7 +58,7 @@ def _seed_home(base: pathlib.Path):
 class ContextIndexTests(unittest.TestCase):
     def test_sync_projects_events_timeline_facts_artifacts_and_search(self):
         from fish_harness.context_index import ContextIndex
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             home, _work, log = _seed_home(pathlib.Path(tmp))
             with ContextIndex(home) as index:
                 result = index.sync_all()
@@ -101,7 +101,7 @@ class ContextIndexTests(unittest.TestCase):
 
     def test_rebuild_from_jsonl_truth_and_removed_session_cleanup(self):
         from fish_harness.context_index import ContextIndex
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             home, _work, log = _seed_home(pathlib.Path(tmp))
             with ContextIndex(home) as index:
                 index.sync_all()
@@ -136,7 +136,7 @@ class ContextIndexTests(unittest.TestCase):
     def test_desktop_api_index_and_search_and_report_enrichment(self):
         from fish_harness import desktop_api, webui
         from fish_harness.agent import FishRuntime
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home, work, log = _seed_home(base)
             cfg = {"provider": "mock", "model": "mock", "context_index_enabled": True}
@@ -160,7 +160,7 @@ class ContextIndexTests(unittest.TestCase):
         from fish_harness.agent import FishRuntime
         from fish_harness.context_index import ContextIndex
         from fish_harness.providers import MockProvider
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home"
             cfg = {"context_engine": "staged", "context_window": 400,
@@ -188,7 +188,7 @@ class IncrementalMeterTests(unittest.TestCase):
         cfg = {"context_window": 10000, "auto_compact_threshold": 0.8}
         history = [{"role": "user", "content": f"message {i} " + "x" * 40}
                    for i in range(6)]
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             cache = pathlib.Path(tmp) / "s.meter.json"
             incremental = IncrementalMeter(cfg)
             first = incremental.measure(history, cache_path=cache, prompt_text="sys",
@@ -197,7 +197,8 @@ class IncrementalMeterTests(unittest.TestCase):
             self.assertEqual(first["current_tokens"], full["current_tokens"])
             self.assertEqual(first["breakdown"]["meter_cache"]["computed"], 6)
             self.assertTrue(cache.is_file())
-            self.assertEqual(oct(cache.stat().st_mode)[-3:], "600")
+            if os.name != "nt":
+                self.assertEqual(oct(cache.stat().st_mode)[-3:], "600")
             # append one message: only the new suffix is folded
             second_history = history + [{"role": "assistant", "content": "new " * 20}]
             second = incremental.measure(second_history, cache_path=cache, prompt_text="sys",
@@ -226,7 +227,7 @@ class IncrementalMeterTests(unittest.TestCase):
     def test_loop_meter_cache_checkpoint_written(self):
         from fish_harness.agent import FishRuntime
         from fish_harness.providers import MockProvider
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home"
             rt = FishRuntime(cwd=str(base), config={

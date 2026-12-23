@@ -24,7 +24,7 @@ class SecurityFixTests(unittest.TestCase):
     """Regression tests for the blocking findings of independent review 1."""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.base = pathlib.Path(self.tmp.name)
         self.root = self.base / "project"
@@ -76,7 +76,7 @@ class SecurityFixTests(unittest.TestCase):
 
 class RuntimeFixTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.base = pathlib.Path(self.tmp.name)
         self.root = self.base / "project"
@@ -199,7 +199,7 @@ class ShellGlobFixTests(unittest.TestCase):
     """Round-2 blocking finding: shell sensitive paths must survive glob/variable expansion."""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.base = pathlib.Path(self.tmp.name)
         self.root = self.base / "project"
@@ -208,6 +208,7 @@ class ShellGlobFixTests(unittest.TestCase):
         (self.fake_home / ".ssh").mkdir(parents=True)
         (self.fake_home / ".ssh" / "id_rsa").write_text("SECRET-KEY-MATERIAL\n")
 
+    @unittest.skipIf(sys.platform == "win32", "POSIX shell quoting semantics")
     def test_shell_glob_cannot_read_ssh_keys(self):
         with mock.patch.object(pathlib.Path, "home", lambda: self.fake_home):
             engine = PermissionEngine("workspace-write", self.root)

@@ -54,7 +54,7 @@ class GitInstallTests(unittest.TestCase):
         def body():
             from fish_harness.skillhub import SkillHub
 
-            with tempfile.TemporaryDirectory() as tmp:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                 base = pathlib.Path(tmp)
                 home = base / "home"
                 project = base / "project"
@@ -78,7 +78,7 @@ class GitInstallTests(unittest.TestCase):
         def body():
             from fish_harness.pluginsys import PluginManager
 
-            with tempfile.TemporaryDirectory() as tmp:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                 base = pathlib.Path(tmp)
                 home = base / "home"
                 url = make_git_repo(base / "pluginrepo", {
@@ -97,7 +97,7 @@ class GitInstallTests(unittest.TestCase):
         def body():
             from fish_harness import desktop_api
 
-            with tempfile.TemporaryDirectory() as tmp:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
                 base = pathlib.Path(tmp)
                 home = base / "home"
                 work = base / "work"

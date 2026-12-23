@@ -122,7 +122,7 @@ class ContextUsageAccountingTests(unittest.TestCase):
                     "calls", "source", "updated_at"):
             self.assertIn(key, snap)
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             store = ContextUsageStore(pathlib.Path(tmp) / "context_usage")
             store.save("sess-1", tracker)
             loaded = store.load("sess-1")
@@ -139,7 +139,7 @@ class ContextUsageAccountingTests(unittest.TestCase):
         from fish_harness.thread import Thread
         from fish_harness.types import UserInput
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = pathlib.Path(tmp) / "project"
             home = pathlib.Path(tmp) / "home"
             root.mkdir()
@@ -228,7 +228,7 @@ class ContextUsageAccountingTests(unittest.TestCase):
         from fish_harness.session import SessionStore
 
         accounting = _mod("context_accounting")
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home"
             home.mkdir()
@@ -364,7 +364,7 @@ class ArchiveRecoveryTests(unittest.TestCase):
         from fish_harness.providers import EchoProvider
         from fish_harness.session import SessionStore
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = pathlib.Path(tmp)
             home = root / "home"
             home.mkdir()
@@ -484,7 +484,7 @@ class CheckpointLockTests(unittest.TestCase):
         ContextCheckpointStore = _mod("context_checkpoint").ContextCheckpointStore
         from fish_harness.types import ToolCall
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             store = ContextCheckpointStore(pathlib.Path(tmp) / "checkpoints")
             messages = [
                 _msg("user", "hello", seq=1),
@@ -519,7 +519,7 @@ class CheckpointLockTests(unittest.TestCase):
         from fish_harness.thread import Thread
         from fish_harness.types import Compact
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             root = base / "project"
             home = base / "home"
@@ -574,7 +574,7 @@ class CheckpointLockTests(unittest.TestCase):
         from fish_harness.thread import Thread
         from fish_harness.types import Compact
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             root = base / "project"
             home = base / "home"
@@ -649,7 +649,7 @@ class PostToolPruneAndIdleTests(unittest.TestCase):
         from fish_harness.thread import Thread
         from fish_harness.types import ToolCall, UserInput
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             root = base / "project"
             home = base / "home"
@@ -718,7 +718,7 @@ class PostToolPruneAndIdleTests(unittest.TestCase):
         from fish_harness.thread import Thread
         from fish_harness.types import UserInput
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             root = base / "project"
             home = base / "home"

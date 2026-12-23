@@ -87,7 +87,7 @@ class _MockHTTP:
 
 class NextStageTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         self.base = pathlib.Path(self._tmp.name)
         self.home = self.base / "home"
@@ -101,6 +101,7 @@ class NextStageTests(unittest.TestCase):
         self.call = lambda method, path, body=None, query=None: desktop_api.dispatch(
             self.console, method, path, query or {}, body or {})
 
+    @unittest.skipIf(sys.platform == "win32", "fake CUA helper is a POSIX shell script")
     @_guarded
     def test_cua_native_helper_executes_with_audit_and_tcc_check(self):
         helper_log = self.base / "cua-helper.json"
@@ -292,8 +293,9 @@ class NextStageTests(unittest.TestCase):
             self.assertIn("client_secret=SECRET-KEY-MATERIAL", captured.get("body", ""))
             token_file = self.home / "connections" / "linear.json"
             self.assertTrue(token_file.is_file())
-            mode = token_file.stat().st_mode & 0o777
-            self.assertEqual(mode, 0o600)
+            if os.name != "nt":
+                mode = token_file.stat().st_mode & 0o777
+                self.assertEqual(mode, 0o600)
             stored = json.loads(token_file.read_text(encoding="utf-8"))
             self.assertEqual(stored.get("access_token"), "OAUTH-ACCESS-SECRET")
             status, replay = self.call("POST", "/connectors/linear/oauth/callback",

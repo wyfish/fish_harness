@@ -28,7 +28,7 @@ class McpTests(unittest.TestCase):
             client.close()
 
     def test_manager_registers_prefixed_tools_and_pipeline_calls_them(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = pathlib.Path(tmp)
             config = {"mcp_servers": {"fake": {"command": sys.executable, "args": [str(FIXTURE)]}}}
             manager = McpManager(config, cwd=root)

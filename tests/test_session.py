@@ -12,7 +12,7 @@ from fish_harness.types import Message, ToolCall
 
 class SessionLogTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.store = SessionStore(pathlib.Path(self.tmp.name) / "sessions")
 

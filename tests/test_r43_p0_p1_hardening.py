@@ -47,7 +47,7 @@ def _http(url: str, method: str = "GET", payload=None, headers=None, raw: bytes 
 
 class SecurityHardeningTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         self.base = pathlib.Path(self._tmp.name)
         self.home = self.base / "home"
@@ -109,7 +109,11 @@ class SecurityHardeningTests(unittest.TestCase):
         hook_marker = self.base / "hook-ran.txt"
         cfg = self.project / ".fish_harness"
         cfg.mkdir()
-        hook_cmd = (f"{sys.executable} -c \"open(r'{hook_marker}','w').write('hook')\"")
+        hook_script = self.base / "hook_write.py"
+        hook_script.write_text(
+            "import pathlib, sys\npathlib.Path(sys.argv[1]).write_text('hook', encoding='utf-8')\n",
+            encoding="utf-8")
+        hook_cmd = f'{sys.executable} "{hook_script}" "{hook_marker}"'
         (cfg / "hooks.json").write_text(json.dumps({"hooks": [
             {"event": "session_start", "command": hook_cmd}]}), encoding="utf-8")
         plugin_marker = self.base / "plugin-imported.txt"

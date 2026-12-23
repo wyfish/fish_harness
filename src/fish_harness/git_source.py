@@ -58,6 +58,14 @@ def clone_git_source(source: str, dest: pathlib.Path, timeout: int = 180) -> pat
         raise ValueError(f"unsupported git url: {source!r}")
     dest = pathlib.Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
+    from .platform_utils import remove_tree
+
+    def _cleanup(target):
+        try:
+            remove_tree(target)
+        except Exception:
+            pass
+
     try:
         proc = subprocess.run(
             ["git", "clone", "--depth", "1", "--", raw, str(dest)],
@@ -66,10 +74,10 @@ def clone_git_source(source: str, dest: pathlib.Path, timeout: int = 180) -> pat
     except FileNotFoundError as exc:
         raise ValueError("git executable not found") from exc
     except subprocess.TimeoutExpired as exc:
-        shutil.rmtree(dest, ignore_errors=True)
+        _cleanup(dest)
         raise ValueError(f"git clone timed out after {timeout}s") from exc
     if proc.returncode != 0:
-        shutil.rmtree(dest, ignore_errors=True)
+        _cleanup(dest)
         detail = (proc.stderr or proc.stdout or "").strip().splitlines()
         raise ValueError(f"git clone failed: {detail[-1] if detail else proc.returncode}")
     if ref:
@@ -89,7 +97,7 @@ def clone_git_source(source: str, dest: pathlib.Path, timeout: int = 180) -> pat
                 detail = (checkout.stderr or checkout.stdout or "").strip().splitlines()
                 raise ValueError(f"git checkout {ref} failed: {detail[-1] if detail else checkout.returncode}")
         except Exception:
-            shutil.rmtree(dest, ignore_errors=True)
+            _cleanup(dest)
             raise
-    shutil.rmtree(dest / ".git", ignore_errors=True)
+    _cleanup(dest / ".git")
     return dest

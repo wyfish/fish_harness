@@ -65,7 +65,7 @@ class _CaptureServer:
 
 class Wave3BackendTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         self.base = pathlib.Path(self._tmp.name)
         self.home = self.base / "home"
@@ -86,13 +86,14 @@ class Wave3BackendTests(unittest.TestCase):
         (self.work / "README.md").write_text("hello\n", encoding="utf-8")
         subprocess.run(["git", "add", "."], cwd=self.work, check=True)
         subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=self.work, check=True)
-        wt_path = str(self.base / "wt-r41")
+        wt_path = str((self.base / "wt-r41").resolve())
         status, res = self.call("POST", "/worktrees", {"branch": "r41-branch", "path": wt_path})
         self.assertEqual(status, 201, res)
         status, listing = self.call("GET", "/worktrees")
         self.assertEqual(status, 200, listing)
         paths = [str(item.get("path")) for item in listing.get("worktrees", [])]
-        self.assertTrue(any(wt_path in p for p in paths), paths)
+        self.assertTrue(any(str(pathlib.Path(p).resolve()) == str(pathlib.Path(wt_path).resolve())
+                            for p in paths), paths)
         status, removed = self.call("DELETE", "/worktrees", query={"path": wt_path})
         self.assertEqual(status, 200, removed)
         status, reviews = self.call("GET", "/reviews")

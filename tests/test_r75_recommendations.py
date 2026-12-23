@@ -43,7 +43,7 @@ class EpochAndSurfaceTests(unittest.TestCase):
     def test_end_seed_marks_previous_compaction_start_stale(self):
         from fish_harness.session import SessionStore
         from fish_harness.context_runtime import boot_id
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             store = SessionStore(pathlib.Path(tmp) / "sessions")
             log = store.create(cwd=tmp, model="mock")
             log.append("compaction/start", compaction_id="c1",
@@ -59,7 +59,7 @@ class EpochAndSurfaceTests(unittest.TestCase):
 
     def test_thread_stop_appends_end_seed(self):
         from fish_harness.types import Shutdown
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             rt = _runtime(tmp)
             th = rt.create_thread()
             th.start()
@@ -68,7 +68,7 @@ class EpochAndSurfaceTests(unittest.TestCase):
             self.assertIn("session/end-seed", types)
 
     def test_compaction_event_has_surface_op_and_depth_lineage(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             rt = _runtime(tmp, context_window=400, context_tail_ratio=0.1, min_tail_messages=1,
                           max_summary_chars=1600, max_compactions_per_turn=1,
                           mock_script=[{"text": "summary one"}, {"text": "summary two"}])
@@ -105,7 +105,7 @@ class EpochAndSurfaceTests(unittest.TestCase):
                 calls.append(json.dumps(messages, ensure_ascii=False))
                 return ProviderResponse(text=f"LOSSY-SUMMARY-{len(calls)}")
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             from fish_harness.agent import FishRuntime
             rt = FishRuntime(cwd=str(base), config={
@@ -149,7 +149,7 @@ class CancelAndProgressTests(unittest.TestCase):
                 from fish_harness.providers import ProviderResponse
                 return ProviderResponse(text="late summary")
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             from fish_harness.agent import FishRuntime
             rt = FishRuntime(cwd=str(base), config={
@@ -184,7 +184,7 @@ class CancelAndProgressTests(unittest.TestCase):
             self.assertFalse([e for e in th.log.events if e.type == "compaction"])
 
     def test_micro_compaction_is_opt_in_and_prunes_tools(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             rt = _runtime(tmp, context_window=300, context_tail_ratio=0.4,
                           micro_compaction_enabled=True, micro_compaction_threshold=0.05)
             th = rt.create_thread()
@@ -250,7 +250,7 @@ class AnchorLedgerTests(unittest.TestCase):
         self.assertEqual(len(ledger.all()), 1)
 
     def test_compaction_emits_reground_and_anchor_stats(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             rt = _runtime(tmp, context_window=400, context_tail_ratio=0.1, min_tail_messages=1,
                           max_summary_chars=900, typed_summary_input=True,
                           ledger_reground_every=1)

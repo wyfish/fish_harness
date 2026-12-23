@@ -92,7 +92,7 @@ class WindowResolutionTests(unittest.TestCase):
 class RepoMapTests(unittest.TestCase):
     def test_build_repo_map_bounded_and_symbols(self):
         build_repo_map = _load("repomap", "build_repo_map")
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = pathlib.Path(tmp)
             (root / "b.py").write_text("def helper():\n    return 1\n\nclass Bee:\n    pass\n")
             (root / "a.py").write_text("from b import helper\n\nclass A:\n    def run(self):\n        helper()\n")
@@ -115,7 +115,7 @@ class RepoMapTests(unittest.TestCase):
 class GitStatusTests(unittest.TestCase):
     def test_git_status_snapshot_repo_and_non_repo(self):
         git_status_snapshot = _load("prompt", "git_status_snapshot")
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = pathlib.Path(tmp)
             self.assertEqual(git_status_snapshot(root), "")
             _git_repo(root)
@@ -129,7 +129,7 @@ class GitStatusTests(unittest.TestCase):
 class GoalStoreTests(unittest.TestCase):
     def test_goal_store_roundtrip(self):
         GoalStore = _load("goals", "GoalStore")
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             home = pathlib.Path(tmp)
             store = GoalStore(home)
             store.set_goal("s1", "Ship r5 context improvements")
@@ -153,7 +153,7 @@ class GoalStoreTests(unittest.TestCase):
 
 class RuntimePromptBuilderTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         self.home = self.root / "home"
@@ -253,7 +253,7 @@ class RuntimePromptBuilderTests(unittest.TestCase):
 
 class ResilienceTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
 
@@ -426,7 +426,7 @@ class SeqAuditTests(unittest.TestCase):
 
 class ArtifactSpillTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         self.home = self.root / "home"
@@ -467,7 +467,7 @@ class ArtifactSpillTests(unittest.TestCase):
 
 class GoalRuntimeTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         self.home = self.root / "home"
@@ -525,7 +525,7 @@ def _rebuild_builder(runtime, session_id):
 
 class RepoMapCliAndCompactTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         self.home = self.root / "home"
@@ -591,7 +591,7 @@ class DesktopCompactApiTests(unittest.TestCase):
     def setUp(self):
         from fish_harness import webui
 
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         self.home = self.root / "home"

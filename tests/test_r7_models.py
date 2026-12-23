@@ -66,7 +66,7 @@ class _ModelsHandler(http.server.BaseHTTPRequestHandler):
 
 class ModelImportMergeTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         root = pathlib.Path(self.tmp.name)
         self.hermes = root / "hermes"
@@ -150,7 +150,7 @@ class ModelCrudApiTests(unittest.TestCase):
     def setUp(self):
         from fish_harness import webui
 
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         root = pathlib.Path(self.tmp.name)
         self.home = root / "home"

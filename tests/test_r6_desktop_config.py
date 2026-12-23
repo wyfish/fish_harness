@@ -88,7 +88,7 @@ class HermesCatalogTests(unittest.TestCase):
 
 class HermesImportTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         self.hermes_dir = self.root / "hermes"
@@ -125,7 +125,8 @@ class HermesImportTests(unittest.TestCase):
         self.assertEqual(config["fallback_providers"][0]["provider"], "azurex")
         env_path = self.home / ".env"
         self.assertTrue(env_path.is_file())
-        self.assertEqual(env_path.stat().st_mode & 0o777, 0o600)
+        if os.name != "nt":
+            self.assertEqual(env_path.stat().st_mode & 0o777, 0o600)
         env_text = env_path.read_text()
         self.assertIn("MYPROV_API_KEY=secret123", env_text)
         self.assertNotIn("UNRELATED", env_text)
@@ -155,7 +156,7 @@ class HermesImportTests(unittest.TestCase):
 
 class ProviderKeyAndResolverTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         self.home = self.root / "home"
@@ -167,7 +168,8 @@ class ProviderKeyAndResolverTests(unittest.TestCase):
         set_dotenv_value = _load("settings", "set_dotenv_value")
         resolve_provider, provider_key_status = _load("models", "resolve_provider", "provider_key_status")
         set_dotenv_value(self.home, "MYPROV_API_KEY", "first-secret")
-        self.assertEqual((self.home / ".env").stat().st_mode & 0o777, 0o600)
+        if os.name != "nt":
+            self.assertEqual((self.home / ".env").stat().st_mode & 0o777, 0o600)
         config = {"home": str(self.home), "provider": "myprov", "model": "m1",
                   "providers": {"myprov": {"base_url": "http://127.0.0.1:9/v1",
                                            "key_env": "MYPROV_API_KEY"}}}
@@ -237,7 +239,7 @@ class DesktopConfigApiTests(unittest.TestCase):
     def setUp(self):
         from fish_harness import webui
 
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         self.home = self.root / "home"

@@ -58,7 +58,7 @@ def _big_history(log, count: int = 8, size: int = 320) -> None:
 
 class ContextRecoveryTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         self.base = pathlib.Path(self._tmp.name)
         self.root = self.base / "project"

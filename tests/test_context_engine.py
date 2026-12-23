@@ -283,7 +283,7 @@ class StagedLoopTests(unittest.TestCase):
         from fish_harness.prompt import PromptBuilder
         from fish_harness.tools import ToolContext, ToolPipeline, ToolRegistry
 
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         self.kernel = Context()
@@ -376,7 +376,7 @@ class ContextReportTests(unittest.TestCase):
 
 class SessionSearchToolTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         self.home = self.root / "home"

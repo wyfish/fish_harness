@@ -51,7 +51,7 @@ class MeterCatalogPolicyTests(unittest.TestCase):
         from fish_harness.session import SessionStore
         from fish_harness.thread import Thread
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             root = base / "project"
             home = base / "home"
@@ -96,7 +96,7 @@ class LedgerSummarySafetyTests(unittest.TestCase):
         from fish_harness.thread import Thread
         from fish_harness.types import Compact
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             root = base / "project"
             home = base / "home"
@@ -132,7 +132,8 @@ class LedgerSummarySafetyTests(unittest.TestCase):
             saved = json.loads(ledger_path.read_text(encoding="utf-8"))
             self.assertTrue(saved.get("facts"))
             self.assertTrue(any(f.get("pinned") for f in saved["facts"]))
-            self.assertEqual(ledger_path.stat().st_mode & 0o777, 0o600)
+            if os.name != "nt":
+                self.assertEqual(ledger_path.stat().st_mode & 0o777, 0o600)
 
     def test_summary_sanitizes_secrets_and_validates_schema(self):
         from fish_harness.context import ContextPolicy, staged_compact
@@ -206,7 +207,7 @@ class RetentionSectionsAndPruningTests(unittest.TestCase):
         from fish_harness.context_checkpoint import ContextCheckpointStore
         from fish_harness.context_retention import (index_archive, prune_tree,
                                                     redact_text, search_archives)
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             artifacts = base / "artifacts"
             file1 = artifacts / "s1" / "pruned" / "1-x.txt"
@@ -282,7 +283,7 @@ class LocksMetricsCliTests(unittest.TestCase):
     def test_compression_lock_boot_mismatch_and_wait(self):
         from fish_harness.context_checkpoint import CompressionLock
         from fish_harness.context_runtime import boot_id
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             lock = CompressionLock(pathlib.Path(tmp))
             path = lock._path("s1")
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -333,7 +334,7 @@ class LocksMetricsCliTests(unittest.TestCase):
         from fish_harness.session import SessionStore
         from fish_harness.thread import Thread
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             root = base / "project"
             home = base / "home"

@@ -67,7 +67,7 @@ class _CaptureHandler(http.server.BaseHTTPRequestHandler):
 
 class SessionSettingsStorageTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.home = pathlib.Path(self.tmp.name)
 
@@ -113,7 +113,7 @@ class SessionSettingsStorageTests(unittest.TestCase):
 
 class ProviderReasoningPayloadTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.home = pathlib.Path(self.tmp.name)
         _CaptureHandler.captures = []
@@ -155,7 +155,7 @@ class SessionModelApiTests(unittest.TestCase):
     def setUp(self):
         from fish_harness import webui
 
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         self.root = pathlib.Path(self.tmp.name)
         self.home = self.root / "home"

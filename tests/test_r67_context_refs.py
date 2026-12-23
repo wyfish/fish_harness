@@ -40,7 +40,7 @@ def _make_loop_ctx(root: pathlib.Path):
 class ContextReferenceExpansionTests(unittest.TestCase):
     def test_file_folder_image_links_expand_into_bounded_blocks(self):
         expand = _expand()
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = pathlib.Path(tmp)
             (root / "note.md").write_text("hello reference\nsecond line\n", encoding="utf-8")
             sub = root / "docs"
@@ -64,7 +64,7 @@ class ContextReferenceExpansionTests(unittest.TestCase):
 
     def test_sensitive_binary_escape_and_oversize_are_blocked_or_truncated(self):
         expand = _expand()
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = pathlib.Path(tmp) / "project"
             root.mkdir()
             outside = pathlib.Path(tmp) / "outside.txt"
@@ -96,7 +96,7 @@ class ContextReferenceExpansionTests(unittest.TestCase):
             calls.append(url)
             return "REMOTE DOC CONTENT " + "R" * 2000
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = pathlib.Path(tmp)
             private = expand("@link:http://127.0.0.1:8080/admin\nread", root, fetcher=fake_fetcher)
             self.assertNotIn("REMOTE DOC CONTENT", private.expanded)
@@ -122,7 +122,7 @@ class ContextReferenceExpansionTests(unittest.TestCase):
         from fish_harness.thread import Thread
         from fish_harness.types import UserInput
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = pathlib.Path(tmp) / "project"
             home = pathlib.Path(tmp) / "home"
             root.mkdir()

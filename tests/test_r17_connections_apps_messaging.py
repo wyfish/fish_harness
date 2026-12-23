@@ -30,7 +30,7 @@ def _guarded(fn):
 
 class AppConnectorStoreTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         self.home = pathlib.Path(self._tmp.name) / "home"
         self.home.mkdir()
@@ -92,7 +92,8 @@ class AppConnectorStoreTests(unittest.TestCase):
 
         creds_file = self.home / "connections" / "app_credentials.json"
         self.assertTrue(creds_file.is_file())
-        self.assertEqual(stat.S_IMODE(os.stat(creds_file).st_mode), 0o600)
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(os.stat(creds_file).st_mode), 0o600)
         raw = json.loads(creds_file.read_text(encoding="utf-8"))
         self.assertEqual(raw[first["id"]]["token"], "secret-token-1")
 
@@ -111,7 +112,7 @@ class AppConnectorStoreTests(unittest.TestCase):
 
 class MessagingStoreTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         self.home = pathlib.Path(self._tmp.name) / "home"
         self.home.mkdir()
@@ -151,7 +152,8 @@ class MessagingStoreTests(unittest.TestCase):
         self.assertEqual(disabled["state"], "disabled")
 
         creds_file = self.home / "connections" / "messaging_credentials.json"
-        self.assertEqual(stat.S_IMODE(os.stat(creds_file).st_mode), 0o600)
+        if os.name != "nt":
+            self.assertEqual(stat.S_IMODE(os.stat(creds_file).st_mode), 0o600)
         reopened = MessagingStore(self.home)
         self.assertEqual(reopened.platform("telegram")["state"], "disabled")
 
@@ -200,7 +202,7 @@ class MessagingStoreTests(unittest.TestCase):
 
 class ConnectionsAPITests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         base = pathlib.Path(self._tmp.name)
         self.home = base / "home"

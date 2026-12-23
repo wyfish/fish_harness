@@ -68,7 +68,7 @@ class DesktopContextApiTests(unittest.TestCase):
         from fish_harness import webui
         from fish_harness.session import SessionStore
 
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.tmp.cleanup)
         base = pathlib.Path(self.tmp.name)
         self.home = base / "home"
@@ -148,7 +148,7 @@ class CliAndLiveEvalTests(unittest.TestCase):
         from fish_harness import cli
         from fish_harness.context_checkpoint import ContextCheckpointStore
         from fish_harness.session import SessionStore
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home"
             root = base / "project"

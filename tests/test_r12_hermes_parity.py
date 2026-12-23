@@ -18,7 +18,7 @@ class LibraryInboxAPITests(unittest.TestCase):
     def test_library_endpoint_scans_images_files_and_session_links(self):
         from fish_harness import desktop_api
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             base = pathlib.Path(tmp)
             home = base / "home"
             work = base / "work"
@@ -46,7 +46,7 @@ class LibraryInboxAPITests(unittest.TestCase):
     def test_inbox_endpoint_lists_cron_runs_with_unread_errors(self):
         from fish_harness import desktop_api
 
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             home = pathlib.Path(tmp) / "home"
             (home / "cron").mkdir(parents=True)
             (home / "cron" / "jobs.json").write_text(

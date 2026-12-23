@@ -28,7 +28,7 @@ class WorkspaceSidebarTests(unittest.TestCase):
     @_guarded
     def test_workspace_store_and_api_support_rename(self):
         from fish_harness.workspaces import WorkspaceStore
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             store = WorkspaceStore(pathlib.Path(tmp) / "home")
             ws = store.create("Fish", path=tmp)
             self.assertTrue(hasattr(store, "rename"), "WorkspaceStore.rename missing")

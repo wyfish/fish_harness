@@ -20,7 +20,7 @@ FIXTURE = pathlib.Path(__file__).resolve().parent / "fixtures" / "fake_mcp_serve
 
 class McpManagerTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.base = pathlib.Path(self._tmp.name)
         self.home = self.base / "home"
         self.home.mkdir()

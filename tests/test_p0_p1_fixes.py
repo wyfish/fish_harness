@@ -67,7 +67,7 @@ class _BaseHandler(http.server.BaseHTTPRequestHandler):
 
 class CompactionSkipTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         base = pathlib.Path(self._tmp.name)
         self.home = base / "home"
@@ -451,7 +451,7 @@ class StreamingPersistenceTests(unittest.TestCase):
 
 class SandboxFixTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         base = pathlib.Path(self._tmp.name)
         self.work = base / "work"
@@ -503,7 +503,7 @@ class SandboxFixTests(unittest.TestCase):
 
 class RuntimeReuseAndBusyTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         base = pathlib.Path(self._tmp.name)
         self.home = base / "home"
@@ -636,7 +636,7 @@ class TokenAccountingTests(unittest.TestCase):
 
 class MultimodalReferenceTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         base = pathlib.Path(self._tmp.name)
         self.work = base / "work"
@@ -778,7 +778,7 @@ class HermesImportCompatTests(unittest.TestCase):
 
 class SubagentFixTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         base = pathlib.Path(self._tmp.name)
         self.home = base / "home"
@@ -854,7 +854,7 @@ class SubagentFixTests(unittest.TestCase):
 
 class ToolHygieneTests(unittest.TestCase):
     def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self._tmp.cleanup)
         base = pathlib.Path(self._tmp.name)
         self.work = base / "work"
@@ -894,8 +894,9 @@ class ToolHygieneTests(unittest.TestCase):
         self.assertIn("output saved to", outcome.content)
         files = list(artifacts.glob("*.txt"))
         self.assertEqual(len(files), 1)
-        mode = stat.S_IMODE(files[0].stat().st_mode)
-        self.assertEqual(mode & 0o077, 0, oct(mode))
+        if os.name != "nt":
+            mode = stat.S_IMODE(files[0].stat().st_mode)
+            self.assertEqual(mode & 0o077, 0, oct(mode))
 
 
 if __name__ == "__main__":
