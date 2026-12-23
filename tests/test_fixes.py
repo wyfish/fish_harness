@@ -95,6 +95,9 @@ class RuntimeFixTests(unittest.TestCase):
                                                      "args": [str(FIXTURE)]}}})
         runtime = FishRuntime(self.root, cfg, self.home, provider=MockProvider([]))
         try:
+            # Lazy startup: servers are not started during runtime construction.
+            self.assertNotIn("mcp__fake__echo", runtime.registry.names())
+            runtime.ensure_mcp_ready()
             self.assertIn("mcp__fake__echo", runtime.registry.names())
         finally:
             runtime.mcp.close_all()

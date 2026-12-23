@@ -82,10 +82,32 @@ def image_blocks_tokens(history, default_image_tokens: int = 765) -> int:
 
 
 def estimate_dict_tokens(value) -> int:
+    """Token estimate for JSON-like values (tool schemas, call arguments).
+
+    Compact JSON punctuation and short keys tokenize much denser than prose
+    (≈1.7 ASCII chars/token on modern BPE tokenizers), so dicts get their own
+    density instead of the prose 4 chars/token heuristic.
+    """
     try:
-        return estimate_text_tokens(json.dumps(value, ensure_ascii=False, sort_keys=True))
+        text = json.dumps(value, ensure_ascii=False, sort_keys=True)
     except (TypeError, ValueError):
-        return estimate_text_tokens(str(value))
+        text = str(value)
+    if not text:
+        return 0
+    cjk = 0
+    other = 0
+    ascii_chars = 0
+    for ch in text:
+        code = ord(ch)
+        if code < 128:
+            ascii_chars += 1
+        elif (0x2E80 <= code <= 0x9FFF or 0xF900 <= code <= 0xFAFF
+              or 0xFF00 <= code <= 0xFFEF or 0x20000 <= code <= 0x2FA1F):
+            cjk += 1
+        else:
+            other += 1
+    tokens = ascii_chars / 1.7 + cjk / 1.6 + other / 3.0
+    return max(1, int(math.ceil(tokens)))
 
 
 @dataclass

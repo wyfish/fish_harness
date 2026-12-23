@@ -156,7 +156,8 @@ def _parse_iso(ts: str) -> datetime | None:
 
 class AgentLoop:
     def __init__(self, kernel, provider, pipeline, tool_ctx, prompt_builder,
-                 config=None, hooks=None, variables=None, compaction_provider=None, **kwargs):
+                 config=None, hooks=None, variables=None, compaction_provider=None,
+                 before_turn=None, **kwargs):
         self.kernel = kernel
         self.provider = provider
         self.pipeline = pipeline
@@ -168,6 +169,7 @@ class AgentLoop:
         self.hooks = hooks
         self.variables = variables or {}
         self.compaction_provider = compaction_provider
+        self.before_turn = before_turn
         self._last_compaction_thrashed = False
         self._summary_router_obj = None
 
@@ -205,6 +207,11 @@ class AgentLoop:
 
     # -- turn -------------------------------------------------------------
     def run_turn(self, thread, text: str):
+        if self.before_turn is not None:
+            try:
+                self.before_turn()
+            except Exception as exc:
+                thread.emit_event("mcp_error", message=f"{type(exc).__name__}: {exc}"[:300])
         if self.hooks is not None:
             prompt_result = self.hooks.run("user_prompt_submit", {"text": text,
                                                                   "session_id": thread.session_id})

@@ -159,14 +159,14 @@ class ContextUsageAccountingTests(unittest.TestCase):
                 state["normal"] += 1
                 if state["normal"] == 1:
                     return {"text": "first reply",
-                            "usage": {"prompt_tokens": 900, "completion_tokens": 10,
-                                      "total_tokens": 910}}
+                            "usage": {"prompt_tokens": 11000, "completion_tokens": 10,
+                                      "total_tokens": 11010}}
                 return {"text": "second reply"}
 
             loop = AgentLoop(kernel, MockProvider(script), pipeline, tool_ctx, builder,
                              config={"model": "mock", "home": str(home),
-                                     "context_window": 1000, "auto_compact_threshold": 0.8,
-                                     "context_engine": "staged", "context_tail_ratio": 0.12,
+                                     "context_window": 12000, "auto_compact_threshold": 0.8,
+                                     "context_engine": "staged", "context_tail_ratio": 0.005,
                                      "prune_tool_min_chars": 100,
                                      "max_compactions_per_turn": 1,
                                      "summary_timeout_seconds": 3},
@@ -176,7 +176,7 @@ class ContextUsageAccountingTests(unittest.TestCase):
             self.addCleanup(thread.stop)
             thread.submit(UserInput("one"))
             self.assertTrue(thread.wait_idle(timeout=5))
-            # Character estimate is tiny, but provider reported 900/1000 tokens.
+            # Character estimate is tiny, but provider reported 11000/12000 tokens.
             self.assertGreaterEqual(state["summary"], 0)
             self.assertEqual(state["summary"], 0)
             thread.drain_events()

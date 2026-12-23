@@ -8,6 +8,6 @@ export default defineConfig({
   build: { outDir: 'dist', emptyOutDir: true, target: 'chrome120' },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts', 'tests/**/*.test.mjs'],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'tests/**/*.test.mjs'],
   },
 })

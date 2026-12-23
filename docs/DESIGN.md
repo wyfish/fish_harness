@@ -103,7 +103,7 @@
 - **审批**：`ApprovalGate` 在 `ask` 时调用回调（REPL 用 `make_approval_handler()` 打印动作并提示 `Allow? [y/N]`，默认 N）；run/exec 等非交互路径无回调 → fail-closed 拒绝。
 - **Guardian**：`approval_policy="auto"` 时对 `ask` 做规则自动评审，危险模式与未知工具一律 deny（fail-closed）。
 - **OS 沙箱**：macOS 用 `/usr/bin/sandbox-exec` + Seatbelt profile：`(deny default)`、`(allow process-exec*)`、`(allow file-read*)`、仅声明目录 `file-write*`、默认无网络（`allow_network` 才放行）；非 macOS 返回 `enforced=False` 并在输出中显式提示「仅策略门」。
-- **hook 拦截**：事件矩阵全部触发：`session_start`（创建线程时）、`user_prompt_submit`（轮次开始时，可阻断）、`pre_tool_use` / `post_tool_use`（kernel waterfall，可拒绝或改写参数）、`pre_compact`、`stop`、`subagent_start` / `subagent_stop`。命令 hook 退出码 2 或 `{"decision":"block"}` 阻断。
+- **hook 拦截**：事件矩阵全部触发：`session_start`（创建线程时）、`user_prompt_submit`（轮次开始时，可阻断）、`pre_tool_use` / `post_tool_use`（kernel waterfall，可拒绝或改写参数）、`pre_compact`、`stop`、`subagent_start` / `subagent_stop`。命令 hook 退出码 2 或 `{"decision":"block"}` 阻断；可选 `matcher`（正则字符串匹配 tool/args/text 等负载，或按字段正则映射）过滤触发；失败策略可配：`hook_failure_policy` 全局或每 hook `on_error`（`warn` 默认 / `block` / `ignore`）。
 - **输出清洗顺序**：先脱敏（含 `sk-*`、`gh*_`、`AKIA*`、`key=value`、PEM 私钥块 `-----BEGIN ... PRIVATE KEY-----`、孤立 `-----...PRIVATE KEY-----` 行与长 base64 密钥材料行）再截断，避免密钥被截断边界切成两段而绕过脱敏。
 
 ## 9. 扩展能力
@@ -126,10 +126,10 @@
 - 隔离：子 `Context.child()` 作用域 + 独立会话（`parent_id` 指向父会话）+ 独立 Thread/AgentLoop。
 - 工具过滤：`scout`/`reviewer` 仅保留 `read_only` 工具；`tools` 白名单；永远移除 `ask_user`；到达最大深度移除 `delegate_task`。
 - 角色人设：`worker` / `scout` / `reviewer` 独立提示段。
-- **后台**：`spawn_async` 返回 `BackgroundHandle`（`done()/result(timeout)`）；`delegate(tasks, background)`；后台 watcher 在子代理完成后向父 Thread 写入 `subagent_result` 事件（含 summary/session_id/status）实现回注；超时如实标记 `status="timeout"`；`spawn-ledger.jsonl` 记录每次派生（id/goal/role/depth/parent/session/status）。
+- **后台**：`spawn_async` 返回 `BackgroundHandle`（`done()/result(timeout)`）；`delegate(tasks, background)`；子代理末尾的 fenced JSON 会被解析为结构化结果（`summary/files/decisions/todos/verification`），回注同步/后台 `subagent_result` 事件（含结构化字段与 session_id/status）；超时如实标记 `status="timeout"`；`spawn-ledger.jsonl` 记录每次派生（id/goal/role/depth/parent/session/status）。
 
-### 9.6 MCP（`mcp.py`）
-行分隔 JSON-RPC 2.0 stdio 客户端：`initialize → notifications/initialized → tools/list → tools/call`；工具命名为 `mcp__<server>__<tool>`；`FishRuntime` 在配置含 `mcp_servers` 时自动调用 `McpManager.register_tools(registry)` 把远端工具注册为普通工具（`toolset="mcp"`），共享同一权限/审批/脱敏/截断管线；`close_all()` 回收子进程。测试内置假 MCP 服务器覆盖真实进程往返。
+### 9.6 MCP（`mcp.py` + `mcp_oauth.py`）
+行分隔 JSON-RPC 2.0 stdio 客户端（协议 2025-06-18）：`initialize → notifications/initialized → tools/list → tools/call`，并支持 `resources/list|read` 与 `prompts/list|get`；工具命名为 `mcp__<server>__<tool>`；`FishRuntime` 在首个 turn 通过 `ensure_mcp_ready()` 懒注册 MCP 工具（不阻塞运行时构造），`McpManager` 按 (server, spec, cwd, home) 复用带引用计数的共享客户端（最后一个 runtime 关闭时才回收子进程）。stderr 由读线程截断写入脱敏活动日志；HTTP 服务器支持 OAuth 2.1（PKCE 授权码 + refresh_token/client_credentials，令牌存 0600 `mcp_oauth.json`，401 自动刷新重试）。`close_all()` 释放引用。测试内置假 MCP 服务器覆盖真实进程往返、资源/提示词与 stderr 日志。
 
 ## 10. 配置与 Profile（`config.py`）
 
@@ -158,7 +158,7 @@
 | 沙箱 profile | 读放行、写白名单、网络默认关 | 实测 macOS Seatbelt 下窄读白名单会令 `/bin/sh` 崩溃（SIGABRT）；写与网络仍严格受限 |
 | 压缩 | 剪枝 + 摘要 + 附录兜底 | 无 provider 也可用；摘要后历史不可逆（符合两家语义），日志保留原文可追溯 |
 | 子代理 | 进程内线程 + 独立日志/作用域 | 简单可测；未做跨进程隔离与持久后台队列（Hermes 亦不跨重启） |
-| MCP | 同步行协议最小客户端 | 覆盖 tools 发现/调用；不含 resources/prompts/流式/超时中断 |
+| MCP | 同步行协议客户端（2025-06-18）+ HTTP/OAuth | 覆盖 tools/resources/prompts、共享连接池、stderr 日志与 OAuth2.1；流式响应与超时中断仍有限 |
 
 ## 14. 测试策略
 
@@ -258,7 +258,7 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 
 - 删除操作路径安全：`ConversationIndex.delete` 复用 `SessionStore._path` 校验；`SkillHub.uninstall` 与 `PluginManager.remove` 先按名称正则校验，非法名称返回 False 且不触碰文件系统（CLI 返回非零）。
 - `ProfileManager.delete(force=True)` 删除前记录是否活动 profile，删除后清理 `active_profile`，避免后续命令 KeyError。
-- 控制台：会话标题改用 DOM `textContent`（移除 innerHTML 注入面）；支持 `token`（`--token` 或 `FISH_CONSOLE_TOKEN`，校验 `X-Fish-Token` 头或 `?token=`）；非回环绑定而无 token 时拒绝启动；`?all=0` 正确视为不包含归档。
+- 控制台：会话标题改用 DOM `textContent`（移除 innerHTML 注入面）；支持 `token`（`--token` 或 `FISH_CONSOLE_TOKEN`，校验 `X-Fish-Token` 头或 `/login` 签发的 HttpOnly SameSite=Strict 会话 cookie，拒绝 `?token=`）；非回环绑定而无 token 时拒绝启动；`?all=0` 正确视为不包含归档。
 - 调度：interval 的 display 不再出现 `every every`；cron 采用日期迭代 + 5 年窗口，合法闰年表达式 `0 0 29 2 *` 可正确落到 2028-02-29。
 - MCP trust 强制：`trust=deny` 不注册工具并记录 errors；`trust=prompt`（及未知值，失败关闭）每次调用需经 `ApprovalGate`（无 approver/拒绝则 ToolDenied）；`full` 直通。
 - 配对码：生成与校验前清理过期 pending 条目。

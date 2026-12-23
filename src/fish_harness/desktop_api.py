@@ -957,12 +957,12 @@ def _mcp(console, home, query, method, segs, body):
     from .mcp_logs import McpLogStore
 
     cfg = effective_config(console, home)
-    manager = McpManager(cfg, cwd=str(console.cwd))
     if len(segs) == 2 and segs[1] == "import" and method == "POST":
         return wave3.mcp_import(home, body)
     data = settings.load_home_config(home)
     servers = data.setdefault("mcp_servers", {})
     log_store = McpLogStore(home)
+    manager = McpManager(cfg, cwd=str(console.cwd), log_store=log_store, home=home)
 
     def record(kind: str, server: str, **fields) -> None:
         try:
@@ -993,6 +993,8 @@ def _mcp(console, home, query, method, segs, body):
         for key in ("env", "headers", "trust", "timeout"):
             if body.get(key) is not None:
                 entry[key] = body[key]
+        if isinstance(body.get("oauth"), dict) and body["oauth"]:
+            entry["oauth"] = dict(body["oauth"])
         include = body.get("tools_include")
         exclude = body.get("tools_exclude")
         if include is not None or exclude is not None:
@@ -1018,6 +1020,53 @@ def _mcp(console, home, query, method, segs, body):
         record("server_removed", segs[1], ok=True)
         return 200, {"removed": segs[1]}
     name = segs[1]
+    if len(segs) == 4 and segs[2] == "oauth" and method == "POST":
+        if name not in servers:
+            raise KeyError(f"unknown mcp server: {name}")
+        oauth = servers[name].get("oauth") if isinstance(servers[name], dict) else None
+        if not isinstance(oauth, dict) or not oauth:
+            return 400, {"error": "oauth is not configured for this server"}
+        from .mcp_oauth import OAuthTokenManager
+        oauth_manager = OAuthTokenManager(name, oauth, home)
+        try:
+            if segs[3] == "start":
+                result = oauth_manager.authorization_url()
+                record("oauth_start", name, ok=True, detail="authorization_url_issued")
+                return 200, result
+            if segs[3] == "callback":
+                token = oauth_manager.complete_authorization(
+                    str(body.get("code") or ""), str(body.get("state") or ""))
+                record("oauth_token", name, ok=True, detail="access_token_stored")
+                return 200, {"ok": True, "token_type": token.get("token_type"),
+                             "expires_in": token.get("expires_in")}
+        except Exception as exc:
+            record("oauth_error", name, ok=False, error=f"{type(exc).__name__}: {exc}")
+            return 400, {"error": f"{type(exc).__name__}: {exc}"}
+        return None
+    if len(segs) == 3 and segs[2] in ("resources", "prompts") and method == "GET":
+        if name not in servers:
+            raise KeyError(f"unknown mcp server: {name}")
+        if segs[2] == "resources":
+            result = manager.server_resources(name)
+            record("resources_listed", name, ok=bool(result.get("ok")),
+                   count=int(result.get("count") or 0), error=result.get("error"))
+        else:
+            result = manager.server_prompts(name)
+            record("prompts_listed", name, ok=bool(result.get("ok")),
+                   count=int(result.get("count") or 0), error=result.get("error"))
+        return 200, result
+    if len(segs) == 4 and method == "POST" and segs[2] == "resources" and segs[3] == "read":
+        if name not in servers:
+            raise KeyError(f"unknown mcp server: {name}")
+        result = manager.read_resource(name, str(body.get("uri") or ""))
+        record("resource_read", name, ok=bool(result.get("ok")), error=result.get("error"))
+        return 200, result
+    if len(segs) == 4 and method == "POST" and segs[2] == "prompts" and segs[3] == "get":
+        if name not in servers:
+            raise KeyError(f"unknown mcp server: {name}")
+        result = manager.get_prompt(name, str(body.get("name") or ""), body.get("arguments") or {})
+        record("prompt_get", name, ok=bool(result.get("ok")), error=result.get("error"))
+        return 200, result
     if len(segs) == 3 and segs[2] == "tools":
         if name not in servers:
             raise KeyError(f"unknown mcp server: {name}")

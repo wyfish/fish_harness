@@ -22,6 +22,8 @@ jobs:
         run: python -B scripts/e2e/api_e2e.py
       - name: Core E2E
         run: python -B scripts/e2e/core_e2e.py
+      - name: Benchmarks (quick)
+        run: python -B scripts/bench.py --quick
       - name: Unit and integration tests
         run: python -B -m unittest discover -s tests -p 'test_*.py'
 

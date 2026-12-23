@@ -947,7 +947,7 @@ def cmd_desktop(args) -> int:
     port = console.start()
     print(f"fish_harness console listening on http://{console.host}:{port}")
     if generated:
-        print(f"console token (use ?token=... or X-Fish-Token): {console.token}")
+        print(f"console token (sign in on the console page or send X-Fish-Token): {console.token}")
     try:
         if console.thread is not None:
             console.thread.join()

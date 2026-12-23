@@ -158,6 +158,7 @@ class McpManagerTests(unittest.TestCase):
         runtime = FishRuntime(self.project, config=config, home=self.home, provider=None,
                               agent="mcp-only")
         try:
+            runtime.ensure_mcp_ready()
             names = runtime.registry.names()
             self.assertIn("mcp__fake__echo", names)
             self.assertNotIn("read_file", names)

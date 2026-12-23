@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import subprocess
 from dataclasses import dataclass, field
 
@@ -35,6 +36,8 @@ class HookRunner:
         self.cwd = pathlib.Path(cwd)
         self.project_root = pathlib.Path(project_root) if project_root else self.cwd
         self.allow_project_hooks = bool(allow_project_hooks)
+        policy = str(self.config.get("hook_failure_policy") or "warn").lower()
+        self.failure_policy = policy if policy in ("warn", "ignore", "block") else "warn"
         self._handlers: dict[str, list] = {}
         self.specs: list[dict] = []
         for spec in self.config.get("hooks") or []:
@@ -60,6 +63,51 @@ class HookRunner:
 
         return Disposable(_remove)
 
+    @staticmethod
+    def _matcher_text(data: dict) -> str:
+        parts = []
+        for key in ("tool", "name", "command", "path", "file_path", "text", "goal", "role",
+                    "session_id"):
+            value = data.get(key)
+            if value not in (None, ""):
+                parts.append(str(value))
+        args = data.get("args")
+        if args not in (None, "", {}, []):
+            try:
+                parts.append(json.dumps(args, ensure_ascii=False, sort_keys=True, default=str))
+            except (TypeError, ValueError):
+                parts.append(str(args))
+        for key in ("content", "summary"):
+            if data.get(key):
+                parts.append(str(data[key])[:2000])
+        return "\n".join(parts)
+
+    def _matches(self, spec: dict, data: dict) -> bool:
+        matcher = spec.get("matcher")
+        if matcher in (None, ""):
+            return True
+        try:
+            if isinstance(matcher, dict):
+                for key, pattern in matcher.items():
+                    value = data.get(key)
+                    if value is None and isinstance(data.get("args"), dict):
+                        value = data["args"].get(key)
+                    if not re.search(str(pattern), str(value if value is not None else "")):
+                        return False
+                return True
+            return bool(re.search(str(matcher), self._matcher_text(data)))
+        except re.error:
+            return False
+
+    def _on_failure(self, spec: dict, message: str, result: "HookResult",
+                    reasons: list[str]) -> None:
+        policy = str(spec.get("on_error") or self.failure_policy or "warn").lower()
+        if policy == "ignore":
+            return
+        reasons.append(message)
+        if policy == "block":
+            result.blocked = True
+
     def run(self, event: str, payload: dict | None = None) -> HookResult:
         data = dict(payload or {})
         data["event"] = event
@@ -80,6 +128,8 @@ class HookRunner:
         for spec in self.specs:
             if spec.get("event") != event or not spec.get("command"):
                 continue
+            if not self._matches(spec, data):
+                continue
             timeout = float(spec.get("timeout", 10))
             try:
                 proc = run_shell(str(spec["command"]),
@@ -87,14 +137,16 @@ class HookRunner:
                                  capture_output=True, text=True, timeout=timeout,
                                  cwd=str(self.cwd))
             except Exception as exc:
-                reasons.append(f"hook error: {exc}")
+                self._on_failure(spec, f"hook error: {exc}", result, reasons)
                 continue
             if proc.returncode == 2:
                 result.blocked = True
                 reasons.append((proc.stderr or proc.stdout or "blocked by hook").strip()[:400])
                 continue
             if proc.returncode != 0:
-                reasons.append(f"hook error (exit {proc.returncode}): {(proc.stderr or '').strip()[:200]}")
+                self._on_failure(
+                    spec, f"hook error (exit {proc.returncode}): {(proc.stderr or '').strip()[:200]}",
+                    result, reasons)
                 continue
             out = (proc.stdout or "").strip()
             if not out:

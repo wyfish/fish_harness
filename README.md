@@ -133,8 +133,10 @@ agent.close()
 - Plugins: `fish plugins list|show|enable|disable|install|remove|loaded` — `plugin.yaml`/`plugin.json`
   manifests, `register(ctx)` (tools, hooks, commands, `plugin:<plugin>:<skill>` skills, `on_unload`),
   project + user discovery, reversible unload, `plugin-data/<name>/` state.
-- MCP: `fish mcp list|add|test|rm|enable|disable` — config-driven stdio and HTTP servers,
-  `tools.include/exclude`, failure isolation, `mcp__<server>__<tool>` naming with 64-char cap.
+- MCP: `fish mcp list|add|test|rm|enable|disable` — config-driven stdio and HTTP servers (protocol
+  2025-06-18), `tools.include/exclude`, failure isolation, `mcp__<server>__<tool>` naming with 64-char cap,
+  lazy startup with refcounted shared clients across runtimes, redacted stderr logging, resources/prompts
+  endpoints and OAuth 2.1 (PKCE authorization-code + refresh/client-credentials) for HTTP servers.
 - **DeepSeek Harness design language**：Electron 桌面完整采用 DeepSeek Harness 设计系统（light 默认）——白色主画布、#f9fafb 侧栏 + 蓝紫 wash、DeepSeek 蓝 rgb(65,118,230)、系统字体栈与 SF Mono、4/8/12/16/20/28px 圆角、elevation soft/panel；280px 侧栏（品牌、全宽「新建对话」、导航、工作区浏览器紧贴导航下方）、748px 居中聊天列、28px 圆角输入卡、底部工具行与 32px 圆形发送/添加按钮、扁平消息流与右侧栏；dark 主题使用 DeepSeek dark tokens。只写接口/路径，不落明文密钥。
 - **Electron Desktop App** (`apps/desktop`): Electron + React/TypeScript renderer + local Python
   HTTP backend, the only long-term desktop implementation across macOS/Linux/Windows. Sidebar:
@@ -148,7 +150,7 @@ agent.close()
   layout + config schema). `--smoke` legacy Swift runner is retired. See "Desktop App" below.
 - Web console (optional): `fish desktop [--overview] [--host 127.0.0.1] [--port 8765] [--token «redacted-secret» —
   single-page HTML dashboard (titles rendered via textContent) plus JSON API and chat; non-loopback
-  binding requires an explicit token (`X-Fish-Token` header or `?token=`); app-server gained
+  binding requires an explicit token (`X-Fish-Token` header or HttpOnly cookie set by `/login`; `?token=` is rejected); app-server gained
   `sessions/list`, `agents/list`, `workspaces/list`, `cron/list`, `skills/list`, `plugins/list`,
   `mcp/list`, `gateway/status`.
 - Hardening: delete/uninstall/remove validate names before touching paths; profile delete clears the
@@ -928,4 +930,5 @@ docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 - `ask` decisions without an interactive approver are denied (fail-closed); the REPL prompts `Allow? [y/N]`.
 - Shell commands run inside a macOS Seatbelt profile (writes restricted, network denied, sensitive home directories unreadable) when `sandbox-exec` is available; on other platforms the gap is reported explicitly and protection is policy-layer only.
 - Secrets are redacted before truncation, so a secret split across the truncation boundary cannot leak.
-- MCP servers configured under `mcp_servers` are started and their tools registered at runtime creation; background subagents inject their summary back into the parent stream as `subagent_result` events.
+- MCP servers configured under `mcp_servers` start lazily on the first turn (`ensure_mcp_ready`) and share refcounted clients across runtimes with the same server config/cwd/home; subagents return structured results (summary/files/decisions/todos/verification) and background subagents inject them into the parent stream as `subagent_result` events.
+- Provider transport: keep-alive connection pool with stale-socket retry, explicit `provider_proxy`/env proxy support, Anthropic prompt-cache breakpoints (`prompt_cache`), Responses `prompt_cache_key`, and Anthropic extended thinking mapping (`thinking_budget_tokens` or `reasoning_effort`). Token meter real-provider acceptance: `python3.11 scripts/token_meter_eval.py` (max error <15%); offline benchmarks: `python3.11 scripts/bench.py --quick`.

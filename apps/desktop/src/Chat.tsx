@@ -30,7 +30,7 @@ type ChatProps = {
   onSessionChange?: (id: string) => void
 }
 
-function eventsToMessages(events: any[]): Message[] {
+export function eventsToMessages(events: any[]): Message[] {
   const rows: Message[] = []
   for (const event of events || []) {
     const data = event.data || {}
@@ -58,7 +58,7 @@ function composeText(text: string, attachments: Attachment[]) {
   return [...refs, text].join('\n')
 }
 
-function MessageBubble({ message, showReasoning }: { message: Message; showReasoning: boolean }) {
+export function MessageBubble({ message, showReasoning }: { message: Message; showReasoning: boolean }) {
   const [openTools, setOpenTools] = useState(false)
   return (
     <div className={`bubble ${message.role}`}>

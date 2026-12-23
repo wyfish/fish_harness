@@ -23,6 +23,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 
+from .provider_transport import HttpTransport, ProviderHTTPError, ProviderTransportError
 from .types import ToolCall
 
 API_MODES = ("chat_completions", "responses", "anthropic_messages")
@@ -494,7 +495,9 @@ class OpenAICompatProvider:
                  reasoning_effort: str = "", native_compaction: bool = False,
                  native_compaction_threshold: int | None = None, api_mode: str = "",
                  max_tokens: int | None = None, max_retries: int = 2,
-                 retry_backoff: float = 0.5):
+                 retry_backoff: float = 0.5, prompt_cache: bool = False,
+                 prompt_cache_key: str = "", proxy: str = "",
+                 thinking_budget_tokens: int = 0):
         self.base_url = str(base_url or "").rstrip("/")
         self.api_key = api_key
         self.model = model
@@ -508,6 +511,19 @@ class OpenAICompatProvider:
         self.max_retries = max(0, int(max_retries if max_retries is not None else 2))
         self.retry_backoff = max(0.0, float(retry_backoff if retry_backoff is not None else 0.5))
         self.supports_native_compaction = bool(native_compaction)
+        self.prompt_cache = bool(prompt_cache)
+        self.prompt_cache_key = str(prompt_cache_key or "")
+        try:
+            self.thinking_budget_tokens = int(thinking_budget_tokens or 0)
+        except (TypeError, ValueError):
+            self.thinking_budget_tokens = 0
+        self._transport = HttpTransport(timeout=timeout, proxy=proxy or None)
+
+    def close(self) -> None:
+        try:
+            self._transport.close()
+        except Exception:
+            pass
 
     # -- request plumbing -------------------------------------------------
     def _headers(self, accept: str = "application/json") -> dict:
@@ -535,60 +551,48 @@ class OpenAICompatProvider:
 
     def _post_json(self, path: str, payload: dict, headers: dict):
         url = f"{self.base_url}{path}"
+        data = json.dumps(payload).encode("utf-8")
         attempt = 0
         while True:
-            request = urllib.request.Request(
-                url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
             try:
-                with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                    return json.loads(response.read().decode("utf-8"))
-            except urllib.error.HTTPError as exc:
-                body = ""
-                try:
-                    body = exc.read().decode("utf-8", "replace")[:600]
-                except Exception:
-                    pass
-                if exc.code in _RETRYABLE_STATUS and attempt < self.max_retries:
+                raw = self._transport.request_bytes("POST", url, body=data, headers=headers)
+                return json.loads(raw.decode("utf-8"))
+            except ProviderHTTPError as exc:
+                if exc.status in _RETRYABLE_STATUS and attempt < self.max_retries:
                     retry_after = exc.headers.get("Retry-After") if exc.headers else None
                     self._sleep_before_retry(attempt, retry_after)
                     attempt += 1
                     continue
                 raise RuntimeError(
-                    f"provider HTTP {exc.code} for {path}: {body or exc.reason}") from exc
-            except urllib.error.URLError as exc:
+                    f"provider HTTP {exc.status} for {path}: {exc.body or f'HTTP {exc.status}'}") from exc
+            except (ProviderTransportError, OSError) as exc:
                 if attempt < self.max_retries:
                     self._sleep_before_retry(attempt)
                     attempt += 1
                     continue
-                raise RuntimeError(f"provider request failed: {exc.reason}") from exc
+                raise RuntimeError(f"provider request failed: {exc}") from exc
 
     def _open_stream(self, path: str, payload: dict, headers: dict):
         url = f"{self.base_url}{path}"
+        data = json.dumps(payload).encode("utf-8")
         attempt = 0
         while True:
-            request = urllib.request.Request(
-                url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
             try:
-                return urllib.request.urlopen(request, timeout=self.timeout)
-            except urllib.error.HTTPError as exc:
-                body = ""
-                try:
-                    body = exc.read().decode("utf-8", "replace")[:600]
-                except Exception:
-                    pass
-                if exc.code in _RETRYABLE_STATUS and attempt < self.max_retries:
+                return self._transport.open("POST", url, body=data, headers=headers)
+            except ProviderHTTPError as exc:
+                if exc.status in _RETRYABLE_STATUS and attempt < self.max_retries:
                     retry_after = exc.headers.get("Retry-After") if exc.headers else None
                     self._sleep_before_retry(attempt, retry_after)
                     attempt += 1
                     continue
                 raise RuntimeError(
-                    f"provider HTTP {exc.code} for {path}: {body or exc.reason}") from exc
-            except urllib.error.URLError as exc:
+                    f"provider HTTP {exc.status} for {path}: {exc.body or f'HTTP {exc.status}'}") from exc
+            except (ProviderTransportError, OSError) as exc:
                 if attempt < self.max_retries:
                     self._sleep_before_retry(attempt)
                     attempt += 1
                     continue
-                raise RuntimeError(f"provider request failed: {exc.reason}") from exc
+                raise RuntimeError(f"provider request failed: {exc}") from exc
 
     def _apply_native_compaction(self, payload: dict) -> dict:
         if (self.api_mode == "chat_completions" and self.native_compaction
@@ -647,18 +651,60 @@ class OpenAICompatProvider:
         effort = self._effort_or_empty()
         if effort:
             payload["reasoning"] = {"effort": {"xhigh": "high"}.get(effort, effort)}
+        if self.prompt_cache and self.prompt_cache_key:
+            payload["prompt_cache_key"] = self.prompt_cache_key
         data = self._post_json("/responses", payload, self._headers())
         return _parse_responses_response(data)
 
+    def _anthropic_thinking_budget(self) -> int:
+        if self.api_mode != "anthropic_messages":
+            return 0
+        if self.thinking_budget_tokens > 0:
+            return max(1024, self.thinking_budget_tokens)
+        effort = self._effort_or_empty()
+        mapping = {"low": 1024, "medium": 2048, "high": 4096}
+        return mapping.get(effort, 0)
+
+    @staticmethod
+    def _apply_prompt_cache_breakpoint(messages: list) -> None:
+        if not messages:
+            return
+        last = messages[-1]
+        content = last.get("content")
+        if isinstance(content, str):
+            last["content"] = [{"type": "text", "text": content,
+                                "cache_control": {"type": "ephemeral"}}]
+        elif isinstance(content, list) and content:
+            block = content[-1]
+            if isinstance(block, dict):
+                patched = dict(block)
+                patched["cache_control"] = {"type": "ephemeral"}
+                content[-1] = patched
+
     def _anthropic_body(self, messages, tools, model, stream: bool) -> dict:
         system, converted = _anthropic_messages(messages)
-        body = {"model": model or self.model,
-                "max_tokens": int(self.max_tokens or 4096),
+        max_tokens = int(self.max_tokens or 4096)
+        body = {"model": model or self.model, "max_tokens": max_tokens,
                 "messages": converted}
         if system:
-            body["system"] = system
+            if self.prompt_cache:
+                body["system"] = [{"type": "text", "text": system,
+                                   "cache_control": {"type": "ephemeral"}}]
+            else:
+                body["system"] = system
         if tools:
-            body["tools"] = _anthropic_tools(tools)
+            tool_defs = _anthropic_tools(tools)
+            if self.prompt_cache and tool_defs:
+                tool_defs[-1]["cache_control"] = {"type": "ephemeral"}
+            body["tools"] = tool_defs
+        budget = self._anthropic_thinking_budget()
+        if budget:
+            # Anthropic requires max_tokens > budget_tokens and no custom temperature.
+            body["max_tokens"] = max(max_tokens, budget + 1024)
+            body["thinking"] = {"type": "enabled", "budget_tokens": budget}
+            body.pop("temperature", None)
+        if self.prompt_cache:
+            self._apply_prompt_cache_breakpoint(converted)
         if stream:
             body["stream"] = True
         return body
@@ -766,6 +812,8 @@ class OpenAICompatProvider:
         effort = self._effort_or_empty()
         if effort:
             payload["reasoning"] = {"effort": {"xhigh": "high"}.get(effort, effort)}
+        if self.prompt_cache and self.prompt_cache_key:
+            payload["prompt_cache_key"] = self.prompt_cache_key
         headers = self._headers(accept="text/event-stream")
         text_parts: list[str] = []
         reasoning_parts: list[str] = []
@@ -961,6 +1009,10 @@ def build_single_provider(config: dict, env=None):
     native_enabled = bool(config.get("native_compaction", False))
     native_threshold = config.get("native_compaction_threshold")
     max_tokens = config.get("max_tokens") or config.get("max_output_tokens")
+    try:
+        thinking_budget = int(config.get("thinking_budget_tokens") or 0)
+    except (TypeError, ValueError):
+        thinking_budget = 0
     provider = OpenAICompatProvider(
         spec.base_url, spec.api_key, spec.model, spec.timeout,
         reasoning_effort=effort, native_compaction=native_enabled,
@@ -968,7 +1020,11 @@ def build_single_provider(config: dict, env=None):
         api_mode=str(getattr(spec, "api_mode", "") or config.get("api_mode") or ""),
         max_tokens=(int(max_tokens) if max_tokens else None),
         max_retries=int(config.get("provider_max_retries", 2) or 0),
-        retry_backoff=float(config.get("provider_retry_backoff", 0.5) or 0.0))
+        retry_backoff=float(config.get("provider_retry_backoff", 0.5) or 0.0),
+        prompt_cache=bool(config.get("prompt_cache", False)),
+        prompt_cache_key=str(config.get("prompt_cache_key") or ""),
+        proxy=str(config.get("provider_proxy") or config.get("proxy") or ""),
+        thinking_budget_tokens=thinking_budget)
     provider.supports_images = bool(config.get("provider_supports_images", False))
     try:
         provider.max_images = int(config.get("provider_max_images", 0) or 0)

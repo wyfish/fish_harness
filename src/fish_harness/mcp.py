@@ -15,9 +15,11 @@ import re
 import subprocess
 import threading
 import time
+import urllib.error
 import urllib.request
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
+MCP_PROTOCOL_VERSION = "2025-06-18"
 
 _SAFE_ENV_KEYS = ("PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE",
                   "TERM", "TMPDIR", "SYSTEMROOT", "WINDIR", "PATHEXT", "COMSPEC",
@@ -30,7 +32,8 @@ class McpError(RuntimeError):
 
 
 class McpClient:
-    def __init__(self, name: str, command: str, args=None, env=None, cwd=None, timeout: float = 15):
+    def __init__(self, name: str, command: str, args=None, env=None, cwd=None, timeout: float = 15,
+                 stderr_handler=None):
         self.name = name
         self.command = command
         self.args = list(args or [])
@@ -41,6 +44,10 @@ class McpClient:
         self._next_id = 0
         self._lines: queue.Queue = queue.Queue()
         self._reader: threading.Thread | None = None
+        self._stderr_thread: threading.Thread | None = None
+        self._stderr_handler = stderr_handler
+        self._io_lock = threading.RLock()
+        self._stderr_lines = 0
 
     def _minimal_env(self) -> dict:
         env = {key: os.environ[key] for key in _SAFE_ENV_KEYS if key in os.environ}
@@ -52,9 +59,31 @@ class McpClient:
             return
         self._proc = subprocess.Popen(
             [self.command, *self.args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, text=True, cwd=self.cwd, env=self._minimal_env(), bufsize=1)
+            stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+            cwd=self.cwd, env=self._minimal_env(), bufsize=1)
         self._lines = queue.Queue()
         stdout = self._proc.stdout
+        stderr = self._proc.stderr
+        handler = self._stderr_handler
+        if stderr is not None and handler is not None:
+            def _read_err(stream=stderr):
+                try:
+                    for line in stream:
+                        if self._stderr_lines >= 200:
+                            continue
+                        self._stderr_lines += 1
+                        text = line.rstrip("\r\n")
+                        if not text:
+                            continue
+                        try:
+                            handler(text[:500])
+                        except Exception:
+                            pass
+                except Exception:
+                    pass
+            self._stderr_thread = threading.Thread(
+                target=_read_err, name=f"fish-mcp-stderr-{self.name}", daemon=True)
+            self._stderr_thread.start()
         if stdout is None:
             return
 
@@ -70,6 +99,9 @@ class McpClient:
         self._reader = threading.Thread(target=_read, name=f"fish-mcp-{self.name}", daemon=True)
         self._reader.start()
 
+    def alive(self) -> bool:
+        return self._proc is not None and self._proc.poll() is None
+
     def _send(self, message: dict) -> None:
         assert self._proc is not None and self._proc.stdin is not None
         self._proc.stdin.write(json.dumps(message, ensure_ascii=False) + "\n")
@@ -82,37 +114,38 @@ class McpClient:
         self._send(message)
 
     def request(self, method: str, params: dict | None = None):
-        self.start()
-        self._next_id += 1
-        request_id = self._next_id
-        self._send({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params or {}})
-        deadline = time.monotonic() + max(0.1, float(self.timeout or 15))
-        while True:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise McpError(f"mcp server '{self.name}' timed out after {self.timeout}s")
-            try:
-                line = self._lines.get(timeout=min(remaining, 0.5))
-            except queue.Empty:
-                continue
-            if line is None:
-                raise McpError(f"mcp server '{self.name}' closed the connection")
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                message = json.loads(line)
-            except ValueError:
-                continue
-            if message.get("id") != request_id:
-                continue
-            if "error" in message:
-                raise McpError(f"mcp error from '{self.name}': {message['error']}")
-            return message.get("result", {})
+        with self._io_lock:
+            self.start()
+            self._next_id += 1
+            request_id = self._next_id
+            self._send({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params or {}})
+            deadline = time.monotonic() + max(0.1, float(self.timeout or 15))
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise McpError(f"mcp server '{self.name}' timed out after {self.timeout}s")
+                try:
+                    line = self._lines.get(timeout=min(remaining, 0.5))
+                except queue.Empty:
+                    continue
+                if line is None:
+                    raise McpError(f"mcp server '{self.name}' closed the connection")
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    message = json.loads(line)
+                except ValueError:
+                    continue
+                if message.get("id") != request_id:
+                    continue
+                if "error" in message:
+                    raise McpError(f"mcp error from '{self.name}': {message['error']}")
+                return message.get("result", {})
 
     def initialize(self) -> dict:
         result = self.request("initialize", {
-            "protocolVersion": "2024-11-05",
+            "protocolVersion": MCP_PROTOCOL_VERSION,
             "capabilities": {},
             "clientInfo": {"name": "fish_harness", "version": __version__},
         })
@@ -121,6 +154,18 @@ class McpClient:
 
     def list_tools(self) -> list[dict]:
         return list(self.request("tools/list", {}).get("tools") or [])
+
+    def list_resources(self) -> list[dict]:
+        return list(self.request("resources/list", {}).get("resources") or [])
+
+    def read_resource(self, uri: str) -> dict:
+        return self.request("resources/read", {"uri": str(uri)})
+
+    def list_prompts(self) -> list[dict]:
+        return list(self.request("prompts/list", {}).get("prompts") or [])
+
+    def get_prompt(self, name: str, arguments: dict | None = None) -> dict:
+        return self.request("prompts/get", {"name": str(name), "arguments": arguments or {}})
 
     def call_tool(self, name: str, arguments: dict | None = None):
         result = self.request("tools/call", {"name": name, "arguments": arguments or {}})
@@ -132,7 +177,8 @@ class McpClient:
         return text
 
     def close(self) -> None:
-        proc, self._proc = self._proc, None
+        with self._io_lock:
+            proc, self._proc = self._proc, None
         if proc is None:
             return
         try:
@@ -140,6 +186,8 @@ class McpClient:
                 proc.stdin.close()
             if proc.stdout:
                 proc.stdout.close()
+            if proc.stderr:
+                proc.stderr.close()
             proc.terminate()
             proc.wait(timeout=2)
         except Exception:
@@ -162,25 +210,49 @@ def sanitize_tool_name(server: str, tool: str) -> str:
 class HttpMcpClient:
     """Minimal JSON-RPC over HTTP (streamable POST; accepts JSON or SSE data lines)."""
 
-    def __init__(self, name: str, url: str, headers: dict | None = None, timeout: float = 15):
+    def __init__(self, name: str, url: str, headers: dict | None = None, timeout: float = 15,
+                 token_provider=None):
         self.name = name
         self.url = url
         self.headers = {str(k): str(v) for k, v in (headers or {}).items()}
         self.timeout = timeout
         self._next_id = 0
         self._started = False
+        self._token_provider = token_provider
 
     def start(self) -> None:
         self._started = True
 
-    def _post(self, payload: dict):
+    def alive(self) -> bool:
+        return True
+
+    def _post(self, payload: dict, force_auth_refresh: bool = False):
         headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
         headers.update(self.headers)
+        token = None
+        if self._token_provider is not None:
+            try:
+                token = self._token_provider(force_refresh=force_auth_refresh)
+            except Exception as exc:
+                raise McpError(f"mcp oauth error for '{self.name}': {exc}") from exc
+            if token:
+                headers["Authorization"] = f"Bearer {token}"
         request = urllib.request.Request(self.url, data=json.dumps(payload).encode("utf-8"),
                                          headers=headers, method="POST")
-        with urllib.request.urlopen(request, timeout=self.timeout) as response:
-            raw = response.read().decode("utf-8", errors="replace")
-            content_type = response.headers.get("Content-Type", "")
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                raw = response.read().decode("utf-8", errors="replace")
+                content_type = response.headers.get("Content-Type", "")
+        except urllib.error.HTTPError as exc:
+            if exc.code == 401 and self._token_provider is not None and not force_auth_refresh:
+                try:
+                    exc.read()
+                except Exception:
+                    pass
+                return self._post(payload, force_auth_refresh=True)
+            raise McpError(f"mcp http server '{self.name}' HTTP {exc.code}") from exc
+        except (urllib.error.URLError, OSError) as exc:
+            raise McpError(f"mcp http server '{self.name}' request failed: {exc}") from exc
         if "text/event-stream" in content_type or raw.lstrip().startswith("data:"):
             for line in raw.splitlines():
                 line = line.strip()
@@ -218,13 +290,25 @@ class HttpMcpClient:
 
     def initialize(self) -> dict:
         result = self.request("initialize", {
-            "protocolVersion": "2024-11-05", "capabilities": {},
+            "protocolVersion": MCP_PROTOCOL_VERSION, "capabilities": {},
             "clientInfo": {"name": "fish_harness", "version": __version__}})
         self.notify("notifications/initialized")
         return result
 
     def list_tools(self) -> list[dict]:
         return list(self.request("tools/list", {}).get("tools") or [])
+
+    def list_resources(self) -> list[dict]:
+        return list(self.request("resources/list", {}).get("resources") or [])
+
+    def read_resource(self, uri: str) -> dict:
+        return self.request("resources/read", {"uri": str(uri)})
+
+    def list_prompts(self) -> list[dict]:
+        return list(self.request("prompts/list", {}).get("prompts") or [])
+
+    def get_prompt(self, name: str, arguments: dict | None = None) -> dict:
+        return self.request("prompts/get", {"name": str(name), "arguments": arguments or {}})
 
     def call_tool(self, name: str, arguments: dict | None = None):
         result = self.request("tools/call", {"name": name, "arguments": arguments or {}})
@@ -239,13 +323,39 @@ class HttpMcpClient:
         self._started = False
 
 
+_POOL_LOCK = threading.RLock()
+_CLIENT_POOL: dict[str, dict] = {}
+
+
+def pool_stats() -> dict:
+    """Introspection helper: shared MCP client entries and total references."""
+    with _POOL_LOCK:
+        return {"entries": len(_CLIENT_POOL),
+                "refs": sum(int(entry.get("refs") or 0) for entry in _CLIENT_POOL.values())}
+
+
+def close_pool() -> None:
+    """Close every shared MCP client (tests / process shutdown)."""
+    with _POOL_LOCK:
+        clients = [entry.get("client") for entry in _CLIENT_POOL.values()]
+        _CLIENT_POOL.clear()
+    for client in clients:
+        try:
+            if client is not None:
+                client.close()
+        except Exception:
+            pass
+
+
 class McpManager:
-    def __init__(self, config: dict, cwd=".", log_store=None):
+    def __init__(self, config: dict, cwd=".", log_store=None, home=None):
         self.servers = dict((config or {}).get("mcp_servers") or {})
         self.cwd = cwd
         self.clients: dict[str, object] = {}
         self.errors: dict[str, str] = {}
         self.log_store = log_store
+        self.home = home or getattr(log_store, "home", None)
+        self._pool_keys: dict[str, str] = {}
 
     def _log(self, kind: str, server: str, **fields) -> None:
         if self.log_store is None:
@@ -257,10 +367,23 @@ class McpManager:
 
     def _make_client(self, server: str, spec: dict):
         if spec.get("url"):
+            token_provider = None
+            oauth = spec.get("oauth")
+            if isinstance(oauth, dict) and oauth:
+                from .mcp_oauth import OAuthTokenManager
+                manager = OAuthTokenManager(server, oauth,
+                                            self.home or self.cwd,
+                                            timeout=float(spec.get("timeout", 15)))
+                token_provider = manager.token
             return HttpMcpClient(server, str(spec["url"]), spec.get("headers"),
-                                 float(spec.get("timeout", 15)))
+                                 float(spec.get("timeout", 15)), token_provider=token_provider)
+
+        def _stderr(line: str, _server=server) -> None:
+            self._log("stderr", _server, detail=line)
+
         return McpClient(server, spec["command"], spec.get("args"), spec.get("env"),
-                         spec.get("cwd") or self.cwd, spec.get("timeout", 15))
+                         spec.get("cwd") or self.cwd, spec.get("timeout", 15),
+                         stderr_handler=_stderr)
 
     @staticmethod
     def _trust(spec: dict) -> str:
@@ -281,6 +404,59 @@ class McpManager:
             return False
         return True
 
+    def _pool_key(self, server: str, spec: dict) -> str:
+        payload = {"server": server, "spec": spec, "cwd": str(self.cwd),
+                   "home": str(self.home or "")}
+        blob = json.dumps(payload, sort_keys=True, default=str, ensure_ascii=False)
+        return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+
+    def _acquire_client(self, server: str, spec: dict):
+        key = self._pool_key(server, spec)
+        with _POOL_LOCK:
+            entry = _CLIENT_POOL.get(key)
+            if entry is not None:
+                client = entry.get("client")
+                alive = getattr(client, "alive", None)
+                if client is not None and (not callable(alive) or alive()):
+                    entry["refs"] = int(entry.get("refs") or 0) + 1
+                    self._pool_keys[server] = key
+                    return client
+                _CLIENT_POOL.pop(key, None)
+                if client is not None:
+                    try:
+                        client.close()
+                    except Exception:
+                        pass
+            client = self._make_client(server, spec)
+            try:
+                client.start()
+                client.initialize()
+            except Exception:
+                try:
+                    client.close()
+                except Exception:
+                    pass
+                raise
+            _CLIENT_POOL[key] = {"client": client, "refs": 1}
+            self._pool_keys[server] = key
+            return client
+
+    def _release_pool_key(self, key: str) -> None:
+        stale = None
+        with _POOL_LOCK:
+            entry = _CLIENT_POOL.get(key)
+            if entry is None:
+                return
+            entry["refs"] = int(entry.get("refs") or 0) - 1
+            if entry["refs"] <= 0:
+                _CLIENT_POOL.pop(key, None)
+                stale = entry.get("client")
+        if stale is not None:
+            try:
+                stale.close()
+            except Exception:
+                pass
+
     def register_tools(self, registry):
         for server, spec in self.servers.items():
             if not isinstance(spec, dict) or spec.get("enabled") is False:
@@ -293,9 +469,7 @@ class McpManager:
                 self.errors[server] = "trust=deny"
                 continue
             try:
-                client = self._make_client(server, spec)
-                client.start()
-                client.initialize()
+                client = self._acquire_client(server, spec)
                 self.clients[server] = client
                 for tool in client.list_tools():
                     tool_name = tool.get("name")
@@ -344,12 +518,10 @@ class McpManager:
                     })
             except Exception as exc:
                 self.errors[server] = f"{type(exc).__name__}: {exc}"
-                client = self.clients.pop(server, None)
-                if client is not None:
-                    try:
-                        client.close()
-                    except Exception:
-                        pass
+                key = self._pool_keys.pop(server, None)
+                self.clients.pop(server, None)
+                if key:
+                    self._release_pool_key(key)
         return registry
 
     def list_servers(self) -> list[dict]:
@@ -445,10 +617,89 @@ class McpManager:
                 except Exception:
                     pass
 
+    def _ephemeral(self, name: str, spec: dict):
+        client = self._make_client(name, spec)
+        client.start()
+        client.initialize()
+        return client
+
+    def server_resources(self, name: str) -> dict:
+        spec = self.servers.get(name)
+        if not isinstance(spec, dict) or not (spec.get("command") or spec.get("url")):
+            return {"name": name, "ok": False, "error": "unknown server", "resources": []}
+        client = None
+        try:
+            client = self._ephemeral(name, spec)
+            resources = client.list_resources() if hasattr(client, "list_resources") else []
+            return {"name": name, "ok": True, "resources": resources, "count": len(resources)}
+        except Exception as exc:
+            return {"name": name, "ok": False, "error": f"{type(exc).__name__}: {exc}",
+                    "resources": []}
+        finally:
+            if client is not None:
+                try:
+                    client.close()
+                except Exception:
+                    pass
+
+    def server_prompts(self, name: str) -> dict:
+        spec = self.servers.get(name)
+        if not isinstance(spec, dict) or not (spec.get("command") or spec.get("url")):
+            return {"name": name, "ok": False, "error": "unknown server", "prompts": []}
+        client = None
+        try:
+            client = self._ephemeral(name, spec)
+            prompts = client.list_prompts() if hasattr(client, "list_prompts") else []
+            return {"name": name, "ok": True, "prompts": prompts, "count": len(prompts)}
+        except Exception as exc:
+            return {"name": name, "ok": False, "error": f"{type(exc).__name__}: {exc}",
+                    "prompts": []}
+        finally:
+            if client is not None:
+                try:
+                    client.close()
+                except Exception:
+                    pass
+
+    def read_resource(self, name: str, uri: str) -> dict:
+        spec = self.servers.get(name)
+        if not isinstance(spec, dict) or not (spec.get("command") or spec.get("url")):
+            return {"name": name, "ok": False, "error": "unknown server"}
+        client = None
+        try:
+            client = self._ephemeral(name, spec)
+            result = client.read_resource(uri)
+            return {"name": name, "ok": True, "result": result}
+        except Exception as exc:
+            return {"name": name, "ok": False, "error": f"{type(exc).__name__}: {exc}"}
+        finally:
+            if client is not None:
+                try:
+                    client.close()
+                except Exception:
+                    pass
+
+    def get_prompt(self, name: str, prompt: str, arguments: dict | None = None) -> dict:
+        spec = self.servers.get(name)
+        if not isinstance(spec, dict) or not (spec.get("command") or spec.get("url")):
+            return {"name": name, "ok": False, "error": "unknown server"}
+        client = None
+        try:
+            client = self._ephemeral(name, spec)
+            result = client.get_prompt(prompt, arguments or {})
+            return {"name": name, "ok": True, "result": result}
+        except Exception as exc:
+            return {"name": name, "ok": False, "error": f"{type(exc).__name__}: {exc}"}
+        finally:
+            if client is not None:
+                try:
+                    client.close()
+                except Exception:
+                    pass
+
     def close_all(self) -> None:
-        for client in self.clients.values():
-            try:
-                client.close()
-            except Exception:
-                pass
+        keys = list(self._pool_keys.items())
+        self._pool_keys.clear()
         self.clients.clear()
+        for _server, key in keys:
+            self._release_pool_key(key)

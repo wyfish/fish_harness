@@ -130,7 +130,8 @@ class FixTests(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertNotIn("innerHTML", html)
             self.assertIn("textContent", html)
-            self.assertIn("X-Fish-Token", html)
+            self.assertNotIn("?token=", html)
+            self.assertIn("same-origin", html)
         finally:
             console.stop()
 
@@ -146,7 +147,7 @@ class FixTests(unittest.TestCase):
             status, _ = _get(base + "/api/overview", headers={"X-Fish-Token": "tok-123"})
             self.assertEqual(status, 200)
             status, _ = _get(base + "/api/overview?token=tok-123")
-            self.assertEqual(status, 200)
+            self.assertEqual(status, 401)
             status, _ = _post(base + "/api/chat", {"text": "hi"})
             self.assertEqual(status, 401)
             status, body = _post(base + "/api/chat", {"text": "hi"}, headers={"X-Fish-Token": "tok-123"})

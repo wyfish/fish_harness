@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import hmac
 import json
 import pathlib
 import threading
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -46,8 +48,7 @@ _HTML = """<!doctype html>
 </main>
 <script>
 let sessionId = null;
-const TOKEN = new URLSearchParams(location.search).get('token') || '';
-async function api(path, options){ options = options || {}; if (TOKEN) { options.headers = Object.assign({}, options.headers || {}, {'X-Fish-Token': TOKEN}); } const r = await fetch(path, options); return await r.json(); }
+async function api(path, options){ options = options || {}; options.credentials = 'same-origin'; const r = await fetch(path, options); return await r.json(); }
 async function refresh(){
   const ov = await api('/api/overview');
   document.getElementById('summary').textContent =
@@ -83,6 +84,38 @@ refresh();
 """
 
 
+_LOGIN_HTML = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>fish_harness console login</title>
+<style>
+ body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#0f172a;color:#e2e8f0;display:grid;place-items:center;height:100vh}
+ form{background:#1e293b;padding:24px;border-radius:10px;display:flex;flex-direction:column;gap:10px;min-width:280px}
+ input{padding:10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#e2e8f0}
+ button{padding:10px 16px;border-radius:6px;border:0;background:#38bdf8;color:#0f172a;font-weight:600}
+ .error{color:#f87171;font-size:13px;min-height:16px}
+</style>
+</head>
+<body>
+<form id="login"><strong>fish_harness console</strong>
+ <input id="token" type="password" autocomplete="off" placeholder="Console token" required>
+ <button>Sign in</button><div id="err" class="error"></div></form>
+<script>
+document.getElementById('login').onsubmit = async (e) => {
+  e.preventDefault();
+  const token = document.getElementById('token').value;
+  const res = await fetch('/login', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({token})});
+  if (res.ok) { location.reload(); return; }
+  document.getElementById('err').textContent = 'Invalid token';
+};
+</script>
+</body>
+</html>
+"""
+
+
 _REQUIRE_AUTH_UNSET = object()
 
 
@@ -102,6 +135,8 @@ class ConsoleServer:
         self.port = int(port)
         self.token = token
         self.require_auth = bool(require_auth)
+        self.session_value = (hmac.new(str(token).encode("utf-8"), b"fish-console-session",
+                                       hashlib.sha256).hexdigest() if token else "")
         self.httpd = None
         self.thread = None
 
@@ -174,16 +209,20 @@ class ConsoleServer:
             def log_message(self, format, *args):  # noqa: A002
                 return
 
-            def _send(self, code: int, body: str, content_type: str = "application/json") -> None:
+            def _send(self, code: int, body: str, content_type: str = "application/json",
+                      extra_headers: dict | None = None) -> None:
                 data = body.encode("utf-8")
                 self.send_response(code)
                 self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(len(data)))
+                for key, value in (extra_headers or {}).items():
+                    self.send_header(key, value)
                 self.end_headers()
                 self.wfile.write(data)
 
-            def _json(self, code: int, payload) -> None:
-                self._send(code, json.dumps(payload, ensure_ascii=False))
+            def _json(self, code: int, payload, extra_headers: dict | None = None) -> None:
+                self._send(code, json.dumps(payload, ensure_ascii=False),
+                           extra_headers=extra_headers)
 
             def _guard_request(self) -> bool:
                 host = self.headers.get("Host", "")
@@ -216,9 +255,18 @@ class ConsoleServer:
                 supplied = self.headers.get("X-Fish-Token") or ""
                 if hmac.compare_digest(str(supplied), str(console.token)):
                     return True
-                query = parse_qs(urlsplit(self.path).query)
-                token = (query.get("token") or [""])[0]
-                return hmac.compare_digest(str(token), str(console.token))
+                raw_cookie = self.headers.get("Cookie") or ""
+                if raw_cookie and console.session_value:
+                    cookie = SimpleCookie()
+                    try:
+                        cookie.load(raw_cookie)
+                    except Exception:
+                        return False
+                    morsel = cookie.get("fish_console_session")
+                    value = morsel.value if morsel is not None else ""
+                    if value and hmac.compare_digest(str(value), str(console.session_value)):
+                        return True
+                return False
 
             def _body(self) -> dict:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -263,7 +311,17 @@ class ConsoleServer:
                     return
                 path = urlsplit(self.path).path
                 query = parse_qs(urlsplit(self.path).query)
-                if not self._authorized():
+                authorized = self._authorized()
+                if path in ("/", "/index.html"):
+                    if not authorized:
+                        if console.token:
+                            self._send(200, _LOGIN_HTML, "text/html; charset=utf-8")
+                        else:
+                            self._json(401, {"error": "unauthorized"})
+                        return
+                    self._send(200, _HTML, "text/html; charset=utf-8")
+                    return
+                if not authorized:
                     self._json(401, {"error": "unauthorized"})
                     return
                 if path.startswith("/api/v1/runs/") and path.endswith("/stream"):
@@ -279,9 +337,6 @@ class ConsoleServer:
                     return
                 include_archived = str((query.get("all") or ["0"])[0]).lower() in ("1", "true", "yes")
                 try:
-                    if path in ("/", "/index.html"):
-                        self._send(200, _HTML, "text/html; charset=utf-8")
-                        return
                     if path == "/api/overview":
                         self._json(200, console.overview())
                         return
@@ -330,11 +385,23 @@ class ConsoleServer:
             def do_POST(self):  # noqa: N802
                 if not self._guard_request():
                     return
+                path = urlsplit(self.path).path
+                payload = self._body()
+                if path == "/login":
+                    if not console.token:
+                        self._json(400, {"error": "console does not require auth"})
+                        return
+                    supplied = str(payload.get("token") or "")
+                    if not supplied or not hmac.compare_digest(supplied, str(console.token)):
+                        self._json(401, {"error": "unauthorized"})
+                        return
+                    cookie = (f"fish_console_session={console.session_value}; "
+                              "HttpOnly; SameSite=Strict; Path=/")
+                    self._json(200, {"ok": True}, extra_headers={"Set-Cookie": cookie})
+                    return
                 if not self._authorized():
                     self._json(401, {"error": "unauthorized"})
                     return
-                path = urlsplit(self.path).path
-                payload = self._body()
                 if path.startswith("/api/v1/"):
                     self._v1("POST", path, parse_qs(urlsplit(self.path).query), payload)
                     return

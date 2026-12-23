@@ -179,7 +179,10 @@ class FishRuntime:
         self._learning_state = {}
         self._learning_lock = threading.Lock()
         from .mcp_logs import McpLogStore
-        self.mcp = McpManager(self.config, cwd=str(self.cwd), log_store=McpLogStore(self.home))
+        self.mcp = McpManager(self.config, cwd=str(self.cwd), log_store=McpLogStore(self.home),
+                              home=self.home)
+        self._mcp_ready = False
+        self._mcp_lock = threading.Lock()
         self.depth = 0
         self.session_id = None
         self._provider = provider
@@ -188,8 +191,6 @@ class FishRuntime:
         self._register_hook_middleware()
         self._register_extensions()
         self.kernel.on("thread/event", self._observe_event)
-        if self.config.get("mcp_servers"):
-            self.mcp.register_tools(self.registry)
         from .pluginsys import PluginManager
         self.plugins = PluginManager(self.home, cwd=str(self.cwd), config=self.config,
                                      registry=self.registry, hooks=self.hooks,
@@ -199,6 +200,17 @@ class FishRuntime:
             from .agents import filter_plugin_tools, filter_registry
             filter_plugin_tools(self.registry, self.agent_spec, self.plugins.loaded)
             filter_registry(self.registry, self.agent_spec)
+
+    def ensure_mcp_ready(self) -> None:
+        """Start configured MCP servers and register their tools lazily."""
+        if self._mcp_ready:
+            return
+        with self._mcp_lock:
+            if self._mcp_ready:
+                return
+            if self.config.get("mcp_servers"):
+                self.mcp.register_tools(self.registry)
+            self._mcp_ready = True
 
     def _observe_event(self, event=None) -> None:
         """Track turn outcomes into the learning journal and age skills."""
@@ -607,14 +619,12 @@ class FishRuntime:
                                                      "error": f"{type(exc).__name__}: {exc}"},
                                                     thread=parent)
                                 return
-                            rt._notify_subagent({"subagent_id": res.id, "status": res.status,
-                                                 "summary": res.summary,
-                                                 "session_id": res.session_id}, thread=parent)
+                            rt._notify_subagent(dict(res.to_dict(), subagent_id=res.id),
+                                                thread=parent)
 
                         threading.Thread(target=_watch, name="fish-subagent-watch", daemon=True).start()
                     return json.dumps([{"status": "spawned"} for _ in results])
-                return json.dumps([{"id": r.id, "status": r.status, "summary": r.summary}
-                                   for r in results], ensure_ascii=False)
+                return json.dumps([r.to_dict() for r in results], ensure_ascii=False)
 
             self.registry.register({
                 "name": "delegate_task", "toolset": "agent",
@@ -656,7 +666,8 @@ class FishRuntime:
         thread_pipeline = ToolPipeline(self.kernel, self.registry, thread_ctx)
         loop = AgentLoop(self.kernel, provider or self.provider_factory(), thread_pipeline,
                          thread_ctx, builder, config=self.config, hooks=self.hooks,
-                         variables={"cwd": str(self.cwd), "model": model})
+                         variables={"cwd": str(self.cwd), "model": model},
+                         before_turn=self.ensure_mcp_ready)
         thread = Thread(self.kernel, log=session, engine=loop, cwd=str(self.cwd))
         thread_ctx.thread = thread
         self.thread = thread

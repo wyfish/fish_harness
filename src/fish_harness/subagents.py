@@ -4,10 +4,11 @@ background result delivery (Hermes delegation + Claude Code subagents).
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .loop import AgentLoop
 from .prompt import PromptBuilder, default_sections
@@ -26,12 +27,79 @@ class DepthLimitError(RuntimeError):
     pass
 
 
+_STRUCTURED_LIST_KEYS = ("files", "decisions", "todos", "verification")
+_RESULT_CONTRACT = (
+    "When done, end your reply with a fenced json block:\n"
+    "```json\n{\"summary\": \"one line result\", \"files\": [\"path\"], "
+    "\"decisions\": [\"decision\"], \"todos\": [\"follow-up\"], "
+    "\"verification\": [\"check run\"]}\n```\n"
+    "Omit empty fields; the parent receives this structured result.")
+
+
+def _clean_list(value) -> list[str]:
+    if value is None:
+        return []
+    if isinstance(value, (str, int, float)):
+        text = str(value).strip()
+        return [text] if text else []
+    if isinstance(value, list):
+        out: list[str] = []
+        for item in value:
+            if item is None:
+                continue
+            if isinstance(item, str):
+                if item.strip():
+                    out.append(item.strip())
+            elif isinstance(item, (dict, list)):
+                out.append(json.dumps(item, ensure_ascii=False))
+            else:
+                out.append(str(item))
+        return out
+    if isinstance(value, dict):
+        return [json.dumps(value, ensure_ascii=False)]
+    return []
+
+
+def parse_structured_result(text: str) -> dict:
+    """Extract the last JSON object (fenced or whole text) from a subagent reply."""
+    raw = str(text or "")
+    candidates: list[str] = []
+    for match in re.finditer(r"```(?:json)?\s*\n?(.*?)```", raw, re.S | re.I):
+        candidates.append(match.group(1).strip())
+    stripped = raw.strip()
+    if stripped.startswith("{") and stripped.endswith("}"):
+        candidates.append(stripped)
+    seen_keys = ("summary", "files", "files_touched", "changed_files", *_STRUCTURED_LIST_KEYS)
+    for candidate in reversed(candidates):
+        try:
+            data = json.loads(candidate)
+        except (ValueError, TypeError):
+            continue
+        if isinstance(data, dict) and any(key in data for key in seen_keys):
+            return data
+    return {}
+
+
+def strip_structured_blocks(text: str) -> str:
+    return re.sub(r"```(?:json)?\s*\n?.*?```", "", str(text or ""), flags=re.S | re.I).strip()
+
+
 @dataclass
 class SubagentResult:
     id: str = ""
     status: str = "completed"
     summary: str = ""
     session_id: str = ""
+    files: list[str] = field(default_factory=list)
+    decisions: list[str] = field(default_factory=list)
+    todos: list[str] = field(default_factory=list)
+    verification: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "status": self.status, "summary": self.summary,
+                "session_id": self.session_id, "files": list(self.files),
+                "decisions": list(self.decisions), "todos": list(self.todos),
+                "verification": list(self.verification)}
 
 
 class BackgroundHandle:
@@ -169,6 +237,7 @@ class SubagentManager:
         for section in default_sections(cwd=str(child.cwd), model=model):
             builder.add(section.name, section.content, section.priority)
         builder.add("subagent_role", ROLE_PERSONAS.get(role, ROLE_PERSONAS["worker"]), priority=25)
+        builder.add("subagent_result_contract", _RESULT_CONTRACT, priority=26)
 
         loop = AgentLoop(child_kernel, provider, child.pipeline, child.tool_ctx, builder,
                          config=dict(child.config), hooks=None,
@@ -213,11 +282,21 @@ class SubagentManager:
             status = "timeout"
         if hooks is not None:
             hooks.run("subagent_stop", {"goal": goal, "role": role, "status": status})
-        result = SubagentResult(id=session.session_id, status=status, summary=summary,
-                                session_id=session.session_id)
+        parsed = parse_structured_result(summary)
+        clean_summary = str(parsed.get("summary") or "").strip()
+        if not clean_summary:
+            clean_summary = strip_structured_blocks(summary) if parsed else summary
+        files = _clean_list(parsed.get("files") or parsed.get("files_touched")
+                            or parsed.get("changed_files"))
+        result = SubagentResult(
+            id=session.session_id, status=status, summary=clean_summary,
+            session_id=session.session_id, files=files,
+            decisions=_clean_list(parsed.get("decisions")),
+            todos=_clean_list(parsed.get("todos")),
+            verification=_clean_list(parsed.get("verification") or parsed.get("checks")))
         self._append_ledger({"id": result.id, "goal": goal, "role": role, "depth": self.depth + 1,
                              "parent_session_id": parent_id, "session_id": session.session_id,
-                             "status": result.status})
+                             "status": result.status, "files": len(result.files)})
         return result
 
     def spawn_async(self, spec: dict, parent_session_id: str | None = None) -> BackgroundHandle:
