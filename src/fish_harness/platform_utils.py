@@ -29,6 +29,27 @@ def is_windows(platform_name: str | None = None) -> bool:
     return name in ("nt", "windows", "win32")
 
 
+def remove_tree(path, attempts: int = 6, delay: float = 0.15) -> None:
+    """Remove a directory tree, retrying on transient Windows file locks."""
+    import gc
+    import shutil
+    import time
+
+    last: Exception | None = None
+    for attempt in range(max(1, attempts)):
+        try:
+            shutil.rmtree(path)
+            return
+        except FileNotFoundError:
+            return
+        except PermissionError as exc:
+            last = exc
+            gc.collect()
+            time.sleep(delay * (attempt + 1))
+    if last is not None:
+        raise last
+
+
 @contextlib.contextmanager
 def file_lock(path, blocking: bool = True):
     """Advisory machine-wide lock on a sidecar file.

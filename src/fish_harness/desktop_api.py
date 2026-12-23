@@ -1334,6 +1334,11 @@ def _profiles(console, home, query, method, segs, body):
         return 200, {"current": manager.current()}
     if len(segs) == 2 and method == "DELETE":
         try:
+            from . import runtime_cache
+            runtime_cache.evict_runtimes_under(console.home / "profiles" / segs[1])
+        except Exception:
+            pass
+        try:
             removed = manager.delete(segs[1], force=_bool(_first(query, "force"), False))
         except ValueError as exc:
             return 409, {"error": str(exc)}

@@ -112,6 +112,24 @@ class RuntimeCache:
         for runtime in items:
             self._dispose(runtime)
 
+    def evict_under(self, home_prefix) -> int:
+        """Dispose cached runtimes whose home lies under ``home_prefix``."""
+        import pathlib
+        target = os.path.normcase(str(pathlib.Path(str(home_prefix)).resolve()))
+        removed: list = []
+        with self._lock:
+            for key in list(self._items.keys()):
+                parts = str(key).split("|")
+                home = parts[1] if len(parts) > 1 else ""
+                if not home:
+                    continue
+                normalized = os.path.normcase(str(pathlib.Path(home).resolve()))
+                if normalized == target or normalized.startswith(target + os.sep):
+                    removed.append(self._items.pop(key)[0])
+        for runtime in removed:
+            self._dispose(runtime)
+        return len(removed)
+
 
 _RUNTIMES = RuntimeCache()
 
@@ -157,3 +175,7 @@ def get_runtime(*, session_id: str, home, cwd, cfg: dict, agent: str | None = No
 
 def clear_runtime_cache() -> None:
     _RUNTIMES.clear()
+
+
+def evict_runtimes_under(home_prefix) -> int:
+    return _RUNTIMES.evict_under(home_prefix)

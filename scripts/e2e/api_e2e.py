@@ -274,8 +274,10 @@ def t_cron_templates_logs():
     assert 'R34_LOG_OK' in detail['output'] and detail['exit_code'] == 0, detail
     assert post(f'/cron/{script_job["id"]}/pause')['state'] == 'paused'
     assert post(f'/cron/{script_job["id"]}/resume')['state'] == 'scheduled'
+    fail_script = ('echo R34_BOOM 1>&2 & exit /b 7' if sys.platform == 'win32'
+                   else 'echo R34_BOOM >&2; exit 7')
     fail_job = post('/cron', {'name': 'API失败任务', 'schedule': 'every 1h',
-                              'script': 'echo R34_BOOM >&2; exit 7'}, expect=201)
+                              'script': fail_script}, expect=201)
     fres = post(f'/cron/{fail_job["id"]}/run')
     assert fres['status'] == 'error' and ('R34_BOOM' in ((fres.get('error') or '') + (fres.get('output') or '')) or 'code 7' in (fres.get('error') or '')), fres
     inbox = get('/inbox')

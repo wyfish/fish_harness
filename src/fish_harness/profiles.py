@@ -118,7 +118,8 @@ class ProfileManager:
         path = self._path(name)
         if not path.exists():
             return False
-        shutil.rmtree(path)
+        from .platform_utils import remove_tree
+        remove_tree(path)
         if was_active:
             self.active_file.unlink(missing_ok=True)
         return True
