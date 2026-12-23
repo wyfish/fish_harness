@@ -49,10 +49,9 @@ def _sessions(console, home, query, method, segs, body):
                                workspace_id=_first(query, "workspace"))
     if method == "POST" and len(segs) == 1:
         cfg = effective_config(console, home)
-        create_model = str(body.get("model") or "echo").strip()
-        create_provider = (str(body.get("provider")).strip() if body.get("provider") else None)
-        if create_provider:
-            create_provider = _validate_provider_choice(cfg, create_provider)
+        create_model = str(body.get("model") or cfg.get("model") or "echo").strip()
+        raw_provider = body.get("provider") or cfg.get("provider") or None
+        create_provider = (_validate_provider_choice(cfg, raw_provider) if raw_provider else None)
         create_effort = (_validate_reasoning(body.get("reasoning_effort"))
                          if body.get("reasoning_effort") is not None else None)
         workspace_id = body.get("workspace_id")

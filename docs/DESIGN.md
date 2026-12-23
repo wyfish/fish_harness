@@ -828,3 +828,10 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - broad except：328→6（带注释边界），其余改显式元组 + 策略测试。
 - i18n：zh-CN/en-US 字典 + useLocale + Settings 语言切换 + 侧栏对话接入 t()。
 - 测试 787。
+
+## v0.86 真实大模型 E2E 修复（r86）
+
+- staged 压缩摘要 prompt 增加按被压缩内容比例计算的长度预算（≤max_summary_chars、下限 300），保持 fail-closed。
+- POST /sessions 默认使用配置 model/provider；legacy "echo" 占位不再覆盖真实配置。
+- deepseek_scenarios_e2e compaction 步骤加长到 4 轮并断言 tokens 减少；新增 tests/test_r86_live_e2e.py。
+- 真模型 deepseek-flash 全链路 E2E 通过；离线 791 tests。

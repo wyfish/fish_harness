@@ -287,3 +287,19 @@ r80–r83 的完整记录（核心审计修复、ROI 加固、项目级 skills �
 - broad except 收窄：全仓 `except Exception` 328 → 6 处（均带 `# isolation/boundary/defensive/noqa` 理由注释）；369 处改为显式元组（OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RuntimeError, ImportError, TimeoutError, LookupError, UnicodeError, ArithmeticError；含 subprocess 的模块追加 `subprocess.SubprocessError`，apply_patch 回滚含 `PatchError`）；新增策略测试：宽泛 except ≤10 且必须带注释，全部源文件可编译。
 - i18n 基础：新增 `apps/desktop/src/i18n.ts`（zh-CN/en-US 字典、`translate`/`t`/`setLocale`/`getLocale`/`localeParityGaps`，key 对齐）与 `useLocale.ts` 响应式 hook；设置 → 外观与键位新增语言切换（持久化 `fish.locale`，同步 `<html lang>`）；右侧栏与侧栏对话全部接入 `t()`（默认仍简体中文，英文覆盖核心面板）；英文仅覆盖核心面板，其余页面仍中文，后续按页补齐。
 - 测试：`tests/test_r85_execution.py`（7 项：拆分模块可达/入口行数/契约标记/except 策略/侧栏流式与取消/i18n）；新增 vitest `i18n.test.ts` 与 `sideChat.test.ts`；全量 787 tests OK；E2E 18/15/8；eval_gate / prompt_eval / supply_chain --check 通过；release --check ok；桌面 typecheck + vitest 36 + smoke 通过。
+
+## r86 — 真实大模型完整 E2E 验证与两处修复
+
+使用真实 DeepSeek（`deepseek-flash`，key 仅从 `~/.fish_harness/.env`/环境读取，不打印）跑完整链路，暴露并修复两处会在真实使用中触发的缺陷：
+
+- 修复 1（上下文压缩）：`staged_compact` 摘要 prompt 未带长度预算，真实模型按 8 段模板输出 3.5k+ 字符摘要，短会话被 `summary_not_smaller` 拒绝、长会话撞 `max_summary_chars=6000` 被 `summary_truncated` 拒绝。现 `summarize_older_detailed` 接受 `prompt_char_budget`，`staged_compact` 按被压缩区字符数的 45%（下限 300、上限 `max_summary_chars`）给出明确 "Length budget: keep the ENTIRE summary under N characters" 指示（仍保持 fail-closed：超限/摘要不小于原文照样拒绝）。
+- 修复 2（会话默认模型）：`POST /sessions` 未传 model 时硬编码写入 `model="echo"`，且 `_apply_session_overrides` 让历史 `echo` 占位覆盖真实配置，导致真实 provider 下新建会话/侧栏对话把 `echo` 发给 DeepSeek 报 HTTP 400。现默认沿用配置的 model/provider；`_apply_session_overrides` 在配置为真实模型时忽略 legacy `echo` 占位（echo 配置的离线/测试场景不受影响）。
+- 测试脚本：`deepseek_scenarios_e2e.py` 的 compaction 步骤改为 4 轮对话并严格断言 `ok=true`、`tokens_after < tokens_before`（短会话 fail-closed 已在注释中说明）；新增 `tests/test_r86_live_e2e.py`（4 项：长度预算 prompt、预算受 max_summary_chars 约束、会话默认模型、echo 占位不覆盖真实配置）。
+
+真实模型 E2E 结果（全部通过）：
+- `scripts/e2e/deepseek_e2e.py`：真实工具调用写文件 `DEEPSEEK_REAL_E2E_OK` + 认证 `/api/v1/chat` 回复 `DEEPSEEK_HTTP_OK`。
+- `scripts/e2e/deepseek_scenarios_e2e.py`：SSE 流式、工具审批允许/拒绝、staged 压缩（1939→1306 tokens、24 条消息、count=1）、错误隔离恢复（错误模型后切回成功）、并发 HTTP 对话，6/6 通过。
+- 侧栏对话真实链路（临时探针，不入仓）：`/sessions/{id}/side` 建子会话 → SSE 流式返回 `SIDE_CHAT_STREAM_OK`（18 update 帧）→ 长文生成中途 `/runs/{id}/interrupt` 返回 200 且状态 `aborted`。
+- `scripts/token_meter_eval.py`：3 个真实用量用例通过，最大估算误差 9.3%（阈值 15%）。
+- `scripts/context_eval.py --live --rounds 2`：2 次压缩、pin 事实保留率 1.0、无退化摘要。
+- 离线回归：791 tests OK；CLI 18/18、API 15/15、Core 8/8、backend smoke OK；eval_gate / prompt_eval / supply_chain / release --check 通过；桌面 typecheck + vitest 36 + smoke OK。

@@ -191,27 +191,43 @@ def main() -> int:
                 "status": snap.get("status"),
             }
 
-            # 3) compaction
+            # 3) compaction (needs a multi-turn history long enough for a
+            # staged summary to be smaller than the compacted range; a short
+            # 2-turn chat is correctly rejected fail-closed as summary_not_smaller)
             sid = new_session()
-            code, one = req("POST", f"/sessions/{sid}/chat", {
-                "text": "请用约 250 字中文介绍 Fish Harness 的定位、核心模块和桌面端能力，不要使用列表。"})
-            code2, two = req("POST", f"/sessions/{sid}/chat", {
-                "text": "请继续用约 250 字中文说明 Fish Harness 的安全边界、测试策略和目前仍待验证的发布事项。"})
+            comp_prompts = [
+                "请用约 250 字中文介绍 Fish Harness 的定位、核心模块和桌面端能力，不要使用列表。",
+                "请继续用约 250 字中文说明 Fish Harness 的安全边界、测试策略和目前仍待验证的发布事项。",
+                "请用约 250 字中文说明 Fish Harness 的上下文压缩、记忆、技能与插件机制。",
+                "请用约 250 字中文说明 Fish Harness 的可观测性、成本治理与错误分类设计。",
+            ]
+            prior_replies = []
+            chat_codes = []
+            for prompt in comp_prompts:
+                code_one, one = req("POST", f"/sessions/{sid}/chat", {"text": prompt})
+                chat_codes.append(code_one)
+                prior_replies.append(str(one.get("reply") or "")[:40])
             code3, comp = req("POST", f"/sessions/{sid}/compact",
                               {"instructions": "用一句话总结本次对话（中文）"})
             code4, summaries = req("GET", f"/sessions/{sid}/compaction")
             summary_text = str(comp.get("summary") or "").strip()
             result["steps"]["compaction"] = {
-                "ok": code3 == 200 and bool(summary_text) and "No prior context" not in summary_text
+                "ok": all(code == 200 for code in chat_codes) and code3 == 200
+                      and bool(comp.get("ok")) and bool(summary_text)
+                      and "No prior context" not in summary_text
                       and int(comp.get("summarized_messages") or 0) >= 1
+                      and comp.get("tokens_before") is not None
+                      and comp.get("tokens_after") is not None
+                      and int(comp.get("tokens_after")) < int(comp.get("tokens_before"))
                       and code4 == 200 and int(summaries.get("count") or 0) >= 1,
                 "engine": comp.get("engine"),
+                "reason": comp.get("reason"),
                 "summary_head": summary_text[:200],
                 "summarized_messages": comp.get("summarized_messages"),
                 "tokens_before": comp.get("tokens_before"),
                 "tokens_after": comp.get("tokens_after"),
                 "count": summaries.get("count"),
-                "prior_replies": [str(one.get("reply") or "")[:40], str(two.get("reply") or "")[:40]],
+                "prior_replies": prior_replies,
             }
 
             # 4) error isolation + recovery (invalid model -> valid model)

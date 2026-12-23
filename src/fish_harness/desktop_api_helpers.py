@@ -229,10 +229,16 @@ def _validate_reasoning(value) -> str:
 def _apply_session_overrides(cfg: dict, row: dict | None) -> dict:
     merged = dict(cfg or {})
     if row:
-        if row.get("model"):
-            merged["model"] = row["model"]
-        if row.get("provider"):
-            merged["provider"] = row["provider"]
+        # "echo" is the legacy placeholder stored when a session was created
+        # without an explicit model; never let it override a real configured model.
+        row_model = str(row.get("model") or "").strip()
+        configured_model = str(merged.get("model") or "").strip()
+        if row_model and not (row_model == "echo" and configured_model not in ("", "echo")):
+            merged["model"] = row_model
+        row_provider = str(row.get("provider") or "").strip()
+        configured_provider = str(merged.get("provider") or "").strip()
+        if row_provider and not (row_provider == "echo" and configured_provider not in ("", "echo")):
+            merged["provider"] = row_provider
         if row.get("reasoning_effort") is not None:
             merged["reasoning_effort"] = row.get("reasoning_effort") or ""
     return merged

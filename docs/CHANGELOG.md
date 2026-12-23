@@ -745,3 +745,9 @@ See `docs/HERMES_STUDY.md` for the full Hermes source survey and the mapping tab
 - broad except 328→6（全部注释边界）；369 处显式元组；策略测试。
 - i18n.ts + useLocale.ts + Settings 语言切换 + 侧栏对话接入。
 - 787 tests OK；E2E 18/15/8；eval_gate/prompt_eval/supply_chain 通过；vitest 36；smoke OK。
+
+## r86 — 真实大模型完整 E2E 验证与两处修复
+
+- 修复 staged 压缩长度预算（prompt_char_budget）避免 summary_not_smaller / summary_truncated；保持 fail-closed。
+- 修复 POST /sessions 默认 echo 模型 + 会话覆盖保护，侧栏对话真实模型可用。
+- 真模型 E2E 全绿：deepseek_e2e、6 场景、侧栏流式+中断、token meter 9.3%、context live 2 轮；离线 791 tests。

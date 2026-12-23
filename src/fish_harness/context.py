@@ -890,11 +890,21 @@ def summarize_older_detailed(older, provider=None, instructions: str = "",
                              send_tools: bool = False,
                              required_sections=None, schema_strict: bool = False,
                              strip_tool_markers: bool = False,
-                             cancel_event=None, prompt_instructions: str | None = None) -> SummaryOutcome:
+                             cancel_event=None, prompt_instructions: str | None = None,
+                             prompt_char_budget: int = 0) -> SummaryOutcome:
     """Summarize older history with telemetry, typed input and route resilience."""
     outcome = SummaryOutcome()
     summary = ""
     build_instructions = instructions if prompt_instructions is None else prompt_instructions
+    budget = int(prompt_char_budget or max_summary_chars or 0)
+    if budget > 0:
+        target = max(120, int(budget * 0.75))
+        build_instructions = (
+            (build_instructions + "\n" if build_instructions else "")
+            + f"Length budget: keep the ENTIRE summary under {budget} characters "
+              f"(aim for about {target}). Omit empty headings and shorten quotes if needed "
+              "to stay within this budget."
+        )
     if cancel_event is not None and cancel_event.is_set():
         outcome.cancelled = True
         return outcome
@@ -1085,6 +1095,13 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
             summary_instructions = (summary_instructions + "\n\n"
                                     "Preserve these pinned constraints and acceptance criteria verbatim "
                                     "in the summary:\n" + lines).strip()
+    older_chars = sum(len(str(m.content or "")) + sum(
+        len(str(getattr(call, "arguments", "") or "")) for call in (m.tool_calls or []))
+        for m in pruned_older)
+    prompt_budget = int(policy.max_summary_chars or 0)
+    if older_chars > 0:
+        proportional = max(300, int(older_chars * 0.45))
+        prompt_budget = min(prompt_budget, proportional) if prompt_budget else proportional
     summary_outcome = summarize_older_detailed(
         pruned_older, provider=provider, instructions=instructions,
         prompt_instructions=summary_instructions,
@@ -1096,7 +1113,7 @@ def staged_compact(messages, provider=None, policy: ContextPolicy | None = None,
         required_sections=policy.summary_required_sections or [],
         schema_strict=policy.summary_schema_required,
         strip_tool_markers=policy.summary_schema_required,
-        cancel_event=cancel_event)
+        cancel_event=cancel_event, prompt_char_budget=prompt_budget)
     if summary_outcome.cancelled:
         return CompactionOutcome(summary="", tail=tail, summarized_messages=0,
                                  pruned_tool_results=pruned, tokens_before=tokens_before,
