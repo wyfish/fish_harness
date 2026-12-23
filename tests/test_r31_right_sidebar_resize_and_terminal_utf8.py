@@ -27,6 +27,7 @@ def _guarded(fn):
     return wrapper
 
 
+@unittest.skipIf(sys.platform == "win32", "PTY terminals require POSIX")
 class TerminalTextUtf8Tests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

@@ -8,21 +8,21 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
-ROOT = pathlib.Path('/Users/yuwang/fish_harness')
-FISH = str(ROOT / 'fish')
-BASE = pathlib.Path('/tmp/fish_e2e_cli_r34')
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+CLI = [sys.executable, '-B', '-m', 'fish_harness.cli']
+BASE = pathlib.Path(tempfile.mkdtemp(prefix='fish_e2e_cli_'))
 HOME = BASE / 'home'
 WORK = BASE / 'work'
-if BASE.exists():
-    shutil.rmtree(BASE)
 HOME.mkdir(parents=True)
 WORK.mkdir(parents=True)
 (ROOT / 'tests' / 'fixtures').resolve()
 
 ENV = dict(os.environ)
 ENV['FISH_HARNESS_HOME'] = str(HOME)
+ENV['PYTHONPATH'] = str(ROOT / 'src') + (os.pathsep + ENV['PYTHONPATH'] if ENV.get('PYTHONPATH') else '')
 ENV.pop('FISH_PROFILE', None)
 ENV.pop('FISH_CONSOLE_TOKEN', None)
 
@@ -38,7 +38,7 @@ def run(args, input_text=None, cwd=None, expect=0, env_extra=None, timeout=60):
     env = dict(ENV)
     if env_extra:
         env.update(env_extra)
-    proc = subprocess.run([FISH] + list(args), input=input_text, cwd=str(cwd or WORK), env=env,
+    proc = subprocess.run(CLI + list(args), input=input_text, cwd=str(cwd or WORK), env=env,
                           capture_output=True, text=True, timeout=timeout)
     if expect is not None and proc.returncode != expect:
         raise AssertionError(f"cmd={' '.join(args)} rc={proc.returncode} expect={expect}\nSTDOUT={proc.stdout[-1500:]}\nSTDERR={proc.stderr[-1500:]}")
@@ -106,7 +106,7 @@ def t_repl():
 
 def t_app_server():
     env = dict(ENV)
-    proc = subprocess.Popen([FISH, 'app-server', '--provider', 'echo', '--cwd', str(WORK)], cwd=str(WORK),
+    proc = subprocess.Popen(CLI + ['app-server', '--provider', 'echo', '--cwd', str(WORK)], cwd=str(WORK),
                             env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             text=True, bufsize=1)
     try:
@@ -370,9 +370,13 @@ def t_mcp():
 
 
 def t_cron():
-    script = BASE / 'cron_job.sh'
-    script.write_text('#!/bin/sh\necho cron-e2e-ok\n')
-    script.chmod(0o755)
+    if os.name == 'nt':
+        script = BASE / 'cron_job.cmd'
+        script.write_text('@echo cron-e2e-ok\r\n', encoding='utf-8')
+    else:
+        script = BASE / 'cron_job.sh'
+        script.write_text('#!/bin/sh\necho cron-e2e-ok\n')
+        script.chmod(0o755)
     p = run(['cron', 'add', '--name', 'e2e-cron', '--script', str(script), '--every', '1h', '--cwd', str(WORK), '--json'])
     job = json.loads(p.stdout)
     jid = job['id']
@@ -468,6 +472,6 @@ for name, fn in CHECKS:
         passed += 1
 report = {'passed': passed, 'total': len(CHECKS), 'results': RESULTS,
           'home': str(HOME), 'work': str(WORK)}
-pathlib.Path('/tmp/fish_e2e_cli.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
+pathlib.Path(tempfile.gettempdir(), 'fish_e2e_cli.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
 print(f"\nSUMMARY {passed}/{len(CHECKS)}")
 sys.exit(0 if passed == len(CHECKS) else 1)

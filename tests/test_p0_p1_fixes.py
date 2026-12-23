@@ -464,6 +464,7 @@ class SandboxFixTests(unittest.TestCase):
         profile = seatbelt_profile(SandboxPolicy(writable=[str(self.work)]))
         self.assertIn('(literal "/dev/null")', profile)
 
+    @unittest.skipIf(os.name == "nt", "POSIX shell redirection semantics")
     def test_shell_dev_null_under_sandbox_and_full_access_write(self):
         from fish_harness.builtin_tools import shell
         from fish_harness.permissions import PermissionEngine

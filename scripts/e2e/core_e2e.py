@@ -2,12 +2,14 @@
 """End-to-end core agent runtime checks: tools, permissions, approvals, compaction, subagents."""
 from __future__ import annotations
 
+import json
 import pathlib
 import shutil
 import sys
+import tempfile
 import traceback
 
-ROOT = pathlib.Path('/Users/yuwang/fish_harness')
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'src'))
 from fish_harness.agent import FishAgent, FishRuntime
 from fish_harness.config import load_config
@@ -15,9 +17,7 @@ from fish_harness.providers import MockProvider
 from fish_harness.subagents import SubagentManager
 from fish_harness.types import ToolCall
 
-BASE = pathlib.Path('/tmp/fish_e2e_core_r34')
-if BASE.exists():
-    shutil.rmtree(BASE)
+BASE = pathlib.Path(tempfile.mkdtemp(prefix='fish_e2e_core_'))
 HOME = BASE / 'home'
 WORK = BASE / 'work'
 HOME.mkdir(parents=True)
@@ -258,7 +258,7 @@ for name, fn in CHECKS:
     if check(name, fn):
         passed += 1
 import json
-pathlib.Path('/tmp/fish_e2e_core.json').write_text(json.dumps(
+pathlib.Path(tempfile.gettempdir(), 'fish_e2e_core.json').write_text(json.dumps(
     {'passed': passed, 'total': len(CHECKS), 'results': RESULTS}, ensure_ascii=False, indent=2))
 print(f'\nSUMMARY {passed}/{len(CHECKS)}')
 sys.exit(0 if passed == len(CHECKS) else 1)

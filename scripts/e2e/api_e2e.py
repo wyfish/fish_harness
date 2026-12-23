@@ -9,19 +9,18 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
 
-ROOT = pathlib.Path('/Users/yuwang/fish_harness')
-FISH = str(ROOT / 'fish')
-BASE = pathlib.Path('/tmp/fish_e2e_api_r34')
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+CLI = [sys.executable, '-B', '-m', 'fish_harness.cli']
+BASE = pathlib.Path(tempfile.mkdtemp(prefix='fish_e2e_api_'))
 HOME = BASE / 'home'
 WORK = BASE / 'work'
-if BASE.exists():
-    shutil.rmtree(BASE)
 HOME.mkdir(parents=True)
 WORK.mkdir(parents=True)
 (WORK / 'docs').mkdir()
@@ -38,10 +37,11 @@ WORK.mkdir(parents=True)
 ENV = dict(os.environ)
 ENV['FISH_HARNESS_HOME'] = str(HOME)
 ENV['FISH_CONSOLE_TOKEN'] = 'e2e-token-r43'
+ENV['PYTHONPATH'] = str(ROOT / 'src') + (os.pathsep + ENV['PYTHONPATH'] if ENV.get('PYTHONPATH') else '')
 TOKEN = ENV['FISH_CONSOLE_TOKEN']
 ENV.pop('FISH_PROFILE', None)
-proc = subprocess.Popen([FISH, 'desktop-backend', '--home', str(HOME), '--cwd', str(WORK),
-                         '--port', '0', '--provider', 'echo', '--model', 'echo'],
+proc = subprocess.Popen(CLI + ['desktop-backend', '--home', str(HOME), '--cwd', str(WORK),
+                               '--port', '0', '--provider', 'echo', '--model', 'echo'],
                         cwd=str(WORK), env=ENV, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 port = None
 line = ''
@@ -528,13 +528,17 @@ CHECKS = [
     ('web_console', t_web_console),
 ]
 
+if sys.platform == 'win32':
+    # ConPTY terminals are intentionally unsupported on Windows.
+    CHECKS = [(name, fn) for name, fn in CHECKS if name != 'terminals']
+
 passed = 0
 for name, fn in CHECKS:
     if check(name, fn):
         passed += 1
 report = {'passed': passed, 'total': len(CHECKS), 'results': RESULTS, 'port': port,
           'home': str(HOME), 'work': str(WORK)}
-pathlib.Path('/tmp/fish_e2e_api.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
+pathlib.Path(tempfile.gettempdir(), 'fish_e2e_api.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
 print(f'\nSUMMARY {passed}/{len(CHECKS)}')
 try:
     proc.terminate()

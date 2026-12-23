@@ -473,7 +473,8 @@ class SecurityFixTests(unittest.TestCase):
         from fish_harness.mcp import McpClient, McpError
         os.environ["FISH_TEST_SECRET_ENV"] = "top-secret"
         try:
-            client = McpClient("probe", "/bin/sh", args=["-c", "sleep 5"], timeout=0.2)
+            client = McpClient("probe", sys.executable,
+                               args=["-c", "import time; time.sleep(5)"], timeout=0.2)
             env = client._minimal_env()
             self.assertNotIn("FISH_TEST_SECRET_ENV", env)
             self.assertIn("PATH", env)
