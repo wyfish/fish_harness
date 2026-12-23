@@ -7,7 +7,7 @@ import re
 import subprocess
 
 from .patch import apply_patch
-from .permissions import SENSITIVE_WRITE_DIRS
+from .permissions import SENSITIVE_WRITE_DIRS, is_sensitive_path
 from .platform_utils import is_windows, run_shell, shell_argv
 from .sandbox import SandboxPolicy, build_sandbox_command, sandbox_available
 from .tools import ToolRegistry
@@ -22,8 +22,19 @@ def _resolve(tc, path: str) -> pathlib.Path:
     return candidate.resolve()
 
 
+def _check_readable(tc, target: pathlib.Path) -> None:
+    permissions = getattr(tc, "permissions", None)
+    if permissions is not None:
+        verdict = permissions.check_path(str(target), write=False)
+        if verdict.action != "allow":
+            raise PermissionError(verdict.reason or "path denied")
+    elif is_sensitive_path(target):
+        raise PermissionError(f"sensitive path: {target}")
+
+
 def read_file(tc, args):
     target = _resolve(tc, args["path"])
+    _check_readable(tc, target)
     text = target.read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
     start = int(args.get("start_line") or 1)
@@ -130,6 +141,7 @@ def grep_tool(tc, args):
     if not base.is_absolute():
         base = root / base
     base = base.resolve()
+    _check_readable(tc, base)
     if base.is_file():
         files = [base]
     elif base.is_dir():
@@ -145,6 +157,8 @@ def grep_tool(tc, args):
         raise ValueError(f"invalid regex: {exc}")
     hits = []
     for path in files:
+        if is_sensitive_path(path):
+            continue
         try:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):

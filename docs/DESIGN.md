@@ -780,3 +780,15 @@ webui.py        ConsoleServer：单页 HTML + JSON API + chat
 - 桌面：`streamRunEvents` 客户端按 seq 合并增量帧；运行中输入改为 steer；`/cancel|/interrupt|/stop` 在输入框直接生效。
 - 测试：`tests/test_r80_audit_fixes.py` 17 项；全量 722 tests OK；E2E/E2E 桌面 smoke 全绿。
 - r80 补丁：Anthropic base_url 缺路径时自动补 /v1；tool_result 事件带 duration_ms；turn job 记录 trace_id 且 journal 只写持久事件（delta 仅内存供 SSE）；legacy /api/chat 与 /compact 使用跨进程 turn lock + runtime_cache；app_server thread/resume 复用活跃线程；`context_degraded_fallback_on_overflow` 可选开启溢出降级摘要；`injected_plan_max_chars` 限制 plan/goal 注入；Feishu 入站配置 encrypt_key 时校验 X-Lark-Signature 并显式拒绝加密体。测试 724。
+
+## v0.81 ROI 八项（r81）
+
+- 记忆：`MemoryStore.apply` 全程 file lock（并发不丢条目）；记忆/元数据 0600 + 唯一临时文件；分隔符 `\n§\n` 转义防伪造条目。
+- SQLite：`configure_sqlite()` 对 sessions.db / projects.db / executions.db 启用 WAL + busy_timeout=5000 + synchronous=NORMAL。
+- MCP：默认 trust 由 full 改为 prompt（需审批），未知值 fail-closed 为 prompt。
+- Guardian/规则：安全命令按整词匹配（`ls` 不再放行 `lsof`），拒绝重定向与 `find -exec/-delete`；规则 pattern 需精确或边界匹配（目录前缀以 `/` 结尾）。
+- 敏感路径：`is_sensitive_path` 覆盖 `/etc/shadow|gshadow|sudoers`（含 /private 别名）与任意层级的敏感目录；read_file/grep 同等检查并跳过敏感文件。
+- Prompt 快照：每次实际构建/重建 hash 变化即记录（压缩重建、goal/plan 变化），不再只在回合开始。
+- Plan/goal：按文件 mtime+size 缓存（步内 prompt 稳定），两者共用 `injected_plan_max_chars` 预算。
+- Benchmark：`scripts/external_bench.py` + 5 个外部风格任务数据集，`external_baseline.json`（deepseek-flash 1.0，阈值 0.8）纳入 eval_gate（存在性、数据 hash、pass@1）；Electron smoke 新增真实流式 run + SSE 帧消费断言。
+- 测试：`tests/test_r81_roi.py` 13 项；全量 737 测试通过。

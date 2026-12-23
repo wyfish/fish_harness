@@ -461,6 +461,10 @@ class AgentLoop:
     def build_messages(self, thread) -> list[dict]:
         history = thread.log.messages() if getattr(thread, "log", None) is not None else []
         system = self.prompt_builder.render(self.variables)
+        try:
+            self._maybe_record_prompt_snapshot(thread, system)
+        except Exception:
+            pass
         messages = [{"role": "system", "content": system}]
         messages.extend(message.to_dict() for message in history)
         try:
@@ -553,8 +557,21 @@ class AgentLoop:
             self._persist_usage(thread)
         return updated
 
-    def _record_prompt_snapshot(self, thread) -> dict:
-        rendered = self.prompt_builder.render(self.variables)
+    def _maybe_record_prompt_snapshot(self, thread, rendered: str) -> dict | None:
+        import hashlib
+        sha = hashlib.sha256(rendered.encode("utf-8")).hexdigest()
+        if getattr(thread, "_last_prompt_sha", "") == sha:
+            return None
+        result = self._record_prompt_snapshot(thread, rendered=rendered)
+        try:
+            setattr(thread, "_last_prompt_sha", sha)
+        except Exception:
+            pass
+        return result
+
+    def _record_prompt_snapshot(self, thread, rendered: str | None = None) -> dict:
+        if rendered is None:
+            rendered = self.prompt_builder.render(self.variables)
         import hashlib
         import json as _json
         from .prompt import resolve_variables
@@ -621,6 +638,10 @@ class AgentLoop:
             "prompt_built", rendered_sha256=sha, template_versions=versions,
             snapshot=snapshot_path, chars=len(rendered),
             section_names=[item["name"] for item in sections])
+        try:
+            setattr(thread, "_last_prompt_sha", sha)
+        except Exception:
+            pass
         return {"sha256": sha, "snapshot": snapshot_path, "versions": versions,
                 "event": event.seq if event is not None else 0}
 

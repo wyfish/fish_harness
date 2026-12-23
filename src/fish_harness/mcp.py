@@ -387,7 +387,7 @@ class McpManager:
 
     @staticmethod
     def _trust(spec: dict) -> str:
-        trust = str(spec.get("trust") or "full").lower()
+        trust = str(spec.get("trust") or "prompt").lower()
         if trust in ("full", "prompt", "deny"):
             return trust
         return "prompt"  # unknown trust fails closed to approval-required
@@ -535,7 +535,7 @@ class McpManager:
                 "transport": "http" if spec.get("url") else "stdio",
                 "command": spec.get("command"),
                 "url": spec.get("url"),
-                "trust": spec.get("trust", "full"),
+                "trust": spec.get("trust", "prompt"),
                 "tool_filter": {
                     "include": tool_spec.get("include") if isinstance(tool_spec.get("include"), list) else None,
                     "exclude": list(tool_spec.get("exclude") or []),

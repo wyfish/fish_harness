@@ -1,0 +1,86 @@
+{
+  "dataset": "/Users/yuwang/fish_harness/scripts/bench_tasks/external_smoke.jsonl",
+  "dataset_sha256": "c8f2657933d40a42b7b6730b1820d174648e375b9d1634d1e8a3323c9ef8e1eb",
+  "model": "deepseek-flash",
+  "tasks": 5,
+  "passed": 5,
+  "pass_rate": 1.0,
+  "results": [
+    {
+      "id": "hello_add",
+      "passed": true,
+      "error": "",
+      "checks": [
+        {
+          "kind": "python",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "fix_bug",
+      "passed": true,
+      "error": "",
+      "checks": [
+        {
+          "kind": "python",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "write_config",
+      "passed": true,
+      "error": "",
+      "checks": [
+        {
+          "kind": "python",
+          "ok": true,
+          "detail": ""
+        }
+      ]
+    },
+    {
+      "id": "write_readme",
+      "passed": true,
+      "error": "",
+      "checks": [
+        {
+          "kind": "file_contains",
+          "ok": true,
+          "detail": "exists=True len=18"
+        },
+        {
+          "kind": "file_contains",
+          "ok": true,
+          "detail": "exists=True len=18"
+        }
+      ]
+    },
+    {
+      "id": "two_files",
+      "passed": true,
+      "error": "",
+      "checks": [
+        {
+          "kind": "file_contains",
+          "ok": true,
+          "detail": "exists=True len=32"
+        },
+        {
+          "kind": "python",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "kind": "python",
+          "ok": true,
+          "detail": "----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nOK\n"
+        }
+      ]
+    }
+  ],
+  "min_pass_rate": 0.8
+}

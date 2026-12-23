@@ -36,6 +36,7 @@ SENSITIVE_SHELL_MARKERS = (".ssh", ".aws", ".gnupg", ".fish_harness", ".hermes",
                            "authorized_keys", "/etc/shadow", "/etc/sudoers",
                            "app_credentials.json", "messaging_credentials.json",
                            "credentials.json", "secrets.json", ".env", ".netrc")
+GLOBAL_SENSITIVE_PATHS = ("/etc/shadow", "/etc/gshadow", "/etc/sudoers")
 
 _MUTATING_SHELL_WORDS = (
     "rm", "rmdir", "mv", "cp", "mkdir", "touch", "chmod", "chown", "ln", "tee",
@@ -107,14 +108,23 @@ def is_sensitive_path(target: pathlib.Path, home: pathlib.Path | None = None) ->
         resolved = target.resolve()
     except OSError:
         resolved = target
+    for candidate in (str(target), str(resolved)):
+        normalized = candidate[8:] if candidate.startswith("/private/") else candidate
+        if any(normalized == marker or normalized.startswith(marker + "/")
+               for marker in GLOBAL_SENSITIVE_PATHS):
+            return True
+    # Any component matching a sensitive dir (not only under $HOME) so file
+    # tools agree with the shell guard (e.g. /home/other/.ssh/config).
+    if any(part in SENSITIVE_WRITE_DIRS for part in resolved.parts):
+        return True
+    if _name_sensitive(resolved.name):
+        return True
     try:
         rel = resolved.relative_to(home)
     except ValueError:
-        return _name_sensitive(resolved.name)
+        return False
     parts = rel.parts
-    if parts and parts[0] in SENSITIVE_WRITE_DIRS:
-        return True
-    return _name_sensitive(resolved.name)
+    return bool(parts and parts[0] in SENSITIVE_WRITE_DIRS)
 
 
 def shell_looks_mutating(command: str) -> bool:
@@ -295,8 +305,9 @@ def patch_paths(patch_text: str) -> list[str]:
 class Guardian:
     """Fail-closed rule-based auto reviewer (Codex Guardian analogue)."""
 
-    SAFE_SHELL_PREFIXES = ("ls", "cat ", "echo", "pwd", "git status", "git diff", "git log",
-                           "pytest", "npm test", "rg ", "grep ", "find ")
+    SAFE_SHELL_COMMANDS = ("ls", "cat", "echo", "pwd", "pytest")
+    SAFE_SHELL_PREFIXES = ("git status", "git diff", "git log", "npm test",
+                           "rg ", "grep ", "find ")
 
     def review(self, tool: str, args: dict) -> Verdict:
         if tool == "shell":
@@ -305,11 +316,22 @@ class Guardian:
                 return Verdict("deny", "guardian: empty command")
             if re.search(r"(?:&&|\|\||[;\n|`]|\$\()", command):
                 return Verdict("deny", "guardian: compound shell command not auto-approved")
+            if re.search(r"(?:^|[^>])>{1,2}\s*(?!&?\d|/dev/null)", command):
+                return Verdict("deny", "guardian: shell redirection not auto-approved")
             deny, ask = shell_risk(command)
             if deny or ask:
                 return Verdict("deny", f"guardian: risky shell pattern '{(deny or ask)[0]}'")
-            if command.startswith(self.SAFE_SHELL_PREFIXES):
-                return Verdict("allow", "guardian: safe shell prefix")
+            first = command.split()[0]
+            if first == "find" and re.search(r"\s-(?:exec|execdir|delete|ok)\b", command):
+                return Verdict("deny", "guardian: find with side effects not auto-approved")
+            if first in self.SAFE_SHELL_COMMANDS:
+                return Verdict("allow", "guardian: safe shell command")
+            for prefix in self.SAFE_SHELL_PREFIXES:
+                if prefix.endswith(" "):
+                    if command.startswith(prefix):
+                        return Verdict("allow", "guardian: safe shell prefix")
+                elif command == prefix or command.startswith(prefix + " "):
+                    return Verdict("allow", "guardian: safe shell prefix")
             return Verdict("deny", "guardian: unrecognized shell command")
         if tool in {"read_file", "glob", "grep", "write_file", "edit_file", "apply_patch"}:
             return Verdict("allow", "guardian: known workspace tool")
@@ -361,7 +383,12 @@ class PermissionEngine:
         if not pattern:
             return True
         target = str(args.get("command") or args.get("path") or "")
-        return fnmatch.fnmatchcase(target, str(pattern)) or target.startswith(str(pattern).rstrip("*"))
+        text = str(pattern)
+        if any(ch in text for ch in "*?["):
+            return fnmatch.fnmatchcase(target, text)
+        if text.endswith("/") or text.endswith(os.sep):
+            return target == text.rstrip("/") or target.startswith(text)
+        return target == text or target.startswith(text + " ")
 
     def _match_rules(self, tool: str, args: dict) -> Verdict | None:
         for action in ("deny", "ask", "allow"):

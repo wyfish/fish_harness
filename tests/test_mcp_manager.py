@@ -133,6 +133,7 @@ class McpManagerTests(unittest.TestCase):
         thread.start()
         from fish_harness.tools import ToolRegistry
         config = {"mcp_servers": {"remote": {"url": f"http://127.0.0.1:{port}/mcp",
+                                             "trust": "full",
                                              "headers": {"Authorization": "Bearer token-x"}}}}
         manager = mcp.McpManager(config, cwd=str(self.project))
         registry = ToolRegistry()

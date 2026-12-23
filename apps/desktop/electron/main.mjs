@@ -589,12 +589,56 @@ async function runSmoke() {
     })
     if (!chatResp.ok) throw new Error(`chat HTTP ${chatResp.status}`)
     const chat = await chatResp.json()
+    const streamSession = chat.session_id || ''
+    const streamStart = await fetch(`${info.baseUrl}/sessions/${streamSession}/chat/stream`, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'Electron stream smoke', provider: 'echo', model: 'echo' }),
+    })
+    if (!streamStart.ok) throw new Error(`stream start HTTP ${streamStart.status}`)
+    const started = await streamStart.json()
+    const streamResp = await fetch(`${info.baseUrl}/runs/${started.job_id}/stream?since=0`, { headers })
+    if (!streamResp.ok || !streamResp.body) throw new Error(`stream HTTP ${streamResp.status}`)
+    const reader = streamResp.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let updateFrames = 0
+    let doneFrame = ''
+    const streamDeadline = Date.now() + 20000
+    while (Date.now() < streamDeadline && !doneFrame) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let boundary = buffer.indexOf('\n\n')
+      while (boundary >= 0) {
+        const raw = buffer.slice(0, boundary)
+        buffer = buffer.slice(boundary + 2)
+        if (raw.startsWith('event: update')) updateFrames += 1
+        if (raw.startsWith('event: done')) doneFrame = raw
+        boundary = buffer.indexOf('\n\n')
+      }
+    }
+    try { await reader.cancel() } catch (_) { /* already closed */ }
+    let doneData = {}
+    try { doneData = JSON.parse((doneFrame.split('\ndata: ')[1] || '{}').trim()) } catch (_) { doneData = {} }
+    const stream = {
+      job_id: started.job_id,
+      updates: updateFrames,
+      done: Boolean(doneFrame),
+      status: doneData.status || '',
+      reply: doneData.reply || '',
+      trace_id: doneData.trace_id || '',
+    }
+    if (!stream.done || stream.status !== 'completed' || !stream.reply) {
+      throw new Error('streaming smoke failed: ' + JSON.stringify(stream))
+    }
     const result = {
-      ok: Boolean(loaded && overview && chat.reply && settingsAudit && settingsAudit.hasMetrics),
+      ok: Boolean(loaded && overview && chat.reply && settingsAudit && settingsAudit.hasMetrics && stream.done),
       renderer_ready: loaded,
       version: overview.version,
       provider: overview.provider,
       chat: chat.reply,
+      stream,
       platform: process.platform,
       baseUrl: info.baseUrl,
       narrow,

@@ -8,6 +8,7 @@ import threading
 from datetime import datetime, timezone
 
 from .session import SessionStore
+from .platform_utils import configure_sqlite
 
 
 def _now() -> str:
@@ -22,6 +23,7 @@ class ConversationIndex:
         self.db_path = self.home / "sessions.db"
         self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
+        configure_sqlite(self._conn)
         self._lock = threading.RLock()
         self._init_schema()
 

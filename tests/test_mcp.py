@@ -30,7 +30,8 @@ class McpTests(unittest.TestCase):
     def test_manager_registers_prefixed_tools_and_pipeline_calls_them(self):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             root = pathlib.Path(tmp)
-            config = {"mcp_servers": {"fake": {"command": sys.executable, "args": [str(FIXTURE)]}}}
+            config = {"mcp_servers": {"fake": {"command": sys.executable, "args": [str(FIXTURE)],
+                                              "trust": "full"}}}
             manager = McpManager(config, cwd=root)
             registry = ToolRegistry()
             try:

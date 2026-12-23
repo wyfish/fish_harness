@@ -325,6 +325,8 @@ class Scheduler:
         self.db_path = self.home / "cron" / "executions.db"
         self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
+        from .platform_utils import configure_sqlite
+        configure_sqlite(self._conn)
         self._lock = threading.RLock()
         with self._lock:
             self._conn.execute(

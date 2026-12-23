@@ -85,8 +85,20 @@ def run_gate(baseline_path: pathlib.Path) -> dict:
               >= float(bench_cfg.get("min_pinned_fact_retention", 0.99)),
               f"pinned_fact_retention={horizon.get('pinned_fact_retention')}")
     passed = all(item["ok"] for item in checks)
+    external_result: dict = {}
+    ext_cfg = baseline.get("external_bench") or {}
+    if ext_cfg.get("require_baseline", True):
+        external = _load("fish_external_bench", ROOT / "scripts" / "external_bench.py")
+        external_result = external.gate_check(
+            ROOT / str(ext_cfg.get("dataset", "scripts/bench_tasks/external_smoke.jsonl")),
+            ROOT / str(ext_cfg.get("baseline", "scripts/external_baseline.json")),
+            min_pass_rate=ext_cfg.get("min_pass_rate"))
+        for item in external_result.get("checks", []):
+            check(item["name"], bool(item["ok"]), item.get("detail", ""))
+        passed = all(item["ok"] for item in checks)
     return {"passed": passed, "baseline": str(baseline_path),
-            "checks": checks, "context": context, "bench": bench_result}
+            "checks": checks, "context": context, "bench": bench_result,
+            "external": external_result}
 
 
 def main() -> int:

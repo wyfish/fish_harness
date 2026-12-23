@@ -22,6 +22,15 @@ SEP = "\n§\n"
 FILES = {"memory": "MEMORY.md", "user": "USER.md"}
 
 
+def _escape_entry(text: str) -> str:
+    """Escape a line-leading section sign so entry text can never forge SEP."""
+    return str(text).replace("\n§", "\n§§")
+
+
+def _unescape_entry(text: str) -> str:
+    return str(text).replace("\n§§", "\n§")
+
+
 def _safe_name(value: str) -> str:
     cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", str(value or "default")).strip("-.")
     return (cleaned or "default")[:80]
@@ -68,7 +77,7 @@ class MemoryStore:
     def _save_meta(self, meta: dict) -> None:
         path = self._meta_path()
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".json.tmp")
+        tmp = path.with_suffix(f".{os.getpid()}.json.tmp")
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -93,7 +102,7 @@ class MemoryStore:
             text = path.read_text(encoding="utf-8")
         except OSError:
             return []
-        return [entry for entry in text.split(SEP) if entry.strip()]
+        return [_unescape_entry(entry) for entry in text.split(SEP) if entry.strip()]
 
     def _active(self, target: str, meta: dict | None = None) -> list[str]:
         meta = self._load_meta() if meta is None else meta
@@ -135,7 +144,15 @@ class MemoryStore:
 
     def apply(self, target: str, operations: list[dict], *, source: str = "",
               session_id: str = "", ttl_days: float | None = None) -> dict:
+        from .platform_utils import file_lock
         self._path(target)  # validate target before mutating anything
+        self.dir.mkdir(parents=True, exist_ok=True)
+        with file_lock(self.dir / "memory.lock"):
+            return self._apply_locked(target, operations, source=source,
+                                      session_id=session_id, ttl_days=ttl_days)
+
+    def _apply_locked(self, target: str, operations: list[dict], *, source: str = "",
+                      session_id: str = "", ttl_days: float | None = None) -> dict:
         meta = self._load_meta()
         now = time.time()
         raw_entries = self._raw_entries(target)
@@ -210,16 +227,24 @@ class MemoryStore:
                     raise ValueError("remove old_text not found in memory")
             else:
                 raise ValueError(f"unknown memory action: {action}")
-        text = SEP.join(entries)
+        text = SEP.join(_escape_entry(entry) for entry in entries)
         limit = int(self.budgets.get(target, 0) or 0)
         if limit and len(text) > limit:
             raise MemoryBudgetError(
                 f"{target} memory full: {len(text)} > {limit} chars; remove or patch entries in the same batch")
         path = self._path(target)
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(path.suffix + ".tmp")
-        tmp.write_text(text, encoding="utf-8")
-        tmp.replace(path)
+        tmp = path.with_suffix(path.suffix + f".{os.getpid()}.tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(text)
+        finally:
+            try:
+                os.chmod(tmp, 0o600)
+            except OSError:
+                pass
+        os.replace(tmp, path)
         self._save_meta(meta)
         return {"target": target, "entries": text, "current_chars": len(text), "limit": limit}
 

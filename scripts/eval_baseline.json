@@ -15,5 +15,11 @@
     "require_compaction_passed": true,
     "min_recall_ledger_anchor": 0.99,
     "min_pinned_fact_retention": 0.99
+  },
+  "external_bench": {
+    "require_baseline": true,
+    "dataset": "scripts/bench_tasks/external_smoke.jsonl",
+    "baseline": "scripts/external_baseline.json",
+    "min_pass_rate": 0.8
   }
 }

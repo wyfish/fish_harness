@@ -29,6 +29,16 @@ def is_windows(platform_name: str | None = None) -> bool:
     return name in ("nt", "windows", "win32")
 
 
+def configure_sqlite(conn, busy_timeout_ms: int = 5000) -> None:
+    """Enable WAL + busy timeout so concurrent processes do not hit 'locked'."""
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute(f"PRAGMA busy_timeout={int(busy_timeout_ms)}")
+    except Exception:
+        pass
+
+
 def pid_alive(pid, *, platform_name: str | None = None, os_name: str | None = None) -> bool:
     """Cross-platform liveness probe for a PID.
 

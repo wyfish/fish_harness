@@ -1016,7 +1016,7 @@ def _mcp(console, home, query, method, segs, body):
         servers[str(name)] = entry
         settings.save_home_config(home, data)
         record("server_added", str(name), ok=True,
-               detail=f"{'http' if body.get('url') else 'stdio'} · trust={entry.get('trust', 'full')}")
+               detail=f"{'http' if body.get('url') else 'stdio'} · trust={entry.get('trust', 'prompt')}")
         return (201, {"name": name, "config": entry})
     if len(segs) == 2 and method == "DELETE":
         if servers.pop(segs[1], None) is None:
@@ -1632,6 +1632,7 @@ def run_event_stream(job_id: str, since: int = 0, home=None):
                 "status": snapshot.get("status"),
                 "reply": snapshot.get("reply") or "",
                 "error": snapshot.get("error") or "",
+                "trace_id": snapshot.get("trace_id") or "",
             }
             yield "event: done\ndata: " + json.dumps(done_payload, ensure_ascii=False) + "\n\n"
             break

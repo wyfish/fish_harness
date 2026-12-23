@@ -139,7 +139,7 @@ class McpToolsAndLogsTests(unittest.TestCase):
 
         store = McpLogStore(self.home)
         manager = McpManager({"mcp_servers": {"fake": {
-            "command": sys.executable, "args": [str(FIXTURE)]}}},
+            "command": sys.executable, "args": [str(FIXTURE)], "trust": "full"}}},
             cwd=self.work, log_store=store)
         registry = ToolRegistry()
         try:

@@ -955,3 +955,15 @@ docs/                     RESEARCH.md, HERMES_STUDY.md, DESIGN.md, REVIEW.md
 - Desktop: SSE event stream merges incremental frames client-side (streaming text no longer overwritten per frame); typing while busy steers instead of being dropped; `/cancel|/interrupt|/stop` handled in the desktop composer.
 - Tests: `tests/test_r80_audit_fixes.py` (17 tests); full suite 722 tests OK; E2E core 8/8, CLI 18/18, API 15/15; desktop typecheck + 28 vitest + smoke.
 - r80 follow-up: Anthropic base URLs without a path get `/v1` appended; tool_result events carry `duration_ms`; durable jobs persist `trace_id` and only journal persistent events (deltas stay in-memory for SSE); legacy `/api/chat` + `/compact` take the cross-process turn lock and share the runtime cache; app-server `thread/resume` reuses a live thread instead of spawning a duplicate; `context_degraded_fallback_on_overflow` opt-in lets overflow recovery use a deterministic digest; plan/goal prompt injection is capped by `injected_plan_max_chars`; Feishu inbound verifies `X-Lark-Signature` when `encrypt_key` is configured and rejects encrypted payloads explicitly. Tests: 724.
+
+## r81 — ROI 八项加固
+
+- Memory: `MemoryStore.apply` serialized with a file lock (concurrent sessions no longer lose entries); memory/meta files written 0600 with unique temp names; entry separator `\n§\n` escaped so content cannot forge entries.
+- SQLite: `configure_sqlite()` enables WAL + `busy_timeout=5000` + `synchronous=NORMAL` on sessions.db, projects.db and cron executions.db.
+- MCP trust: default trust is now `prompt` (approval-required) instead of `full`; unknown values fail closed to `prompt`.
+- Guardian: safe-command allowlist matches whole command tokens (no more `ls` matching `lsof`), rejects shell redirection and `find -exec/-delete`; permission rule patterns require exact token/dir-prefix boundaries.
+- Sensitive paths: `is_sensitive_path` now covers `/etc/shadow|gshadow|sudoers` (incl. macOS `/private` alias) and sensitive directory components anywhere; `read_file`/`grep` enforce the same checks and skip sensitive files.
+- Prompt snapshots: recorded on every actual prompt build when the rendered hash changes (after compaction rebuild, goal/plan change), not only at turn start.
+- Plan/goal: reads memoized by file mtime/size (stable prompt across steps) and share the `injected_plan_max_chars` budget.
+- Benchmarks: `scripts/external_bench.py` + `scripts/bench_tasks/external_smoke.jsonl` (5 tool-use tasks) with `scripts/external_baseline.json` (deepseek-flash pass@1 = 1.0, min 0.8); `eval_gate.py` verifies baseline presence, dataset hash and pass rate. Desktop Electron smoke now also starts a streaming run, consumes SSE `event: update`/`done` frames and asserts completion.
+- Tests: `tests/test_r81_roi.py` (13 tests); full suite 737 tests OK.

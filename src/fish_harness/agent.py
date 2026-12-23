@@ -57,6 +57,7 @@ class RuntimePromptBuilder:
         self.session_id = session_id
         self._builder = PromptBuilder()
         self._memory_snapshot = ""
+        self._state_cache: dict[str, dict] = {}
         self.rebuild(refresh_memory=False)
 
     def rebuild(self, refresh_memory: bool = True) -> None:
@@ -102,28 +103,44 @@ class RuntimePromptBuilder:
                         resolve=getattr(section, "resolve", True))
         self._builder = builder
 
+    def _read_state_cached(self, name: str, session_id: str) -> str:
+        """Read goal/plan text, memoized by file mtime+size to keep prompt stable."""
+        store = self.runtime.goal_store if name == "goal" else self.runtime.plan_store
+        try:
+            path = store.path(session_id)
+            stat = path.stat()
+            sig = (stat.st_mtime_ns, stat.st_size)
+        except Exception:
+            sig = None
+        cache = self._state_cache.setdefault(name, {})
+        if cache.get("session") == session_id and cache.get("sig") == sig:
+            return cache.get("text", "")
+        try:
+            text = store.read(session_id) or ""
+        except Exception:
+            text = ""
+        cache.update({"session": session_id, "sig": sig, "text": text})
+        return text
+
     def render(self, variables: dict) -> str:
         text = self._builder.render(variables or {})
         try:
             cap = int(self.runtime.config.get("injected_plan_max_chars", 4000) or 4000)
         except (TypeError, ValueError):
             cap = 4000
-        try:
-            goal_text = self.runtime.goal_store.read(self.session_id or "default")
-        except Exception:
-            goal_text = ""
+        remaining = max(0, cap)
+        session_id = self.session_id or "default"
+        goal_text = self._read_state_cached("goal", session_id)
         if goal_text:
-            if len(goal_text) > cap:
-                goal_text = goal_text[:cap] + "\n...[truncated]"
+            if len(goal_text) > remaining:
+                goal_text = goal_text[:remaining] + "\n...[truncated]"
+            remaining = max(0, remaining - len(goal_text))
             text = (text + "\n\n## Persistent goal and tasks (kept across compaction)\n"
                     + goal_text)
-        try:
-            plan_text = self.runtime.plan_store.read(self.session_id or "default")
-        except Exception:
-            plan_text = ""
-        if plan_text:
-            if len(plan_text) > cap:
-                plan_text = plan_text[:cap] + "\n...[truncated]"
+        plan_text = self._read_state_cached("plan", session_id)
+        if plan_text and remaining > 0:
+            if len(plan_text) > remaining:
+                plan_text = plan_text[:remaining] + "\n...[truncated]"
             text = (text + "\n\n## Structured plan (status/dependencies, kept across compaction)\n"
                     + plan_text)
         return text
