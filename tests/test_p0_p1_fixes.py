@@ -155,9 +155,9 @@ class WindowsCompatTests(unittest.TestCase):
         hooks = (SRC / "fish_harness" / "hooks.py").read_text(encoding="utf-8")
         scheduler = (SRC / "fish_harness" / "scheduler.py").read_text(encoding="utf-8")
         builtin = (SRC / "fish_harness" / "builtin_tools.py").read_text(encoding="utf-8")
-        self.assertIn("shell_argv", hooks)
-        self.assertIn("shell_argv", scheduler)
-        self.assertIn("shell_argv", builtin)
+        self.assertIn("run_shell", hooks)
+        self.assertIn("run_shell", scheduler)
+        self.assertIn("run_shell", builtin)
         self.assertNotIn('"/bin/sh", "-c"', hooks)
         self.assertNotIn('["/bin/sh", "-c"', scheduler)
 

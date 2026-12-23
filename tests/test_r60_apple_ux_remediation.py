@@ -12,7 +12,7 @@ ELECTRON = ROOT / "apps" / "desktop" / "electron"
 
 def _all_sources() -> dict[str, str]:
     files = list(SRC.rglob("*.tsx")) + list(SRC.rglob("*.ts"))
-    return {str(path.relative_to(SRC)): path.read_text(encoding="utf-8") for path in files}
+    return {path.relative_to(SRC).as_posix(): path.read_text(encoding="utf-8") for path in files}
 
 
 class AppleUxRemediationTests(unittest.TestCase):

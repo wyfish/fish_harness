@@ -15,7 +15,7 @@ import subprocess
 from dataclasses import dataclass, field
 
 from .kernel import Disposable
-from .platform_utils import shell_argv
+from .platform_utils import run_shell
 
 
 @dataclass
@@ -82,10 +82,10 @@ class HookRunner:
                 continue
             timeout = float(spec.get("timeout", 10))
             try:
-                proc = subprocess.run(shell_argv(str(spec["command"])),
-                                      input=json.dumps(data, ensure_ascii=False),
-                                      capture_output=True, text=True, timeout=timeout,
-                                      cwd=str(self.cwd))
+                proc = run_shell(str(spec["command"]),
+                                 input=json.dumps(data, ensure_ascii=False),
+                                 capture_output=True, text=True, timeout=timeout,
+                                 cwd=str(self.cwd))
             except Exception as exc:
                 reasons.append(f"hook error: {exc}")
                 continue

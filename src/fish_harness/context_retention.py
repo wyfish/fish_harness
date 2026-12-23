@@ -77,7 +77,7 @@ def prune_tree(root, *, keep_files: int = 0, max_age_seconds: float = 0.0,
     # Remove by age first.
     if max_age_seconds and max_age_seconds > 0:
         for mtime, size, path in list(files):
-            if now - mtime > max_age_seconds:
+            if now - mtime >= max_age_seconds:
                 try:
                     path.unlink()
                     removed.append(str(path))

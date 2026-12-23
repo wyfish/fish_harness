@@ -471,7 +471,7 @@ class PairingStore:
     @staticmethod
     def _prune_expired(pending: dict, now: float) -> dict:
         return {key: entry for key, entry in pending.items()
-                if float(entry.get("expires_at", 0)) >= now}
+                if float(entry.get("expires_at", 0)) > now}
 
     @staticmethod
     def _safe_platform(platform: str) -> str:

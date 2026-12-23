@@ -218,6 +218,7 @@ class RetentionSectionsAndPruningTests(unittest.TestCase):
             hits = search_archives(artifacts, "SECRET-MARKER", session_id="s1")
             self.assertEqual(len(hits), 1)
             self.assertEqual(hits[0]["name"], "read_file")
+            time.sleep(0.05)
             report = prune_tree(artifacts, keep_files=0, max_age_seconds=0.000001)
             self.assertGreaterEqual(report["removed"], 1)
 

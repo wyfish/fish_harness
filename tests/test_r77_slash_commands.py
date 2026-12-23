@@ -119,9 +119,11 @@ class CliReplSlashTests(unittest.TestCase):
         env = dict(os.environ, PYTHONPATH=str(SRC), FISH_HARNESS_HOME=str(self.home))
         result = subprocess.run(
             [sys.executable, "-m", "fish_harness.cli", "repl", "--provider", "echo", "--cwd", str(self.root)],
-            cwd=self.root, env=env, input=script, capture_output=True, text=True, timeout=120)
-        out = result.stdout
-        self.assertEqual(result.returncode, 0, result.stderr + out)
+            cwd=self.root, env=env, input=script, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            encoding="utf-8", errors="replace", timeout=120)
+        out = result.stdout or ""
+        err = result.stderr or ""
+        self.assertEqual(result.returncode, 0, err + out)
         for name in SHARED + ["/quit"]:
             self.assertIn(name, out)
         self.assertIn("title -> My Title", out)

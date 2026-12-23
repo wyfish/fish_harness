@@ -8,7 +8,7 @@ import subprocess
 
 from .patch import apply_patch
 from .permissions import SENSITIVE_WRITE_DIRS
-from .platform_utils import shell_argv
+from .platform_utils import is_windows, run_shell, shell_argv
 from .sandbox import SandboxPolicy, build_sandbox_command, sandbox_available
 from .tools import ToolRegistry
 
@@ -76,17 +76,25 @@ def shell(tc, args):
     permissions = getattr(tc, "permissions", None)
     mode = str(getattr(permissions, "mode", "workspace-write") or "workspace-write")
     base_argv = shell_argv(command)
-    if mode == "danger-full-access":
+    proc_argv = None
+    if is_windows():
+        enforced = False
+    elif mode == "danger-full-access":
         # Explicit full-access mode must not be silently constrained by the
         # OS sandbox; the permission mode is the user's declared blast radius.
-        argv, enforced = base_argv, False
+        proc_argv, enforced = base_argv, False
     else:
         policy = SandboxPolicy(
             writable=[cwd, "/private/tmp", "/tmp"],
             denied_reads=[str(home / name) for name in SENSITIVE_WRITE_DIRS],
         )
-        argv, enforced = build_sandbox_command(base_argv, policy, cwd)
-    proc = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        proc_argv, enforced = build_sandbox_command(base_argv, policy, cwd)
+    if proc_argv is None:
+        # Windows: pass the command string through shell=True so embedded
+        # quotes survive cmd.exe invocation.
+        proc = run_shell(command, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    else:
+        proc = subprocess.run(proc_argv, cwd=cwd, capture_output=True, text=True, timeout=timeout)
     output = (proc.stdout or "") + (proc.stderr or "")
     if proc.returncode != 0:
         output += f"\n[exit code {proc.returncode}]"

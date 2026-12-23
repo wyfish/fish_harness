@@ -18,7 +18,7 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime, time, timedelta, timezone
 
-from .platform_utils import file_lock, shell_argv
+from .platform_utils import file_lock, run_shell
 
 
 def _iso(dt: datetime) -> str:
@@ -370,8 +370,8 @@ class Scheduler:
         if job.get("script"):
             cwd = str(job.get("workdir") or self.home)
             try:
-                proc = subprocess.run(shell_argv(str(job["script"])), cwd=cwd,
-                                      capture_output=True, text=True, timeout=60)
+                proc = run_shell(str(job["script"]), cwd=cwd,
+                                 capture_output=True, text=True, timeout=60)
                 output = (proc.stdout or "") + (proc.stderr or "")
                 exit_code = proc.returncode
                 if proc.returncode != 0:

@@ -121,6 +121,16 @@ def shell_argv(command: str, platform_name: str | None = None) -> list[str]:
     return ["/bin/sh", "-c", str(command)]
 
 
+def run_shell(command: str, **kwargs):
+    """Run a shell command string; uses ``shell=True`` on Windows so embedded
+    quotes survive (list-argv via cmd.exe gets mangled by list2cmdline)."""
+    import subprocess
+
+    if is_windows():
+        return subprocess.run(str(command), shell=True, **kwargs)
+    return subprocess.run(["/bin/sh", "-c", str(command)], **kwargs)
+
+
 def default_shell(platform_name: str | None = None) -> str:
     """Best available interactive shell path for the current platform."""
     if is_windows(platform_name):
